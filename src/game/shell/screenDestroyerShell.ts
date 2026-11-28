@@ -10,11 +10,11 @@ import { sketchShadows } from '@/shared/ui/tokens';
  * scene; the card's cracks are drawn by ScreenDestroyerCard, the glass's by
  * ScreenDamageLayer.
  *
- * The way out never goes: the Static mode button hangs on by a strip of tape,
- * above the cracks and the black, and the hand-off has its own calm way back.
+ * There is no way out by now: the Static mode button went when the Debugging
+ * Tools were taken (the point of no return); only a reload starts over.
  */
 export interface ShellDamage {
-  /** The card has started to crack: the Static button gets its tape. */
+  /** The card has started to crack: it is drawn over the game. */
   torn: boolean;
   /** The card has fallen away: no frame, no shadow, paper edge to edge. */
   cardGone: boolean;

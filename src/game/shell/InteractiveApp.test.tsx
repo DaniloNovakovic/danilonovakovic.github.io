@@ -10,7 +10,7 @@ import {
   RIDGE_SCENE_ID,
   STAMPEDE_SKETCH_SCENE_ID
 } from '@/game/scenes/sceneIds';
-import { SCREEN_DESTROYER_TOTAL_HITS, screenHitsBefore } from '@/game/core/console';
+import { DEBUGGING_TOOLS_ITEM_ID, SCREEN_DESTROYER_TOTAL_HITS, screenHitsBefore } from '@/game/core/console';
 import { STAMPEDE_ARENA } from '@/game/scenes/stampedeSketch/runtime/movement';
 import { createStampedeResultViewModel } from '@/game/scenes/stampedeSketch/runtime/resultPresentation';
 import { getStampedeUpgradeChoices } from '@/game/scenes/stampedeSketch/runtime/upgrades';
@@ -774,9 +774,15 @@ describe('InteractiveApp', () => {
       });
     }
 
-    it('cracks the card and drops it (the header buttons with it), but Static mode hangs on', async () => {
-      const onSwitchToStatic = vi.fn();
-      render(<InteractiveApp onSwitchToStatic={onSwitchToStatic} />);
+    it('takes the Static mode switch away once the Debugging Tools are taken: no turning back', () => {
+      render(<InteractiveApp onSwitchToStatic={vi.fn()} />);
+      expect(screen.getByRole('button', { name: /switch to static portfolio/i })).toBeDefined();
+      act(() => bridgeActions.collectItem(DEBUGGING_TOOLS_ITEM_ID));
+      expect(screen.queryByRole('button', { name: /switch to static portfolio/i })).toBeNull();
+    });
+
+    it('cracks the card and drops it, the header buttons with it', () => {
+      render(<InteractiveApp onSwitchToStatic={vi.fn()} />);
       const devButton = screen.getByRole('button', { name: /open dev scene switcher/i });
       smash(STREET_GONE);
       expect(devButton.parentElement?.getAttribute('style') ?? '').not.toContain('rotate');
@@ -795,13 +801,12 @@ describe('InteractiveApp', () => {
       expect(screen.queryByRole('button', { name: /open dev scene switcher/i })).toBeNull();
       expect(screen.getByTestId('interactive-game-shell').className).not.toContain('shadow-');
       expect(screen.queryByTestId('unplugged-hand-off')).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: /switch to static portfolio/i }));
-      expect(onSwitchToStatic).toHaveBeenCalledTimes(1);
     });
 
     it('shatters into black once every layer is gone: no way out, only Wake up', async () => {
       const onSwitchToStatic = vi.fn();
       render(<InteractiveApp onSwitchToStatic={onSwitchToStatic} />);
+      act(() => bridgeActions.collectItem(DEBUGGING_TOOLS_ITEM_ID));
       smash(EVERY_SMASH - 1);
       expect(screen.queryByTestId('unplugged-hand-off')).toBeNull();
 
@@ -856,7 +861,7 @@ describe('InteractiveApp', () => {
       });
 
       const before = bridgeStore.getState().sceneUi.actions.length;
-      fireEvent.pointerDown(screen.getByRole('button', { name: /switch to static portfolio/i }));
+      fireEvent.pointerDown(screen.getByRole('button', { name: /open dev scene switcher/i }));
       fireEvent.pointerDown(screen.getByRole('button', { name: /swing the hammer/i }));
       expect(
         bridgeStore

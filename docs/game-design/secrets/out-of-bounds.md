@@ -37,10 +37,13 @@ ask "wait, how far does this go?"
    than realistic. It's the first thing that isn't a drawing, on purpose. The
    outlines tie it back to the sketchbook's ink so it never reads as stock
    assets. See [`../../design/style-guide.md`](../../design/style-guide.md).
-4. **A way out until the page falls into black.** Through Act 3 the header
-   Back button, the static-mode switch and `Esc` keep working, so a recruiter
-   who wanders in is never stuck. From the black screen on there is no way
-   out (see Act 4): anyone who got that far is invested.
+4. **No turning back past the point of no return.** Until the Debugging
+   Tools are taken, the static-mode switch is always there, so a recruiter
+   who wanders in is never stuck. Taking them is a warned, confirmed choice
+   ("POINT OF NO RETURN"), and from then on the static switch is gone: going
+   back to the portfolio would break the fourth wall the escape is built on
+   (Danilo's direction, 2026-11-28). A reload starts the game over (nothing
+   is saved).
 5. **Inspired by, never a copy.** The references below are feelings. Characters,
    enemies, art and music are ours.
 
@@ -178,7 +181,7 @@ As built (#163, steps 2–3):
   never blinking. Reduced motion: lights and helicopter hold still.
 - **Lockdown.** Nothing on the street can be entered (buildings, the hatch,
   the CRT, the litter pile, the chick talk) and `H`/`Esc` no longer go back to
-  Hobbies: "Taped shut." Static mode is the way out. So a
+  Hobbies: "Taped shut." So a
   later Hobbies visit can't happen any more during the escape.
 - **The evil chick.** Up the hatch (once Danilo has landed), the street chick
   is waiting, 2.4× its size, hackles up, a scribble of rage over its head and
@@ -279,8 +282,7 @@ damage spreads out along the street from where the hammer landed.
      cracks the **card that frames the game** from its nearest corner, runs
      stopping short of the middle so Danilo stays in view
      (`screenDamage.cardCracks`, drawn by `src/game/shell/ScreenDestroyerCard.tsx`).
-     The Dev/Backpack header group tilts with it; Static mode gets its
-     alert-red tape. On the 4th the cracked card (border, shadow, cracks)
+     The Dev/Backpack header group tilts with it. On the 4th the cracked card (border, shadow, cracks)
      drops out of the picture, the header group and footer hint go with it,
      and the game is left on the page's own paper (`#f4f1ea`) edge to edge,
      the frame keeping its size so the canvas never resamples
@@ -296,8 +298,7 @@ damage spreads out along the street from where the hammer landed.
   (~1.3 s), then the **Unplugged** screen fades in
   (`src/game/shell/UnpluggedHandOff.tsx`): "...signal lost. Somewhere that
   isn't a drawing, something opens its eyes." Its only button, **Wake up**
-  (focused), opens the real world (Act 4, `RealWorldTakeover`, ADR-0007). The
-  Static switch is gone from here on.
+  (focused), opens the real world (Act 4, `RealWorldTakeover`, ADR-0007).
 - Reduced motion: no animated sliding, falling, shuddering or shattering, no
   shake; the card is just gone and the black is a cut. Nothing flashes.
 - Headless: `swing page` (or `building`, `street`, `screen`, `glass`, `card`)
@@ -557,8 +558,7 @@ These are moods and mechanics. Don't recreate their content.
   on the floor at the end of the void.
 - **Picking it up is the point of no return.** A warning asks first. After
   confirming, the simulation is broken and the escape is the game's state;
-  through Act 3 the header Back button, static mode and `Esc` still leave the
-  page.
+  the static-mode switch is gone from then on (2026-11-28, pillar 4).
 - **Acts 2–3 are one sequence** (2026-11-25): alert, basement, ladder, evil
   chick, pigeons, screen destroyer, then the 3D ship. This replaced the
   earlier "ink bugs crawl over the page" idea.
@@ -569,8 +569,7 @@ These are moods and mechanics. Don't recreate their content.
   the real world is first-person low-poly toon 3D, insect-like aliens
   (scary, not too scary), a stun blaster, no gore.
 - **No way out after the black.** From the **Wake up** prompt on, the game
-  takes the full viewport with no exit UI; `Esc` pauses, reload resets. Act 3
-  keeps its Static switch as built.
+  takes the full viewport with no exit UI; `Esc` pauses, reload resets.
 - **Build it in chunks.** Planning and work items live in GitHub. Open
   decisions go on a wayfinder map, build slices become issues, one milestone
   at a time.

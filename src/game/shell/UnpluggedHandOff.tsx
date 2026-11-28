@@ -1,19 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { ScreenCrack } from '@/game/bridge/store';
 import { UNPLUGGED_TEXT } from '@/game/core/console';
-import { ALERT_RED_CSS } from '@/game/sharedSceneRuntime/escapeAlert';
 import { shatterShards } from './screenCracks';
-
-/** A strip of alert-red tape holding the way out on the page. */
-export function TapeStrip() {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute -right-2 -top-2 h-3 w-10 rotate-[24deg] border border-[#1a1a1a] opacity-90"
-      style={{ backgroundColor: ALERT_RED_CSS }}
-    />
-  );
-}
 
 /**
  * The screen has shattered into black. With motion, the pieces of the page

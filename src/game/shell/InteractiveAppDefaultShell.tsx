@@ -5,6 +5,7 @@ import Game from './Game';
 import { BackpackButton } from './BackpackButton';
 import { useBackpackHotkey } from './useBackpack';
 import { bridgeActions, type ScreenCrack } from '@/game/bridge/store';
+import { isSimulationBroken } from '@/game/core/console';
 import { DEV_SWITCHER_OVERLAY_ID } from '@/game/overlays/overlayIds';
 import { OverlayHost } from '@/game/overlays/OverlayHost';
 import { SceneUiHost } from '@/game/sceneUi/SceneUiHost';
@@ -12,7 +13,7 @@ import { Button, Card, Panel } from '@/shared/ui';
 import type { InteractiveAppShellState } from './useInteractiveAppShell';
 import { shellDamage } from './screenDestroyerShell';
 import { ScreenDestroyerCard } from './ScreenDestroyerCard';
-import { TapeStrip, UnpluggedHandOff } from './UnpluggedHandOff';
+import { UnpluggedHandOff } from './UnpluggedHandOff';
 import { RealWorldTakeover } from './RealWorldTakeover';
 import { requestFullscreenQuietly } from './realWorldBrowser';
 
@@ -42,6 +43,9 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
   // Out of Bounds screen destroyer (#164): the card cracks and falls away (the header buttons with it),
   // then the screen shatters into black.
   const card = shellDamage(bridge.screenDamage);
+  // Past the point of no return (the Debugging Tools are taken), there is no
+  // switching back to the static portfolio; only a reload starts over.
+  const noTurningBack = isSimulationBroken(bridge.inventory.ownedItemIds);
   // Woken into the real world (ADR-0007): shell-local, so a reload is the only reset.
   const [awake, setAwake] = useState(false);
   // The footer hint is card chrome too: it goes with the card.
@@ -100,10 +104,7 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
             )}
             <BackpackButton bridge={bridge} />
           </div>
-          {/* The way out: taped on while the card breaks, until the page falls into black. */}
-          {!card.blackout && (
-            <StaticModeButton taped={card.torn} onClick={onSwitchToStatic} labels={messages.gameShell} />
-          )}
+          {!noTurningBack && <StaticModeButton onClick={onSwitchToStatic} labels={messages.gameShell} />}
         </nav>
       </header>
 
@@ -162,31 +163,25 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
   );
 }
 
-/** The way out, taped onto the page (and lifted over the cracks) once the card starts to break. */
 function StaticModeButton({
-  taped,
   onClick,
   labels
 }: {
-  taped: boolean;
   onClick: () => void;
   labels: { switchToStatic: string; staticMode: string; static: string };
 }) {
   return (
-    <span className={taped ? 'relative z-[80]' : 'contents'}>
-      <Button
-        variant="floating"
-        size="sm"
-        onClick={onClick}
-        className="sm:px-3 sm:py-1.5 sm:text-xs"
-        aria-label={labels.switchToStatic}
-      >
-        <BookOpen className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-        <span className="hidden sm:inline">{labels.staticMode}</span>
-        <span className="sm:hidden">{labels.static}</span>
-      </Button>
-      {taped && <TapeStrip />}
-    </span>
+    <Button
+      variant="floating"
+      size="sm"
+      onClick={onClick}
+      className="sm:px-3 sm:py-1.5 sm:text-xs"
+      aria-label={labels.switchToStatic}
+    >
+      <BookOpen className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+      <span className="hidden sm:inline">{labels.staticMode}</span>
+      <span className="sm:hidden">{labels.static}</span>
+    </Button>
   );
 }
 
