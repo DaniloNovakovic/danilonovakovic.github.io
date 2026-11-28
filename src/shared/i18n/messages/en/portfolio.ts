@@ -4,7 +4,7 @@ export const portfolioMessages = {
     name: 'Name:',
     location: 'Location:',
     about:
-      "I specialize in frontend development, with a focus on creating consistent, accessible, and performant UIs. Over the years, I've led design system implementations, built core UI components, and worked closely with designers to bridge Figma and code. Outside of work, I practice martial arts and explore creativity through drawing, guitar, and dance.",
+      "I'm a software engineer with a soft spot for the frontend, where I build consistent, accessible, and performant UIs. I've led design system implementations, built core UI components, and worked closely with designers to bridge Figma and code, while staying comfortable across the stack, from APIs to tooling.",
     details: {
       fullName: 'Danilo Novakovic',
       country: 'Serbia'
@@ -35,29 +35,41 @@ export const portfolioMessages = {
       title: 'Software Engineer',
       company: 'Hummingbird',
       period: 'April 2024 - Present',
-      description:
-        'Built web applications in the financial sector for US clients. Led the implementation of a shared UI design system (Storybook, Theme Provider, Figma tokens). Developed core UI components and ensured WCAG-compliant accessibility. Contributed to innovative features like a finance AI chatbot and real-time collaboration using Liveblocks.'
+      highlights: [
+        'Built web applications in the financial sector for US clients.',
+        'Led the implementation of a shared UI design system (Storybook, Theme Provider, Figma tokens).',
+        'Developed core UI components and ensured WCAG-compliant accessibility.',
+        'Contributed to innovative features like a finance AI chatbot and real-time collaboration using Liveblocks.'
+      ]
     },
     vegaEngineer: {
       title: 'Software Engineer',
       company: 'Vega IT',
       period: 'October 2019 - April 2024',
-      description:
-        'Played a pivotal role in feature development for a social network app (Timeline, Chat, Teams). Collaborated on an apartment reservation app. Developed a custom UI library and enhanced code quality with custom eslint plugins and advanced TypeScript rules. Mentored in React to foster team growth.'
+      highlights: [
+        'Played a pivotal role in feature development for a social network app (Timeline, Chat, Teams).',
+        'Collaborated on an apartment reservation app.',
+        'Developed a custom UI library and enhanced code quality with custom eslint plugins and advanced TypeScript rules.',
+        'Mentored in React to foster team growth.'
+      ]
     },
     vegaIntern: {
       title: 'Software Engineer Intern',
       company: 'Vega IT',
       period: 'September 2019 - October 2019',
-      description:
-        'Worked on a Recreational Basketball League app. Optimized import algorithm for large data sets (92% faster) and improved team name correction using Levenshtein distance algorithm.'
+      highlights: [
+        'Worked on a Recreational Basketball League app.',
+        'Optimized import algorithm for large data sets (92% faster) and improved team name correction using Levenshtein distance algorithm.'
+      ]
     },
     facultyAssistant: {
       title: 'Student Assistant',
       company: 'Faculty of Technical Sciences',
       period: 'February 2018 - June 2018',
-      description:
-        'Demonstrator in Object-Oriented-Programming course. Provided assistance to students under the guidance of academic staff.'
+      highlights: [
+        'Demonstrator in Object-Oriented-Programming course.',
+        'Provided assistance to students under the guidance of academic staff.'
+      ]
     }
   },
   projectsData: {
