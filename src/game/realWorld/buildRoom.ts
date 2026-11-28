@@ -4,19 +4,25 @@ import {
   CanvasTexture,
   CircleGeometry,
   Color,
+  CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
   Group,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
+  PointLight,
   RepeatWrapping,
   SRGBColorSpace,
   type Material,
   type Object3D
 } from 'three';
 import {
+  autoDoorsOf,
   cellAt,
+  distanceTo,
+  footprintsOf,
   furnitureOf,
   isInside,
   isSolidAt,
@@ -27,7 +33,9 @@ import {
   mouthOf,
   STEALTH,
   VENT_CELL,
+  type AutoDoor,
   type Facing,
+  type Footprint,
   type FurnitureKind,
   type RealWorldMap,
   type RealWorldRoom,
@@ -39,6 +47,7 @@ import {
   armouryCage,
   coatRack,
   lockers,
+  galley,
   messTable,
   securityDesk,
   serviceDoor,
@@ -238,6 +247,32 @@ function poolTexture() {
   return texture;
 }
 
+/** A strip's own light: it lights whoever walks under it, and what's near. */
+const STRIP_LIGHT = { intensity: 3.2, distance: STEALTH.poolReach * 2.2, decay: 1.2 };
+
+/** A soft haze of light hanging under a strip, brightest at the strip, thinning to the floor. */
+function shaftTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 64;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const gradient = g.createLinearGradient(0, 0, 0, 64);
+    gradient.addColorStop(0, 'rgba(255,211,110,1)');
+    gradient.addColorStop(1, 'rgba(255,211,110,0.15)');
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 4, 64);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * Under each strip: a pool of light on the floor (what they see you by), a
+ * real light (so whoever stands in it is lit, and whoever's out of it isn't),
+ * and a faint shaft between, so a pool reads from across the room.
+ */
 function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>) {
   const material = new MeshBasicMaterial({
     map: poolTexture(),
@@ -247,12 +282,27 @@ function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>) 
     blending: AdditiveBlending
   });
   const geometry = new CircleGeometry(STEALTH.poolReach, 32);
+  const shaft = new MeshBasicMaterial({
+    map: shaftTexture(),
+    transparent: true,
+    opacity: 0.07,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending
+  });
+  const shaftHeight = H - 0.1;
+  const shaftGeometry = new CylinderGeometry(0.6, STEALTH.poolCore * 1.3, shaftHeight, 20, 1, true);
   for (const { x, z } of strips) {
     const pool = new Mesh(geometry, material);
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(x, 0.015, z);
     pool.userData.noInk = true;
-    root.add(pool);
+    const haze = new Mesh(shaftGeometry, shaft);
+    haze.position.set(x, shaftHeight / 2, z);
+    haze.userData.noInk = true;
+    const light = new PointLight(NIGHT_LAB.strip, STRIP_LIGHT.intensity, STRIP_LIGHT.distance, STRIP_LIGHT.decay);
+    light.position.set(x, H - 0.4, z);
+    root.add(pool, haze, light);
   }
 }
 
@@ -385,26 +435,48 @@ function finishMaterials(kit: PropKit) {
 /** How far in front of the wall a finish sits: clear of it, behind the skirting and ribs. */
 const FINISH_INSET = 0.02;
 
-/** A finish on the wall face from cell (cx, cz) towards (dx, dz), skirting to ceiling. */
-function addFinish(root: Group, cx: number, cz: number, [dx, dz]: readonly [number, number], material: Material) {
+/**
+ * A finish on the wall face from cell (cx, cz) towards (dx, dz), skirting to
+ * ceiling: the whole face, or (`half` -1 or 1) the half of it towards -x/-z
+ * or +x/+z.
+ */
+function addFinish(
+  root: Group,
+  cx: number,
+  cz: number,
+  [dx, dz]: readonly [number, number],
+  material: Material,
+  half: -1 | 0 | 1 = 0
+) {
   const height = H - SKIRTING_HEIGHT;
-  const face = new Mesh(new PlaneGeometry(CELL, height), material);
+  const geometry = new PlaneGeometry(half ? CELL / 2 : CELL, height);
+  if (half) {
+    // Half the pattern, not all of it squeezed.
+    const uv = geometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) / 2 + (half > 0 ? 0.5 : 0));
+  }
+  const face = new Mesh(geometry, material);
+  const along = (half * CELL) / 4;
   face.position.set(
-    cx + dx * (CELL / 2 - FINISH_INSET),
+    cx + dx * (CELL / 2 - FINISH_INSET) + (dx ? 0 : along),
     SKIRTING_HEIGHT + height / 2,
-    cz + dz * (CELL / 2 - FINISH_INSET)
+    cz + dz * (CELL / 2 - FINISH_INSET) + (dz ? 0 : along)
   );
   // A plane faces +z; turn it to face back into the room.
   face.rotation.y = Math.atan2(-dx, -dz);
   root.add(face);
 }
 
+/** How close furniture can be to where a rib would go before the rib is left out. */
+const RIB_CLEARANCE = 0.4;
+
 function addFloorCell(
   root: Group,
   map: RealWorldMap,
   { cx, cz, ribbed }: Cell,
   materials: CellMaterials,
-  finish: Material | null = null
+  finish: Material | null = null,
+  against: readonly Footprint[] = []
 ) {
   for (const side of NEIGHBOURS) {
     const [dx, dz] = side;
@@ -413,11 +485,26 @@ function addFloorCell(
     addSkirting(root, cx, cz, side, materials.trim, skirtingGap(wall));
     if (finish && wall === '#') addFinish(root, cx, cz, side, finish);
     // No rib in front of a vent, door, cage or monitor: they sit mid-face, where a rib would.
-    if (!ribbed || wall !== '#') continue;
-    const rib = new Mesh(new BoxGeometry(dx ? 0.3 : 0.4, H, dz ? 0.3 : 0.4), materials.wall);
-    rib.position.set(cx + dx * (CELL / 2 - 0.15), H / 2, cz + dz * (CELL / 2 - 0.15));
-    root.add(rib);
+    if (ribbed && wall === '#') addRib(root, cx, cz, side, materials.wall, against);
   }
+}
+
+/** A rib up the wall face from cell (cx, cz) towards `side`, unless furniture stands against it there. */
+function addRib(
+  root: Group,
+  cx: number,
+  cz: number,
+  [dx, dz]: readonly [number, number],
+  material: Material,
+  against: readonly Footprint[]
+) {
+  const x = cx + dx * (CELL / 2 - 0.15);
+  const z = cz + dz * (CELL / 2 - 0.15);
+  // A rib would cut through a notice board or a rack set against the wall.
+  if (against.some((footprint) => distanceTo(footprint, x, z) < RIB_CLEARANCE)) return;
+  const rib = new Mesh(new BoxGeometry(dx ? 0.3 : 0.4, H, dz ? 0.3 : 0.4), material);
+  rib.position.set(x, H / 2, z);
+  root.add(rib);
 }
 
 /** One strip light over the table that sags and recovers now and then. Slow, never a strobe. */
@@ -438,11 +525,18 @@ function flickeringStrip(kit: PropKit) {
   return material;
 }
 
+/** The room's all-over light, and how far it dims (at `dark` 1) where only the strips should light things. */
+const AMBIENT = { sky: 1.5, sun: 0.9, darkSky: 0.75, darkSun: 0.35 };
+
 function lights(root: Group) {
-  root.add(new HemisphereLight(0xc8d4ff, 0x2a3566, 1.5));
-  const sun = new DirectionalLight(0xffffff, 0.9);
+  const sky = new HemisphereLight(0xc8d4ff, 0x2a3566, AMBIENT.sky);
+  const sun = new DirectionalLight(0xffffff, AMBIENT.sun);
   sun.position.set(0.5, 1, 0.3);
-  root.add(sun);
+  root.add(sky, sun);
+  return (dark: number) => {
+    sky.intensity = AMBIENT.sky + (AMBIENT.darkSky - AMBIENT.sky) * dark;
+    sun.intensity = AMBIENT.sun + (AMBIENT.darkSun - AMBIENT.sun) * dark;
+  };
 }
 
 /** Builders turn their front to +z; this turns it the way the piece faces. */
@@ -472,6 +566,7 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   cleanerBot: (kit) => droneDock(kit),
   janitorCart: (kit) => janitorCart(kit),
   messTable: (kit) => messTable(kit),
+  galley: (kit) => galley(kit),
   vending: (kit) => vendingMachine(kit),
   washer: (kit) => washer(kit),
   coatRack: (kit, nth) => coatRack(kit, nth),
@@ -533,10 +628,17 @@ export interface BuiltRoom {
   vent: LabVent | null;
   /** The service door (`S`), if the room has one. */
   serviceDoor: ServiceDoorView | null;
+  /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
+  autoDoors: ReadonlyArray<{ door: AutoDoor; view: ServiceDoorView }>;
   /** For adding moving things to the room: they share its materials and its clock. */
   kit: PropKit;
   /** Advance the room's small motions (bubbles, screens, the flicker, the door) to `seconds`. */
   update(seconds: number): void;
+  /**
+   * Dim the all-over light (a room built with `lights`), 0 as built to 1 dark:
+   * down on the deck, the strips do the lighting.
+   */
+  setDark(dark: number): void;
   dispose(): void;
 }
 
@@ -582,7 +684,8 @@ function floorAndCeiling(kit: PropKit, room: RealWorldRoom) {
   const ceiling: Mesh[] = [];
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
-      if (char === '.' || char === 'S') ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
+      if (char === '.' || char === 'S' || char === 'P')
+        ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
     });
   });
   return [floor, ...ceiling];
@@ -602,6 +705,15 @@ function addServiceDoor(root: Group, map: RealWorldMap, cell: Cell, kit: PropKit
   const [dx, dz] = openSide(map, cell.cx, cell.cz) ?? [1, 0];
   view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
   view.root.rotation.y = Math.atan2(dx, dz);
+  root.add(view.root);
+  return view;
+}
+
+/** A `P` cell: a passage between two rooms, a sliding door across its middle. */
+function addAutoDoor(root: Group, door: AutoDoor, kit: PropKit): ServiceDoorView {
+  const view = serviceDoor(kit, CELL, { forAnyone: true });
+  view.root.position.set(door.x, 0, door.z);
+  view.root.rotation.y = door.alongZ ? 0 : Math.PI / 2;
   root.add(view.root);
   return view;
 }
@@ -637,7 +749,7 @@ export function buildRoom(
   const root = new Group();
   if (room.offset) root.position.set(room.offset.x, room.offset.y, room.offset.z);
   const map = room.walls;
-  if (options.lights) lights(root);
+  const setDark = options.lights ? lights(root) : () => {};
   root.add(...floorAndCeiling(kit, room));
 
   const materials: CellMaterials = {
@@ -661,14 +773,29 @@ export function buildRoom(
     S: (cell) => {
       addFloorCell(root, map, cell, materials);
       doors.push(addServiceDoor(root, map, cell, kit));
+    },
+    // A passage with a sliding door across it: each room's walls run up to the door.
+    P: (cell) => {
+      addFloorCell(root, map, cell, materials);
+      const alongZ = autoDoorsOf(map).find((door) => door.x === cell.cx && door.z === cell.cz)?.alongZ ?? true;
+      for (const half of [-1, 1] as const) {
+        const beyond = finishAt(cell.cx + (alongZ ? 0 : half * CELL), cell.cz + (alongZ ? half * CELL : 0));
+        if (!beyond) continue;
+        for (const side of NEIGHBOURS) {
+          if (cellAt(map, cell.cx + side[0] * CELL, cell.cz + side[1] * CELL) === '#')
+            addFinish(root, cell.cx, cell.cz, side, beyond, half);
+        }
+      }
     }
   };
+  const footprints = footprintsOf(room);
   const finishMaterial = finishMaterials(kit);
   /** How the walls round a floor cell are done up, if its room says. */
-  const finishOf = (cell: Cell) => {
-    const found = room.finishes?.find(({ area }) => isInside(area, cell.cx, cell.cz));
+  const finishAt = (x: number, z: number) => {
+    const found = room.finishes?.find(({ area }) => isInside(area, x, z));
     return found ? finishMaterial(found.finish) : null;
   };
+  const finishOf = (cell: Cell) => finishAt(cell.cx, cell.cz);
   /** Without its own strips, a room gets one over every other floor cell (the lab's over the table flickers). */
   const gridStrip = (cell: Cell, xi: number, zi: number) => {
     const flickers = `${xi},${zi}` === flickerCell;
@@ -682,7 +809,7 @@ export function buildRoom(
       if (build) return build(cell);
       if (isSolidAt(map, cell.cx, cell.cz))
         return addWallCell(root, map, cell, materials, wallFixture(kit, char, monitors));
-      addFloorCell(root, map, cell, materials, finishOf(cell));
+      addFloorCell(root, map, cell, materials, finishOf(cell), footprints);
       gridStrip(cell, xi, zi);
     });
   });
@@ -694,16 +821,20 @@ export function buildRoom(
   const vent = room.vent ? buildVent(kit, room.vent) : null;
   if (vent) root.add(vent.root);
   const serviceDoorView = doors[0] ?? null;
+  const autoDoors = autoDoorsOf(map).map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
 
   return {
     root,
     vent,
     serviceDoor: serviceDoorView,
+    autoDoors,
     kit,
+    setDark,
     update(seconds) {
       for (const update of updates) update(seconds);
       vent?.update(seconds);
       serviceDoorView?.update(seconds);
+      for (const { view } of autoDoors) view.update(seconds);
     },
     dispose: () => dispose(root)
   };

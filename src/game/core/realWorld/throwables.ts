@@ -66,7 +66,7 @@ export const LAB_THROWABLES: readonly Throwable[] = [
  * laundry's folding table. Thrown, they clatter, and the aliens come to look.
  */
 export const DECK_THROWABLES: readonly Throwable[] = [
-  { id: 'spanner', kind: 'spanner', x: 21.4, y: 1.24, z: 24.4, vx: 0, vy: 0, vz: 0 },
+  { id: 'spanner', kind: 'spanner', x: 21.6, y: 1.17, z: 24.88, vx: 0, vy: 0, vz: 0 },
   { id: 'can-table', kind: 'can', x: 8.9, y: 0.9, z: 5.6, vx: 0, vy: 0, vz: 0 },
   { id: 'can-machine', kind: 'can', x: 15.3, y: 0.1, z: 4.6, vx: 0, vy: 0, vz: 0 },
   { id: 'can-laundry', kind: 'can', x: 8.1, y: 1, z: 14.8, vx: 0, vy: 0, vz: 0 }

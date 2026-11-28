@@ -451,11 +451,16 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      researcher, or the long way round: north behind it, through the break
      room and the dark laundry, in along the lockers.
    - **Light and shadow.** Each strip throws a pool of light on the floor,
-     drawn exactly as the rules have it. An alien sees you far off in a pool
-     and only right up close in the dark, and only ahead of it (unless you
-     walk into it). Dark spots: between the corridor's pools, the storeroom
-     doorway, a nook at the corridor's south end. A light gem at the bottom
-     of the screen shows how lit you are.
+     drawn exactly as the rules have it, with a faint shaft of light down to
+     it and a real light in it: whoever stands in a pool is lit, whoever's
+     out of one is dark (on the deck the all-over light dims, so the strips
+     do the lighting). An alien sees you far off in a pool but only a few
+     steps (3 m) in the dark, and only ahead of it (unless you walk into it).
+     The dark doesn't make you invisible: stand right in front of one and it
+     makes you out, just more slowly than in the light. Dark spots: between
+     the corridor's pools, the storeroom doorway, a nook at the corridor's
+     south end. An eye at the bottom of the screen shows how lit you are (see
+     "The eye" below).
    - **Two aliens.** The **researcher** from the glimpse (lab coat): a drink
      at the machine, down the corridor, a sniff under the grate, a look
      towards security, and back. The **officer** (police-style uniform, cap,
@@ -474,10 +479,30 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      thrown, a thing makes no sound. Holding one on the deck, the prompt says
      it: "the clatter draws them over". The officer is the one this is for: a can lobbed up the
      corridor's end from the laundry door takes it off the desk.
-   - **Being seen is readable.** A faint pink cone on the floor shows where
-     each alien looks, as long as it would spot you where you stand now. Seen,
-     a "?" fills over its head; past a third it stops and turns to look; full
-     is "!". Out of sight, it calms down and goes back to its round.
+   - **Being seen is readable, in stages** (the Thief / Dishonored / Hitman
+     pattern: unaware, suspicious, searching, caught). A pink cone on the
+     floor shows how far each alien would spot you where you stand now: long
+     when you're in the light, a few steps when you're in the dark. Outside
+     it you're not seen; inside it you are. It stops where its sight does, at walls, shut doors and anything tall
+     (the sheets, the racks), so it never shows through a wall.
+     Seen, a "?" fills over its head with a meter under it. Past a third it
+     goes yellow, stops and stares. Past the notch (60%) it goes orange: once
+     it loses sight of you, it walks to where it last saw you, looks round,
+     and walks back. Full is a red "!", caught. Under that, out of sight, it
+     calms down and goes back to its round. The cone takes the stage's
+     colour.
+   - **The eye.** At the bottom of the screen, an eye shows how visible you
+     are where you stand: shut and dark in the shadows, wide open and glowing
+     yellow in a pool of light. Hidden in the dark, the view says so too: its
+     edges darken and the colour drains (a fade, no movement).
+   - **The laundry's sliding doors.** The laundry opens off the break room
+     through a sliding door that keeps the damp off the food, and out into
+     the security post through another. They slide open for whoever comes up
+     to them, Danilo or an alien (their lamps are green: anyone may pass), and
+     while one's shut nobody sees through it. The break room has a galley to
+     wash up in: sink, cupboards, plates drying.
+   - **Picking up.** Whatever's under the crosshair and within reach glows a
+     little, so you know what you'd pick up. Held, it turns with your view.
    - **Caught.** "It saw you. A sting in the neck, then nothing…" and **Try
      again** puts you at the latest checkpoint (the storeroom, then the
      laundry or the corridor nook), the aliens back on their rounds, the door
@@ -655,3 +680,10 @@ The street hint is independent and can ship any time after OB1. Everything else 
 
 **Later, not scheduled:** the computer cheat (`getmeout`) that gates the walk
 out, plus the wider subconscious lore secrets on the basement computer.
+
+**Later, with real sound:** footsteps the aliens can hear, by how you move.
+Crouched is quiet (and slower), walking makes a little noise, running a lot.
+Each step would be a small `Noise`, the same thing a thrown can makes, so
+the hearing rules are already there. It needs a crouch and a run (a touch
+button for each), and the footsteps themselves: until you can hear your own
+steps, being heard by them would feel unfair.

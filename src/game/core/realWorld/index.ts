@@ -14,7 +14,7 @@ export {
 export * from './labRoom';
 export { aimedDock, retry, startEscape, stepEscape, wakeDrone, type Escape, type EscapePlan } from './escape';
 export { DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
-export { lightAt, SIGHT, sightRange, STEALTH, type GuardKind } from './stealth';
+export { lightAt, SIGHT, sightFan, sightRange, STEALTH, type GuardKind, type GuardState } from './stealth';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';
 export type { Walker, WalkInput } from './walker';

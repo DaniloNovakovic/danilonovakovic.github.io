@@ -177,14 +177,14 @@ export function janitorCart(kit: PropKit) {
   bag.scale.set(0.9, 1.4, 0.9);
   group.add(bag, mesh(new TorusGeometry(0.28, 0.025, 4, 12), frame, -0.75, 1.0, 0));
   group.children[group.children.length - 1].rotation.x = Math.PI / 2;
-  // Bottles of every fluid on board, a bucket underneath.
+  // Bottles of every fluid on board at one end (the spanner lies at the other), a bucket underneath.
   const random = seededRandom(83);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     const colour = [NIGHT_LAB.fluid, NIGHT_LAB.alert, NIGHT_LAB.glass, JANITOR][Math.floor(random() * 4)];
     const bottle = mesh(
       new CapsuleGeometry(0.06, 0.16, 3, 8),
       kit.toon(colour),
-      -0.3 + i * 0.2,
+      -0.42 + i * 0.13,
       1.17,
       (random() - 0.5) * 0.3
     );

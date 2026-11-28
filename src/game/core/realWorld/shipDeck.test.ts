@@ -121,7 +121,8 @@ describe('the ship deck under the vent', () => {
       const [x, z] = queue.shift()!;
       for (const [dx, dz] of NEIGHBOURS) {
         const char = walls[z + dz]?.[x + dx];
-        if ((char === '.' || char === 'S') && !seen.has(key(x + dx, z + dz))) {
+        // Through the service door, and the sliding doors that open for anyone.
+        if ((char === '.' || char === 'S' || char === 'P') && !seen.has(key(x + dx, z + dz))) {
           seen.add(key(x + dx, z + dz));
           queue.push([x + dx, z + dz]);
         }

@@ -19,12 +19,14 @@ const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
  * - **the corridor** (middle, north–south): the one Danilo looked down into
  *   through the bolted grate, lit in pools by its strips. The researcher's
  *   round runs along it.
- * - **the break room** (north): a mess table, a drinks machine the
- *   researcher stops at, the crew's lockers.
- * - **the laundry** (west, alongside the corridor): laid out the way it's
+ * - **the break room** (north): a mess table, a galley to wash up in, a
+ *   drinks machine the researcher stops at, the crew's lockers.
+ * - **the laundry** (west, alongside the corridor), through a sliding door
+ *   (`P`) off the break room that keeps the damp out of the food: laid out the way it's
  *   used, north to south: washers and a folding table under the one light,
  *   sheets drying across the middle (a dark zig-zag nobody sees through),
- *   racks of clean uniforms at the far end. The long way round.
+ *   racks of clean uniforms at the far end, and another sliding door out
+ *   into the security post. The long way round.
  * - **the security post** (south): where both ways meet. An officer watches
  *   the room from the desk, and the stun blaster hangs in the armoury cage
  *   (`A`) in the south wall, out of reach.
@@ -37,7 +39,7 @@ export const SHIP_DECK: RealWorldRoom = {
     '######## ', //
     '#......# ',
     '#......# ',
-    '#.##.### ',
+    '#P##.### ',
     '#..#.#   ',
     '#..#.####',
     '#..#.#..#',
@@ -45,7 +47,7 @@ export const SHIP_DECK: RealWorldRoom = {
     '#..#.#..#',
     '#..#.####',
     '#..#..#  ',
-    '#.##.##  ',
+    '#P##.##  ',
     '#.....#  ',
     '#.....#  ',
     '###A###  '
@@ -66,6 +68,8 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'janitorCart', x: 21.6, z: 24.5, facing: 'west' },
     // The break room.
     { kind: 'messTable', x: 8.5, z: 5.8, facing: 'south' },
+    // Where they wash up: a sink, cupboards for the crockery, plates drying.
+    { kind: 'galley', x: 4.75, z: 3.36, facing: 'south' },
     { kind: 'vending', x: 16.5, z: 3.6, facing: 'south' },
     { kind: 'lockers', x: 20.6, z: 6, facing: 'west' },
     { kind: 'noticeBoard', x: 12, z: 3.05, facing: 'south' },

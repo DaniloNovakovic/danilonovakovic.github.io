@@ -137,6 +137,8 @@ export function bootRealWorld(
   // Facing the table and the monitors; the pods (and the others) are behind.
   yaw.rotation.y = startRoom.wake.yaw;
   let wakeT = reducedMotion ? WAKE_SECONDS : 0;
+  /** How far the all-over light has dimmed for the deck, 0..1. */
+  let shipDark = startRoom === SHIP_DECK ? 1 : 0;
   /** Caught or at the cage: the game holds still behind a card until a click. */
   let stopped: 'caught' | 'reached' | null = null;
 
@@ -356,6 +358,14 @@ export function bootRealWorld(
     if (onDeck() && !stopped) noises.push(...landed);
   };
 
+  /** The dark closing in down in the duct; on the deck, the strips do the lighting, the dark between them is dark. */
+  const setAtmosphere = (crawl: number, dt: number) => {
+    fog.near = FOG_STANDING.near + (FOG_DUCT.near - FOG_STANDING.near) * crawl;
+    fog.far = FOG_STANDING.far + (FOG_DUCT.far - FOG_STANDING.far) * crawl;
+    shipDark += ((onDeck() ? 1 : 0) - shipDark) * Math.min(1, dt * 2);
+    lab.setDark(shipDark);
+  };
+
   // ---- loop ----
   const axis = (plus: string[], minus: string[]) =>
     (plus.some((code) => keys.has(code)) ? 1 : 0) - (minus.some((code) => keys.has(code)) ? 1 : 0);
@@ -393,8 +403,7 @@ export function bootRealWorld(
       const ease = 1 - (1 - awake) ** 3;
       yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
       camera.rotation.x = -(1 - ease) * 0.9;
-      fog.near = FOG_STANDING.near + (FOG_DUCT.near - FOG_STANDING.near) * crawl;
-      fog.far = FOG_STANDING.far + (FOG_DUCT.far - FOG_STANDING.far) * crawl;
+      setAtmosphere(crawl, dt);
       // Both hands to crawl: whatever was held is set down at the vent's mouth.
       if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
       fixtures.step(dt);

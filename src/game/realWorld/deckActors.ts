@@ -1,9 +1,24 @@
-import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3, type Camera } from 'three';
 import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  RingGeometry,
+  Vector3,
+  type Camera
+} from 'three';
+import {
+  autoDoorOpen,
   GLIMPSE,
   lightAt,
   SIGHT,
+  sightFan,
   sightRange,
+  STEALTH,
+  type GuardState,
   type Escape,
   type EscapePlan,
   type GuardKind,
@@ -19,9 +34,20 @@ import { NIGHT_LAB } from './toon';
 const turnFor = (yaw: number) => yaw + Math.PI;
 /** Walk-cycle radians per world unit walked. */
 const STRIDE_PER_UNIT = 5.5;
-/** Pink like the aliens, so a cone never reads as a pool of light. */
-const CONE_CALM = new Color(NIGHT_LAB.brain);
-const CONE_ALERT = new Color(NIGHT_LAB.alert);
+/**
+ * Each stage's colour, on the cone, the "?" and its meter: calm pink (like the
+ * aliens, so a cone never reads as a pool of light), yellow when something's
+ * up, orange when it's gone looking for you, red once it has you.
+ */
+const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' }>> = {
+  patrol: { colour: NIGHT_LAB.brain, css: '#ffd36e', mark: '?' },
+  investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
+  suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
+  searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
+  caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' }
+};
+/** How quickly the cone's colour follows the stage. */
+const CONE_TINT = 5;
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
 const CONE_EASE = 6;
 /** Where an alien's head is, for its marker. */
@@ -34,69 +60,193 @@ interface GuardView {
   kind: GuardKind;
   alien: Alien;
   cone: Group;
+  /** How far it would make you out where you stand: what you see is what catches you. */
+  seesFan: Mesh;
   fan: MeshBasicMaterial;
   marker: HTMLDivElement;
   fill: HTMLDivElement;
   stride: number;
   last: { x: number; z: number } | null;
-  reach: number;
+  /** How far it sees you where you stand now, eased. */
+  sees: number;
+}
+
+/** Rays across a sight cone: enough that it hugs a doorway's edge. */
+const CONE_RAYS = 28;
+/** The cone calm, and how much stronger it gets as the alien's alert fills. */
+const CONE_OPACITY = 0.2;
+const CONE_ALERT_OPACITY = 0.18;
+
+/** A flat fan on the floor, its middle at the origin, its rim reshaped each frame by `shapeFan`. */
+function fanMesh(material: MeshBasicMaterial, y: number) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array((CONE_RAYS + 2) * 3), 3));
+  const index: number[] = [];
+  for (let i = 1; i <= CONE_RAYS; i++) index.push(0, i, i + 1);
+  geometry.setIndex(index);
+  const fan = new Mesh(geometry, material);
+  fan.position.y = y;
+  fan.frustumCulled = false;
+  fan.userData.noInk = true;
+  return fan;
+}
+
+/** Each of the fan's rays out to `reach` (as far as it's clear), but no further than `cap`. */
+function shapeFan(fan: Mesh, halfAngle: number, reach: readonly number[], cap: number) {
+  const position = fan.geometry.getAttribute('position') as BufferAttribute;
+  for (let i = 0; i <= CONE_RAYS; i++) {
+    const turn = -halfAngle + (2 * halfAngle * i) / CONE_RAYS;
+    const length = Math.min(reach[i], cap);
+    position.setXYZ(i + 1, -Math.sin(turn) * length, 0, -Math.cos(turn) * length);
+  }
+  position.needsUpdate = true;
 }
 
 /**
- * A flat fan on the floor in front of an alien: how far and how wide it sees.
- * Its length is the range it would spot you at, where you stand now: long in
- * the light, short in the dark.
+ * A flat fan on the floor in front of an alien: how far and how wide it would
+ * make you out where you stand now (long in the light, a few steps in the
+ * dark), stopping at walls, shut doors and anything tall. Only what catches
+ * you: stand outside it and you're not seen.
  */
-function sightCone(kind: GuardKind) {
-  const { halfAngle } = SIGHT[kind];
-  const material = new MeshBasicMaterial({ color: CONE_CALM, transparent: true, opacity: 0.14, depthWrite: false });
-  const fan = new Mesh(new CircleGeometry(1, 20, Math.PI / 2 - halfAngle, halfAngle * 2), material);
-  fan.rotation.x = -Math.PI / 2;
-  fan.position.y = 0.03;
-  fan.userData.noInk = true;
+function sightCone() {
+  const fan = new MeshBasicMaterial({
+    color: STAGE.patrol.colour,
+    transparent: true,
+    opacity: CONE_OPACITY,
+    depthWrite: false,
+    side: DoubleSide
+  });
+  const sees = fanMesh(fan, 0.03);
   const cone = new Group();
-  cone.add(fan);
-  return { cone, material };
+  cone.add(sees);
+  return { cone, sees, fan };
 }
 
-/** A "?" that fills as it makes up its mind, "!" once it has. Above its head, on screen. */
+/**
+ * A "?" over its head, on screen, with a meter under it: yellow while it makes
+ * up its mind, orange once it's gone to look for you, "!" when it has you.
+ */
 function alertMarker(overlay: HTMLElement) {
   const marker = document.createElement('div');
   marker.setAttribute('aria-hidden', 'true');
   marker.className =
     'pointer-events-none absolute -translate-x-1/2 -translate-y-full flex-col items-center font-mono text-2xl font-bold leading-none text-[#ffd36e] [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
   const bar = document.createElement('div');
-  bar.className = 'mt-1 h-1.5 w-8 overflow-hidden rounded-full border border-[#0b0e1c] bg-white/30';
+  bar.className = 'relative mt-1 h-1.5 w-10 overflow-hidden rounded-full border border-[#0b0e1c] bg-white/30';
   const fill = document.createElement('div');
-  fill.className = 'h-full origin-left bg-[#ff5b4a]';
-  bar.append(fill);
+  fill.className = 'h-full origin-left';
+  // A notch where it stops staring and goes to look.
+  const notch = document.createElement('div');
+  notch.className = 'absolute inset-y-0 w-px bg-[#0b0e1c]';
+  notch.style.left = `${STEALTH.searching * 100}%`;
+  bar.append(fill, notch);
   marker.style.display = 'none';
   marker.append(document.createTextNode('?'), bar);
   overlay.append(marker);
   return { marker, fill };
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** Fully hidden at or under this light, not at all from `SHADE_FROM` up. */
+const SHADE_FULL = 0.2;
+const SHADE_FROM = 0.45;
+
 /**
- * The light gem: how lit you are where you stand, so the dark is something
- * you can read on a phone. Dim navy in the dark, warm yellow in the light.
+ * Hidden in the dark, your view says so too: the edges close in and the
+ * colour drains, like eyes in the dark. It fades, it doesn't move.
+ */
+function hiddenShade(overlay: HTMLElement) {
+  const shade = document.createElement('div');
+  shade.setAttribute('aria-hidden', 'true');
+  shade.className = 'pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500';
+  shade.style.background = 'radial-gradient(ellipse at center, transparent 40%, rgba(5,7,18,0.7) 100%)';
+  shade.style.backdropFilter = 'saturate(0.45)';
+  shade.style.setProperty('-webkit-backdrop-filter', 'saturate(0.45)');
+  // Under the markers and the eye, over the view.
+  overlay.prepend(shade);
+  return shade;
+}
+
+/** The almond of an eye `open` (0..1) wide, in a 48 × 28 box. */
+const eyeShape = (open: number) => {
+  // Shut, both lids curve down together, like a closed eye drawn.
+  const upper = 14 + 8 - open * 21;
+  const lower = 14 + 8 + open * 5;
+  return `M3 14 Q24 ${upper} 45 14 Q24 ${lower} 3 14 Z`;
+};
+
+/**
+ * The light gem, as an eye: how visible you are where you stand, so the dark
+ * is something you can read on a phone. Shut and navy in the dark (and the
+ * view shaded round its edges); wide open, warm yellow and glowing in the light.
  */
 function lightGem(overlay: HTMLElement) {
-  const gem = document.createElement('div');
+  const gem = document.createElementNS(SVG, 'svg');
+  gem.setAttribute('viewBox', '0 0 48 28');
   gem.setAttribute('aria-hidden', 'true');
-  gem.className =
-    'pointer-events-none absolute left-1/2 bottom-[max(1.25rem,env(safe-area-inset-bottom))] hidden h-5 w-10 -translate-x-1/2 rounded-[50%] border-2 border-[#0b0e1c] shadow-[0_0_0_1px_rgba(255,255,255,.5)]';
+  gem.setAttribute(
+    'class',
+    'pointer-events-none absolute left-1/2 bottom-[max(1rem,env(safe-area-inset-bottom))] hidden h-10 w-[4.5rem] -translate-x-1/2 overflow-visible'
+  );
+  const clip = document.createElementNS(SVG, 'clipPath');
+  clip.id = `light-eye-${Math.random().toString(36).slice(2)}`;
+  const clipShape = document.createElementNS(SVG, 'path');
+  clip.append(clipShape);
+  const white = document.createElementNS(SVG, 'path');
+  const iris = document.createElementNS(SVG, 'circle');
+  iris.setAttribute('cx', '24');
+  iris.setAttribute('cy', '14');
+  iris.setAttribute('r', '7');
+  const pupil = document.createElementNS(SVG, 'circle');
+  pupil.setAttribute('cx', '24');
+  pupil.setAttribute('cy', '14');
+  pupil.setAttribute('fill', '#0b0e1c');
+  const pupils = document.createElementNS(SVG, 'g');
+  pupils.setAttribute('clip-path', `url(#${clip.id})`);
+  pupils.append(iris, pupil);
+  const outline = document.createElementNS(SVG, 'path');
+  outline.setAttribute('fill', 'none');
+  outline.setAttribute('stroke', '#0b0e1c');
+  outline.setAttribute('stroke-width', '2.5');
+  outline.setAttribute('stroke-linejoin', 'round');
+  // Lashes under the lid: shut, it reads as an eye closed, not a slit.
+  const lashes = document.createElementNS(SVG, 'path');
+  lashes.setAttribute('d', 'M12 18 L10 23 M19 20 L18 26 M29 20 L30 26 M36 18 L38 23');
+  lashes.setAttribute('stroke', '#0b0e1c');
+  lashes.setAttribute('stroke-width', '2.5');
+  lashes.setAttribute('stroke-linecap', 'round');
+  gem.append(clip, white, pupils, outline, lashes);
   overlay.append(gem);
+  const shade = hiddenShade(overlay);
   const dark = new Color(0x1d2340);
   const lit = new Color(NIGHT_LAB.strip);
   const colour = new Color();
+  let shown = -1;
   return {
     gem,
+    shade,
     show(light: number | null) {
       gem.classList.toggle('hidden', light === null);
-      if (light === null) return;
-      colour.copy(dark).lerp(lit, light);
-      gem.style.background = `#${colour.getHexString()}`;
-      gem.style.boxShadow = `0 0 ${Math.round(light * 18)}px ${Math.round(light * 4)}px rgba(255,211,110,${(light * 0.6).toFixed(2)}), 0 0 0 1px rgba(255,255,255,.5)`;
+      if (light === null) {
+        shade.style.opacity = '0';
+        return;
+      }
+      // Steps of a few percent: no need to redraw every frame.
+      const step = Math.round(light * 40) / 40;
+      if (step === shown) return;
+      shown = step;
+      const open = Math.max(0, (step - 0.12) / 0.88);
+      const shape = eyeShape(open);
+      for (const path of [clipShape, white, outline]) path.setAttribute('d', shape);
+      colour.copy(dark).lerp(lit, step);
+      white.setAttribute('fill', `#${colour.getHexString()}`);
+      iris.setAttribute('fill', step > 0.5 ? '#ff9fbf' : '#5468a8');
+      pupil.setAttribute('r', String(2 + open * 2.5));
+      lashes.setAttribute('opacity', String(Math.max(0, 1 - open * 4)));
+      const hidden = Math.min(1, Math.max(0, (SHADE_FROM - step) / (SHADE_FROM - SHADE_FULL)));
+      shade.style.opacity = hidden.toFixed(2);
+      gem.style.filter = `drop-shadow(0 0 ${Math.round(step * 8)}px rgba(255,211,110,${(step * 0.8).toFixed(2)})) drop-shadow(0 0 1.5px rgba(255,255,255,.9))`;
     }
   };
 }
@@ -164,10 +314,20 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
   const { kit } = deck;
   const guards: GuardView[] = plan.guards.map(({ kind }) => {
     const alien = kind === 'officer' ? insectOfficer(kit) : insectResearcher(kit);
-    const { cone, material } = sightCone(kind);
+    const { cone, sees, fan } = sightCone();
     cone.visible = false;
     deck.root.add(alien.root, cone);
-    return { kind, alien, cone, fan: material, ...alertMarker(overlay), stride: 0, last: null, reach: 0 };
+    return {
+      kind,
+      alien,
+      cone,
+      seesFan: sees,
+      fan,
+      ...alertMarker(overlay),
+      stride: 0,
+      last: null,
+      sees: STEALTH.darkSight
+    };
   });
   const drones: DroneBody[] = plan.drones.docks.map((dock, i) => {
     const drone = droneBody(kit, i);
@@ -179,6 +339,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
   const gem = lightGem(overlay);
   const rings = noiseRings(deck.root, kit.reducedMotion);
   const heads = guards.map(() => new Vector3());
+  const tint = new Color();
 
   /** Stand an alien at (x, z) facing `yaw`, walking if it moved. */
   const place = (view: GuardView, x: number, z: number, yaw: number, twitch: number, seconds: number) => {
@@ -220,20 +381,24 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         view.alien.root.visible = true;
         const { x, z, yaw } = guard.patrol;
         place(view, x, z, yaw, guard.state === 'patrol' ? 0.2 : 1, seconds);
-        const reach = sightRange(view.kind, light);
-        view.reach += (reach - view.reach) * Math.min(1, dt * CONE_EASE);
+        const sees = sightRange(view.kind, light);
+        view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
         view.cone.visible = true;
         view.cone.position.set(x, 0, z);
         view.cone.rotation.y = yaw;
-        view.cone.scale.setScalar(Math.max(0.5, view.reach));
-        view.fan.color.copy(CONE_CALM).lerp(CONE_ALERT, guard.alert);
-        view.fan.opacity = 0.12 + guard.alert * 0.2;
+        const others = escape.guards.filter((other) => other !== guard).map((other) => other.patrol);
+        const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player, ...others], CONE_RAYS);
+        shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
+        const stage = STAGE[guard.state];
+        tint.setHex(stage.colour);
+        view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
+        view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
         // Gone to look at a noise: a "?" with nothing filled yet.
-        const showing = guard.alert > 0.02 || guard.state === 'investigating';
+        const showing = guard.alert > 0.02 || guard.state !== 'patrol';
         view.marker.style.display = showing ? 'flex' : 'none';
-        view.marker.firstChild!.textContent = guard.state === 'caught' ? '!' : '?';
-        const calm = guard.state === 'patrol' || guard.state === 'investigating';
-        view.marker.style.color = calm ? '#ffd36e' : '#ff5b4a';
+        view.marker.firstChild!.textContent = stage.mark;
+        view.marker.style.color = stage.css;
+        view.fill.style.background = guard.alert >= STEALTH.searching ? STAGE.searching.css : STAGE.suspicious.css;
         view.fill.style.transform = `scaleX(${guard.alert})`;
       });
       const drone = escape.drone;
@@ -243,7 +408,10 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         body.root.rotation.y = turnFor(drone.patrol.yaw);
         body.pose(seconds, drone.patrol.moving);
       }
-      if (escape.doorOpen) deck.serviceDoor?.open();
+      if (escape.doorOpen) deck.serviceDoor?.setOpen(true);
+      // The laundry door slides open for whoever comes up to it, Danilo or an alien.
+      const near = [player, ...escape.guards.map((guard) => guard.patrol)];
+      for (const { door, view } of deck.autoDoors) view.setOpen(autoDoorOpen(door, near));
       rings.step(dt);
       gem.show(light);
     },
@@ -269,6 +437,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       rings.dispose();
       for (const view of guards) view.marker.remove();
       gem.gem.remove();
+      gem.shade.remove();
     }
   };
 }

@@ -52,6 +52,78 @@ export function messTable(kit: PropKit) {
   return group;
 }
 
+/**
+ * The break room's galley, against the wall: cupboards under a steel counter,
+ * a sink with its tap, washed plates drying in a rack, bowls stacked, wall
+ * cupboards over it (one ajar on the crockery), mugs on hooks. 3 m long.
+ */
+export function galley(kit: PropKit) {
+  const group = new Group();
+  const cupboard = kit.toon(LOCKER);
+  const dark = kit.toon(LOCKER_DARK);
+  const steel = kit.toon(NIGHT_LAB.steel);
+  const crockery = kit.toon(NIGHT_LAB.paper);
+  // Under the counter: four doors, a kick plate.
+  group.add(mesh(new BoxGeometry(3, 0.84, 0.62), cupboard, 0, 0.47, -0.04));
+  group.add(mesh(new BoxGeometry(3, 0.08, 0.56), dark, 0, 0.04, -0.06));
+  for (let i = 0; i < 4; i++) {
+    group.add(mesh(new BoxGeometry(0.68, 0.7, 0.03), cupboard, -1.12 + i * 0.75, 0.48, 0.28));
+    group.add(mesh(new BoxGeometry(0.12, 0.03, 0.03), dark, -1.12 + i * 0.75 + (i % 2 ? -0.24 : 0.24), 0.74, 0.31));
+  }
+  group.add(mesh(new BoxGeometry(3.04, 0.05, 0.7), steel, 0, 0.915));
+  // The sink: a dark basin set into the counter, a gooseneck tap behind it.
+  group.add(mesh(new BoxGeometry(0.7, 0.02, 0.42), kit.toon(NIGHT_LAB.cable), -0.55, 0.945, 0.02));
+  group.add(mesh(new CylinderGeometry(0.025, 0.025, 0.3, 6), steel, -0.55, 1.09, -0.26));
+  group.add(mesh(new CylinderGeometry(0.02, 0.02, 0.2, 6), steel, -0.55, 1.23, -0.17).rotateX(Math.PI / 2));
+  // The drying rack: plates on edge, a mug upside down.
+  group.add(mesh(new BoxGeometry(0.6, 0.04, 0.36), steel, 0.25, 0.96, 0));
+  for (let i = 0; i < 5; i++) {
+    const plate = mesh(new CylinderGeometry(0.15, 0.15, 0.02, 12), crockery, 0.05 + i * 0.1, 1.11, 0);
+    plate.rotation.z = Math.PI / 2;
+    group.add(plate);
+  }
+  group.add(mesh(new CylinderGeometry(0.06, 0.07, 0.12, 8), kit.toon(NIGHT_LAB.crate), 0.47, 1.04, 0.1));
+  // Bowls stacked at the far end.
+  for (let i = 0; i < 4; i++)
+    group.add(mesh(new CylinderGeometry(0.13, 0.08, 0.06, 10), crockery, 1.1, 0.97 + i * 0.05, -0.05));
+  // Wall cupboards over it, against the wall; the middle one open on its crockery.
+  for (const x of [-1, 1]) group.add(mesh(new BoxGeometry(0.96, 0.7, 0.36), cupboard, x, 2.15, -0.17));
+  for (const [y, height] of [
+    [1.81, 0.03],
+    [2.49, 0.03]
+  ])
+    group.add(mesh(new BoxGeometry(0.96, height, 0.36), cupboard, 0, y, -0.17));
+  for (const x of [-0.465, 0.465]) group.add(mesh(new BoxGeometry(0.03, 0.7, 0.36), cupboard, x, 2.15, -0.17));
+  group.add(mesh(new BoxGeometry(0.9, 0.66, 0.02), dark, 0, 2.15, -0.34));
+  group.add(mesh(new BoxGeometry(0.9, 0.02, 0.32), cupboard, 0, 2.15, -0.17));
+  // Plates stood on the shelf, cups on the cupboard's floor.
+  for (let i = 0; i < 4; i++) {
+    const plate = mesh(new CylinderGeometry(0.12, 0.12, 0.02, 10), crockery, -0.2 + i * 0.05, 2.28, -0.22);
+    plate.rotation.z = Math.PI / 2;
+    group.add(plate);
+  }
+  for (const x of [-0.25, 0, 0.25])
+    group.add(mesh(new CylinderGeometry(0.06, 0.05, 0.12, 8), kit.toon(NIGHT_LAB.crate), x, 1.885, -0.15));
+  // Its door, swung open on the hinge at its right-hand edge.
+  const swing = 1.2;
+  const door = mesh(
+    new BoxGeometry(0.94, 0.7, 0.03),
+    cupboard,
+    0.48 - 0.47 * Math.cos(swing),
+    2.15,
+    0.02 + 0.47 * Math.sin(swing)
+  );
+  door.rotation.y = swing;
+  group.add(door);
+  // Mugs on hooks under the wall cupboards.
+  for (let i = 0; i < 3; i++) {
+    const mug = mesh(new CylinderGeometry(0.06, 0.05, 0.12, 8), kit.toon(i % 2 ? NIGHT_LAB.alert : NIGHT_LAB.paper));
+    mug.position.set(-1.25 + i * 0.25, 1.7, -0.22);
+    group.add(mug, mesh(new BoxGeometry(0.015, 0.06, 0.015), steel, -1.25 + i * 0.25, 1.78, -0.22));
+  }
+  return group;
+}
+
 /** A drinks machine: a lit front of jars in rows, fizzy and glowing. */
 export function vendingMachine(kit: PropKit) {
   const group = new Group();
@@ -285,65 +357,82 @@ function droneSign() {
 
 export interface ServiceDoorView {
   root: Group;
-  open(): void;
+  /** Slide open (or shut): it eases there, or jumps under reduced motion. */
+  setOpen(open: boolean): void;
   update(seconds: number): void;
 }
 
 const DOOR_SLIDE_SECONDS = 0.9;
+/**
+ * How far each half slides: a touch past the frame, so its meeting edge (and
+ * the hazard stripes on it) ends up inside the jamb, not flush with it.
+ */
+const DOOR_OVERTRAVEL = 0.1;
 
 /**
- * The storeroom's service door, in the doorway's own frame (+z out of the
- * storeroom): two halves that slide apart into the wall for the drones, a
- * hazard plate with a drone on it, a lamp that goes from red to green.
+ * A sliding door in its doorway's own frame (+z out of the room it belongs
+ * to): two halves that slide apart into the wall, hazard stripes where they
+ * meet, a lamp over it that goes from red to green. The storeroom's service
+ * door carries a drone on a hazard plate (what it answers to) and its lamp
+ * shows red until it opens; the laundry's open for anyone (`forAnyone`), so
+ * their lamps are always green.
  */
-export function serviceDoor(kit: PropKit, width: number): ServiceDoorView {
+export function serviceDoor(kit: PropKit, width: number, { forAnyone = false } = {}): ServiceDoorView {
   const root = new Group();
   const frame = kit.toon(NIGHT_LAB.ceiling);
   const half = width / 2;
+  const panelWidth = half - 0.25;
   for (const side of [-1, 1]) root.add(mesh(new BoxGeometry(0.25, 2.8, 0.3), frame, side * (half - 0.125), 1.4));
   root.add(mesh(new BoxGeometry(width, 0.4, 0.3), frame, 0, 3));
   const panels = [-1, 1].map((side) => {
     const panel = new Group();
-    panel.position.x = (side * (half - 0.25)) / 2;
-    panel.add(mesh(new BoxGeometry(half - 0.25, 2.75, 0.1), kit.toon(NIGHT_LAB.wall), 0, 1.375));
-    // Hazard stripes along the meeting edge.
-    for (let i = 0; i < 5; i++) {
-      const stripe = mesh(
-        new BoxGeometry(0.1, 0.35, 0.02),
-        kit.toon(HAZARD),
-        -side * ((half - 0.25) / 2 - 0.08),
-        0.4 + i * 0.5,
-        0.06
-      );
-      stripe.rotation.z = 0.5 * side;
-      panel.add(stripe);
+    panel.position.x = (side * panelWidth) / 2;
+    panel.add(mesh(new BoxGeometry(panelWidth, 2.75, 0.1), kit.toon(NIGHT_LAB.wall), 0, 1.375));
+    // Hazard stripes along the meeting edge, on both faces.
+    for (const face of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const stripe = mesh(
+          new BoxGeometry(0.1, 0.35, 0.02),
+          kit.toon(HAZARD),
+          -side * (panelWidth / 2 - 0.08),
+          0.4 + i * 0.5,
+          face * 0.06
+        );
+        stripe.rotation.z = 0.5 * side;
+        panel.add(stripe);
+      }
     }
     root.add(panel);
     return { panel, side, shut: panel.position.x };
   });
-  const sign = mesh(new PlaneGeometry(0.4, 0.4), new MeshBasicMaterial({ map: droneSign() }), 0.55, 1.7, 0.07);
-  panels[1].panel.add(sign);
-  sign.position.x -= panels[1].shut;
-  const lamp = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
-  root.add(mesh(new BoxGeometry(0.3, 0.1, 0.06), lamp, 0, 2.95, 0.17));
-  let openedAt = -1;
-  let now = 0;
+  if (!forAnyone) {
+    const plate = mesh(new PlaneGeometry(0.4, 0.4), new MeshBasicMaterial({ map: droneSign() }), 0.55, 1.7, 0.07);
+    panels[1].panel.add(plate);
+    plate.position.x -= panels[1].shut;
+  }
+  const lamp = new MeshBasicMaterial({ color: forAnyone ? NIGHT_LAB.fluid : NIGHT_LAB.alert });
+  for (const face of [-1, 1]) root.add(mesh(new BoxGeometry(0.3, 0.1, 0.06), lamp, 0, 2.95, face * 0.17));
+  let target = 0;
+  let at = 0;
+  let last = -1;
   const slide = (t: number) => {
-    for (const { panel, side, shut } of panels) panel.position.x = shut + side * (half - 0.25) * t;
+    const eased = t * t * (3 - 2 * t);
+    for (const { panel, side, shut } of panels) panel.position.x = shut + side * (panelWidth + DOOR_OVERTRAVEL) * eased;
   };
   return {
     root,
-    open() {
-      if (openedAt >= 0) return;
-      openedAt = now;
-      lamp.color.setHex(NIGHT_LAB.fluid);
-      if (kit.reducedMotion) slide(1);
+    setOpen(open) {
+      target = open ? 1 : 0;
+      if (!forAnyone) lamp.color.setHex(open ? NIGHT_LAB.fluid : NIGHT_LAB.alert);
+      if (kit.reducedMotion && at !== target) slide((at = target));
     },
     update(seconds) {
-      now = seconds;
-      if (openedAt < 0 || kit.reducedMotion) return;
-      const t = Math.min(1, (seconds - openedAt) / DOOR_SLIDE_SECONDS);
-      slide(t * t * (3 - 2 * t));
+      const dt = last < 0 ? 0 : seconds - last;
+      last = seconds;
+      if (at === target) return;
+      const step = dt / DOOR_SLIDE_SECONDS;
+      at = target > at ? Math.min(target, at + step) : Math.max(target, at - step);
+      slide(at);
     }
   };
 }

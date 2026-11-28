@@ -2,7 +2,10 @@ import {
   BoxGeometry,
   CylinderGeometry,
   Group,
+  Euler,
   Mesh,
+  MeshToonMaterial,
+  Quaternion,
   SphereGeometry,
   TorusGeometry,
   Vector3,
@@ -27,6 +30,10 @@ import { NIGHT_LAB, type Toon } from './toon';
 
 /** Where a held thing sits, in camera space: low and to the right, like a hand. */
 const HOLD_OFFSET = new Vector3(0.3, -0.28, -0.7);
+/** How a held thing sits in the hand, in camera space: turned to point ahead, tipped to show its face. */
+const HOLD_TURN = new Quaternion().setFromEuler(new Euler(0.35, 0.7, 0.2));
+/** What's under the crosshair, in reach, glows a little: that's the one you'd pick up. */
+const AIMED_GLOW = 0x3a3550;
 /** A soft drop when Danilo lets go without throwing. */
 const DROP_VIEW_PITCH = -0.6;
 const SQUASH_SECONDS = 0.18;
@@ -49,15 +56,27 @@ function throwableMesh(kind: ThrowableKind, toon: Toon): Object3D {
     return can;
   }
   if (kind === 'spanner') {
+    // Lying flat: a ring at one end, an open jaw at the other, its gap facing out. It's
+    // round to the physics, so the steel sits low in that ball: flat on whatever it's on.
     const spanner = new Group();
-    spanner.add(new Mesh(new BoxGeometry(r * 3, r * 0.35, r * 0.6), toon(NIGHT_LAB.steel)));
-    for (const end of [-1, 1]) {
-      const jaw = new Mesh(new TorusGeometry(r * 0.45, r * 0.18, 4, 8, Math.PI * 1.4), toon(NIGHT_LAB.steel));
-      jaw.position.x = end * r * 1.6;
-      jaw.rotation.x = Math.PI / 2;
-      spanner.add(jaw);
-    }
-    return spanner;
+    spanner.position.y = -r * 0.85;
+    const steel = toon(NIGHT_LAB.steel);
+    spanner.add(new Mesh(new BoxGeometry(r * 2.6, r * 0.22, r * 0.5), steel));
+    const ring = new Mesh(new TorusGeometry(r * 0.42, r * 0.16, 6, 14), steel);
+    ring.position.x = -r * 1.72;
+    ring.rotation.x = Math.PI / 2;
+    const jaw = new Mesh(new TorusGeometry(r * 0.45, r * 0.18, 6, 12, Math.PI * 1.45), steel);
+    jaw.rotation.z = Math.PI * 0.275;
+    const jawEnd = new Group();
+    jawEnd.position.x = r * 1.75;
+    jawEnd.rotation.x = Math.PI / 2;
+    jawEnd.add(jaw);
+    spanner.add(ring, jawEnd);
+    const resting = new Group();
+    resting.add(spanner);
+    // Lengthways along its x, as it lies on the cleaners' cart.
+    resting.rotation.y = Math.PI / 2;
+    return resting;
   }
   const brain = new Mesh(lumpyGeometry(r, 0.12, 1, 5), toon(NIGHT_LAB.brain));
   brain.userData.shape = { x: 1.15, y: 0.85, z: 1.3 };
@@ -93,7 +112,41 @@ export function createThrowing(
   start: readonly Throwable[]
 ): Throwing {
   let things: Throwable[] = start.map((thing) => ({ ...thing }));
-  const meshes = new Map(things.map((thing) => [thing.id, throwableMesh(thing.kind, toon)]));
+  // Each thing its own materials, so the one under the crosshair can glow on its own.
+  const ownToon: Toon = (color, extra) => toon(color, { ...extra });
+  const meshes = new Map(things.map((thing) => [thing.id, throwableMesh(thing.kind, ownToon)]));
+  const glow = (mesh: Object3D, on: boolean) =>
+    mesh.traverse((part) => {
+      if (part instanceof Mesh && part.material instanceof MeshToonMaterial)
+        part.material.emissive.setHex(on ? AIMED_GLOW : 0);
+    });
+  let glowing: string | null = null;
+  /** Only the aimed-at thing glows. */
+  const glowAimed = () => {
+    if (aimedId === glowing) return;
+    if (glowing) glow(meshes.get(glowing)!, false);
+    if (aimedId) glow(meshes.get(aimedId)!, true);
+    glowing = aimedId;
+  };
+  /** Put a thing's mesh where it is: in the hand turned `held`, or rolling and squashing as it lands. */
+  const pose = (thing: Throwable, held: Quaternion | null, dt: number) => {
+    const mesh = meshes.get(thing.id)!;
+    mesh.position.set(thing.x, thing.y, thing.z);
+    const left = Math.max(0, (squash.get(thing.id) ?? 0) - dt);
+    squash.set(thing.id, left);
+    const flat = (left / SQUASH_SECONDS) * 0.35;
+    const shape = (mesh.userData.shape as { x: number; y: number; z: number } | undefined) ?? { x: 1, y: 1, z: 1 };
+    mesh.scale.set(shape.x * (1 + flat), shape.y * (1 - flat), shape.z * (1 + flat));
+    if (held) {
+      mesh.quaternion.copy(held);
+      return;
+    }
+    // Rolling: spin with horizontal speed.
+    mesh.rotation.x += thing.vz * dt * 3;
+    mesh.rotation.z -= thing.vx * dt * 3;
+  };
+  const cameraTurn = new Quaternion();
+  const parentTurn = new Quaternion();
   const squash = new Map<string, number>();
   for (const mesh of meshes.values()) parent.add(mesh);
   let heldId: string | null = null;
@@ -156,18 +209,12 @@ export function createThrowing(
         return next;
       });
       aimedId = heldId ? null : (aimedThrowable(things, view)?.id ?? null);
-      for (const thing of things) {
-        const mesh = meshes.get(thing.id)!;
-        mesh.position.set(thing.x, thing.y, thing.z);
-        const left = Math.max(0, (squash.get(thing.id) ?? 0) - dt);
-        squash.set(thing.id, left);
-        const flat = (left / SQUASH_SECONDS) * 0.35;
-        const shape = (mesh.userData.shape as { x: number; y: number; z: number } | undefined) ?? { x: 1, y: 1, z: 1 };
-        mesh.scale.set(shape.x * (1 + flat), shape.y * (1 - flat), shape.z * (1 + flat));
-        // Rolling: spin with horizontal speed.
-        mesh.rotation.x += thing.vz * dt * 3;
-        mesh.rotation.z -= thing.vx * dt * 3;
-      }
+      glowAimed();
+      // Held, it turns with the view, as it would in a hand.
+      camera.getWorldQuaternion(cameraTurn);
+      parent.getWorldQuaternion(parentTurn);
+      const heldTurn = parentTurn.invert().multiply(cameraTurn).multiply(HOLD_TURN);
+      for (const thing of things) pose(thing, thing.id === heldId ? heldTurn : null, dt);
       return noises;
     }
   };

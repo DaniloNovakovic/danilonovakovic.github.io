@@ -25,7 +25,8 @@ export type RealWorldMap = readonly string[];
 /**
  * Walls and what's set into them, one character per cell, seen from above,
  * north at the top: `#` wall, `V` vent grate, `D` locked door, `M` monitor,
- * `S` a service door (shut until something with access opens it), `A` the
+ * `S` a service door (shut until something with access opens it), `P` a
+ * passage with a sliding door across it that opens for whoever walks up, `A` the
  * armoury cage set into the wall, a space for solid ship with nothing to
  * draw (between rooms), `.` floor.
  */
@@ -67,6 +68,7 @@ export type FurnitureKind =
   | 'cleanerBot'
   | 'janitorCart'
   | 'messTable'
+  | 'galley'
   | 'vending'
   | 'washer'
   | 'coatRack'
@@ -111,8 +113,10 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   drums: { width: 1.5, depth: 0.8, top: 1.0 },
   mopBucket: { radius: 0.5, top: 0.7 },
   cleanerBot: { radius: 0.6, top: 0.7 },
-  janitorCart: { width: 1.3, depth: 0.7, top: 1.1 },
+  janitorCart: { width: 1.3, depth: 0.7, top: 1.03 },
   messTable: { width: 3, depth: 1.2, top: 0.8 },
+  // Counter height; the wall cupboards over it hang clear of anyone's sight.
+  galley: { width: 3.04, depth: 0.7, top: 0.94 },
   vending: { width: 1.3, depth: 0.9, top: 2.3 },
   washer: { width: 1.1, depth: 1, top: 1.1 },
   coatRack: { width: 2.6, depth: 0.6, top: 2 },
@@ -269,6 +273,43 @@ export function findCells(map: RealWorldMap, char: string): CellCenter[] {
     });
   });
   return found;
+}
+
+/**
+ * A sliding door across the middle of a `P` cell, opening for whoever comes
+ * this close: nobody waits at it, and nobody walks into it. Shut, it hides
+ * one room from the other.
+ */
+const AUTO_DOOR_REACH = 2.2;
+
+/** A `P` cell's door: its middle, and whether the way through runs along z (or along x). */
+export interface AutoDoor extends CellCenter {
+  alongZ: boolean;
+}
+
+const autoDoorsByMap = new WeakMap<RealWorldMap, AutoDoor[]>();
+/** Every `P` cell's door, worked out once per map. */
+export function autoDoorsOf(map: RealWorldMap): AutoDoor[] {
+  let doors = autoDoorsByMap.get(map);
+  if (!doors) {
+    doors = findCells(map, 'P').map((cell) => ({
+      ...cell,
+      alongZ: !isSolidAt(map, cell.x, cell.z - REAL_WORLD_CELL) || !isSolidAt(map, cell.x, cell.z + REAL_WORLD_CELL)
+    }));
+    autoDoorsByMap.set(map, doors);
+  }
+  return doors;
+}
+
+/** Open while anyone in `near` is within reach of it. */
+export const autoDoorOpen = (door: AutoDoor, near: readonly CellCenter[]) =>
+  near.some((someone) => Math.hypot(someone.x - door.x, someone.z - door.z) <= AUTO_DOOR_REACH);
+
+/** Whether (x, z) is in the door itself (as it stands shut), across its cell. */
+export function inAutoDoor(door: AutoDoor, x: number, z: number) {
+  const across = door.alongZ ? z - door.z : x - door.x;
+  const side = door.alongZ ? x - door.x : z - door.z;
+  return Math.abs(across) < 0.15 && Math.abs(side) < REAL_WORLD_CELL / 2;
 }
 
 /** A footprint in the world: a circle, or a box spanning `halfX` and `halfZ` either side of its middle. */
