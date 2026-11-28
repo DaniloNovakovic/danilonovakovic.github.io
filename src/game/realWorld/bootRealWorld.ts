@@ -76,6 +76,10 @@ const PUT_DOWN_PRESS_MS = 400;
 export interface RealWorldOptions {
   /** Dev only: wake up on the ship deck, in the storeroom, skipping the lab and the vent. */
   start?: 'lab' | 'deck';
+  /** Dev only: wake up here in the start room instead (room-local), facing `yaw`. */
+  at?: { x: number; z: number; yaw: number };
+  /** Dev only: driven by a browser test, where pointer lock fails; never pause for it. */
+  automated?: boolean;
 }
 
 export function bootRealWorld(
@@ -125,6 +129,7 @@ export function bootRealWorld(
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
   let explorer: Explorer = startExplorer(startRoom);
+  if (options.at) explorer = { ...explorer, walker: { ...explorer.walker, x: options.at.x, z: options.at.z } };
   // The researcher below the bolted grate waits until Danilo is in the duct.
   let glimpse = startGlimpse();
   let escape: Escape = startEscape(DECK_ESCAPE);
@@ -135,7 +140,7 @@ export function bootRealWorld(
     }
   });
   // Facing the table and the monitors; the pods (and the others) are behind.
-  yaw.rotation.y = startRoom.wake.yaw;
+  yaw.rotation.y = options.at?.yaw ?? startRoom.wake.yaw;
   let wakeT = reducedMotion ? WAKE_SECONDS : 0;
   /** How far the all-over light has dimmed for the deck, 0..1. */
   let shipDark = startRoom === SHIP_DECK ? 1 : 0;
@@ -175,7 +180,7 @@ export function bootRealWorld(
     callbacks.onPausedChange(next);
   };
   const lockPointer = () => {
-    if (isTouch || document.pointerLockElement === canvas) return;
+    if (isTouch || options.automated || document.pointerLockElement === canvas) return;
     try {
       const pending = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
       pending?.catch?.(() => setPaused(true));
@@ -244,9 +249,11 @@ export function bootRealWorld(
     if (document.hidden) setPaused(true);
   });
   on(document, 'pointerlockchange', () => {
-    if (!isTouch && document.pointerLockElement !== canvas) setPaused(true);
+    if (!isTouch && !options.automated && document.pointerLockElement !== canvas) setPaused(true);
   });
-  on(document, 'pointerlockerror', () => setPaused(true));
+  on(document, 'pointerlockerror', () => {
+    if (!options.automated) setPaused(true);
+  });
   on<MouseEvent>(document, 'mousemove', (event) => {
     if (document.pointerLockElement !== canvas) return;
     look.dx += event.movementX * MOUSE_LOOK;

@@ -1,3 +1,4 @@
+import type { RealWorldOptions } from '@/game/realWorld';
 /** Browser checks for the real-world takeover (ADR-0007), kept out of the Three.js chunk. */
 export function requestFullscreenQuietly() {
   if (typeof document === 'undefined' || document.fullscreenElement) return;
@@ -17,4 +18,20 @@ export function hasWebGL(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Dev only, for playtests and browser checks:
+ * - `?rw=deck` wakes up on the ship deck, skipping the lab and the vent.
+ * - `&at=x,z[,yaw]` wakes up there instead (room-local metres, yaw in radians).
+ * - Under Playwright (`navigator.webdriver`), losing the pointer lock doesn't pause.
+ */
+export function devOptions(search: string, automated: boolean): RealWorldOptions {
+  const params = new URLSearchParams(search);
+  const [x, z, yaw = 0] = (params.get('at') ?? '').split(',').map(Number);
+  return {
+    start: params.get('rw') === 'deck' ? 'deck' : 'lab',
+    ...(Number.isFinite(x) && Number.isFinite(z) && params.has('at') ? { at: { x, z, yaw: yaw || 0 } } : {}),
+    ...(automated ? { automated } : {})
+  };
 }

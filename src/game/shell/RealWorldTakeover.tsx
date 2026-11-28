@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RealWorldHandle } from '@/game/realWorld';
+import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
 import { getMessages } from '@/shared/i18n';
-import { exitFullscreenQuietly, hasWebGL, requestFullscreenQuietly } from './realWorldBrowser';
+import { devOptions, exitFullscreenQuietly, hasWebGL, requestFullscreenQuietly } from './realWorldBrowser';
 
 type Status = 'loading' | 'running' | 'paused' | 'caught' | 'reached' | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
-/** Dev only: `?rw=deck` wakes up on the ship deck, skipping the lab and the vent. */
-const devStart = () =>
-  import.meta.env.DEV && new URLSearchParams(window.location.search).get('rw') === 'deck' ? 'deck' : 'lab';
+const devStart = (): RealWorldOptions =>
+  import.meta.env.DEV ? devOptions(window.location.search, !!navigator.webdriver) : {};
 
 const isTouchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -69,8 +68,9 @@ function Card({ message, action, onAction, dim = false, alert = false }: CardPro
 
 /**
  * Out of Bounds Act 4 (ADR-0007): the real world takes the whole viewport. The
- * Three.js chunk loads here and only here. No exit UI: `Esc` pauses, a reload
- * starts over. The one way back is for when the real world can't run at all.
+ * Three.js chunk loads here and only here. No exit UI while playing: `Esc`
+ * pauses, a reload starts over. The way back is for when the real world can't
+ * run at all, or once you've reached the end for now.
  */
 export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
   const text = getMessages().gameShell.realWorld;
@@ -94,7 +94,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
             onReached: () => setStatus('reached')
           },
           getMessages().gameShell.realWorld,
-          { start: devStart() }
+          devStart()
         );
         setStatus((current) => (current === 'loading' ? 'running' : current));
       })

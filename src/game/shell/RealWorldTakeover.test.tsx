@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RealWorldCallbacks } from '@/game/realWorld';
 import { RealWorldTakeover } from './RealWorldTakeover';
+import { devOptions } from './realWorldBrowser';
 
 const realWorld = vi.hoisted(() => {
   const handle = { resume: vi.fn(), dispose: vi.fn() };
@@ -64,6 +65,19 @@ describe('RealWorldTakeover', () => {
     expect(screen.queryByRole('button', { name: /click to keep going/i })).toBeNull();
   });
 
+  // Every card that stops the game needs its own button: pause is off once it has stopped, and touch has no other way on.
+  it.each([
+    ['caught', /try again/i],
+    ['reached', /back to the portfolio/i]
+  ] as const)('once %s, the card offers a way on', async (end, button) => {
+    withWebGL(true);
+    render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+    await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
+
+    act(() => (end === 'caught' ? realWorld.callbacks().onCaught() : realWorld.callbacks().onReached()));
+    expect(screen.getByRole('button', { name: button })).toBeTruthy();
+  });
+
   it('without WebGL, says so and offers the only way back', async () => {
     withWebGL(false);
     const onGiveUp = vi.fn();
@@ -86,5 +100,22 @@ describe('RealWorldTakeover', () => {
     expect(exitFullscreen).toHaveBeenCalledTimes(1);
     Reflect.deleteProperty(document, 'fullscreenElement');
     Reflect.deleteProperty(document, 'exitFullscreen');
+  });
+});
+
+describe('dev start options', () => {
+  it('wakes in the lab by default, on the deck with ?rw=deck', () => {
+    expect(devOptions('', false)).toEqual({ start: 'lab' });
+    expect(devOptions('?rw=deck', false)).toEqual({ start: 'deck' });
+  });
+
+  it('wakes at ?at=x,z,yaw, and stays unpaused under a browser test', () => {
+    expect(devOptions('?rw=deck&at=16,30,3.14', true)).toEqual({
+      start: 'deck',
+      at: { x: 16, z: 30, yaw: 3.14 },
+      automated: true
+    });
+    expect(devOptions('?at=4,5', false).at).toEqual({ x: 4, z: 5, yaw: 0 });
+    expect(devOptions('?at=nonsense', false).at).toBeUndefined();
   });
 });

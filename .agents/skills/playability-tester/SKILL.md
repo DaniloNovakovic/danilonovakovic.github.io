@@ -112,6 +112,9 @@ broken.
   integration and viewport proof, not the default full-level tester.
 - Canonical browser path:
   [`docs/runtime-modes.md#smoke-path`](../../../docs/runtime-modes.md#smoke-path).
+- For the Three.js real world, start where the check needs to be with
+  `?rw=deck&at=x,z,yaw`
+  ([`docs/runtime-modes.md#real-world-out-of-bounds-act-4`](../../../docs/runtime-modes.md#real-world-out-of-bounds-act-4)).
 - In the browser, assert positions and bounds through the dev-only
   `window.__sketchbookDebug` hook
   ([`docs/runtime-modes.md#dev-debug-hook`](../../../docs/runtime-modes.md#dev-debug-hook))
