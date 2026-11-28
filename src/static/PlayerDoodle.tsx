@@ -1,26 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { cn } from '@/shared/ui/utils';
-import { markDoodleEscaped } from './doodleEscape';
 import './playerDoodle.css';
 
 const INK = '#1a1a1a';
 const PAPER = '#fbfbf9';
 
 /**
- * Flips true once the visitor has scrolled at least once and the element is on
- * screen, so the wave plays as they start moving down the page rather than
+ * Flips true once the visitor has scrolled (or landed scrolled) and the element
+ * is on screen, so the wave plays as they start moving down the page rather than
  * unseen during load.
  */
 function useWaveCue<T extends Element>() {
   const ref = useRef<T>(null);
-  const [cued, setCued] = useState(false);
+  // Without IntersectionObserver there's no way to know when he's seen, so he just plays.
+  const [cued, setCued] = useState(() => typeof IntersectionObserver === 'undefined');
 
   useEffect(() => {
     const node = ref.current;
-    if (!node || cued || typeof IntersectionObserver === 'undefined') return;
+    if (!node || cued) return;
     let visible = false;
-    let scrolled = false;
+    // Landing mid-page (restored scroll, anchor link) counts as having scrolled.
+    let scrolled = window.scrollY > 0;
     const check = () => {
       if (visible && scrolled) setCued(true);
     };
@@ -162,9 +163,18 @@ function Strides({ frames, kind }: { frames: readonly (readonly [string, string]
  * when the visitor first scrolls to it, then drops; a face that follows the
  * pointer; and a shy face on hover. With `sneaksIn`, he waits off-screen, peeks
  * in from the left edge, clambers out, and walks over before waving, to see
- * the visitor out.
+ * the visitor out; `onSneakOut` fires as he sets off, so the page can tear his
+ * About Me photo.
  */
-export function PlayerDoodle({ className, sneaksIn = false }: { className?: string; sneaksIn?: boolean }) {
+export function PlayerDoodle({
+  className,
+  sneaksIn = false,
+  onSneakOut
+}: {
+  className?: string;
+  sneaksIn?: boolean;
+  onSneakOut?: () => void;
+}) {
   const [ref, cued] = useWaveCue<SVGSVGElement>();
   useLookAtPointer(ref);
   const [entrance, setEntrance] = useState<Phase | null>(null);
@@ -186,8 +196,8 @@ export function PlayerDoodle({ className, sneaksIn = false }: { className?: stri
 
   // He's climbing out of the About Me photo, which is left torn.
   useEffect(() => {
-    if (phase === 'sneaking') markDoodleEscaped();
-  }, [phase]);
+    if (phase === 'sneaking') onSneakOut?.();
+  }, [phase, onSneakOut]);
 
   return (
     <svg

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 /** Outline of the doodle (head, hoodie, backpack, legs) in its 48x65 viewBox, clockwise from the left of the neck. */
 function silhouette(): [number, number][] {
   const head: [number, number][] = [];
@@ -55,6 +57,7 @@ const HOLE = tornPath(silhouette());
  * around it. A small nod to the interactive version, where he really is loose.
  */
 export function TornDoodleHole({ className }: { className?: string }) {
+  const clipId = useId();
   return (
     <svg viewBox="0 0 48 65" overflow="visible" className={className} aria-hidden>
       <path d={HOLE} fill="#fff" transform="translate(0.8 0.8)" />
@@ -66,9 +69,9 @@ export function TornDoodleHole({ className }: { className?: string }) {
         strokeOpacity={0.12}
         strokeWidth={2.5}
         transform="translate(0.6 0.9)"
-        clipPath="url(#torn-doodle-hole-clip)"
+        clipPath={`url(#${clipId})`}
       />
-      <clipPath id="torn-doodle-hole-clip">
+      <clipPath id={clipId}>
         <path d={HOLE} />
       </clipPath>
     </svg>

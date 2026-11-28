@@ -1,15 +1,13 @@
 import { useMessages } from '@/shared/i18n';
 import { getPortfolioData } from '@/shared/portfolio';
 import { SketchSection } from '@/shared/ui';
-import { useDoodleEscaped } from '../doodleEscape';
 import { PlayerDoodle } from '../PlayerDoodle';
 import { TornDoodleHole } from '../TornDoodleHole';
 
-export function AboutSection() {
+/** `escaped`: the sign-off doodle has climbed out at the bottom, so his photo shows the hole instead. */
+export function AboutSection({ escaped = false }: { escaped?: boolean }) {
   const messages = useMessages();
   const { profile } = getPortfolioData(messages);
-  // Once the sign-off doodle climbs out at the bottom, his photo is left with the hole.
-  const escaped = useDoodleEscaped();
 
   return (
     <SketchSection id="about" title={messages.portfolio.profile.title}>

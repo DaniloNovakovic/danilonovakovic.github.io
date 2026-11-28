@@ -1,4 +1,5 @@
 import { Gamepad2, MapPin } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { getPortfolioData } from '@/shared/portfolio';
 import { useMessages } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
@@ -20,6 +21,9 @@ const COPYRIGHT_YEAR = new Date().getFullYear();
 export default function StaticPortfolio({ onSwitchToInteractive }: StaticPortfolioProps) {
   const messages = useMessages();
   const { profile } = getPortfolioData(messages);
+  // The sign-off doodle climbs out of his About Me photo; once he has, it shows the hole he left.
+  const [doodleEscaped, setDoodleEscaped] = useState(false);
+  const markDoodleEscaped = useCallback(() => setDoodleEscaped(true), []);
 
   return (
     <div className="relative min-h-[100dvh] min-h-dvh w-full overflow-x-hidden bg-[#f4f1ea]">
@@ -54,7 +58,7 @@ export default function StaticPortfolio({ onSwitchToInteractive }: StaticPortfol
         </header>
 
         <div className="flex flex-col gap-14 sm:gap-20">
-          <AboutSection />
+          <AboutSection escaped={doodleEscaped} />
           <ExperienceSection />
           <ProjectsSection />
           <AbilitiesSection />
@@ -73,7 +77,7 @@ export default function StaticPortfolio({ onSwitchToInteractive }: StaticPortfol
             <HeroContactLinks />
           </div>
           <div className="mt-6 flex items-end gap-3">
-            <PlayerDoodle sneaksIn className="h-16 w-auto" />
+            <PlayerDoodle sneaksIn onSneakOut={markDoodleEscaped} className="h-16 w-auto" />
             <p className="mb-2 -rotate-3 text-2xl font-bold text-[#1a1a1a]/80">
               {messages.staticPortfolio.signOff(profile.name.split(' ')[0])}
             </p>
