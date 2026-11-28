@@ -1,25 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, type CSSProperties } from 'react';
+import type { ScreenCrack } from '@/game/bridge/store';
 import { UNPLUGGED_TEXT } from '@/game/core/console';
-import { ALERT_RED_CSS } from '@/game/sharedSceneRuntime/escapeAlert';
-
-/** A strip of alert-red tape holding the way out on the page. */
-export function TapeStrip() {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute -right-2 -top-2 h-3 w-10 rotate-[24deg] border border-[#1a1a1a] opacity-90"
-      style={{ backgroundColor: ALERT_RED_CSS }}
-    />
-  );
-}
+import { CrackMarks } from './ScreenDamageLayer';
+import { drawImpactCrack, shatterShards } from './screenCracks';
 
 /**
- * The page has fallen into black. A slow fade with motion, a cut without;
- * never a flash. From here there is no way out (out-of-bounds.md, pillar 4):
- * the only button is Wake up, and its click is the gesture the browser needs
- * for fullscreen and pointer lock (ADR-0007).
+ * The screen has shattered into black. With motion, the pieces of the page
+ * break along the last crack and fall away (nearest the last smash first),
+ * every crack so far going down with them, and the words fade in; without, it
+ * is a cut. Never a flash. From here there is no way out (out-of-bounds.md,
+ * pillar 4): the only button is Wake up, and its click is the gesture the
+ * browser needs for fullscreen and pointer lock (ADR-0007).
  */
-export function UnpluggedHandOff({ onWakeUp }: { onWakeUp: () => void }) {
+export function UnpluggedHandOff({ onWakeUp, cracks }: { onWakeUp: () => void; cracks: readonly ScreenCrack[] }) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     button.current?.focus();
@@ -31,9 +24,10 @@ export function UnpluggedHandOff({ onWakeUp }: { onWakeUp: () => void }) {
       aria-modal="true"
       aria-labelledby="unplugged-title"
       data-testid="unplugged-hand-off"
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-[#050505] px-4 motion-safe:animate-[unplugged-fade_1400ms_ease-in_both]"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-[#050505] px-4"
     >
-      <div className="flex max-w-md flex-col items-center gap-4 text-center motion-safe:animate-[unplugged-fade_1200ms_ease-out_1400ms_both]">
+      <ShatteredScreen cracks={cracks.length > 0 ? cracks : [{ x: 0.5, y: 0.5, seed: 1 }]} />
+      <div className="relative flex max-w-md flex-col items-center gap-4 text-center motion-safe:animate-[unplugged-fade_1200ms_ease-out_1400ms_both]">
         <h2 id="unplugged-title" className="text-xs font-bold uppercase tracking-[0.5em] text-[#8a8a8a]">
           {UNPLUGGED_TEXT.title}
         </h2>
@@ -52,5 +46,56 @@ export function UnpluggedHandOff({ onWakeUp }: { onWakeUp: () => void }) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** The shattered page, falling away piece by piece, its cracks with it. Drawn only with motion. */
+function ShatteredScreen({ cracks }: { cracks: readonly ScreenCrack[] }) {
+  const id = useId();
+  const { width, height } = { width: window.innerWidth, height: window.innerHeight };
+  const { shards, drawings } = useMemo(() => {
+    const viewport = { width, height };
+    return {
+      shards: shatterShards(cracks.at(-1)!, viewport),
+      drawings: cracks.map((crack) => drawImpactCrack(crack, viewport))
+    };
+  }, [cracks, width, height]);
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      data-testid="screen-shards"
+      className="pointer-events-none absolute inset-0 h-full w-full select-none motion-reduce:hidden"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+    >
+      <defs>
+        <g id={`${id}-cracks`}>
+          <CrackMarks drawings={drawings} />
+        </g>
+        {shards.map((shard, i) => (
+          <clipPath key={i} id={`${id}-shard-${i}`}>
+            <polygon points={shard.points} />
+          </clipPath>
+        ))}
+      </defs>
+      {shards.map((shard, i) => (
+        <g
+          key={i}
+          className="screen-shard"
+          style={
+            {
+              '--shard-drift-x': `${shard.driftX}px`,
+              '--shard-turn': `${shard.turn}deg`,
+              transformOrigin: `${shard.center.x}px ${shard.center.y}px`,
+              animationDelay: `${shard.delayMs}ms`
+            } as CSSProperties
+          }
+        >
+          <polygon points={shard.points} fill="#f4f1ea" stroke="#1a1a1a" strokeWidth={1.2} strokeLinejoin="round" />
+          <use href={`#${id}-cracks`} clipPath={`url(#${id}-shard-${i})`} />
+        </g>
+      ))}
+    </svg>
   );
 }
