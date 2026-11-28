@@ -1,4 +1,4 @@
-import type { CellCenter, RealWorldRoom } from './labRoom';
+import type { CellCenter, Footprint, RealWorldRoom } from './labRoom';
 import { distanceTo, footprintsOf, isSolidAt } from './labRoom';
 import { clearAlong, hears, wayTo } from './hearing';
 import {
@@ -70,8 +70,19 @@ export function lightAt(room: RealWorldRoom, x: number, z: number): number {
 export const sightRange = (kind: GuardKind, light: number) => SIGHT[kind].range * light;
 
 /** Nothing in between: no wall, no shut door, nothing tall. */
+const tallByRoom = new WeakMap<RealWorldRoom, Footprint[]>();
+/** The furniture nobody sees over, worked out once per room. */
+function tallFootprints(room: RealWorldRoom) {
+  let tall = tallByRoom.get(room);
+  if (!tall) {
+    tall = footprintsOf(room).filter((footprint) => footprint.top > STEALTH.blocksSight);
+    tallByRoom.set(room, tall);
+  }
+  return tall;
+}
+
 export function hasLineOfSight(room: RealWorldRoom, doorsOpen: boolean, from: CellCenter, to: CellCenter): boolean {
-  const tall = footprintsOf(room).filter((footprint) => footprint.top > STEALTH.blocksSight);
+  const tall = tallFootprints(room);
   return clearAlong(
     from,
     to,
@@ -151,8 +162,12 @@ export const startGuard = (plan: GuardPlan): Guard => ({
   investigation: null
 });
 
-/** Going to look at a noise, it hurries a little; it stops this short of it, and looks round this long. */
-const INVESTIGATE = { hurry: 1.3, stopShort: 1, lookSeconds: 4.5, sweep: 0.9 } as const;
+/**
+ * Going to look at a noise, it hurries a little; it stops this short of it,
+ * and looks round this long. Noises within `sameSpot` of the one it's after
+ * are the same one.
+ */
+const INVESTIGATE = { hurry: 1.3, stopShort: 1, lookSeconds: 4.5, sweep: 0.9, sameSpot: 1.5 } as const;
 
 function nextState(guard: Guard, alert: number, investigating: boolean): GuardState {
   if (alert >= 1) return 'caught';
@@ -175,7 +190,15 @@ function hearNoise(room: RealWorldRoom, guard: Guard, noises: readonly Noise[], 
   const { patrol } = guard;
   const heard = noises.filter((noise) => hears(room.walls, patrol, noise, doorsOpen)).pop();
   if (!heard) return guard.investigation;
-  const way = wayTo(room.walls, patrol, heard, doorsOpen);
+  // A can still rattling where it's already headed (or looking) is the same noise, not a new one.
+  const current = guard.investigation;
+  if (
+    current &&
+    current.phase !== 'returning' &&
+    Math.hypot(heard.x - current.noise.x, heard.z - current.noise.z) < INVESTIGATE.sameSpot
+  )
+    return current;
+  const way = wayTo(room, patrol, heard, doorsOpen);
   if (!way) return guard.investigation;
   const left = guard.investigation?.left ?? { x: patrol.x, z: patrol.z, yaw: patrol.yaw };
   return { noise: { x: heard.x, z: heard.z }, phase: 'going', way: shortOf(way, patrol), looked: 0, left } as const;
@@ -197,7 +220,7 @@ function investigate(
     const yaw = towards + Math.sin(looked * 1.4) * INVESTIGATE.sweep;
     const turned = { ...patrol, yaw: turnTowards(patrol.yaw, yaw, pace.turnSpeed * dt), moving: false };
     if (looked < INVESTIGATE.lookSeconds) return { patrol: turned, investigation: { ...investigation, looked } };
-    const way = wayTo(room.walls, patrol, investigation.left, doorsOpen) ?? [investigation.left];
+    const way = wayTo(room, patrol, investigation.left, doorsOpen) ?? [investigation.left];
     return { patrol: turned, investigation: { ...investigation, phase: 'returning', way } };
   }
   const [next, ...rest] = investigation.way;

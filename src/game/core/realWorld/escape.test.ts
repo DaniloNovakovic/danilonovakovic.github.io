@@ -3,6 +3,7 @@ import { aimedDock, checkpointAt, retry, startEscape, stepEscape, wakeDrone, typ
 import { REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { angleBetween } from './patrol';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
+import { lightAt } from './stealth';
 import type { Noise } from './throwables';
 import { stepWalker, type Walker } from './walker';
 
@@ -93,6 +94,10 @@ describe('the service door and the drones', () => {
 });
 
 describe('checkpoints', () => {
+  it('starts you again in the shadows, never under a light', () => {
+    for (const { id, spawn } of PLAN.checkpoints) expect(lightAt(PLAN.room, spawn.x, spawn.z), id).toBeLessThan(0.3);
+  });
+
   it('moves on to the laundry or the nook, never back to the storeroom', () => {
     const laundry = checkpointAt(PLAN, 0, { x: 6, z: 20 });
     expect(PLAN.checkpoints[laundry].id).toBe('laundry');

@@ -467,10 +467,12 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      laundry's folding table. Thrown, they clatter where they land: a ring
      spreads on the floor out to how far the noise carries (through open
      doorways, hardly through walls). An alien inside it shows a "?", walks
-     over the way anyone would (round the walls), looks round for a few
-     seconds, and walks back to where it left off. It still sees you on the
-     way. Holding one on the deck, the prompt says it: "the clatter draws
-     them over". The officer is the one this is for: a can lobbed up the
+     over the way anyone would (round the walls and the furniture), looks
+     round for a few seconds, and walks back to where it left off; a can
+     still rattling where it's looking doesn't start it over. It still sees
+     you on the way. Put down (E, or a long press on touch) instead of
+     thrown, a thing makes no sound. Holding one on the deck, the prompt says
+     it: "the clatter draws them over". The officer is the one this is for: a can lobbed up the
      corridor's end from the laundry door takes it off the desk.
    - **Being seen is readable.** A faint pink cone on the floor shows where
      each alien looks, as long as it would spot you where you stand now. Seen,

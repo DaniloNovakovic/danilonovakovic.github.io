@@ -98,6 +98,8 @@ export function createThrowing(
   for (const mesh of meshes.values()) parent.add(mesh);
   let heldId: string | null = null;
   let aimedId: string | null = null;
+  /** Put down, not thrown: silent until it settles, so a gentle drop never brings anyone running. */
+  const settling = new Set<string>();
   const handPosition = new Vector3();
 
   const release = (view: View, pitchOverride?: number) => {
@@ -127,12 +129,16 @@ export function createThrowing(
       return aimedId ? 'pickUp' : null;
     },
     act(view) {
-      if (heldId) release(view);
-      else if (aimedId) heldId = aimedId;
+      if (heldId) {
+        settling.delete(heldId);
+        release(view);
+      } else if (aimedId) heldId = aimedId;
     },
     drop(view) {
-      if (heldId) release(view, DROP_VIEW_PITCH);
-      else if (aimedId) heldId = aimedId;
+      if (heldId) {
+        settling.add(heldId);
+        release(view, DROP_VIEW_PITCH);
+      } else if (aimedId) heldId = aimedId;
     },
     update(dt, view, camera) {
       handPosition.copy(HOLD_OFFSET).applyMatrix4(camera.matrixWorld);
@@ -144,7 +150,9 @@ export function createThrowing(
         const next = stepThrowable(room, thing, dt);
         if (thing.vy < -2 && next.vy >= 0) squash.set(thing.id, SQUASH_SECONDS);
         const noise = clatter(thing, next, dt);
-        if (noise) noises.push(noise);
+        if (settling.has(thing.id)) {
+          if (Math.hypot(next.vx, next.vy, next.vz) < 0.05) settling.delete(thing.id);
+        } else if (noise) noises.push(noise);
         return next;
       });
       aimedId = heldId ? null : (aimedThrowable(things, view)?.id ?? null);

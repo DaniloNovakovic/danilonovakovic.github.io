@@ -163,7 +163,7 @@ export const DECK_ESCAPE: EscapePlan = {
   ],
   checkpoints: [
     { id: 'storeroom', rank: 0, area: { x0: 18, z0: 18, x1: 24, z1: 27 }, spawn: { x: 20.75, z: 22.5 } },
-    { id: 'laundry', rank: 1, area: { x0: 3, z0: 12, x1: 9, z1: 33 }, spawn: { x: 6, z: 13.5 } },
+    { id: 'laundry', rank: 1, area: { x0: 3, z0: 12, x1: 9, z1: 33 }, spawn: { x: 6, z: 18.8 } },
     { id: 'nook', rank: 1, area: { x0: 15, z0: 30, x1: 18, z1: 33 }, spawn: { x: 16.6, z: 31.5 } }
   ],
   drones: {

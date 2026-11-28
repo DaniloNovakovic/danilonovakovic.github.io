@@ -64,6 +64,8 @@ const FOG_DUCT = { near: 1.5, far: 11 };
 
 /** Where a held thing is let go of at the vent's mouth: about hand height on hands and knees. */
 const PUT_DOWN_HEIGHT = 0.4;
+/** On touch, pressing the button this long puts a held thing down instead of throwing it. */
+const PUT_DOWN_PRESS_MS = 400;
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
@@ -257,14 +259,26 @@ export function bootRealWorld(
     if (event.button === 0) letGo();
   });
   const { action } = fixtures;
+  /** Holding something, the touch button acts on release: a tap throws it, a long press puts it down. */
+  let pressedAt = -1;
   on<PointerEvent>(action, 'pointerdown', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (!paused) press(false);
+    if (paused) return;
+    if (throwing().holding && fixtures.prompt !== 'pry' && fixtures.prompt !== 'wake') pressedAt = performance.now();
+    else press(false);
   });
-  on(action, 'pointerup', letGo);
-  on(action, 'pointercancel', letGo);
-  on(action, 'pointerleave', letGo);
+  on(action, 'pointerup', () => {
+    if (pressedAt >= 0 && !paused) press(performance.now() - pressedAt >= PUT_DOWN_PRESS_MS);
+    pressedAt = -1;
+    letGo();
+  });
+  const cancelPress = () => {
+    pressedAt = -1;
+    letGo();
+  };
+  on(action, 'pointercancel', cancelPress);
+  on(action, 'pointerleave', cancelPress);
   on<PointerEvent>(canvas, 'pointerdown', (event) => {
     if (paused || stopped || event.pointerType !== 'touch') return;
     if (event.clientX < host.clientWidth / 2 && touchStick.id === -1) {

@@ -1,5 +1,5 @@
 import { aimMiss, type View } from './aim';
-import type { CellCenter, RealWorldRoom } from './labRoom';
+import { isInside, type Area, type CellCenter, type RealWorldRoom } from './labRoom';
 import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
 import { startGuard, stepGuard, type Guard, type GuardPlan } from './stealth';
 import type { Noise } from './throwables';
@@ -14,7 +14,7 @@ import type { Noise } from './throwables';
 export interface Checkpoint {
   id: string;
   rank: number;
-  area: { x0: number; z0: number; x1: number; z1: number };
+  area: Area;
   spawn: CellCenter;
 }
 
@@ -114,12 +114,9 @@ export function aimedDock(plan: EscapePlan, escape: Escape, view: View): number 
   return best;
 }
 
-const inside = ({ area }: Checkpoint, { x, z }: CellCenter) =>
-  x >= area.x0 && x <= area.x1 && z >= area.z0 && z <= area.z1;
-
 /** The checkpoint to start again from after passing `player`. */
 export function checkpointAt(plan: EscapePlan, current: number, player: CellCenter): number {
-  const index = plan.checkpoints.findIndex((checkpoint) => inside(checkpoint, player));
+  const index = plan.checkpoints.findIndex(({ area }) => isInside(area, player.x, player.z));
   if (index < 0 || index === current) return current;
   return plan.checkpoints[index].rank >= plan.checkpoints[current].rank ? index : current;
 }

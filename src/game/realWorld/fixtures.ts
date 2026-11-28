@@ -3,9 +3,10 @@ import type { LabVent } from './buildVent';
 
 /** Words the prompts and the touch button show, from the i18n messages. */
 export interface PromptText {
-  /** Under the crosshair, aiming at something loose / holding something (desktop). */
+  /** Under the crosshair, aiming at something loose / holding something (desktop, then touch). */
   promptPickUp: string;
   promptThrow: string;
+  promptThrowTouch: string;
   /** On the deck, holding something: throwing it is a distraction (desktop, then touch). */
   promptThrowNoise: string;
   promptThrowNoiseTouch: string;
@@ -125,7 +126,7 @@ export function createFixtures(
   const words: Record<Exclude<Prompt, null> | 'none', { text: string; button: string; textOnTouch: boolean }> = {
     none: { text: '', button: '', textOnTouch: false },
     pickUp: { text: text.promptPickUp, button: text.grab, textOnTouch: false },
-    throw: { text: text.promptThrow, button: text.throw, textOnTouch: false },
+    throw: { text: isTouch ? text.promptThrowTouch : text.promptThrow, button: text.throw, textOnTouch: true },
     throwNoise: {
       text: isTouch ? text.promptThrowNoiseTouch : text.promptThrowNoise,
       button: text.throw,

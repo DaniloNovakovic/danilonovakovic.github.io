@@ -33,7 +33,7 @@ const SHAPE: Readonly<Record<ThrowableKind, { radius: number; bounce: number; dr
   // Squishy: lands with a flop.
   brain: { radius: 0.2, bounce: 0.35, drag: 1.6, loudness: 2 },
   // An empty drinks can: rattles off everything.
-  can: { radius: 0.1, bounce: 0.45, drag: 1.2, loudness: 9 },
+  can: { radius: 0.1, bounce: 0.45, drag: 1.2, loudness: 10 },
   // A spanner off the cleaners' cart: one loud clang.
   spanner: { radius: 0.14, bounce: 0.2, drag: 2.2, loudness: 11 }
 };

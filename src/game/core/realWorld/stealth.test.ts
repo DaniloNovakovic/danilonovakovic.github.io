@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findCells, isSolidAt } from './labRoom';
+import { distanceTo, findCells, footprintsOf, isSolidAt } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
 import { hasLineOfSight, lightAt, noticeRate, SIGHT, STEALTH, startGuard, stepGuard, type Guard } from './stealth';
 
@@ -107,18 +107,34 @@ describe('a noise', () => {
     expect(guard.state).toBe('investigating');
     let closest = Infinity;
     let looked = false;
+    let walkedThroughFurniture = false;
     for (let t = 0; t < 40 && guard.state !== 'patrol'; t += DT) {
       guard = stepGuard(SHIP_DECK, officer, guard, null, false, DT);
       closest = Math.min(closest, Math.hypot(guard.patrol.x - clang.x, guard.patrol.z - clang.z));
       looked ||= guard.investigation?.phase === 'looking';
-      // Never walks through a wall.
+      // Never walks through a wall, nor (once off its round) through the furniture.
       expect(isSolidAt(SHIP_DECK.walls, guard.patrol.x, guard.patrol.z)).toBe(false);
+      const offRound = guard.investigation && Math.hypot(guard.patrol.x - desk.x, guard.patrol.z - desk.z) > 1;
+      walkedThroughFurniture ||=
+        !!offRound && footprintsOf(SHIP_DECK).some((f) => distanceTo(f, guard.patrol.x, guard.patrol.z) === 0);
     }
     expect(looked).toBe(true);
     expect(closest).toBeLessThan(1.3);
+    expect(walkedThroughFurniture).toBe(false);
     expect(guard.state).toBe('patrol');
     expect(guard.patrol.x).toBeCloseTo(desk.x);
     expect(guard.patrol.z).toBeCloseTo(desk.z);
+  });
+
+  it('takes a can still rattling where it went to look as the same noise, not a fresh start', () => {
+    let guard = stepGuard(SHIP_DECK, officer, startGuard(officer), null, false, DT, [clang]);
+    for (let t = 0; t < 40 && guard.investigation?.phase !== 'looking'; t += DT)
+      guard = stepGuard(SHIP_DECK, officer, guard, null, false, DT);
+    for (let t = 0; t < 1; t += DT) guard = stepGuard(SHIP_DECK, officer, guard, null, false, DT);
+    const looked = guard.investigation!.looked;
+    guard = stepGuard(SHIP_DECK, officer, guard, null, false, DT, [{ ...clang, x: clang.x + 0.6 }]);
+    expect(guard.investigation!.phase).toBe('looking');
+    expect(guard.investigation!.looked).toBeGreaterThan(looked);
   });
 
   it('isn’t heard from too far off', () => {

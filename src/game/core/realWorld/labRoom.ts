@@ -18,7 +18,7 @@
  * The door stays locked. The only way out is the vent: pry the grate off and
  * crawl through a short, dark duct. Its first floor grate, bolted, looks down
  * into a ship corridor where a researcher walks past; the second pries open
- * and drops into the storeroom next door (`storeroom.ts`).
+ * and drops into the ship deck's storeroom (`shipDeck.ts`).
  */
 export type RealWorldMap = readonly string[];
 
