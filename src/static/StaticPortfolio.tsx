@@ -73,7 +73,7 @@ export default function StaticPortfolio({ onSwitchToInteractive }: StaticPortfol
             <HeroContactLinks />
           </div>
           <div className="mt-6 flex items-end gap-3">
-            <PlayerDoodle className="h-16 w-auto" />
+            <PlayerDoodle sneaksIn className="h-16 w-auto" />
             <p className="mb-2 -rotate-3 text-2xl font-bold text-[#1a1a1a]/80">
               {messages.staticPortfolio.signOff(profile.name.split(' ')[0])}
             </p>

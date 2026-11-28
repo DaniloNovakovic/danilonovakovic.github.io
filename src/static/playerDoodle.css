@@ -1,23 +1,31 @@
 /*
- * The static page's doodle waves hello once when the visitor first scrolls to
- * it, in stepped (paper-like) frames, then drops its arm. Hovering makes him
- * shy: blush, fluster marks, face turned away, a small shrink. Under reduced
- * motion the arm just hangs and the shy face appears without movement.
+ * Phases come from PlayerDoodle.tsx as `data-phase`: resting -> waving, or for
+ * the sign-off doodle offstage -> sneaking -> walking -> waving.
+ *
+ * The static page's doodle raises an arm and waves once when the visitor first
+ * scrolls to it (the sign-off one first peeks in from the left edge, clambers
+ * out, and walks over on the game's walk frames at its walk speed), in stepped
+ * (paper-like) frames, then lowers it and the arm
+ * disappears, back to the armless game sprite. His face follows the pointer
+ * (offsets set from PlayerDoodle.tsx). Hovering makes him shy: blush,
+ * fluster marks, face turned away; his size never changes. Under reduced motion there
+ * is no wave, and the shy face appears without movement.
  */
 .player-doodle-arm {
   transform-box: view-box;
   transform-origin: 34px 29px;
-  transform: rotate(128deg);
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .player-doodle[data-waving] .player-doodle-arm {
+  .player-doodle[data-phase='waving'] .player-doodle-arm {
     animation: player-doodle-wave 1.6s step-end both;
   }
 }
 
 @keyframes player-doodle-wave {
   0% {
+    opacity: 1;
     transform: rotate(0deg);
   }
   18% {
@@ -33,10 +41,11 @@
     transform: rotate(0deg);
   }
   86% {
+    opacity: 1;
     transform: rotate(65deg);
   }
   100% {
-    transform: rotate(128deg);
+    opacity: 0;
   }
 }
 
@@ -45,13 +54,29 @@
   opacity: 0;
 }
 
-.player-doodle-body,
 .player-doodle-face {
   transform-box: view-box;
 }
 
-.player-doodle-body {
-  transform-origin: 24px 60px;
+.player-doodle-face {
+  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
+}
+
+/* In profile only the far-side temple shows; face-on, both do. */
+.player-doodle-temple-left,
+.player-doodle[data-facing='left'] .player-doodle-temple-right {
+  display: none;
+}
+
+.player-doodle[data-facing='front'] .player-doodle-temple-left,
+.player-doodle[data-facing='left'] .player-doodle-temple-left {
+  display: inline;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-doodle-face {
+    transition: transform 120ms ease-out;
+  }
 }
 
 .player-doodle:hover .player-doodle-blush,
@@ -64,10 +89,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .player-doodle:hover .player-doodle-body {
-    transform: scale(0.94, 0.9);
-  }
-
   .player-doodle:hover .player-doodle-fluster {
     animation: player-doodle-fluster 0.5s steps(2, jump-none) infinite;
   }
@@ -79,5 +100,233 @@
   }
   to {
     transform: translateY(-1px);
+  }
+}
+
+/*
+ * Sneaking in. Distances come from PlayerDoodle.tsx: --offscreen puts him just
+ * past the left edge, --walk-from is where the sneak-out leaves him (offscreen
+ * + 50), and --walk-duration keeps the walk at the game's walk speed.
+ */
+.player-doodle-runner,
+.player-doodle-bob {
+  transform-box: view-box;
+  transform-origin: 24px 60px;
+}
+
+.player-doodle-stride {
+  display: none;
+}
+
+/* One 90ms sketch tick per stride frame. */
+.player-doodle-frame-0 {
+  --frame-delay: 0ms;
+}
+
+.player-doodle-frame-1 {
+  --frame-delay: -270ms;
+}
+
+.player-doodle-frame-2 {
+  --frame-delay: -180ms;
+}
+
+.player-doodle-frame-3 {
+  --frame-delay: -90ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .player-doodle[data-phase='offstage'] .player-doodle-runner {
+    visibility: hidden;
+  }
+
+  .player-doodle[data-phase='sneaking'] .player-doodle-runner {
+    animation: player-doodle-sneak-out 3.2s step-end both;
+  }
+
+  .player-doodle[data-phase='walking'] .player-doodle-runner {
+    animation: player-doodle-walk-in var(--walk-duration, 1s) linear both;
+  }
+
+  .player-doodle[data-phase='walking'] .player-doodle-bob {
+    animation: player-doodle-walk-bob 360ms step-end infinite;
+  }
+
+  /* Legs: standing while he peeks, scrambling while he squeezes out, walk cycle on the way over. */
+  .player-doodle[data-phase='sneaking'] .player-doodle-legs {
+    animation: player-doodle-sneak-legs 3.2s step-end both;
+  }
+
+  .player-doodle[data-phase='sneaking'] .player-doodle-scramble {
+    animation: player-doodle-sneak-scramble 3.2s step-end both;
+  }
+
+  .player-doodle[data-phase='sneaking'] .player-doodle-run,
+  .player-doodle[data-phase='walking'] .player-doodle-walk {
+    display: inline;
+    animation: player-doodle-stride 360ms step-end var(--frame-delay) infinite;
+  }
+
+  .player-doodle[data-phase='walking'] .player-doodle-legs {
+    display: none;
+  }
+
+  /* Face: in profile, except a glance at the visitor while peeking and a look down at his feet when he lurches. */
+  .player-doodle[data-phase='sneaking'] .player-doodle-face {
+    animation: player-doodle-sneak-face 3.2s step-end both;
+  }
+
+  .player-doodle[data-phase='walking'] .player-doodle-face {
+    transform: none;
+  }
+
+  .player-doodle[data-phase='sneaking'] .player-doodle-temple-right,
+  .player-doodle[data-phase='walking'] .player-doodle-temple-right {
+    display: inline;
+  }
+
+  .player-doodle[data-phase='sneaking'] .player-doodle-temple-left {
+    display: inline;
+    animation: player-doodle-sneak-glance 3.2s step-end both;
+  }
+
+  .player-doodle[data-phase='walking'] .player-doodle-temple-left {
+    display: none;
+  }
+}
+
+/*
+ * 3.2s at stepped beats: peek (leaning in) and glance, duck back, peek again,
+ * wriggle forward and get yanked back twice, pop free with a lurch, stumble,
+ * overcorrect, steady.
+ */
+@keyframes player-doodle-sneak-out {
+  0% {
+    transform: translateX(var(--offscreen)) rotate(0deg);
+  }
+  12.5% {
+    transform: translateX(calc(var(--offscreen) + 12px)) rotate(18deg);
+  }
+  46.9% {
+    transform: translateX(var(--offscreen)) rotate(0deg);
+  }
+  56.25% {
+    transform: translateX(calc(var(--offscreen) + 12px)) rotate(18deg);
+  }
+  62.5% {
+    transform: translateX(calc(var(--offscreen) + 18px)) rotate(6deg);
+  }
+  67.2% {
+    transform: translateX(calc(var(--offscreen) + 13px)) rotate(-4deg);
+  }
+  71.9% {
+    transform: translateX(calc(var(--offscreen) + 23px)) rotate(9deg);
+  }
+  76.6% {
+    transform: translateX(calc(var(--offscreen) + 18px)) rotate(-6deg);
+  }
+  81.25% {
+    transform: translateX(calc(var(--offscreen) + 36px)) rotate(26deg);
+  }
+  85.9% {
+    transform: translateX(calc(var(--offscreen) + 44px)) rotate(16deg);
+  }
+  90.6% {
+    transform: translateX(calc(var(--offscreen) + 49px)) rotate(-6deg);
+  }
+  95.3% {
+    transform: translateX(calc(var(--offscreen) + 50px)) rotate(3deg);
+  }
+  100% {
+    transform: translateX(calc(var(--offscreen) + 50px)) rotate(0deg);
+  }
+}
+
+@keyframes player-doodle-sneak-face {
+  0% {
+    transform: none;
+  }
+  21.9% {
+    transform: translate(-4.5px, 1px);
+  }
+  40.6% {
+    transform: none;
+  }
+  81.25% {
+    transform: translate(1px, 2px);
+  }
+  95.3% {
+    transform: none;
+  }
+}
+
+/* The near-ear temple only shows while he's facing the visitor. */
+@keyframes player-doodle-sneak-glance {
+  0% {
+    opacity: 0;
+  }
+  21.9% {
+    opacity: 1;
+  }
+  40.6% {
+    opacity: 0;
+  }
+}
+
+@keyframes player-doodle-sneak-legs {
+  0% {
+    opacity: 1;
+  }
+  62.5% {
+    opacity: 0;
+  }
+  95.3% {
+    opacity: 1;
+  }
+}
+
+@keyframes player-doodle-sneak-scramble {
+  0% {
+    opacity: 0;
+  }
+  62.5% {
+    opacity: 1;
+  }
+  95.3% {
+    opacity: 0;
+  }
+}
+
+@keyframes player-doodle-walk-in {
+  from {
+    transform: translateX(var(--walk-from));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* The game's walk waddle: rock onto each step, lift on each pass. */
+@keyframes player-doodle-walk-bob {
+  0% {
+    transform: rotate(-3deg);
+  }
+  25% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+  75% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes player-doodle-stride {
+  0% {
+    opacity: 1;
+  }
+  25% {
+    opacity: 0;
   }
 }
