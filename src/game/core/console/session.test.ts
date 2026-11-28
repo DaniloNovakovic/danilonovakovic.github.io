@@ -859,6 +859,10 @@ describe('out of bounds screen destroyer: the street, then the screen, comes apa
     expect(more.ok).toBe(false);
     expect(more.events).toEqual([]);
     expect(more.message).toMatch(/nothing left to hit/i);
+    // The horde went into the black with everything else.
+    for (const command of ['swing', 'swing raccoon', 'swing pigeon']) {
+      expect(session.exec(command)).toMatchObject({ ok: false, events: [] });
+    }
   });
 
   it('reports which layers remain part-way through', () => {

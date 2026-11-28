@@ -87,6 +87,9 @@ export function swingHammer(state: GameWorldState, hit?: HammerTarget): SwingOut
     };
   }
   if (hit === 'page') return smashThePage(state);
+  // Fallen into black: the street and its horde are gone with everything else.
+  if (observeScreenDestroyer(state)?.blackout)
+    return { ok: false, message: SCREEN_DESTROYER_TEXT.nothingLeft, events: [] };
   const text = hit === 'pigeon' ? OUT_OF_BOUNDS_STREET_TEXT.pigeonSmashed : OUT_OF_BOUNDS_STREET_TEXT.raccoonSmashed;
   return { ok: true, message: text, events: [] };
 }
