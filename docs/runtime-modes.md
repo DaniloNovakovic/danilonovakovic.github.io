@@ -28,6 +28,19 @@ for fast iteration. Current useful targets include `hobbies`, `basement`,
 Pair it with `?mode=interactive` to skip the path picker. Side-view rooms
 generate the player sprite themselves, so deep links render the real player.
 
+### Real World (Out of Bounds Act 4)
+
+The Three.js real world has its own dev-only starts, parsed by `devOptions` in
+`src/game/shell/realWorldBrowser.ts`:
+
+- `?mode=interactive&oob=unplugged` opens on the "Wake up" card. Add `rw=deck`
+  to wake on the ship deck instead of the lab.
+- `&at=x,z[,yaw]` wakes at that room-local point (metres), facing `yaw`
+  radians (`0` faces north, `3.14` south). Use it to stage a view or a
+  stealth case; leave `SHIP_DECK.wake` alone.
+- Under Playwright (`navigator.webdriver`), a failed pointer lock doesn't pause
+  the game, so no stub script is needed. Turn by restarting with a new `yaw`.
+
 ### Dev Debug Hook
 
 In development only, `window.__sketchbookDebug` reads and moves the live game,

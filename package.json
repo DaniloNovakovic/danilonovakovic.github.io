@@ -8,7 +8,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --strictPort",
     "build": "tsc -b && vite build",
     "docs:check": "node scripts/check-docs.mjs",
     "lint": "oxlint",
