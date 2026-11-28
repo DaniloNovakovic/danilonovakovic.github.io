@@ -103,12 +103,15 @@ const SCREEN_WHAT_IF_DELAY_MS = 2600;
 const PAGE_SMASH_GAP_MS = 140;
 /** Game objects at or above this depth are UI floating over the drawing (thoughts), not the street. */
 const UI_DEPTH = 100;
-/** The poles and signs the hammer can hit once the buildings are down (#164): world x, and how wide a hit can be. */
+/**
+ * The poles and signs the hammer can hit once the buildings are down (#164):
+ * world x, and how near a swing has to be (generous: near one is on it).
+ */
 const STREET_PROP_SPOTS: readonly { x: number; halfWidth: number }[] = [
-  ...POLE_XS.map((x) => ({ x, halfWidth: 45 })),
-  { x: OVERWORLD_SIGNPOST_X, halfWidth: 70 },
-  { x: OVERWORLD_BILLBOARD_X, halfWidth: 120 },
-  { x: OVERWORLD_CIRCUIT_SLOT.x, halfWidth: 70 }
+  ...POLE_XS.map((x) => ({ x, halfWidth: 140 })),
+  { x: OVERWORLD_SIGNPOST_X, halfWidth: 140 },
+  { x: OVERWORLD_BILLBOARD_X, halfWidth: 180 },
+  { x: OVERWORLD_CIRCUIT_SLOT.x, halfWidth: 140 }
 ];
 /** What the hammer says when it lands on each layer of the street. */
 const PAGE_HIT_WORD: Partial<Record<ScreenLayerId, string>> = {

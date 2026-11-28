@@ -257,7 +257,8 @@ damage spreads out along the street from where the hammer landed.
   `src/game/core/console/content/outOfBoundsScreenDestroyer.ts`; Phaser in
   `street/StreetComingApart.ts`):
   1. **labels**, 2 smashes: a swing that meets no enemy, in front of any
-     building, hits it (`CLANG!`). Every label on the street jolts and tilts
+     building (within ~200 px of one, so the gaps between them count too),
+     hits it (`CLANG!`). Every label on the street jolts and tilts
      on its bolts; on the 2nd they all tumble off. The labels stay dark
      under the night wash.
   2. **buildings**, 2: every building shudders and is left leaning
@@ -266,7 +267,8 @@ damage spreads out along the street from where the hammer landed.
      front to back) comes loose. The street's own drawing stops moving from
      the first building hit.
   3. **street**, 2: what's left to hit is the poles and signs (the telegraph
-     poles, the START sign, the billboard, the CRT). Any of them: every one
+     poles, the START sign, the billboard, the CRT). Any of them (within
+     ~140 px, the billboard ~180): every one
      wobbles and another third of the street falls; on the 2nd they topple
      and the rest goes with them: blank paper.
   4. **card**, 4: ~2.6 s later, "Wait a second... what if...", and the hammer

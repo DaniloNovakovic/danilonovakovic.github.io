@@ -40,8 +40,11 @@ const SPREAD_MAX_MS = 650;
 /** The rest of the street coming loose: one piece after another, front to back. */
 const CASCADE_MS = 14;
 const CASCADE_MAX_MS = 700;
-/** Half the width of a building, near enough: a swing within it lands on the building. */
-const BUILDING_HALF_WIDTH_PX = 125;
+/**
+ * How near a building a swing has to be to land on it: generous, so the gaps
+ * between buildings count too and nobody has to hunt for one.
+ */
+const BUILDING_HALF_WIDTH_PX = 200;
 
 type Piece = Phaser.GameObjects.GameObject &
   Phaser.GameObjects.Components.Visible &
