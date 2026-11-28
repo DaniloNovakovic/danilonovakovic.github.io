@@ -40,12 +40,15 @@ const STRIDE_PER_UNIT = 5.5;
  * up, orange when it's gone looking for you, red once it has you.
  */
 const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' }>> = {
-  patrol: { colour: NIGHT_LAB.brain, css: '#ffd36e', mark: '?' },
+  patrol: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
   investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
   caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' }
 };
+/** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
+const meterStage = (alert: number): GuardState =>
+  alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
 /** How quickly the cone's colour follows the stage. */
 const CONE_TINT = 5;
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
@@ -386,8 +389,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         view.cone.visible = true;
         view.cone.position.set(x, 0, z);
         view.cone.rotation.y = yaw;
-        const others = escape.guards.filter((other) => other !== guard).map((other) => other.patrol);
-        const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player, ...others], CONE_RAYS);
+        // Only Danilo opens a sliding door for the cone, as for the look itself: it never shows sight you're safe from.
+        const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS);
         shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
         const stage = STAGE[guard.state];
         tint.setHex(stage.colour);
@@ -398,7 +401,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         view.marker.style.display = showing ? 'flex' : 'none';
         view.marker.firstChild!.textContent = stage.mark;
         view.marker.style.color = stage.css;
-        view.fill.style.background = guard.alert >= STEALTH.searching ? STAGE.searching.css : STAGE.suspicious.css;
+        view.fill.style.background = STAGE[meterStage(guard.alert)].css;
         view.fill.style.transform = `scaleX(${guard.alert})`;
       });
       const drone = escape.drone;

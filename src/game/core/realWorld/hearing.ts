@@ -1,6 +1,9 @@
 import {
+  autoDoorOpen,
+  autoDoorsOf,
   distanceTo,
   footprintsOf,
+  inAutoDoor,
   isSolidAt,
   NEIGHBOURS,
   type CellCenter,
@@ -143,9 +146,20 @@ export function wayTo(room: RealWorldRoom, from: CellCenter, to: CellCenter, doo
   return null;
 }
 
-/** Whether someone at `ear` hears `noise`: in its reach in the open, less of it through walls. */
+/**
+ * Whether someone at `ear` hears `noise`: in its reach in the open, less of it
+ * through walls and shut sliding doors (a sliding door is open only while the
+ * ear or the noise is up at it, as for a look).
+ */
 export function hears(map: RealWorldMap, ear: CellCenter, noise: Noise, doorsOpen: boolean): boolean {
   const distance = Math.hypot(noise.x - ear.x, noise.z - ear.z);
   if (distance > noise.reach) return false;
-  return clearLine(map, ear, noise, doorsOpen) || distance <= noise.reach * THROUGH_WALLS;
+  if (distance <= noise.reach * THROUGH_WALLS) return true;
+  const shut = autoDoorsOf(map).filter((door) => !autoDoorOpen(door, [ear, noise]));
+  return clearAlong(
+    ear,
+    noise,
+    0.25,
+    (x, z) => isSolidAt(map, x, z, doorsOpen) || shut.some((door) => inAutoDoor(door, x, z))
+  );
 }

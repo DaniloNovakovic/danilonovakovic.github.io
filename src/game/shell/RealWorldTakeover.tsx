@@ -135,7 +135,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
       {status === 'loading' && <Card message={text.loading} />}
       {status === 'paused' && <Card message={text.paused} action={text.keepGoing} onAction={resume} dim />}
       {status === 'caught' && <Card alert message={text.caught} action={text.tryAgain} onAction={tryAgain} dim />}
-      {status === 'reached' && <Card alert message={text.reached} dim />}
+      {status === 'reached' && <Card alert message={text.reached} action={text.back} onAction={giveUp} dim />}
       {status === 'noWebGL' && <Card alert message={text.noWebGL} action={text.back} onAction={giveUp} />}
       {status === 'loadFailed' && <Card alert message={text.loadFailed} action={text.back} onAction={giveUp} />}
     </div>

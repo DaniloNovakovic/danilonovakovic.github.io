@@ -16,6 +16,13 @@ describe('hearing a noise', () => {
     expect(hears(walls, { x: 13.5, z: 5 }, can(13.5, 31), false)).toBe(false);
   });
 
+  it('hardly carries through a shut sliding door, but does once someone is up at it', () => {
+    // The break room's side of the laundry door, and a can well inside the laundry.
+    const far = { x: 4.5, z: 17, reach: 15 };
+    expect(hears(walls, { x: 4.5, z: 5 }, far, false)).toBe(false);
+    expect(hears(walls, { x: 4.5, z: 9 }, far, false)).toBe(true);
+  });
+
   it('is heard by the officer at the desk from the bottom of the corridor', () => {
     expect(hears(walls, { x: 16, z: 39.6 }, can(13.5, 31), false)).toBe(true);
   });

@@ -24,7 +24,7 @@ import {
 } from '@/game/core/realWorld';
 import { buildRoom } from './buildRoom';
 import { createDeckActors } from './deckActors';
-import { createFixtures, type PromptText } from './fixtures';
+import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createInkPass } from './inkPass';
 import { createThrowing } from './throwing';
 import { makeToon, NIGHT_LAB } from './toon';
@@ -267,7 +267,7 @@ export function bootRealWorld(
     event.preventDefault();
     event.stopPropagation();
     if (paused) return;
-    if (throwing().holding && fixtures.prompt !== 'pry' && fixtures.prompt !== 'wake') pressedAt = performance.now();
+    if (throwing().holding && !isHoldPrompt(fixtures.prompt)) pressedAt = performance.now();
     else press(false);
   });
   on(action, 'pointerup', () => {

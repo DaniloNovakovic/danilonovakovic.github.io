@@ -43,6 +43,10 @@ export type Prompt =
 
 /** Things worked by holding the action: the grates, and waking a drone. */
 type Hold = Pryable | 'wake';
+const HOLDS: readonly Hold[] = [...PRYABLES, 'wake'];
+
+/** Whether the prompt is worked by holding the action (pry a grate, wake a drone). */
+export const isHoldPrompt = (prompt: Prompt) => prompt === 'pry' || prompt === 'wake';
 
 const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   grate: 'pry',
@@ -160,7 +164,7 @@ export function createFixtures(
     action.textContent = entry.button;
     prompt.classList.toggle('hidden', !entry.text || (isTouch && !entry.textOnTouch));
     action.classList.toggle('hidden', !isTouch || !entry.button);
-    if (next !== 'pry' && next !== 'wake') holding = null;
+    if (!isHoldPrompt(next)) holding = null;
   };
 
   /** Something worked loose: a grate comes off, or a drone wakes. */
@@ -200,7 +204,7 @@ export function createFixtures(
       show(choose(next, pry));
     },
     press() {
-      if (shown !== 'pry' && shown !== 'wake') return false;
+      if (!isHoldPrompt(shown)) return false;
       holding = aimed;
       holdingDock = aimedDock;
       return true;
@@ -209,7 +213,7 @@ export function createFixtures(
       holding = null;
     },
     step(dt) {
-      for (const hold of [...PRYABLES, 'wake'] as const) stepHold(hold, dt);
+      for (const hold of HOLDS) stepHold(hold, dt);
       const progress = aimed ? holds[aimed].progress : 0;
       bar.classList.toggle('hidden', progress <= 0 || progress >= 1);
       fill.style.transform = `scaleX(${progress})`;

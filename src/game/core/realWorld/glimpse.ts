@@ -72,9 +72,9 @@ function lingerOver(glimpse: Glimpse, left: boolean) {
 
 const enter = (glimpse: Glimpse, phase: GlimpsePhase): Glimpse => ({ ...glimpse, phase, waited: 0 });
 
-/** One frame of the round, cued by where Danilo is in the duct of `room` (the lab's, by default). */
-export function stepGlimpse(glimpse: Glimpse, explorer: Explorer, dt: number, room: RealWorldRoom = LAB_ROOM): Glimpse {
-  const { entered, watching, left } = cue(explorer, room);
+/** One frame of the round, cued by where Danilo is in the lab's duct. */
+export function stepGlimpse(glimpse: Glimpse, explorer: Explorer, dt: number): Glimpse {
+  const { entered, watching, left } = cue(explorer, LAB_ROOM);
   const waited = glimpse.waited + dt;
   switch (glimpse.phase) {
     case 'offstage':
