@@ -293,9 +293,11 @@ damage spreads out along the street from where the hammer landed.
      `src/App.tsx`: one SVG, `fixed`, `z-[70]`, `pointer-events-none`,
      `aria-hidden`, over every mode until reload). The newest runs out in
      260 ms.
-- **Shattering into black.** The last smash shatters the screen: it cuts
-  into jagged pieces that fall away into black, nearest the last smash first
-  (~1.3 s), then the **Unplugged** screen fades in
+- **Shattering into black.** The last smash shatters the screen along its
+  own crack: the glass between its runs breaks into pieces (snapped across
+  at its outer ring and twice further out), every crack so far still on
+  them, and after a beat for that crack to run out they fall away into
+  black, nearest the last smash first (~1.5 s); then the **Unplugged** screen fades in
   (`src/game/shell/UnpluggedHandOff.tsx`): "...signal lost. Somewhere that
   isn't a drawing, something opens its eyes." Its only button, **Wake up**
   (focused), opens the real world (Act 4, `RealWorldTakeover`, ADR-0007).

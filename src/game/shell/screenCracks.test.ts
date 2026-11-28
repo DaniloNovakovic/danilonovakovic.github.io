@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawImpactCrack, drawScreenCrack, inClearCenter, shatterShards } from './screenCracks';
+import { drawImpactCrack, drawScreenCrack, inClearCenter, type ScreenShard, shatterShards } from './screenCracks';
 
 const VIEWPORT = { width: 1280, height: 800 };
 
@@ -51,15 +51,45 @@ describe('drawImpactCrack', () => {
 
 describe('shatterShards', () => {
   it('cuts the whole screen into pieces, the ones nearest the last smash falling first', () => {
-    const impact = { x: 0.1, y: 0.1, seed: 5 };
-    const shards = shatterShards(impact, VIEWPORT);
-    expect(shards.length).toBeGreaterThan(12);
-    const corners = shards.flatMap((s) => s.points.split(' ').map((p) => p.split(',').map(Number)));
-    expect(corners).toContainEqual([0, 0]);
-    expect(corners).toContainEqual([1280, 800]);
-    const near = shards[0]!;
-    const far = shards.at(-1)!;
-    expect(near.delayMs).toBeLessThan(far.delayMs);
-    expect(shatterShards(impact, VIEWPORT)).toEqual(shards);
+    for (const impact of [
+      { x: 0.1, y: 0.1, seed: 5 },
+      { x: 0.5, y: 0.5, seed: 77 },
+      { x: 0.9, y: 0.7, seed: 4242 }
+    ]) {
+      const shards = shatterShards(impact, VIEWPORT);
+      expect(shards.length).toBeGreaterThan(12);
+      // Nothing left uncovered, nothing doubled up.
+      const covered = shards.reduce((sum, shard) => sum + area(corners(shard.points)), 0);
+      expect(Math.abs(covered / (VIEWPORT.width * VIEWPORT.height) - 1)).toBeLessThan(0.001);
+      const from = (s: ScreenShard) => Math.hypot(s.center.x - impact.x * 1280, s.center.y - impact.y * 800);
+      const byDistance = [...shards].sort((a, b) => from(a) - from(b));
+      expect(byDistance[0]!.delayMs).toBeLessThan(byDistance.at(-1)!.delayMs);
+      expect(shatterShards(impact, VIEWPORT)).toEqual(shards);
+    }
+  });
+
+  it('breaks along the last crack: its first run is a shard edge, point for point', () => {
+    const impact = { x: 0.4, y: 0.6, seed: 31 };
+    const run = points([drawImpactCrack(impact, VIEWPORT).runs[0]!]).filter(
+      ([x, y]) => x > 0 && x < 1280 && y > 0 && y < 800
+    );
+    expect(run.length).toBeGreaterThan(5);
+    const shardCorners = shatterShards(impact, VIEWPORT).flatMap((s) => corners(s.points));
+    for (const [x, y] of run) {
+      expect(shardCorners.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < 0.2)).toBe(true);
+    }
   });
 });
+
+function corners(points: string): [number, number][] {
+  return points.split(' ').map((p) => p.split(',').map(Number) as [number, number]);
+}
+
+function area(polygon: readonly [number, number][]): number {
+  let twice = 0;
+  polygon.forEach(([x, y], i) => {
+    const [nx, ny] = polygon[(i + 1) % polygon.length]!;
+    twice += x * ny - nx * y;
+  });
+  return Math.abs(twice) / 2;
+}

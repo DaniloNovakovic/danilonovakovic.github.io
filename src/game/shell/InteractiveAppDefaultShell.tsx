@@ -147,7 +147,7 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
         awake={awake}
         onWakeUp={wakeUp}
         onGiveUp={onSwitchToStatic}
-        lastSmash={bridge.screenDamage.cracks.at(-1) ?? null}
+        cracks={bridge.screenDamage.cracks}
       />
 
       {bridge.loadingSceneId && (
@@ -207,14 +207,14 @@ function PastThePage({
   awake,
   onWakeUp,
   onGiveUp,
-  lastSmash
+  cracks
 }: {
   blackout: boolean;
   awake: boolean;
   onWakeUp: () => void;
   onGiveUp: () => void;
-  lastSmash: ScreenCrack | null;
+  cracks: readonly ScreenCrack[];
 }) {
   if (awake) return <RealWorldTakeover onGiveUp={onGiveUp} />;
-  return blackout ? <UnpluggedHandOff onWakeUp={onWakeUp} lastSmash={lastSmash} /> : null;
+  return blackout ? <UnpluggedHandOff onWakeUp={onWakeUp} cracks={cracks} /> : null;
 }
