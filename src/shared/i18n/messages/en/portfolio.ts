@@ -4,7 +4,7 @@ export const portfolioMessages = {
     name: 'Name:',
     location: 'Location:',
     about:
-      "I specialize in frontend development, with a focus on creating consistent, accessible, and performant UIs. Over the years, I've led design system implementations, built core UI components, and worked closely with designers to bridge Figma and code. Outside of work, I practice martial arts and explore creativity through drawing, guitar, and dance.",
+      "I'm a software engineer with a soft spot for the frontend, where I build consistent, accessible, and performant UIs. I've led design system implementations, built core UI components, and worked closely with designers to bridge Figma and code, while staying comfortable across the stack, from APIs to tooling.",
     details: {
       fullName: 'Danilo Novakovic',
       country: 'Serbia'
