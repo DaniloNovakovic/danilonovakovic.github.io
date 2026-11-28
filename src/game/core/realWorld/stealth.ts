@@ -1,0 +1,341 @@
+import type { AutoDoor, CellCenter, Footprint, RealWorldRoom } from './labRoom';
+import { autoDoorOpen, autoDoorsOf, distanceTo, footprintsOf, inAutoDoor, isSolidAt } from './labRoom';
+import { clearAlong, hears, wayTo } from './hearing';
+import {
+  angleBetween,
+  startPatrol,
+  stepPatrol,
+  turnTowards,
+  walkToward,
+  yawTowards,
+  type Patrol,
+  type Route
+} from './patrol';
+import type { Noise } from './throwables';
+
+/**
+ * Light and shadow (#145): the light strips throw pools of light, the dark
+ * between them is where you hide. An alien sees you from far off in a pool,
+ * and only a few steps in the dark: stand right in front of one and it will
+ * make you out, slowly. Seeing you fills its alert meter, quickly when you're
+ * near and lit; out of sight, the meter drains. Like the
+ * stealth games it borrows from, it makes up its mind in stages: past
+ * `suspicious` it stops and stares; past `searching` it walks to where it
+ * last saw you and looks round; full is caught.
+ */
+export const STEALTH = {
+  /** How lit the darkest corner is, 0..1. */
+  ambient: 0.15,
+  /** Full light this close under a strip; none past `poolReach`. */
+  poolCore: 1,
+  poolReach: 2.3,
+  /** However dark it is, an alien sees this far ahead of it. */
+  darkSight: 3,
+  /** How much slower the meter fills on someone in the dark than in full light. */
+  darkFill: 0.4,
+  /** Alert per second at the far edge of its sight, and right up close. */
+  fillAtEdge: 0.6,
+  fillUpClose: 2.2,
+  /** Alert lost per second out of sight. */
+  drain: 0.4,
+  /** Past this, it stops and turns to look. */
+  suspicious: 0.3,
+  /** Past this, once it loses sight of you, it goes to where it last saw you. */
+  searching: 0.6,
+  /** This close, it notices you whichever way it faces: you're in its way. */
+  touch: 0.9,
+  /** Furniture taller than this blocks a line of sight. */
+  blocksSight: 1.5,
+  /** Steps along a line of sight. */
+  sightStep: 0.2
+} as const;
+
+export type GuardKind = 'researcher' | 'officer';
+
+/**
+ * How far each sees into full light (it scales down with the light), how
+ * wide, and how quickly it makes up its mind: the officer is trained for it.
+ */
+export const SIGHT: Readonly<Record<GuardKind, { range: number; halfAngle: number; alertness: number }>> = {
+  researcher: { range: 8, halfAngle: 0.75, alertness: 1 },
+  officer: { range: 10, halfAngle: 0.65, alertness: 1.5 }
+};
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** How lit (x, z) is, from `STEALTH.ambient` in the dark to 1 under a strip. */
+export function lightAt(room: RealWorldRoom, x: number, z: number): number {
+  let pool = 0;
+  for (const strip of room.strips ?? []) {
+    const d = Math.hypot(x - strip.x, z - strip.z);
+    if (d >= STEALTH.poolReach) continue;
+    const t = d <= STEALTH.poolCore ? 1 : 1 - (d - STEALTH.poolCore) / (STEALTH.poolReach - STEALTH.poolCore);
+    pool = Math.max(pool, smooth(t));
+  }
+  return STEALTH.ambient + (1 - STEALTH.ambient) * pool;
+}
+
+/** How far `kind` sees someone standing in `light`: never less than a few steps. */
+export const sightRange = (kind: GuardKind, light: number) => Math.max(STEALTH.darkSight, SIGHT[kind].range * light);
+
+const tallByRoom = new WeakMap<RealWorldRoom, Footprint[]>();
+/** The furniture nobody sees over, worked out once per room. */
+function tallFootprints(room: RealWorldRoom) {
+  let tall = tallByRoom.get(room);
+  if (!tall) {
+    tall = footprintsOf(room).filter((footprint) => footprint.top > STEALTH.blocksSight);
+    tallByRoom.set(room, tall);
+  }
+  return tall;
+}
+
+/** What stops a look: a wall, a shut door (`shut`: the sliding doors shut to this look), anything tall. */
+function sightBlocker(room: RealWorldRoom, doorsOpen: boolean, shut: readonly AutoDoor[]) {
+  const tall = tallFootprints(room);
+  return (x: number, z: number) =>
+    isSolidAt(room.walls, x, z, doorsOpen) ||
+    tall.some((footprint) => distanceTo(footprint, x, z) === 0) ||
+    shut.some((door) => inAutoDoor(door, x, z));
+}
+
+/** The sliding doors (`P`) shut to a look: open only while someone in `near` is up at one. */
+const shutTo = (room: RealWorldRoom, near: readonly CellCenter[]) =>
+  autoDoorsOf(room.walls).filter((door) => !autoDoorOpen(door, near));
+
+/** Nothing in between: no wall, no shut door, nothing tall. A sliding door is open only while one of the two is up at it. */
+export function hasLineOfSight(room: RealWorldRoom, doorsOpen: boolean, from: CellCenter, to: CellCenter): boolean {
+  return clearAlong(from, to, STEALTH.sightStep, sightBlocker(room, doorsOpen, shutTo(room, [from, to])));
+}
+
+/**
+ * The shape of `kind`'s sight, for its cone: how far it sees along each of
+ * `rays` + 1 directions across its view (left edge to right edge), out to its
+ * range in full light or the first wall, shut door or tall thing in the way.
+ * `near`: whoever else is about, for the sliding doors.
+ */
+export function sightFan(
+  room: RealWorldRoom,
+  doorsOpen: boolean,
+  kind: GuardKind,
+  eye: Eye,
+  near: readonly CellCenter[],
+  rays: number
+): number[] {
+  const { range, halfAngle } = SIGHT[kind];
+  const blocked = sightBlocker(room, doorsOpen, shutTo(room, [eye, ...near]));
+  const reach: number[] = [];
+  for (let i = 0; i <= rays; i++) {
+    const yaw = eye.yaw - halfAngle + (2 * halfAngle * i) / rays;
+    const dx = -Math.sin(yaw);
+    const dz = -Math.cos(yaw);
+    let along = STEALTH.sightStep;
+    while (along < range && !blocked(eye.x + dx * along, eye.z + dz * along)) along += STEALTH.sightStep;
+    reach.push(Math.min(range, along));
+  }
+  return reach;
+}
+
+/** Where an alien stands and which way it faces. */
+export interface Eye {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** How fast `kind`, at `eye`, fills its alert on the player at `player`, per second; 0 if it can't see them. */
+export function noticeRate(
+  room: RealWorldRoom,
+  doorsOpen: boolean,
+  kind: GuardKind,
+  eye: Eye,
+  player: CellCenter
+): number {
+  const distance = Math.hypot(player.x - eye.x, player.z - eye.z);
+  const { alertness } = SIGHT[kind];
+  if (distance < STEALTH.touch)
+    return hasLineOfSight(room, doorsOpen, eye, player) ? STEALTH.fillUpClose * alertness : 0;
+  const light = lightAt(room, player.x, player.z);
+  const range = sightRange(kind, light);
+  if (distance > range) return 0;
+  const off = Math.abs(angleBetween(eye.yaw, yawTowards(eye.x, eye.z, player.x, player.z)));
+  if (off > SIGHT[kind].halfAngle) return 0;
+  if (!hasLineOfSight(room, doorsOpen, eye, player)) return 0;
+  const closeness = 1 - distance / range;
+  // In the dark it's a shape it has to make out: it takes longer.
+  const dim = STEALTH.darkFill + (1 - STEALTH.darkFill) * light;
+  return (STEALTH.fillAtEdge + (STEALTH.fillUpClose - STEALTH.fillAtEdge) * closeness) * alertness * dim;
+}
+
+/** An alien on the deck: who it is and its round. */
+export interface GuardPlan {
+  kind: GuardKind;
+  route: Route;
+}
+
+/**
+ * Walking its round; gone to look at a noise; stopped and turned to look
+ * (something's there); gone to look where it last saw you; caught you.
+ */
+export type GuardState = 'patrol' | 'investigating' | 'suspicious' | 'searching' | 'caught';
+
+/** Off its round to look at something (a noise, or where it last saw you): there, a look round, and back. */
+export interface Investigation {
+  /** What it's going to look at. */
+  noise: CellCenter;
+  phase: 'going' | 'looking' | 'returning';
+  /** The points still to walk, there or back. */
+  way: CellCenter[];
+  /** Seconds spent looking round. */
+  looked: number;
+  /** Where it left its round, and which way it faced. */
+  left: Eye;
+}
+
+export interface Guard {
+  patrol: Patrol;
+  /** 0..1; full is caught. */
+  alert: number;
+  state: GuardState;
+  /** Where it last saw you. */
+  lookAt: CellCenter | null;
+  investigation: Investigation | null;
+}
+
+export const startGuard = (plan: GuardPlan): Guard => ({
+  patrol: startPatrol(plan.route),
+  alert: 0,
+  state: 'patrol',
+  lookAt: null,
+  investigation: null
+});
+
+/**
+ * Going to look at a noise, it hurries a little; it stops this short of it,
+ * and looks round this long. Noises within `sameSpot` of the one it's after
+ * are the same one.
+ */
+const INVESTIGATE = { hurry: 1.3, stopShort: 1, lookSeconds: 4.5, sweep: 0.9, sameSpot: 1.5 } as const;
+
+function nextState(guard: Guard, alert: number, investigating: boolean): GuardState {
+  if (alert >= 1) return 'caught';
+  // A search goes on until it's looked and is back on its round.
+  if (alert >= STEALTH.searching || (guard.state === 'searching' && guard.investigation)) return 'searching';
+  if (alert >= STEALTH.suspicious || (guard.state === 'suspicious' && alert > 0)) return 'suspicious';
+  return investigating ? 'investigating' : 'patrol';
+}
+
+/** Off its round (or the look it's on) to look at `spot`; null if there's no way there. */
+function goLook(room: RealWorldRoom, guard: Guard, spot: CellCenter, doorsOpen: boolean): Investigation | null {
+  const { patrol } = guard;
+  const way = wayTo(room, patrol, spot, doorsOpen);
+  if (!way) return null;
+  const left = guard.investigation?.left ?? { x: patrol.x, z: patrol.z, yaw: patrol.yaw };
+  return { noise: { x: spot.x, z: spot.z }, phase: 'going', way: shortOf(way, patrol), looked: 0, left };
+}
+
+/** Whether `investigation` is a look at `spot` (or near enough). */
+const lookingAt = (investigation: Investigation | null, spot: CellCenter): investigation is Investigation =>
+  !!investigation && Math.hypot(spot.x - investigation.noise.x, spot.z - investigation.noise.z) < INVESTIGATE.sameSpot;
+
+/** Already headed to (or looking round) `spot`: a fresh look there would only start it over. */
+const alreadyAt = (investigation: Investigation | null, spot: CellCenter) =>
+  lookingAt(investigation, spot) && investigation.phase !== 'returning';
+
+/** Short of the noise by `INVESTIGATE.stopShort`, along the last stretch of the way. */
+function shortOf(way: CellCenter[], from: CellCenter): CellCenter[] {
+  const end = way[way.length - 1];
+  const before = way[way.length - 2] ?? from;
+  const length = Math.hypot(end.x - before.x, end.z - before.z);
+  if (length <= INVESTIGATE.stopShort) return way.length > 1 ? way.slice(0, -1) : [before];
+  const keep = (length - INVESTIGATE.stopShort) / length;
+  return [...way.slice(0, -1), { x: before.x + (end.x - before.x) * keep, z: before.z + (end.z - before.z) * keep }];
+}
+
+/** The noise it hears, if any (the last one, if more than one): it goes to look, from wherever it is. */
+function hearNoise(room: RealWorldRoom, guard: Guard, noises: readonly Noise[], doorsOpen: boolean) {
+  const heard = noises.filter((noise) => hears(room.walls, guard.patrol, noise, doorsOpen)).pop();
+  // A can still rattling where it's already headed (or looking) is the same noise, not a new one.
+  if (!heard || alreadyAt(guard.investigation, heard)) return guard.investigation;
+  return goLook(room, guard, heard, doorsOpen) ?? guard.investigation;
+}
+
+/**
+ * Searching: the look it's on, if that's where it last saw you (even on its
+ * way back: it's looked there); otherwise off to look there.
+ */
+function searchFor(room: RealWorldRoom, guard: Guard, lastSeen: CellCenter | null, doorsOpen: boolean) {
+  if (!lastSeen || lookingAt(guard.investigation, lastSeen)) return guard.investigation;
+  return goLook(room, guard, lastSeen, doorsOpen) ?? guard.investigation;
+}
+
+/** One frame off its round: walk there, look round, walk back; null once it's back where it left off. */
+function investigate(
+  room: RealWorldRoom,
+  route: Route,
+  patrol: Patrol,
+  investigation: Investigation,
+  doorsOpen: boolean,
+  dt: number
+): { patrol: Patrol; investigation: Investigation | null } {
+  const pace = { speed: route.speed * INVESTIGATE.hurry, turnSpeed: route.turnSpeed * INVESTIGATE.hurry };
+  if (investigation.phase === 'looking') {
+    const looked = investigation.looked + dt;
+    const towards = yawTowards(patrol.x, patrol.z, investigation.noise.x, investigation.noise.z);
+    const yaw = towards + Math.sin(looked * 1.4) * INVESTIGATE.sweep;
+    const turned = { ...patrol, yaw: turnTowards(patrol.yaw, yaw, pace.turnSpeed * dt), moving: false };
+    if (looked < INVESTIGATE.lookSeconds) return { patrol: turned, investigation: { ...investigation, looked } };
+    const way = wayTo(room, patrol, investigation.left, doorsOpen) ?? [investigation.left];
+    return { patrol: turned, investigation: { ...investigation, phase: 'returning', way } };
+  }
+  const [next, ...rest] = investigation.way;
+  if (next) {
+    const walked = walkToward(patrol, next, pace, dt);
+    return { patrol: walked ?? patrol, investigation: walked ? investigation : { ...investigation, way: rest } };
+  }
+  if (investigation.phase === 'going') return { patrol, investigation: { ...investigation, phase: 'looking' } };
+  // Back where it left off: face the way it was facing, then carry on.
+  const yaw = turnTowards(patrol.yaw, investigation.left.yaw, route.turnSpeed * dt);
+  const settled = Math.abs(angleBetween(yaw, investigation.left.yaw)) < 1e-3;
+  return { patrol: { ...patrol, yaw, moving: false }, investigation: settled ? null : investigation };
+}
+
+/**
+ * One frame: look for the player (null: not on this deck), fill or drain the
+ * alert, listen for `noises`, and walk the round, go and look at a noise, or
+ * stand and turn towards where it saw them. Caught stays caught.
+ */
+export function stepGuard(
+  room: RealWorldRoom,
+  plan: GuardPlan,
+  guard: Guard,
+  player: CellCenter | null,
+  doorsOpen: boolean,
+  dt: number,
+  noises: readonly Noise[] = []
+): Guard {
+  if (guard.state === 'caught') return guard;
+  const rate = player ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, player) : 0;
+  const alert = rate ? Math.min(1, guard.alert + rate * dt) : Math.max(0, guard.alert - STEALTH.drain * dt);
+  const lookAt = rate && player ? { x: player.x, z: player.z } : guard.lookAt;
+  const heard = hearNoise(room, guard, noises, doorsOpen);
+  const state = nextState(guard, alert, !!heard);
+  const { patrol } = guard;
+  if (state === 'patrol')
+    return { patrol: stepPatrol(plan.route, patrol, dt), alert, state, lookAt, investigation: null };
+  // Searching and it's lost you: off to where it last saw you (it stands and stares while it can see you).
+  const search = state === 'searching' && !rate ? searchFor(room, guard, lookAt, doorsOpen) : null;
+  const going = state === 'investigating' ? heard : search;
+  if (going) {
+    const next = investigate(room, plan.route, patrol, going, doorsOpen, dt);
+    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt };
+  }
+  const towards = lookAt ? yawTowards(patrol.x, patrol.z, lookAt.x, lookAt.z) : patrol.yaw;
+  const turn = state === 'caught' ? Math.PI : plan.route.turnSpeed * dt;
+  return {
+    patrol: { ...patrol, yaw: turnTowards(patrol.yaw, towards, turn), moving: false },
+    alert,
+    state,
+    lookAt,
+    investigation: heard
+  };
+}

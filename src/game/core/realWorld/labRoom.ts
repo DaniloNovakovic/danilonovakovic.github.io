@@ -18,14 +18,17 @@
  * The door stays locked. The only way out is the vent: pry the grate off and
  * crawl through a short, dark duct. Its first floor grate, bolted, looks down
  * into a ship corridor where a researcher walks past; the second pries open
- * and drops into the storeroom next door (`storeroom.ts`).
+ * and drops into the ship deck's storeroom (`shipDeck.ts`).
  */
 export type RealWorldMap = readonly string[];
 
 /**
  * Walls and what's set into them, one character per cell, seen from above,
  * north at the top: `#` wall, `V` vent grate, `D` locked door, `M` monitor,
- * `.` floor.
+ * `S` a service door (shut until something with access opens it), `P` a
+ * passage with a sliding door across it that opens for whoever walks up, `A` the
+ * armoury cage set into the wall, a space for solid ship with nothing to
+ * draw (between rooms), `.` floor.
  */
 const LAB_WALLS: RealWorldMap = [
   '#########',
@@ -63,7 +66,19 @@ export type FurnitureKind =
   | 'drums'
   | 'mopBucket'
   | 'cleanerBot'
-  | 'janitorCart';
+  | 'janitorCart'
+  | 'messTable'
+  | 'galley'
+  | 'vending'
+  | 'washer'
+  | 'coatRack'
+  | 'lockers'
+  | 'securityDesk'
+  | 'dryerStack'
+  | 'foldingTable'
+  | 'hamper'
+  | 'linenLine'
+  | 'noticeBoard';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -98,7 +113,22 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   drums: { width: 1.5, depth: 0.8, top: 1.0 },
   mopBucket: { radius: 0.5, top: 0.7 },
   cleanerBot: { radius: 0.6, top: 0.7 },
-  janitorCart: { width: 1.3, depth: 0.7, top: 1.1 }
+  janitorCart: { width: 1.3, depth: 0.7, top: 1.03 },
+  messTable: { width: 3, depth: 1.2, top: 0.8 },
+  // Counter height; the wall cupboards over it hang clear of anyone's sight.
+  galley: { width: 3.04, depth: 0.7, top: 0.94 },
+  vending: { width: 1.3, depth: 0.9, top: 2.3 },
+  washer: { width: 1.1, depth: 1, top: 1.1 },
+  coatRack: { width: 2.6, depth: 0.6, top: 2 },
+  lockers: { width: 2.4, depth: 0.6, top: 2.3 },
+  securityDesk: { width: 2.6, depth: 1, top: 0.95 },
+  dryerStack: { width: 1.1, depth: 1, top: 2.2 },
+  foldingTable: { width: 2.2, depth: 0.9, top: 0.9 },
+  hamper: { width: 0.9, depth: 0.7, top: 0.9 },
+  // Sheets hung out to dry: you can't walk through them, and nobody sees through them.
+  linenLine: { width: 3.6, depth: 0.2, top: 2.1 },
+  // Pinned flat to a wall: a notice board, nothing to bump into.
+  noticeBoard: { width: 1.4, depth: 0.05, top: 2.1 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -143,9 +173,31 @@ export interface RealWorldRoom {
   offset?: { x: number; y: number; z: number };
   /** A `VENT_CELL`-wide opening in the ceiling, centred here: where a duct drops in. */
   hatch?: { x: number; z: number };
+  /** More `VENT_CELL`-wide openings in the ceiling, under duct grates you can only look down through. */
+  skylights?: ReadonlyArray<{ x: number; z: number }>;
   /** Cells (their centres) with a light strip. Without it, every other floor cell has one. */
   strips?: ReadonlyArray<{ x: number; z: number }>;
+  /**
+   * How the walls of an area are done up, so each room reads as its own
+   * place: the floor cells inside `area` get `finish` on the walls round them.
+   */
+  finishes?: ReadonlyArray<{ area: Area; finish: WallFinish }>;
 }
+
+/** A rectangle of the floor, in room coordinates. */
+export interface Area {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+
+/** Tiled for the wet rooms, warm panelling where the crew eat, a red band where security sits. */
+export type WallFinish = 'tiles' | 'panelling' | 'security' | 'service';
+
+/** Whether (x, z) is inside `area`. */
+export const isInside = (area: Area, x: number, z: number) =>
+  x >= area.x0 && x <= area.x1 && z >= area.z0 && z <= area.z1;
 
 /**
  * The lab's vent: in through the east wall, a bend north in the dark, east
@@ -196,11 +248,15 @@ export function cellAt(map: RealWorldMap, x: number, z: number): string {
   return map[Math.floor(z / REAL_WORLD_CELL)]?.[Math.floor(x / REAL_WORLD_CELL)] ?? '#';
 }
 
-const SOLID_CELLS = new Set(['#', 'V', 'D', 'M']);
+const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', ' ']);
 
-/** Off the map counts as wall, so nothing walks out of the world. */
-export function isSolidAt(map: RealWorldMap, x: number, z: number): boolean {
-  return SOLID_CELLS.has(cellAt(map, x, z));
+/**
+ * Off the map counts as wall, so nothing walks out of the world. A service
+ * door (`S`) is solid until `doorsOpen`.
+ */
+export function isSolidAt(map: RealWorldMap, x: number, z: number, doorsOpen = false): boolean {
+  const cell = cellAt(map, x, z);
+  return cell === 'S' ? !doorsOpen : SOLID_CELLS.has(cell);
 }
 
 export interface CellCenter {
@@ -217,6 +273,43 @@ export function findCells(map: RealWorldMap, char: string): CellCenter[] {
     });
   });
   return found;
+}
+
+/**
+ * A sliding door across the middle of a `P` cell, opening for whoever comes
+ * this close: nobody waits at it, and nobody walks into it. Shut, it hides
+ * one room from the other.
+ */
+const AUTO_DOOR_REACH = 2.2;
+
+/** A `P` cell's door: its middle, and whether the way through runs along z (or along x). */
+export interface AutoDoor extends CellCenter {
+  alongZ: boolean;
+}
+
+const autoDoorsByMap = new WeakMap<RealWorldMap, AutoDoor[]>();
+/** Every `P` cell's door, worked out once per map. */
+export function autoDoorsOf(map: RealWorldMap): AutoDoor[] {
+  let doors = autoDoorsByMap.get(map);
+  if (!doors) {
+    doors = findCells(map, 'P').map((cell) => ({
+      ...cell,
+      alongZ: !isSolidAt(map, cell.x, cell.z - REAL_WORLD_CELL) || !isSolidAt(map, cell.x, cell.z + REAL_WORLD_CELL)
+    }));
+    autoDoorsByMap.set(map, doors);
+  }
+  return doors;
+}
+
+/** Open while anyone in `near` is within reach of it. */
+export const autoDoorOpen = (door: AutoDoor, near: readonly CellCenter[]) =>
+  near.some((someone) => Math.hypot(someone.x - door.x, someone.z - door.z) <= AUTO_DOOR_REACH);
+
+/** Whether (x, z) is in the door itself (as it stands shut), across its cell. */
+export function inAutoDoor(door: AutoDoor, x: number, z: number) {
+  const across = door.alongZ ? z - door.z : x - door.x;
+  const side = door.alongZ ? x - door.x : z - door.z;
+  return Math.abs(across) < 0.15 && Math.abs(side) < REAL_WORLD_CELL / 2;
 }
 
 /** A footprint in the world: a circle, or a box spanning `halfX` and `halfZ` either side of its middle. */
