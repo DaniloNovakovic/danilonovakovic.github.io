@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { observeScreenDestroyer, screenLayer } from '@/game/core/console';
 import type { BridgeScreenDamageState } from '@/game/bridge/store';
+import { sketchShadows } from '@/shared/ui/tokens';
 
 /**
  * The shell's share of the screen destroyer (Out of Bounds, #164): the card
@@ -30,7 +31,7 @@ export interface ShellDamage {
 }
 
 const CARD_INK = {
-  shellClassName: 'shadow-[12px_12px_0px_0px_rgba(26,26,26,1)]',
+  shellClassName: sketchShadows.xl,
   frameClassName: 'border-[#1a1a1a] bg-[#fbfbf9]',
   gameChrome: 'framed'
 } as const;

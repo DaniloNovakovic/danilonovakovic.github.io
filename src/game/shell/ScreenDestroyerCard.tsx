@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenCrack } from '@/game/bridge/store';
+import { sketchShadows } from '@/shared/ui/tokens';
 import { cn } from '@/shared/ui/utils';
 import { CrackMarks } from './ScreenDamageLayer';
 import { drawScreenCrack } from './screenCracks';
@@ -75,10 +76,10 @@ export function ScreenDestroyerCard({ cracks, gone }: { cracks: readonly ScreenC
       ref={ref}
       aria-hidden="true"
       data-testid="screen-destroyer-card"
+      style={falling ? { animationDuration: `${CARD_FALL_MS}ms` } : undefined}
       className={cn(
         'pointer-events-none absolute inset-0 select-none',
-        falling &&
-          'screen-card-fall rounded-lg border-4 border-[#1a1a1a] shadow-[12px_12px_0px_0px_rgba(26,26,26,1)] motion-reduce:hidden'
+        falling && `screen-card-fall rounded-lg border-4 border-[#1a1a1a] ${sketchShadows.xl} motion-reduce:hidden`
       )}
     >
       {box && drawings.length > 0 && (

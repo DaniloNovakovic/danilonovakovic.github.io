@@ -41,11 +41,11 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
   useBackpackHotkey(bridge);
   // Out of Bounds screen destroyer (#164): the card cracks and falls away (the header buttons with it),
   // then the screen shatters into black.
-  const peel = shellDamage(bridge.screenDamage);
+  const card = shellDamage(bridge.screenDamage);
   // Woken into the real world (ADR-0007): shell-local, so a reload is the only reset.
   const [awake, setAwake] = useState(false);
   // The footer hint is card chrome too: it goes with the card.
-  const showFooter = shouldShowFooterHint && !peel.cardGone;
+  const showFooter = shouldShowFooterHint && !card.cardGone;
   const wakeUp = () => {
     requestFullscreenQuietly();
     setAwake(true);
@@ -66,10 +66,10 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
       <header className="col-start-2 row-start-1 min-w-0">
         <nav className="flex min-w-0 items-center justify-between gap-2" aria-label={messages.gameShell.controlsLabel}>
           <div
-            className={`flex min-w-0 items-center gap-2 ${peel.leftClassName}`}
-            style={peel.leftStyle}
-            aria-hidden={peel.cardGone || undefined}
-            inert={peel.cardGone || undefined}
+            className={`flex min-w-0 items-center gap-2 ${card.leftClassName}`}
+            style={card.leftStyle}
+            aria-hidden={card.cardGone || undefined}
+            inert={card.cardGone || undefined}
           >
             {sceneHeaderChrome.left === 'back' ? (
               <Button
@@ -101,8 +101,8 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
             <BackpackButton bridge={bridge} />
           </div>
           {/* The way out: taped on while the card breaks, until the page falls into black. */}
-          {!peel.blackout && (
-            <StaticModeButton taped={peel.torn} onClick={onSwitchToStatic} labels={messages.gameShell} />
+          {!card.blackout && (
+            <StaticModeButton taped={card.torn} onClick={onSwitchToStatic} labels={messages.gameShell} />
           )}
         </nav>
       </header>
@@ -110,12 +110,12 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
       <main ref={contentRowRef} className="col-start-2 row-start-2 flex min-h-0 min-w-0 items-center justify-center">
         <div
           data-testid="interactive-game-shell"
-          className={`relative shrink-0 ${peel.shellClassName} ${gameShellLayout.shellClassName}`}
+          className={`relative shrink-0 ${card.shellClassName} ${gameShellLayout.shellClassName}`}
           style={gameShellLayout.shellStyle}
         >
           {/* With the card gone the frame keeps its size (no resampled canvas), just not its ink. */}
           <div
-            className={`relative w-full overflow-hidden rounded-lg border-4 ${peel.frameClassName} ${gameShellLayout.frameClassName}`}
+            className={`relative w-full overflow-hidden rounded-lg border-4 ${card.frameClassName} ${gameShellLayout.frameClassName}`}
             style={gameShellLayout.frameStyle}
           >
             <div className="absolute inset-0">
@@ -128,11 +128,11 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
                 presentationMode={presentationMode}
                 onReturnToOverworld={returnToOverworld}
                 isScenePointerCaptured={sceneUiSurfaceCapturesPointer(bridge.sceneUi.panel?.id)}
-                chrome={peel.gameChrome}
+                chrome={card.gameChrome}
               />
             </div>
           </div>
-          {peel.torn && <ScreenDestroyerCard cracks={bridge.screenDamage.cardCracks} gone={peel.cardGone} />}
+          {card.torn && <ScreenDestroyerCard cracks={bridge.screenDamage.cardCracks} gone={card.cardGone} />}
           <SceneUiHost placement="panel" />
         </div>
       </main>
@@ -142,7 +142,7 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
       <OverlayHost />
 
       <PastThePage
-        blackout={peel.blackout}
+        blackout={card.blackout}
         awake={awake}
         onWakeUp={wakeUp}
         onGiveUp={onSwitchToStatic}

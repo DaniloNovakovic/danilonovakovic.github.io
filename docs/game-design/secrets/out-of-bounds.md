@@ -204,9 +204,7 @@ As built (#163, steps 2–3):
   ~0.75 s, at most 4 on the street at once, under 2 pigeons; every one
   knocked out is replaced, forever. Smashing them is fun and never moves
   anything on, and nothing cracks. Gaps are left on purpose, so a swing can
-  miss them and find the building behind (step 4). After 12 enemies smashed
-  with nothing else hit, Danilo: "They just keep coming. ...this is going
-  nowhere."
+  miss them and find the building behind (step 4).
   - **Pigeons** cross the sky left and right, alternating between a low lane
     150 px above the street (jump and swing) and a high one 230 px up (out of
     the hammer's reach). As they approach they lob an egg or a dropping on an
