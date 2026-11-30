@@ -674,7 +674,7 @@ export const bridgeActions = {
       screenDamage: { smashes: 0, cardCracks: [], cracks: [] }
     }));
   },
-  /** One more Out of Bounds smash landed; like the cracks, only a progress reset clears them. */
+  /** One more Out of Bounds smash landed; like the cracks, only a progress reset or `mendScreen` clears them. */
   landScreenSmash(): void {
     setState((current) => ({
       ...current,
@@ -687,6 +687,10 @@ export const bridgeActions = {
       ...current,
       screenDamage: { ...current.screenDamage, cardCracks: [...current.screenDamage.cardCracks, crack] }
     }));
+  },
+  /** Back to the portfolio from the real world: the glass is whole again, card and screen. */
+  mendScreen(): void {
+    setState((current) => ({ ...current, screenDamage: { smashes: 0, cardCracks: [], cracks: [] } }));
   },
   /** One more crack across the whole screen. */
   crackScreen(crack: ScreenCrack): void {

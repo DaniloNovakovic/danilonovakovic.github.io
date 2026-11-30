@@ -836,6 +836,23 @@ describe('InteractiveApp', () => {
       await waitFor(() => expect(realWorld.boot).toHaveBeenCalledTimes(1));
     });
 
+    it('mends the glass on the way back to the portfolio from a story stop: no cracks over it', async () => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never);
+      const onSwitchToStatic = vi.fn();
+      render(<InteractiveApp onSwitchToStatic={onSwitchToStatic} />);
+      act(() => bridgeActions.crackScreen({ x: 0.4, y: 0.6, seed: 2 }));
+      smash(EVERY_SMASH);
+      await userEvent.click(screen.getByRole('button', { name: /wake up/i }));
+      await waitFor(() => expect(realWorld.boot).toHaveBeenCalledTimes(1));
+      const [, events] = realWorld.boot.mock.calls[0] as unknown as [unknown, { onStoryStop: (stop: string) => void }];
+      act(() => events.onStoryStop('armed'));
+
+      await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
+
+      expect(onSwitchToStatic).toHaveBeenCalledTimes(1);
+      expect(bridgeStore.getState().screenDamage).toEqual({ smashes: 0, cardCracks: [], cracks: [] });
+    });
+
     it('turns a click anywhere on the page into a smash once the hammer is on the screen, never on a control', () => {
       const destroyer = {
         hits: 9,

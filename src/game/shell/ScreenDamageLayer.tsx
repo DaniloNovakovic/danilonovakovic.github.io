@@ -12,7 +12,7 @@ function readViewport() {
  * and every overlay, each bursting from where the hammer landed. It is glass,
  * not UI: it never takes a click or focus (`Back`, static mode and `Esc` keep
  * working through it) and screen readers skip it. It stays over every mode
- * until reload. The newest crack runs out from the hit; reduced motion shows
+ * until reload, or until the real world gives up back to the portfolio. The newest crack runs out from the hit; reduced motion shows
  * it whole.
  */
 export function ScreenDamageLayer() {
