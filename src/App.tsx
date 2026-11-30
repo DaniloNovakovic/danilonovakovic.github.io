@@ -13,7 +13,7 @@ function App() {
   return (
     <>
       <AppRoute route={route} setMode={setMode} />
-      {/* Screen cracks (#164) are on the glass, not the game: they stay over every mode until reload. */}
+      {/* Screen cracks (#164) are on the glass, not the game: they stay over every mode until reload (or until the real world gives up back to the portfolio). */}
       <ScreenDamageLayer />
     </>
   );

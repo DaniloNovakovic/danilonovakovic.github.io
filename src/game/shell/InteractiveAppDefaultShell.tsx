@@ -146,7 +146,11 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
         blackout={card.blackout}
         awake={awake}
         onWakeUp={wakeUp}
-        onGiveUp={onSwitchToStatic}
+        onGiveUp={() => {
+          // Leaving the real world for the portfolio: don't carry the shattered glass over it.
+          bridgeActions.mendScreen();
+          onSwitchToStatic();
+        }}
         cracks={bridge.screenDamage.cracks}
       />
 

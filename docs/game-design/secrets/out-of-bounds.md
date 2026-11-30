@@ -291,7 +291,7 @@ damage spreads out along the street from where the hammer landed.
      from where it landed and running across the whole screen, middle
      included (`screenDamage.cracks`, `ScreenDamageLayer` mounted in
      `src/App.tsx`: one SVG, `fixed`, `z-[70]`, `pointer-events-none`,
-     `aria-hidden`, over every mode until reload). The newest runs out in
+     `aria-hidden`, over every mode until reload, or until "Back to the portfolio" from the real world mends it). The newest runs out in
      260 ms.
 - **Shattering into black.** The last smash shatters the screen along its
   own crack: the glass between its runs breaks into pieces (snapped across
