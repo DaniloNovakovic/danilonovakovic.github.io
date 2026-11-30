@@ -284,6 +284,15 @@ describe('real-world debug hook', () => {
     expect(hook.step(3).guards[1].state).toBe('reviving');
   });
 
+  it('refuses to lay down an alien that caught Danilo, instead of hanging', () => {
+    const start = startEscape(DECK_ESCAPE);
+    const [researcher, officer] = start.guards;
+    const escape: Escape = { ...start, caught: true, guards: [{ ...researcher, state: 'caught' }, officer] };
+    const hook = createRealWorldDebugHook(fakeWorld(undefined, escape).target);
+
+    expect(() => hook.stage({ stunned: { 0: { x: 13.5, z: 37 } } })).toThrow(/caught/);
+  });
+
   it('removes only its own hook on uninstall, and lets the clock run again', () => {
     const first = fakeWorld();
     const target: Record<string, unknown> = {};

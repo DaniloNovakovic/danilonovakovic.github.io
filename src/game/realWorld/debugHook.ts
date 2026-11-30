@@ -163,8 +163,9 @@ function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): E
   return next;
 }
 
-/** Guard `i` stunned where it's put: shot until it drops, then moved there. */
+/** Guard `i` stunned where it's put: shot until it drops, then moved there. One that caught Danilo takes no hits: an error. */
 function layDown(plan: EscapePlan, i: number, guard: Guard, at: { x: number; z: number; yaw?: number }): Guard {
+  if (guard.state === 'caught') throw new Error(`stage(): guard ${i} caught Danilo; it can't be laid down stunned`);
   let down = guard;
   while (down.state !== 'stunned') down = hit(plan.guards[i].kind, down);
   return { ...down, patrol: { ...down.patrol, x: at.x, z: at.z, yaw: at.yaw ?? down.patrol.yaw, moving: false } };
