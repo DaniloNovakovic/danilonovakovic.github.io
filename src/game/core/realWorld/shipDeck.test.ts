@@ -9,6 +9,7 @@ import {
   footprintsOf,
   isSolidAt,
   LAB_ROOM,
+  unlocked,
   NEIGHBOURS,
   REAL_WORLD_CELL,
   REAL_WORLD_EYE_HEIGHT,
@@ -17,6 +18,7 @@ import {
   VENT_CELL
 } from './labRoom';
 import { ARMOURY_CAGE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
+import { hears } from './hearing';
 import { hasLineOfSight } from './stealth';
 import { floorGrateCentre } from './vent';
 import { stepWalker, type Walker } from './walker';
@@ -193,6 +195,48 @@ describe('the ship deck under the vent', () => {
     ] as const;
     walkRoute(corridor);
     walkRoute(laundry);
+  });
+});
+
+describe('the camera corridor past the security post (#188)', () => {
+  const [locked] = findCells(SHIP_DECK.walls, 'L');
+  const [antechamber] = findCells(SHIP_DECK.walls, 'D');
+
+  it('runs from a sliding door in the post’s corner, past the cameras, to the antechamber’s door', () => {
+    const walker = walkRoute([
+      [17, 22.5],
+      [13.5, 22.5],
+      [13.5, 37],
+      [4.8, 40.8],
+      [4.5, 46.5],
+      [4.5, 49.5],
+      [antechamber.x - 2, antechamber.z]
+    ]);
+    // Up against the antechamber's door: it stays shut.
+    const stopped = walkTo(walker, antechamber.x + 2, antechamber.z, OPEN);
+    expect(stopped.x).toBeLessThan(antechamber.x - REAL_WORLD_CELL / 2);
+  });
+
+  it('has a side room behind a locked door that only opens from the terminal: it stops sight, hearing and walking', () => {
+    expect(locked).toBeDefined();
+    const corridor = { x: locked.x, z: locked.z - REAL_WORLD_CELL };
+    const sideRoom = { x: locked.x, z: locked.z + REAL_WORLD_CELL };
+    expect(hasLineOfSight(SHIP_DECK, true, corridor, sideRoom)).toBe(false);
+    expect(hasLineOfSight(unlocked(SHIP_DECK), true, corridor, sideRoom)).toBe(true);
+    const noise = { ...sideRoom, reach: 8 };
+    expect(hears(SHIP_DECK.walls, corridor, noise, true)).toBe(false);
+    expect(hears(unlocked(SHIP_DECK).walls, corridor, noise, true)).toBe(true);
+    const start: Walker = { ...corridor, vx: 0, vz: 0 };
+    const step = (room: typeof SHIP_DECK) => {
+      let walker = start;
+      for (let t = 0; t < 2; t += DT)
+        walker = stepWalker(room, walker, { forward: 1, strafe: 0, yaw: Math.PI }, DT, OPEN);
+      return walker;
+    };
+    expect(step(SHIP_DECK).z).toBeLessThan(locked.z - REAL_WORLD_CELL / 2);
+    expect(step(unlocked(SHIP_DECK)).z).toBeGreaterThan(locked.z + 1);
+    // The same room every time: what's worked out per room is worked out once.
+    expect(unlocked(SHIP_DECK)).toBe(unlocked(SHIP_DECK));
   });
 });
 

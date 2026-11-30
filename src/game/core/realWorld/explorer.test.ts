@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eyeOf, FALL_SECONDS, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 import type { Opened } from './interactions';
-import { LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
+import { findCells, LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { SHIP_DECK } from './shipDeck';
 import { floorGrateCentre } from './vent';
 
@@ -70,5 +70,21 @@ describe('getting around the real world', () => {
     expect(local.x).toBeCloseTo(SHIP_DECK.hatch!.x);
     expect(local.z).toBeCloseTo(SHIP_DECK.hatch!.z);
     expect(toRoom(LAB_ROOM, world)).toEqual(world);
+  });
+});
+
+describe('the camera corridor’s locked door (#188)', () => {
+  it('stays shut to walking until a terminal opens it', () => {
+    const [locked] = findCells(SHIP_DECK.walls, 'L');
+    const start: Explorer = { ...startExplorer(SHIP_DECK), walker: { x: locked.x, z: locked.z - 3, vx: 0, vz: 0 } };
+    const walk = (opened: Opened) => {
+      let explorer = start;
+      for (let t = 0; t < 2; t += DT)
+        explorer = stepExplorer(explorer, { forward: 1, strafe: 0, yaw: Math.PI }, DT, opened);
+      return explorer.walker.z;
+    };
+    const shut = { grate: true, dropGrate: true, serviceDoor: true };
+    expect(walk(shut)).toBeLessThan(locked.z - 1.5);
+    expect(walk({ ...shut, lockedDoor: true })).toBeGreaterThan(locked.z + 1);
   });
 });

@@ -1,6 +1,8 @@
 export type { Point3, View } from './aim';
 export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, type Charge } from './blaster';
+export { cameraEye, cameraYaw, isWatching, meterOf, type Camera, type CameraPlan } from './cameras';
+export type { HackChoice, Terminal } from './hacking';
 export { eyeOf, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export { startGlimpse, stepGlimpse, GLIMPSE, type Glimpse } from './glimpse';
 export {
@@ -17,7 +19,10 @@ export * from './labRoom';
 export {
   aimedDock,
   aimedSwitch,
+  deckRoom,
+  hack,
   isAlarmSwitch,
+  isTerminalSwitch,
   operate,
   retry,
   shoot,
@@ -31,7 +36,8 @@ export {
   type Escape,
   type EscapePlan,
   type StoryStop,
-  type StoryStopId
+  type StoryStopId,
+  type TerminalSwitch
 } from './escape';
 export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { ARMOURY_CAGE, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';

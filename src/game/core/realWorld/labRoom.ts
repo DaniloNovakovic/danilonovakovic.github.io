@@ -25,7 +25,8 @@ export type RealWorldMap = readonly string[];
 /**
  * Walls and what's set into them, one character per cell, seen from above,
  * north at the top: `#` wall, `V` vent grate, `D` locked door, `M` monitor,
- * `S` a service door (shut until something with access opens it), `P` a
+ * `S` a service door (shut until something with access opens it), `L` a
+ * locked door that only a terminal opens (`unlocked`), `P` a
  * passage with a sliding door across it that opens for whoever walks up, `A` the
  * armoury cage set into the wall, a space for solid ship with nothing to
  * draw (between rooms), `.` floor.
@@ -273,7 +274,7 @@ export function cellAt(map: RealWorldMap, x: number, z: number): string {
   return map[Math.floor(z / REAL_WORLD_CELL)]?.[Math.floor(x / REAL_WORLD_CELL)] ?? '#';
 }
 
-const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', ' ']);
+const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', ' ']);
 
 /**
  * Off the map counts as wall, so nothing walks out of the world. A service
@@ -282,6 +283,21 @@ const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', ' ']);
 export function isSolidAt(map: RealWorldMap, x: number, z: number, doorsOpen = false): boolean {
   const cell = cellAt(map, x, z);
   return cell === 'S' ? !doorsOpen : SOLID_CELLS.has(cell);
+}
+
+const unlockedRooms = new WeakMap<RealWorldRoom, RealWorldRoom>();
+/**
+ * `room` with its locked doors (`L`) opened from a terminal: doorways now, for
+ * walking, looking and hearing alike. The same room every time, so what's
+ * worked out per room is worked out once.
+ */
+export function unlocked(room: RealWorldRoom): RealWorldRoom {
+  let open = unlockedRooms.get(room);
+  if (!open) {
+    open = { ...room, walls: room.walls.map((row) => row.replaceAll('L', '.')) };
+    unlockedRooms.set(room, open);
+  }
+  return open;
 }
 
 export interface CellCenter {

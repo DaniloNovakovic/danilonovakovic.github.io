@@ -99,11 +99,14 @@ function floorTexture(map: RealWorldMap) {
   }
   const texture = new CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(map[0].length, map.length);
+  texture.repeat.set(widthOf(map), map.length);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
+
+/** How many cells across the plan is at its widest. */
+const widthOf = (map: RealWorldMap) => Math.max(...map.map((row) => row.length));
 
 /** The way out of wall cell (cx, cz) into the room: its first open side. */
 function openSide(map: RealWorldMap, cx: number, cz: number): readonly [number, number] | null {
@@ -341,7 +344,7 @@ function addSkirting(
 
 /** How much of a wall face is left open for what's set in it. */
 function skirtingGap(wall: string) {
-  if (wall === 'D' || wall === 'S') return DOOR_WIDTH;
+  if (wall === 'D' || wall === 'S' || wall === 'L') return DOOR_WIDTH;
   if (wall === 'A') return CAGE.width;
   if (wall === 'V') return VENT_CELL + 2 * VENT_HOLE_MARGIN;
   return 0;
@@ -635,6 +638,8 @@ export interface BuiltRoom {
   vent: LabVent | null;
   /** The service door (`S`), if the room has one. */
   serviceDoor: ServiceDoorView | null;
+  /** The locked door (`L`) a terminal opens, if the room has one. */
+  lockedDoor: ServiceDoorView | null;
   /** The armoury cage (`A`), if the room has one. */
   cage: ArmouryCageView | null;
   /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
@@ -683,7 +688,7 @@ function ceilingOver(material: Material, x0: number, z0: number, holes: readonly
 /** The floor tiles, and the ceiling over every open cell, with holes for hatches and skylights. */
 function floorAndCeiling(kit: PropKit, room: RealWorldRoom) {
   const map = room.walls;
-  const width = map[0].length * CELL;
+  const width = widthOf(map) * CELL;
   const depth = map.length * CELL;
   const floor = new Mesh(new PlaneGeometry(width, depth), kit.toon(0xffffff, { map: floorTexture(map) }));
   floor.rotation.x = -Math.PI / 2;
@@ -693,7 +698,7 @@ function floorAndCeiling(kit: PropKit, room: RealWorldRoom) {
   const ceiling: Mesh[] = [];
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
-      if (char === '.' || char === 'S' || char === 'P')
+      if (char === '.' || char === 'S' || char === 'L' || char === 'P')
         ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
     });
   });
@@ -706,11 +711,12 @@ export interface BuildOptions {
 }
 
 /**
- * The service door in its `S` cell: a doorway through the wall, the door
- * itself on the face of the room it belongs to (the cell's first open side).
+ * The service door in its `S` cell (or a locked door in its `L` cell, no drone
+ * sign on it): a doorway through the wall, the door itself on the face of the
+ * room it belongs to (the cell's first open side).
  */
 function addServiceDoor(root: Group, map: RealWorldMap, cell: Cell, kit: PropKit): ServiceDoorView {
-  const view = serviceDoor(kit, CELL);
+  const view = serviceDoor(kit, CELL, { signed: cell.char === 'S' });
   const [dx, dz] = openSide(map, cell.cx, cell.cz) ?? [1, 0];
   view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
   view.root.rotation.y = Math.atan2(dx, dz);
@@ -771,6 +777,7 @@ export function buildRoom(
   const flickerCell = table ? `${Math.floor(table.x / CELL)},${Math.floor(table.z / CELL)}` : '';
   const monitors = { count: 0 };
   const doors: ServiceDoorView[] = [];
+  const lockedDoors: ServiceDoorView[] = [];
   let cage: ArmouryCageView | null = null;
   const duct = room.vent;
   /** Cells with something built into them; the rest are plain wall or floor. */
@@ -785,6 +792,10 @@ export function buildRoom(
     S: (cell) => {
       addFloorCell(root, room, cell, materials);
       doors.push(addServiceDoor(root, map, cell, kit));
+    },
+    L: (cell) => {
+      addFloorCell(root, room, cell, materials);
+      lockedDoors.push(addServiceDoor(root, map, cell, kit));
     },
     // A passage with a sliding door across it: each room's walls run up to the door.
     P: (cell) => {
@@ -833,12 +844,14 @@ export function buildRoom(
   const vent = room.vent ? buildVent(kit, room.vent) : null;
   if (vent) root.add(vent.root);
   const serviceDoorView = doors[0] ?? null;
+  const lockedDoorView = lockedDoors[0] ?? null;
   const autoDoors = autoDoorsOf(map).map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
 
   return {
     root,
     vent,
     serviceDoor: serviceDoorView,
+    lockedDoor: lockedDoorView,
     cage,
     autoDoors,
     kit,
@@ -847,6 +860,7 @@ export function buildRoom(
       for (const update of updates) update(seconds);
       vent?.update(seconds);
       serviceDoorView?.update(seconds);
+      lockedDoorView?.update(seconds);
       for (const { view } of autoDoors) view.update(seconds);
     },
     dispose: () => dispose(root)

@@ -29,7 +29,13 @@ const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
  *   into the security post. The long way round.
  * - **the security post** (south): where both ways meet. An officer watches
  *   the room from the desk, and the stun blaster hangs in the armoury cage
- *   (`A`) in the south wall, out of reach.
+ *   (`A`) in the south wall, out of reach. A sliding door in its far corner,
+ *   by the lockers, leads on.
+ * - **the camera corridor** (#188, further south): east from the post to the
+ *   control-room antechamber's door (`D`), watched by two cameras over their
+ *   pools of light, a terminal in the dark at its west end. Alongside it, a
+ *   dark side room behind a locked door (`L`) that only the terminal opens,
+ *   coming back out by a sliding door next to the antechamber's.
  *
  * Plan in local coordinates (same symbols and cell size as the lab), placed in
  * the world by `offset`.
@@ -50,7 +56,12 @@ export const SHIP_DECK: RealWorldRoom = {
     '#P##.##  ',
     '#.....#  ',
     '#.....#  ',
-    '###A###  '
+    '#P#A###  ',
+    '#.##########',
+    '#..........D',
+    '##L######P##',
+    ' #........# ',
+    ' ########## '
   ],
   furniture: [
     // The storeroom. Racks down the back wall: spare light tubes and bulbs, then supplies.
@@ -124,7 +135,10 @@ export const SHIP_DECK: RealWorldRoom = {
     { x: 7, z: 14.6 },
     // The security post: inside the corridor door (whoever comes in that way is lit), and over the cage.
     { x: 13.5, z: 37.6 },
-    { x: 10.5, z: 40.5 }
+    { x: 10.5, z: 40.5 },
+    // The camera corridor: a pool under each camera; the way in, the terminal and the far end are dark.
+    { x: 13.5, z: 49.5 },
+    { x: 22.5, z: 49.5 }
   ]
 };
 
@@ -176,7 +190,9 @@ export const DECK_ESCAPE: EscapePlan = {
     { id: 'laundry', rank: 1, area: { x0: 3, z0: 12, x1: 9, z1: 33 }, spawn: { x: 6, z: 18.8 } },
     { id: 'nook', rank: 1, area: { x0: 15, z0: 30, x1: 18, z1: 33 }, spawn: { x: 16.6, z: 31.5 } },
     // Taking the blaster: in the shadow by the lockers, out of the cage's light.
-    { id: 'armoury', rank: 2, spawn: { x: 7, z: 41 } }
+    { id: 'armoury', rank: 2, spawn: { x: 7, z: 41 } },
+    // Into the camera corridor, through the sliding door in the post's corner: in the dark, out of the cameras' sight.
+    { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } }
   ],
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
@@ -200,9 +216,8 @@ export const DECK_ESCAPE: EscapePlan = {
       ]
     }
   },
-  // For now, OB4 ends out of the security post with the blaster in hand (through either door),
-  // until the camera corridor ships: time enough to try it out on whoever's in the post.
-  storyStop: { id: 'armed', area: { x0: 0, z0: 0, x1: 27, z1: 33 }, armed: true },
+  // For now, OB4 ends at the control-room antechamber's door, past the camera corridor (#188).
+  storyStop: { id: 'antechamber', area: { x0: 30, z0: 48, x1: 33, z1: 51 } },
   cage: {
     front: ARMOURY_CAGE,
     // On the desk top in front of the officer's chair, by the keyboard.
@@ -220,6 +235,17 @@ export const DECK_ESCAPE: EscapePlan = {
       { x: 16.2, z: 5.3, look: NORTH },
       // The officer: at the end of the mess table, looking down the room.
       { x: 11.2, z: 7.2, look: WEST }
+    ]
+  },
+  hack: {
+    terminals: [
+      // In the dark at the corridor's west end, just in from the post: cameras, the side room's door, the alarm.
+      { id: 'corridor', face: { x: 3.08, y: 1.3, z: 49.5 }, choices: ['cameras', 'door', 'alarm'] }
+    ],
+    cameras: [
+      // High on the corridor's north wall over each pool, sweeping from down the corridor one way to the other.
+      { id: 'west', lens: { x: 13.5, y: 2.6, z: 48.4 }, look: SOUTH, sweep: 1.1, period: 10, start: 0 },
+      { id: 'east', lens: { x: 22.5, y: 2.6, z: 48.4 }, look: SOUTH, sweep: 1.1, period: 10, start: 5 }
     ]
   },
   alarm: {

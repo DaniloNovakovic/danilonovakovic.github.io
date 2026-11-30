@@ -52,13 +52,18 @@ export const STEALTH = {
 
 export type GuardKind = 'researcher' | 'officer';
 
+/** Whoever watches for Danilo: an alien, or a camera on a wall (#188), which sees the same way. */
+export type WatcherKind = GuardKind | 'camera';
+
 /**
  * How far each sees into full light (it scales down with the light), how
- * wide, and how quickly it makes up its mind: the officer is trained for it.
+ * wide, and how quickly it makes up its mind: the officer is trained for it;
+ * a camera's narrow, and slow to make out what it's looking at.
  */
-export const SIGHT: Readonly<Record<GuardKind, { range: number; halfAngle: number; alertness: number }>> = {
+export const SIGHT: Readonly<Record<WatcherKind, { range: number; halfAngle: number; alertness: number }>> = {
   researcher: { range: 8, halfAngle: 0.75, alertness: 1 },
-  officer: { range: 10, halfAngle: 0.65, alertness: 1.5 }
+  officer: { range: 10, halfAngle: 0.65, alertness: 1.5 },
+  camera: { range: 10, halfAngle: 0.35, alertness: 2 }
 };
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -79,7 +84,7 @@ export function lightAt(room: RealWorldRoom, x: number, z: number): number {
  * How far `kind` sees someone standing in `light`: never less than a few
  * steps. `sight`: how much further than usual (on high alert, #187).
  */
-export const sightRange = (kind: GuardKind, light: number, sight = 1) =>
+export const sightRange = (kind: WatcherKind, light: number, sight = 1) =>
   Math.max(STEALTH.darkSight, SIGHT[kind].range * sight * light);
 
 const tallByRoom = new WeakMap<RealWorldRoom, Footprint[]>();
@@ -121,7 +126,7 @@ export function hasLineOfSight(room: RealWorldRoom, doorsOpen: boolean, from: Ce
 export function sightFan(
   room: RealWorldRoom,
   doorsOpen: boolean,
-  kind: GuardKind,
+  kind: WatcherKind,
   eye: Eye,
   near: readonly CellCenter[],
   rays: number,
@@ -156,7 +161,7 @@ export interface Eye {
 export function noticeRate(
   room: RealWorldRoom,
   doorsOpen: boolean,
-  kind: GuardKind,
+  kind: WatcherKind,
   eye: Eye,
   player: CellCenter,
   sight = 1

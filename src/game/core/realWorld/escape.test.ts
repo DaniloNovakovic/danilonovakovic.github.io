@@ -3,8 +3,11 @@ import {
   aimedDock,
   aimedSwitch,
   checkpointAt,
+  deckRoom,
+  hack,
   operate,
   retry,
+  shoot,
   startArmed,
   startEscape,
   stepEscape,
@@ -12,25 +15,34 @@ import {
   type DeckSwitch,
   type Escape
 } from './escape';
-import { REAL_WORLD_EYE_HEIGHT } from './labRoom';
+import { findCells, REAL_WORLD_EYE_HEIGHT, unlocked } from './labRoom';
 import { angleBetween } from './patrol';
 import { ARMOURY_CAGE, DECK_ESCAPE as PLAN } from './shipDeck';
 import { lightAt } from './stealth';
 import type { Noise } from './throwables';
+import type { HackChoice } from './hacking';
 import { stepWalker, type Walker } from './walker';
 
 const DT = 1 / 30;
 const SOUTH = Math.PI;
 
 /** A player bot: walks to points and waits for moments, stepping the deck all the while. */
-function sneak() {
-  let escape = startEscape(PLAN);
-  let walker: Walker = { x: PLAN.room.wake.x, z: PLAN.room.wake.z, vx: 0, vz: 0 };
+function sneak(
+  from: { escape: Escape; at: { x: number; z: number } } = { escape: startEscape(PLAN), at: PLAN.room.wake }
+) {
+  let escape = from.escape;
+  let walker: Walker = { x: from.at.x, z: from.at.z, vx: 0, vz: 0 };
   let caughtEver = false;
+  let alertEver = false;
+  /** Shots fired last frame: heard this one. */
+  let bangs: Noise[] = [];
   const tick = (input = { forward: 0, strafe: 0, yaw: 0 }, noises: Noise[] = []) => {
-    walker = stepWalker(PLAN.room, walker, input, DT, { vent: false, doors: escape.doorOpen });
-    escape = stepEscape(PLAN, escape, walker, DT, noises);
+    // Walking the deck as it stands: the side room's door open once it's been hacked.
+    walker = stepWalker(deckRoom(PLAN, escape), walker, input, DT, { vent: false, doors: escape.doorOpen });
+    escape = stepEscape(PLAN, escape, walker, DT, [...noises, ...bangs]);
+    bangs = [];
     caughtEver ||= escape.caught;
+    alertEver ||= !!escape.highAlert;
   };
   const bot = {
     get escape() {
@@ -41,6 +53,10 @@ function sneak() {
     },
     get caughtEver() {
       return caughtEver;
+    },
+    /** The ship went on high alert at some point. */
+    get alertEver() {
+      return alertEver;
     },
     /** Stood in front of the cage, not caught. */
     get atCage() {
@@ -74,6 +90,22 @@ function sneak() {
       bot.idle(seconds);
       if (!escape.caught) escape = operate(PLAN, escape, what);
       return bot;
+    },
+    /** Pick `choice` on the hack card that's up. */
+    hack(choice: HackChoice) {
+      escape = hack(PLAN, escape, choice);
+      return bot;
+    },
+    /** Pull the trigger, aiming at `point` from where he stands; its bang is heard next frame. */
+    shootAt(point: { x: number; y: number; z: number }) {
+      const eye = { x: walker.x, y: REAL_WORLD_EYE_HEIGHT, z: walker.z };
+      const dx = point.x - eye.x;
+      const dz = point.z - eye.z;
+      const view = { ...eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(point.y - eye.y, Math.hypot(dx, dz)) };
+      const shot = shoot(PLAN, escape, view);
+      escape = shot.escape;
+      if (shot.noise) bangs.push(shot.noise);
+      return shot;
     },
     waitUntil(moment: (escape: Escape) => boolean, seconds = 120) {
       for (let t = 0; t < seconds && !moment(escape) && !escape.caught; t += DT) tick();
@@ -168,25 +200,21 @@ describe('trying again before the blaster', () => {
 
 describe('the story stop', () => {
   it('ends the stretch wherever the plan puts it, and then everything holds still', () => {
-    const stop = { id: 'armed', area: { x0: 19, z0: 19, x1: 22, z1: 21 } } as const;
+    const stop = { id: 'antechamber', area: { x0: 19, z0: 19, x1: 22, z1: 21 } } as const;
     const plan = { ...PLAN, storyStop: stop };
     const inside = { x: 20.75, z: 20.5 };
     const escape = stepEscape(plan, startEscape(plan), inside, DT);
-    expect(escape.storyStop).toBe('armed');
+    expect(escape.storyStop).toBe('antechamber');
     expect(stepEscape(plan, escape, inside, 1)).toBe(escape);
     expect(stepEscape(plan, startEscape(plan), { x: 20.75, z: 22 }, DT).storyStop).toBeNull();
   });
 
-  /** Taken the blaster, stood at the cage. */
-  const armedAtCage = () => operate(PLAN, operate(PLAN, startEscape(PLAN), 'release'), 'blaster');
-
-  it('ends OB4, for now, out of the security post with the blaster: not at the cage, so there’s time to shoot', () => {
-    expect(stepEscape(PLAN, armedAtCage(), { x: ARMOURY_CAGE.x, z: 40.8 }, DT).storyStop).toBeNull();
-    // Out through the corridor door, or the laundry's.
-    expect(stepEscape(PLAN, armedAtCage(), { x: 13.5, z: 32 }, DT).storyStop).toBe('armed');
-    expect(stepEscape(PLAN, armedAtCage(), { x: 4.5, z: 32 }, DT).storyStop).toBe('armed');
-    // Not before the blaster.
-    expect(stepEscape(PLAN, startEscape(PLAN), { x: 13.5, z: 32 }, DT).storyStop).toBeNull();
+  it('ends OB4, for now, at the antechamber’s door past the camera corridor: not out of the security post', () => {
+    const armed = startArmed(PLAN);
+    expect(stepEscape(PLAN, armed, { x: 13.5, z: 32 }, DT).storyStop).toBeNull();
+    expect(stepEscape(PLAN, armed, { x: 4.5, z: 49.5 }, DT).storyStop).toBeNull();
+    const [door] = findCells(PLAN.room.walls, 'D');
+    expect(stepEscape(PLAN, armed, { x: door.x - 2, z: door.z }, DT).storyStop).toBe('antechamber');
   });
 });
 
@@ -482,5 +510,205 @@ describe('the armed dev start', () => {
     const at = { x: ARMOURY_CAGE.x, z: 40.8 };
     for (let t = 0; t < 5; t += DT) escape = stepEscape(PLAN, escape, at, DT, []);
     expect(escape.caught).toBe(false);
+  });
+});
+
+describe('the camera corridor (#188)', () => {
+  const [west] = PLAN.hack.cameras;
+  /** Lit, in front of the west camera. */
+  const underWest = { x: west.lens.x, z: west.lens.z + 1.6 };
+
+  it('has a camera raise high alert itself once its meter fills', () => {
+    let escape = startArmed(PLAN);
+    expect(escape.cameras.map(({ state }) => state)).toEqual(['sweeping', 'sweeping']);
+    for (let t = 0; t < west.period && !escape.highAlert; t += DT) escape = stepEscape(PLAN, escape, underWest, DT);
+    expect(escape.highAlert).not.toBeNull();
+    expect(escape.caught).toBe(false);
+  });
+});
+
+describe('shooting a camera (#188)', () => {
+  const [west] = PLAN.hack.cameras;
+  /** In the dark down the corridor from it, aiming up at its lens. */
+  const from = { x: west.lens.x - 7, y: REAL_WORLD_EYE_HEIGHT, z: 49.5 };
+  const atLens = {
+    ...from,
+    yaw: Math.atan2(-(west.lens.x - from.x), -(west.lens.z - from.z)),
+    pitch: Math.atan2(west.lens.y - from.y, Math.hypot(west.lens.x - from.x, west.lens.z - from.z))
+  };
+
+  it('takes one hit: sparks, and it’s dead, with a bang as loud as any shot', () => {
+    const shot = shoot(PLAN, startArmed(PLAN), atLens);
+    expect(shot.fired).toBe(true);
+    expect(shot.camera).toBe(0);
+    expect(shot.hit).toBeNull();
+    expect(shot.escape.cameras[0].state).toBe('dead');
+    expect(shot.escape.cameras[1].state).toBe('sweeping');
+    const missed = shoot(PLAN, startArmed(PLAN), { ...atLens, yaw: atLens.yaw + 1 });
+    expect(missed.camera).toBeNull();
+    expect(shot.noise).toEqual(missed.noise);
+  });
+
+  it('stays dead for good: it never comes back on, Try again or not', () => {
+    let escape = shoot(PLAN, startArmed(PLAN), atLens).escape;
+    for (let t = 0; t < 60; t += 0.25) escape = stepEscape(PLAN, escape, from, 0.25);
+    expect(escape.cameras[0].state).toBe('dead');
+    const again = retry(PLAN, { ...escape, caught: true }).escape;
+    expect(again.cameras[0].state).toBe('dead');
+    expect(again.cameras[1].state).toBe('sweeping');
+  });
+});
+
+describe('the hack card (#188)', () => {
+  const [terminal] = PLAN.hack.terminals;
+  /** Stood at the terminal, in the dark at the corridor's west end. */
+  const atTerminal = { x: terminal.face.x + 1.2, z: terminal.face.z };
+  const lookingAtIt = {
+    ...atTerminal,
+    y: REAL_WORLD_EYE_HEIGHT,
+    yaw: Math.PI / 2,
+    pitch: Math.atan2(terminal.face.y - REAL_WORLD_EYE_HEIGHT, 1.2)
+  };
+  const carded = () => operate(PLAN, startArmed(PLAN), `terminal:${terminal.id}`);
+
+  it('comes up holding the action on a terminal, and the world goes on while it’s up', () => {
+    const escape = startArmed(PLAN);
+    expect(aimedSwitch(PLAN, escape, lookingAtIt)).toBe(`terminal:${terminal.id}`);
+    const open = carded();
+    expect(open.hackCard).toBe(terminal.id);
+    expect(terminal.choices).toEqual(['cameras', 'door', 'alarm']);
+    // Already up: nothing more to hold there.
+    expect(aimedSwitch(PLAN, open, lookingAtIt)).toBeNull();
+    const later = stepEscape(PLAN, open, atTerminal, 1);
+    expect(later.hackCard).toBe(terminal.id);
+    expect(later.guards[0].patrol).not.toEqual(open.guards[0].patrol);
+    expect(later.cameras[0].phase).not.toBe(open.cameras[0].phase);
+  });
+
+  it('goes away when Danilo walks off from the terminal', () => {
+    const away = stepEscape(PLAN, carded(), { x: atTerminal.x + 3, z: atTerminal.z }, DT);
+    expect(away.hackCard).toBeNull();
+  });
+
+  it('cameras off: every camera on the deck is hacked off, and the card goes', () => {
+    const escape = hack(PLAN, carded(), 'cameras');
+    expect(escape.cameras.map(({ state }) => state)).toEqual(['hacked', 'hacked']);
+    expect(escape.hackCard).toBeNull();
+  });
+
+  it('open a door: the side room’s locked door opens, for good', () => {
+    const escape = hack(PLAN, carded(), 'door');
+    expect(escape.lockedDoorOpen).toBe(true);
+    expect(escape.hackCard).toBeNull();
+    const [locked] = findCells(PLAN.room.walls, 'L');
+    expect(deckRoom(PLAN, escape)).toBe(unlocked(PLAN.room));
+    expect(deckRoom(PLAN, startArmed(PLAN)).walls).toBe(PLAN.room.walls);
+    expect(locked).toBeDefined();
+  });
+
+  it('the alarm: high alert called off, and every alarm panel hacked', () => {
+    const alerted: Escape = { ...carded(), highAlert: { left: 40 } };
+    const escape = hack(PLAN, alerted, 'alarm');
+    expect(escape.highAlert).toBeNull();
+    expect(escape.panelsHacked.every(Boolean)).toBe(true);
+    expect(escape.hackCard).toBeNull();
+  });
+
+  it('does nothing with the card down', () => {
+    const escape = startArmed(PLAN);
+    expect(hack(PLAN, escape, 'cameras')).toBe(escape);
+  });
+});
+
+describe('through the camera corridor (#188): from its checkpoint to the antechamber’s door', () => {
+  const [west, east] = PLAN.hack.cameras;
+  const [terminal] = PLAN.hack.terminals;
+  const [door] = findCells(PLAN.room.walls, 'D');
+  /** Just short of the antechamber's door, along the corridor's south side. */
+  const theDoor = [door.x - 2, 50.3] as const;
+  const atTheDoor = [door.x - 1, door.z] as const;
+  /** In the dark between the two cameras' pools. */
+  const between = [18, 50.3] as const;
+  /** Camera `camera` (in the plan's order) is sweeping, this far into its sweep. */
+  const sweptTo = (camera: number, phase: number) => (escape: Escape) =>
+    escape.cameras[camera].state === 'sweeping' && Math.abs(escape.cameras[camera].phase - phase) < 0.05;
+
+  /** Armed (the hack way), out of the post by the sliding door in its corner and into the corridor. */
+  const inCorridor = (highAlert = false) => {
+    const escape = startArmed(PLAN);
+    const at = PLAN.checkpoints[escape.checkpoint].spawn;
+    const bot = sneak({ escape: highAlert ? { ...escape, highAlert: { left: Infinity } } : escape, at });
+    return bot.walk([4.8, 41], [4.5, 44], [4.5, 47], [4.5, 50.3]);
+  };
+  const reached = (bot: ReturnType<typeof sneak>) => {
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.escape.storyStop).toBe('antechamber');
+  };
+
+  it('keeps the corridor’s checkpoint if he goes back for the blaster after', () => {
+    const corridor = PLAN.checkpoints.findIndex(({ id }) => id === 'corridor');
+    const opened = operate(PLAN, { ...startEscape(PLAN), checkpoint: corridor }, 'release');
+    expect(operate(PLAN, opened, 'blaster').checkpoint).toBe(corridor);
+  });
+
+  it('starts with a checkpoint on entering', () => {
+    const bot = inCorridor();
+    expect(PLAN.checkpoints[bot.escape.checkpoint].id).toBe('corridor');
+    const { spawn } = retry(PLAN, { ...bot.escape, caught: true });
+    expect(spawn).toEqual(PLAN.checkpoints.find(({ id }) => id === 'corridor')!.spawn);
+    expect(lightAt(PLAN.room, spawn.x, spawn.z)).toBeLessThan(0.3);
+  });
+
+  it('sneaks through: past each camera as it swings away, waiting in the dark between them', () => {
+    const bot = inCorridor().waitUntil(sweptTo(0, 5.5)).walk(between).waitUntil(sweptTo(1, 1)).walk(theDoor, atTheDoor);
+    reached(bot);
+    expect(bot.alertEver).toBe(false);
+    expect(bot.escape.cameras.map(({ state }) => state)).not.toContain('dead');
+  });
+
+  it('sneaks through on high alert, too', () => {
+    const bot = inCorridor(true)
+      .waitUntil(sweptTo(0, 5.5))
+      .walk(between)
+      .waitUntil(sweptTo(1, 1))
+      .walk(theDoor, atTheDoor);
+    reached(bot);
+  });
+
+  it('is not a stroll: walking straight down it as the cameras swing round sets the alarm off', () => {
+    const bot = inCorridor().waitUntil(sweptTo(0, 2)).walk(theDoor);
+    expect(bot.alertEver).toBe(true);
+  });
+
+  it('hacks through: the cameras off from the terminal, then a walk down the corridor', () => {
+    const bot = inCorridor()
+      .walk([terminal.face.x + 1.2, terminal.face.z])
+      .use(`terminal:${terminal.id}`, 1)
+      .hack('cameras')
+      .walk(theDoor, atTheDoor);
+    reached(bot);
+    expect(bot.alertEver).toBe(false);
+  });
+
+  it('hacks round: the side room’s door opened from the terminal, through the dark room, out by the antechamber', () => {
+    const [locked] = findCells(PLAN.room.walls, 'L');
+    const bot = inCorridor()
+      .walk([terminal.face.x + 1.2, terminal.face.z])
+      .use(`terminal:${terminal.id}`, 1)
+      .hack('door')
+      .walk([locked.x, 50], [locked.x, 55.5], [28.5, 55.5], [28.5, 49.5], atTheDoor);
+    reached(bot);
+    expect(bot.alertEver).toBe(false);
+    expect(bot.escape.cameras.map(({ state }) => state)).toEqual(['sweeping', 'sweeping']);
+  });
+
+  it('goes in loud: each camera shot from the dark, sparks and a bang, then down the corridor', () => {
+    const bot = inCorridor().walk([6, 50.3]);
+    expect(bot.shootAt(west.lens).camera).toBe(0);
+    bot.idle(1).walk([west.lens.x + 2.5, 50.3]);
+    expect(bot.shootAt(east.lens).camera).toBe(1);
+    bot.walk(theDoor, atTheDoor);
+    reached(bot);
+    expect(bot.escape.cameras.map(({ state }) => state)).toEqual(['dead', 'dead']);
   });
 });

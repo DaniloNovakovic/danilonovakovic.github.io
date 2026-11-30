@@ -14,10 +14,11 @@ export type Fixture = 'grate' | 'peekGrate' | 'dropGrate' | 'door' | 'serviceDoo
 export type Pryable = 'grate' | 'dropGrate';
 
 /**
- * Which grates are already off (nothing left there to aim at), and whether
- * the service door is open (a doorway now, not a door).
+ * Which grates are already off (nothing left there to aim at), whether the
+ * service door is open (a doorway now, not a door), and whether a terminal
+ * has opened the locked door (#188; shut unless it says).
  */
-export type Opened = Readonly<Record<Pryable | 'serviceDoor', boolean>>;
+export type Opened = Readonly<Record<Pryable | 'serviceDoor', boolean> & { lockedDoor?: boolean }>;
 
 interface Target {
   fixture: Fixture;

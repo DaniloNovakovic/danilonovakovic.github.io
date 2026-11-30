@@ -10,7 +10,8 @@ import {
   PlaneGeometry,
   SphereGeometry,
   SRGBColorSpace,
-  TorusGeometry
+  TorusGeometry,
+  Vector3
 } from 'three';
 import { glass, mesh, noInk, type PropKit } from './labProps';
 import { NIGHT_LAB, seededRandom } from './toon';
@@ -375,11 +376,15 @@ const DOOR_OVERTRAVEL = 0.1;
  * A sliding door in its doorway's own frame (+z out of the room it belongs
  * to): two halves that slide apart into the wall, hazard stripes where they
  * meet, a lamp over it that goes from red to green. The storeroom's service
- * door carries a drone on a hazard plate (what it answers to) and its lamp
- * shows red until it opens; the laundry's open for anyone (`forAnyone`), so
- * their lamps are always green.
+ * door carries a drone on a hazard plate (`signed`: what it answers to) and
+ * its lamp shows red until it opens, like the camera corridor's locked door
+ * (#188); the laundry's open for anyone (`forAnyone`), so their lamps are always green.
  */
-export function serviceDoor(kit: PropKit, width: number, { forAnyone = false } = {}): ServiceDoorView {
+export function serviceDoor(
+  kit: PropKit,
+  width: number,
+  { forAnyone = false, signed = !forAnyone }: { forAnyone?: boolean; signed?: boolean } = {}
+): ServiceDoorView {
   const root = new Group();
   const frame = kit.toon(NIGHT_LAB.ceiling);
   const half = width / 2;
@@ -407,7 +412,7 @@ export function serviceDoor(kit: PropKit, width: number, { forAnyone = false } =
     root.add(panel);
     return { panel, side, shut: panel.position.x };
   });
-  if (!forAnyone) {
+  if (signed) {
     const plate = mesh(new PlaneGeometry(0.4, 0.4), new MeshBasicMaterial({ map: droneSign() }), 0.55, 1.7, 0.07);
     panels[1].panel.add(plate);
     plate.position.x -= panels[1].shut;
@@ -645,5 +650,79 @@ export function alarmPanel(kit: PropKit, words: AlarmWords) {
       plate.dispose();
       lamp.dispose();
     }
+  };
+}
+
+/** What a terminal's screen shows (#188): waiting, being logged into (and how far), its hack card up. */
+export type TerminalScreen = 'idle' | 'login' | 'open';
+
+/** Words on a terminal's screen, from the i18n messages. */
+export type TerminalWords = Readonly<Record<TerminalScreen, string>>;
+
+/**
+ * A terminal on a wall (+z out of the wall): a slab of a console with a
+ * keyboard ledge and a bigger screen than the panels', a green lamp. Logging
+ * in shows on the screen, a bar filling; with its hack card up, it says so.
+ */
+export function terminal(kit: PropKit, words: TerminalWords) {
+  const root = new Group();
+  root.add(mesh(new BoxGeometry(0.62, 0.56, 0.08), kit.toon(NIGHT_LAB.cable), 0, 0, 0.04));
+  root.add(mesh(new BoxGeometry(0.62, 0.05, 0.26), kit.toon(NIGHT_LAB.steel), 0, -0.32, 0.13));
+  for (let i = 0; i < 3; i++)
+    root.add(mesh(new BoxGeometry(0.5, 0.012, 0.04), kit.toon(NIGHT_LAB.cable), 0, -0.29, 0.06 + i * 0.065));
+  const lamp = new MeshBasicMaterial({ color: NIGHT_LAB.fluid });
+  root.add(mesh(new CylinderGeometry(0.03, 0.03, 0.03, 8), lamp, 0.24, 0.22, 0.085));
+  const { screen, show: draw } = panelScreen(0, 0.03, 0.082);
+  screen.scale.setScalar(1.8);
+  root.add(screen);
+  /** Show `shown`; logging in, `progress` (0..1) fills the bar. */
+  const show = (shown: TerminalScreen, progress = 0) => draw(words[shown], false, shown === 'login' ? progress : null);
+  show('idle');
+  return { root, show, dispose: () => lamp.dispose() };
+}
+
+/** How far a camera's head droops, switched off or shot. */
+const CAMERA_DROOP = 0.55;
+
+/**
+ * A security camera (#188) at its lens, high on a wall `back` radians round
+ * from its front: a bracket to the wall, a pan joint, the housing with a red
+ * lens that glows while it's watching. Its head turns with `aim(yaw)` (0
+ * faces -z); off or dead, it droops and the lens goes dark.
+ */
+export function securityCamera(kit: PropKit, back: number) {
+  const root = new Group();
+  const bracket = new Group();
+  bracket.rotation.y = back;
+  bracket.add(mesh(new BoxGeometry(0.08, 0.08, 0.42), kit.toon(NIGHT_LAB.steel), 0, 0.12, -0.21));
+  bracket.add(mesh(new BoxGeometry(0.2, 0.26, 0.04), kit.toon(NIGHT_LAB.cable), 0, 0.12, -0.42));
+  root.add(bracket);
+  root.add(mesh(new CylinderGeometry(0.05, 0.05, 0.14, 8), kit.toon(NIGHT_LAB.steel), 0, 0.07, 0));
+  const head = new Group();
+  // Turned about its own pan, tilted down at the corridor floor.
+  head.rotation.order = 'YXZ';
+  const housing = new Group();
+  housing.rotation.x = -0.35;
+  housing.add(mesh(new BoxGeometry(0.2, 0.18, 0.42), kit.toon(NIGHT_LAB.paper), 0, 0, -0.08));
+  housing.add(mesh(new BoxGeometry(0.24, 0.03, 0.46), kit.toon(NIGHT_LAB.cable), 0, 0.105, -0.08));
+  const lens = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
+  const glassy = mesh(new CylinderGeometry(0.06, 0.07, 0.06, 12), lens, 0, 0, -0.31);
+  glassy.rotation.x = Math.PI / 2;
+  housing.add(glassy);
+  head.add(housing);
+  root.add(head);
+  const dark = new Color(0x2a1a22);
+  const lit = new Color(NIGHT_LAB.alert);
+  return {
+    root,
+    /** The lens, in the camera's frame: where sparks fly from. */
+    lens: new Vector3(0, -0.11, -0.3),
+    head,
+    /** Face `yaw`, watching (lens lit) or not (drooped, dark). */
+    aim(yaw: number, watching: boolean) {
+      head.rotation.set(watching ? 0 : -CAMERA_DROOP, yaw, 0);
+      lens.color.copy(watching ? lit : dark);
+    },
+    dispose: () => lens.dispose()
   };
 }

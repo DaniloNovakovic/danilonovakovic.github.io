@@ -5,6 +5,8 @@ import {
   aimedGuard,
   aimedSwitch,
   ARMOURY_CAGE,
+  deckRoom,
+  hack,
   DECK_ESCAPE,
   DECK_THROWABLES,
   eyeOf,
@@ -26,6 +28,7 @@ import {
   type DeckSwitch,
   type Escape,
   type Explorer,
+  type HackChoice,
   type Noise,
   type StoryStopId,
   type View
@@ -34,7 +37,9 @@ import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
+import { createDeckCameras } from './deckCameras';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
+import { createHackCard, type HackCardText } from './hackCard';
 import { createHeldBlaster } from './heldBlaster';
 import { createHighAlert, type HighAlertText } from './highAlert';
 import { createHitHaze } from './hitHaze';
@@ -53,7 +58,7 @@ export interface RealWorldCallbacks {
 }
 
 /** Words the real world shows, from the i18n messages. */
-export type RealWorldText = PromptText & ArmouryText & HighAlertText;
+export type RealWorldText = PromptText & ArmouryText & HighAlertText & HackCardText;
 
 export interface RealWorldHandle {
   /** Call from a click: unpauses and takes pointer lock back (desktop). */
@@ -140,6 +145,7 @@ export function bootRealWorld(
   /** What landed with a clatter last frame, on the deck: the aliens hear it this one. */
   let noises: Noise[] = [];
   const actors = createDeckActors(deck, DECK_ESCAPE, host);
+  const cameras = createDeckCameras(deck, DECK_ESCAPE, host);
   const armoury = createArmoury(deck, DECK_ESCAPE, host, text);
   const highAlert = createHighAlert(deck, DECK_ESCAPE, host, text);
   const held = createHeldBlaster(deck.kit, camera);
@@ -155,6 +161,11 @@ export function bootRealWorld(
   let glimpse = startGlimpse();
   let escape: Escape = armedStart ? startArmed(DECK_ESCAPE) : startEscape(DECK_ESCAPE);
   held.setShown(escape.armed);
+  /** A choice on the hack card (#188): picked as the world goes on, it doesn't pause for it. */
+  const choose = (choice: HackChoice) => {
+    if (!stopped && !paused) escape = hack(DECK_ESCAPE, escape, choice);
+  };
+  const hackCard = createHackCard(deck, DECK_ESCAPE, host, text, isTouch, choose);
   const fixtures = createFixtures(host, text, isTouch, lab.vent, {
     onWake(dock) {
       escape = wakeDrone(DECK_ESCAPE, escape, dock);
@@ -218,7 +229,8 @@ export function bootRealWorld(
     escape = shot.escape;
     // The bang: the aliens hear it next frame, and its ring shows.
     if (shot.noise) noises.push(shot.noise);
-    const target = shot.hit === null ? null : escape.guards[shot.hit].patrol;
+    const lens = shot.camera === null ? null : DECK_ESCAPE.hack.cameras[shot.camera].lens;
+    const target = shot.hit === null ? lens : escape.guards[shot.hit].patrol;
     held.fire(target && Math.hypot(target.x - local.x, target.z - local.z));
   };
   /**
@@ -252,7 +264,8 @@ export function bootRealWorld(
       pause: () => setPaused(true),
       press,
       letGo: () => fixtures.letGo(),
-      actsOnRelease: () => throwing().holding && !isHoldPrompt(fixtures.prompt)
+      actsOnRelease: () => throwing().holding && !isHoldPrompt(fixtures.prompt),
+      choose: (number) => hackCard.choose(number)
     }
   );
   const releaseInput = () => {
@@ -270,7 +283,7 @@ export function bootRealWorld(
 
   /** Touch only, the same rule as the shot: the look slows only over an alien a shot would hit. */
   const assist = (armed: boolean, local: View) =>
-    isTouch && armed ? aimedGuard(SHIP_DECK, escape.doorOpen, escape.guards, local) : null;
+    isTouch && armed ? aimedGuard(deckRoom(DECK_ESCAPE, escape), escape.doorOpen, escape.guards, local) : null;
 
   /** What the crosshair rests on: loose things first (hands free), then fixtures and sleeping drones. */
   const aim = () => {
@@ -302,6 +315,8 @@ export function bootRealWorld(
     }
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
+    cameras.show(escape, explorer.walker, dt);
+    hackCard.show(escape, terminalLogin());
     armoury.show(escape, fixtures.hacking, dt);
     highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
@@ -314,12 +329,24 @@ export function bootRealWorld(
     const id = hacking.what.slice('alarm:'.length);
     return { panel: DECK_ESCAPE.alarm.panels.findIndex((panel) => panel.id === id), progress: hacking.progress };
   };
+  /** The terminal being logged into (in the plan's order) and how far it's got, if any. */
+  const terminalLogin = () => {
+    const login = fixtures.terminalLogin;
+    if (!login) return null;
+    const id = login.what.slice('terminal:'.length);
+    return { terminal: DECK_ESCAPE.hack.terminals.findIndex((each) => each.id === id), progress: login.progress };
+  };
   /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
   const sneak = (dt: number) => {
     escape = stepEscape(DECK_ESCAPE, escape, explorer.fall ? null : explorer.walker, dt, noises);
     for (const noise of noises) actors.showNoise(noise);
     noises = [];
     if (escape.doorOpen && !fixtures.opened.serviceDoor) fixtures.openDoor();
+    // Opened from a terminal: a doorway now, for walking too.
+    if (escape.lockedDoorOpen && !fixtures.opened.lockedDoor) {
+      fixtures.unlockDoor();
+      deck.lockedDoor?.setOpen(true);
+    }
     if (escape.caught) stop('caught');
     else if (escape.storyStop) stop(escape.storyStop);
   };
@@ -381,6 +408,7 @@ export function bootRealWorld(
     stepLoose(dt);
     aim();
     actors.project(camera, host.clientWidth, host.clientHeight);
+    cameras.project(camera, host.clientWidth, host.clientHeight);
   };
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
@@ -440,6 +468,8 @@ export function bootRealWorld(
       lab.dispose();
       deck.dispose();
       actors.dispose();
+      cameras.dispose();
+      hackCard.dispose();
       armoury.dispose();
       highAlert.dispose();
       held.dispose();
