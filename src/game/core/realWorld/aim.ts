@@ -35,3 +35,24 @@ export function aimMiss(view: View, point: Point3, reach: number): { miss: numbe
   if (along <= 0 || squared > reach * reach) return null;
   return { miss: Math.sqrt(Math.max(0, squared - along * along)), along };
 }
+
+/**
+ * `aimMiss` for something standing upright at (x, z), from `low` up to
+ * `high` (a body, feet to head): how far the look ray passes from the
+ * nearest point of it, and how far along.
+ */
+export function aimMissUpright(
+  view: View,
+  x: number,
+  z: number,
+  low: number,
+  high: number,
+  reach: number
+): { miss: number; along: number } | null {
+  const look = lookDirection(view);
+  // The height on the upright line nearest the look line (looking straight up or down: its middle).
+  const across = 1 - look.y * look.y;
+  const toward = (x - view.x) * look.x + (z - view.z) * look.z;
+  const nearest = across < 1e-6 ? (low + high) / 2 : view.y + (look.y * toward) / across;
+  return aimMiss(view, { x, y: Math.max(low, Math.min(high, nearest)), z }, reach);
+}

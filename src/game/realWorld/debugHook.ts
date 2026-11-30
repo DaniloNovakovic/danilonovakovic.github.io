@@ -1,7 +1,10 @@
 import {
   DECK_ESCAPE,
   heatPips,
+  hurtLevel,
+  isDowned,
   SHIP_DECK,
+  volley,
   type Escape,
   type Explorer,
   type GuardKind,
@@ -53,6 +56,8 @@ export interface RealWorldDebugGuard {
   hits: number;
   /** Flopped over, out of it. */
   stunned: boolean;
+  /** Armed Danilo seen: drawing on him (the alert-red tell), then firing; null otherwise. */
+  fight: { phase: 'drawing' | 'firing'; seconds: number; shots: number } | null;
 }
 
 export interface RealWorldDebugState {
@@ -67,6 +72,10 @@ export interface RealWorldDebugState {
   armed: boolean;
   /** The blaster's heat (0..1), whether it's overheated, and how many of its pips are lit. */
   charge: { heat: number; overheated: boolean; pips: number };
+  /** Danilo's hit meter: hits taken (fractional while it refills), 0..1 as the blue edges show it, and seconds since the last. */
+  hurt: { hits: number; level: number; sinceHit: number };
+  /** Taken enough hits: down, behind the sting card until Try again. */
+  downed: boolean;
   /** Aliens stunned so far: the silent count. */
   stuns: number;
   /** Seconds to the chime; at or under 0, they're on their way back. */
@@ -133,7 +142,11 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           state: guard.state,
           onBreak: escape.breakTime?.errands[i]?.phase ?? null,
           hits: guard.hits,
-          stunned: guard.state === 'stunned'
+          stunned: guard.state === 'stunned',
+          fight:
+            guard.state === 'drawing' || guard.state === 'firing'
+              ? { phase: guard.state, seconds: guard.fight, shots: volley(guard.fight) }
+              : null
         })),
         doorOpen: escape.doorOpen,
         cageOpen: escape.cageOpen,
@@ -143,6 +156,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           overheated: escape.charge.overheated,
           pips: heatPips(escape.charge)
         },
+        hurt: { hits: escape.hurt.hits, level: hurtLevel(escape.hurt), sinceHit: escape.hurt.sinceHit },
+        downed: isDowned(escape.hurt),
         stuns: escape.stuns,
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
         caught: escape.caught,

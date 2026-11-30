@@ -72,7 +72,8 @@ describe('real-world debug hook', () => {
           state: 'patrol',
           onBreak: null,
           hits: 0,
-          stunned: false
+          stunned: false,
+          fight: null
         },
         {
           kind: 'officer',
@@ -83,13 +84,16 @@ describe('real-world debug hook', () => {
           state: 'patrol',
           onBreak: null,
           hits: 0,
-          stunned: false
+          stunned: false,
+          fight: null
         }
       ],
       doorOpen: false,
       cageOpen: false,
       armed: false,
       charge: { heat: 0, overheated: false, pips: 0 },
+      hurt: { hits: 0, level: 0, sinceHit: Infinity },
+      downed: false,
       stuns: 0,
       breakTime: null,
       caught: false,
@@ -97,6 +101,25 @@ describe('real-world debug hook', () => {
       paused: false,
       waking: false
     });
+  });
+
+  it('shows aliens shooting back: the tell, the shots, and Danilo’s hit meter', () => {
+    const start = { ...startEscape(DECK_ESCAPE), armed: true };
+    const [researcher, officer] = start.guards;
+    const escape = {
+      ...start,
+      guards: [
+        { ...researcher, state: 'drawing' as const, fight: 0.3 },
+        { ...officer, state: 'firing' as const, fight: 2 }
+      ],
+      hurt: { hits: 3, sinceHit: 0 }
+    };
+    const state = createRealWorldDebugHook(fakeWorld(undefined, escape).target).state();
+
+    expect(state.guards[0].fight).toEqual({ phase: 'drawing', seconds: 0.3, shots: 0 });
+    expect(state.guards[1].fight).toEqual({ phase: 'firing', seconds: 2, shots: 2 });
+    expect(state.hurt).toEqual({ hits: 3, level: 1, sinceHit: 0 });
+    expect(state.downed).toBe(true);
   });
 
   it('says when Danilo is still getting up, so a check waits before aiming', () => {
