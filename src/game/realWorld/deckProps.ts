@@ -3,6 +3,7 @@ import {
   CanvasTexture,
   CapsuleGeometry,
   CircleGeometry,
+  Color,
   CylinderGeometry,
   Group,
   MeshBasicMaterial,
@@ -550,6 +551,43 @@ export type PaScreen = 'idle' | 'hijacking' | 'break';
 export type PaWords = Readonly<Record<PaScreen, string>>;
 
 /**
+ * A wall panel's little screen (+z out of the wall): a word, and a bar filling
+ * while it's worked. Redrawn only when what it shows changes.
+ */
+function panelScreen(x: number, y: number, z = 0.052) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 96;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const screen = noInk(mesh(new PlaneGeometry(0.24, 0.18), new MeshBasicMaterial({ map: texture }), x, y, z));
+  let drawn = '';
+  /** Show `word`, lit up as an `alarm` or calm; `progress` (0..1, or null for none) fills the bar. */
+  const show = (word: string, alarm: boolean, progress: number | null) => {
+    // Steps of a tenth.
+    const step = progress === null ? -1 : Math.floor(progress * 10);
+    const key = `${word}${alarm}${step}`;
+    if (key === drawn) return;
+    drawn = key;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.fillStyle = alarm ? '#2a0f14' : '#0b1a17';
+    g.fillRect(0, 0, 128, 96);
+    g.fillStyle = alarm ? '#ff9fbf' : SCREEN_CSS;
+    g.font = 'bold 16px monospace';
+    g.textAlign = 'center';
+    g.fillText(word, 64, 40);
+    if (step >= 0) {
+      g.strokeStyle = '#ff9fbf';
+      g.strokeRect(14, 58, 100, 14);
+      g.fillRect(16, 60, (96 * step) / 10, 10);
+    }
+    texture.needsUpdate = true;
+  };
+  return { screen, show };
+}
+
+/**
  * The PA panel on the wall by the galley sink (+z out of the wall): a grille
  * and a small screen. Hijacking it shows on the screen, a bar filling.
  */
@@ -558,36 +596,54 @@ export function paPanel(kit: PropKit, words: PaWords) {
   root.add(mesh(new BoxGeometry(0.46, 0.4, 0.05), kit.toon(NIGHT_LAB.cable), 0, 0, 0.025));
   for (let i = 0; i < 4; i++)
     root.add(mesh(new BoxGeometry(0.12, 0.02, 0.01), kit.toon(NIGHT_LAB.steel), -0.13, -0.1 + i * 0.05, 0.055));
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 96;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  root.add(noInk(mesh(new PlaneGeometry(0.24, 0.18), new MeshBasicMaterial({ map: texture }), 0.08, 0.04, 0.052)));
-  let drawn = '';
+  const { screen, show: draw } = panelScreen(0.08, 0.04);
+  root.add(screen);
   /** Show `screen`; while hijacking, `progress` (0..1) fills the bar. */
-  const show = (screen: PaScreen, progress = 0) => {
-    // Steps of a tenth: redrawn only when what it shows changes.
-    const step = screen === 'hijacking' ? Math.floor(progress * 10) : 0;
-    const key = `${screen}${step}`;
-    if (key === drawn) return;
-    drawn = key;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    const alarm = screen !== 'idle';
-    g.fillStyle = alarm ? '#2a0f14' : '#0b1a17';
-    g.fillRect(0, 0, 128, 96);
-    g.fillStyle = alarm ? '#ff9fbf' : SCREEN_CSS;
-    g.font = 'bold 16px monospace';
-    g.textAlign = 'center';
-    g.fillText(words[screen], 64, 40);
-    if (screen === 'hijacking') {
-      g.strokeStyle = '#ff9fbf';
-      g.strokeRect(14, 58, 100, 14);
-      g.fillRect(16, 60, (96 * step) / 10, 10);
-    }
-    texture.needsUpdate = true;
-  };
+  const show = (shown: PaScreen, progress = 0) =>
+    draw(words[shown], shown !== 'idle', shown === 'hijacking' ? progress : null);
   show('idle');
   return { root, show };
+}
+
+/** What an alarm panel's screen shows (#187): armed, being hacked (and how far), hacked off, high alert. */
+export type AlarmScreen = 'idle' | 'hacking' | 'hacked' | 'alert';
+
+/** Words on an alarm panel's screen, from the i18n messages. */
+export type AlarmWords = Readonly<Record<AlarmScreen, string>>;
+
+/**
+ * An alarm panel on a wall (+z out of the wall): hazard-striped, a red lamp
+ * on top, a big red push-plate an alien slaps, a small screen. On high alert
+ * the lamp flashes (lit steady under reduced motion); hacked, it's dark.
+ */
+export function alarmPanel(kit: PropKit, words: AlarmWords) {
+  const root = new Group();
+  root.add(mesh(new BoxGeometry(0.42, 0.5, 0.05), kit.toon(HAZARD), 0, 0, 0.025));
+  root.add(mesh(new BoxGeometry(0.34, 0.42, 0.01), kit.toon(NIGHT_LAB.cable), 0, 0, 0.052));
+  const plate = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
+  root.add(mesh(new BoxGeometry(0.16, 0.12, 0.03), plate, 0, -0.12, 0.065));
+  const lamp = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
+  root.add(mesh(new CylinderGeometry(0.05, 0.06, 0.06, 10), lamp, 0, 0.29, 0.03));
+  // Just proud of the backplate (its face is at 0.057).
+  const { screen, show: draw } = panelScreen(0, 0.08, 0.06);
+  screen.scale.setScalar(0.8);
+  root.add(screen);
+  const dark = new Color(0x3a1a1e);
+  const lit = new Color(NIGHT_LAB.alert);
+  /** Show `shown`; hacking, `progress` (0..1) fills the bar; `seconds` on the game clock flashes the lamp. */
+  const show = (shown: AlarmScreen, progress: number, seconds: number) => {
+    draw(words[shown], shown === 'alert', shown === 'hacking' ? progress : null);
+    const flashing = shown === 'alert' && (kit.reducedMotion || Math.sin(seconds * Math.PI * 3) > 0);
+    lamp.color.copy(flashing ? lit : dark);
+    plate.color.copy(shown === 'hacked' ? dark : lit);
+  };
+  show('idle', 0, 0);
+  return {
+    root,
+    show,
+    dispose() {
+      plate.dispose();
+      lamp.dispose();
+    }
+  };
 }

@@ -36,6 +36,7 @@ import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
+import { createHighAlert, type HighAlertText } from './highAlert';
 import { createHitHaze } from './hitHaze';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
@@ -52,7 +53,7 @@ export interface RealWorldCallbacks {
 }
 
 /** Words the real world shows, from the i18n messages. */
-export type RealWorldText = PromptText & ArmouryText;
+export type RealWorldText = PromptText & ArmouryText & HighAlertText;
 
 export interface RealWorldHandle {
   /** Call from a click: unpauses and takes pointer lock back (desktop). */
@@ -140,6 +141,7 @@ export function bootRealWorld(
   let noises: Noise[] = [];
   const actors = createDeckActors(deck, DECK_ESCAPE, host);
   const armoury = createArmoury(deck, DECK_ESCAPE, host, text);
+  const highAlert = createHighAlert(deck, DECK_ESCAPE, host, text);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -214,6 +216,8 @@ export function bootRealWorld(
     const shot = shoot(DECK_ESCAPE, escape, local);
     if (!shot.fired) return;
     escape = shot.escape;
+    // The bang: the aliens hear it next frame, and its ring shows.
+    if (shot.noise) noises.push(shot.noise);
     const target = shot.hit === null ? null : escape.guards[shot.hit].patrol;
     held.fire(target && Math.hypot(target.x - local.x, target.z - local.z));
   };
@@ -299,8 +303,16 @@ export function bootRealWorld(
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
     armoury.show(escape, fixtures.hacking, dt);
+    highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
+  };
+  /** The alarm panel being hacked (in the plan's order) and how far it's got, if any. */
+  const alarmHacking = () => {
+    const hacking = fixtures.alarmHacking;
+    if (!hacking) return null;
+    const id = hacking.what.slice('alarm:'.length);
+    return { panel: DECK_ESCAPE.alarm.panels.findIndex((panel) => panel.id === id), progress: hacking.progress };
   };
   /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
   const sneak = (dt: number) => {
@@ -429,6 +441,7 @@ export function bootRealWorld(
       deck.dispose();
       actors.dispose();
       armoury.dispose();
+      highAlert.dispose();
       held.dispose();
       haze.dispose();
       fixtures.dispose();

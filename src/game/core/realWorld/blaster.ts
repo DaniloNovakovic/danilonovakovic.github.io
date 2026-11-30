@@ -97,6 +97,7 @@ export function hit(kind: GuardKind, guard: Guard): Guard {
     state: 'stunned',
     alert: 0,
     investigation: null,
+    task: null,
     patrol: { ...guard.patrol, moving: false }
   };
 }

@@ -97,8 +97,9 @@ export function stepBreak(
   const left = breakTime.left - dt;
   const errands = breakTime.errands.map((errandOf, i) => {
     const guard = guards[i];
-    // Stunned on the way: it's out of it, lying where it fell.
-    if (!errandOf || guard.state === 'stunned') return null;
+    // Stunned on the way, it's out of it, lying where it fell; called off to raise the alarm or
+    // see to a body, it's done with its break (after, it goes back to its own round).
+    if (!errandOf || guard.state === 'stunned' || guard.task) return null;
     if (left <= 0 && errandOf.phase === 'going') {
       const { resume } = errandOf;
       const back = errand(

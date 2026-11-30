@@ -4,6 +4,7 @@ import {
   hurtLevel,
   isDowned,
   SHIP_DECK,
+  taskProgress,
   volley,
   type Escape,
   type Explorer,
@@ -58,6 +59,10 @@ export interface RealWorldDebugGuard {
   stunned: boolean;
   /** Armed Danilo seen: drawing on him (the alert-red tell), then firing; null otherwise. */
   fight: { phase: 'drawing' | 'firing'; seconds: number; shots: number } | null;
+  /** Saw Danilo shoot: running to alarm panel `panel` (its id), then pressing it (`progress` 0..1); null otherwise. */
+  raising: { panel: string; progress: number } | null;
+  /** Found a stunned one: going over to `body` (in `guards` order), then shaking it awake (`progress` 0..1); null otherwise. */
+  reviving: { body: number; progress: number } | null;
 }
 
 export interface RealWorldDebugState {
@@ -80,6 +85,10 @@ export interface RealWorldDebugState {
   stuns: number;
   /** Seconds to the chime; at or under 0, they're on their way back. */
   breakTime: { left: number } | null;
+  /** High alert: seconds until it dies down, unless something else happens; null while the ship is calm. */
+  highAlert: { left: number } | null;
+  /** The alarm panels, in the plan's order: hacked, pressing one does nothing. */
+  panels: { id: string; hacked: boolean }[];
   caught: boolean;
   storyStop: StoryStopId | null;
   /** The game clock is frozen by `pause()`. */
@@ -146,7 +155,12 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           fight:
             guard.state === 'drawing' || guard.state === 'firing'
               ? { phase: guard.state, seconds: guard.fight, shots: volley(guard.fight) }
-              : null
+              : null,
+          raising:
+            guard.task?.kind === 'raise'
+              ? { panel: plan.alarm.panels[guard.task.panel].id, progress: taskProgress(guard) }
+              : null,
+          reviving: guard.task?.kind === 'revive' ? { body: guard.task.body, progress: taskProgress(guard) } : null
         })),
         doorOpen: escape.doorOpen,
         cageOpen: escape.cageOpen,
@@ -160,6 +174,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         downed: isDowned(escape.hurt),
         stuns: escape.stuns,
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
+        highAlert: escape.highAlert ? { left: escape.highAlert.left } : null,
+        panels: plan.alarm.panels.map(({ id }, i) => ({ id, hacked: escape.panelsHacked[i] })),
         caught: escape.caught,
         storyStop: escape.storyStop,
         paused,

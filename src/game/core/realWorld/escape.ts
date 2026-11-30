@@ -1,4 +1,16 @@
 import { aimMiss, type Point3, type View } from './aim';
+import {
+  ALARM,
+  raiseHighAlert,
+  spotBodies,
+  startRaise,
+  stepHighAlert,
+  stepRaise,
+  stepRevive,
+  wakeBodies,
+  type AlarmPlan,
+  type HighAlert
+} from './alarm';
 import { aimedGuard, hit, pullTrigger, startCharge, stepCharge, type Charge } from './blaster';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
 import { isInside, type Area, type CellCenter, type RealWorldRoom } from './labRoom';
@@ -65,8 +77,14 @@ export interface CagePlan {
   checkpoint: string;
 }
 
-/** Something on the deck worked by hand: the cage's release button, the blaster in it, the PA panel. */
-export type DeckSwitch = 'release' | 'blaster' | 'pa';
+/** An alarm panel, by its plan `id`: hacked, pressing it does nothing. */
+export type AlarmSwitch = `alarm:${string}`;
+
+/** Something on the deck worked by hand: the cage's release button, the blaster in it, the PA panel, an alarm panel. */
+export type DeckSwitch = 'release' | 'blaster' | 'pa' | AlarmSwitch;
+
+/** Whether `what` is an alarm panel. */
+export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !!what?.startsWith('alarm:');
 
 export interface EscapePlan {
   room: RealWorldRoom;
@@ -77,6 +95,7 @@ export interface EscapePlan {
   storyStop: StoryStop;
   cage: CagePlan;
   breakTime: BreakTimePlan;
+  alarm: AlarmPlan;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -106,6 +125,10 @@ export interface Escape {
   breakTime: BreakTime | null;
   /** Danilo's hit meter: armed aliens shoot back. */
   hurt: Hurt;
+  /** Raised at an alarm panel by an alien that saw Danilo shoot; null while the ship is calm. */
+  highAlert: HighAlert | null;
+  /** Which alarm panels (in the plan's order) Danilo has hacked: pressing one does nothing. */
+  panelsHacked: readonly boolean[];
   checkpoint: number;
   /** Caught unarmed, or downed armed: everything holds still behind the sting card until `retry`. */
   caught: boolean;
@@ -130,6 +153,8 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   stuns: 0,
   breakTime: null,
   hurt: startHurt(),
+  highAlert: null,
+  panelsHacked: plan.alarm.panels.map(() => false),
   checkpoint: 0,
   caught: false,
   storyStop: null
@@ -201,15 +226,23 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
   };
   if (!escape.cageOpen && at(plan.cage.button)) return 'release';
   if (escape.cageOpen && !escape.armed && at(plan.cage.blaster)) return 'blaster';
-  if (!escape.breakTime && at(plan.breakTime.panel)) return 'pa';
-  return null;
+  // On high alert, the break-time hack doesn't work.
+  if (!escape.breakTime && !escape.highAlert && at(plan.breakTime.panel)) return 'pa';
+  const panel = plan.alarm.panels.findIndex(({ face }, i) => !escape.panelsHacked[i] && at(face));
+  return panel < 0 ? null : `alarm:${plan.alarm.panels[panel].id}`;
 }
 
 /**
  * Work `what`: the release button swings the cage open; taking the blaster
- * puts it in hand and sets the checkpoint after it; the PA panel calls break time.
+ * puts it in hand and sets the checkpoint after it; the PA panel calls break
+ * time; an alarm panel is hacked.
  */
 export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
+  if (isAlarmSwitch(what)) {
+    const id = what.slice('alarm:'.length);
+    const panelsHacked = plan.alarm.panels.map(({ id: each }, i) => escape.panelsHacked[i] || each === id);
+    return { ...escape, panelsHacked };
+  }
   switch (what) {
     case 'release':
       return { ...escape, cageOpen: true };
@@ -218,29 +251,51 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
       return { ...escape, armed: true, checkpoint: checkpoint < 0 ? escape.checkpoint : checkpoint };
     }
     case 'pa':
+      if (escape.highAlert) return escape;
       return { ...escape, ...callBreak(plan.room, plan.guards, escape.guards, plan.breakTime, escape.doorOpen) };
   }
 }
 
 /**
  * Pull the trigger, looking along `view` (room-local): the alien under the
- * crosshair takes a hit; one still standing draws on Danilo. `hit` is which one (in `guards` order), or null for a miss.
+ * crosshair takes a hit; one still standing draws on Danilo. Any other alien
+ * that sees him shoot runs for an alarm panel. `hit` is which one (in `guards`
+ * order), or null for a miss; `noise` is the shot's bang, for the aliens to hear next frame.
  */
 export function shoot(
   plan: EscapePlan,
   escape: Escape,
   view: View
-): { escape: Escape; fired: boolean; hit: number | null } {
+): { escape: Escape; fired: boolean; hit: number | null; noise: Noise | null } {
   const charge = escape.armed ? pullTrigger(escape.charge) : null;
-  if (!charge) return { escape, fired: false, hit: null };
+  if (!charge) return { escape, fired: false, hit: null, noise: null };
+  const noise: Noise = { x: view.x, z: view.z, reach: ALARM.shotReach };
   const target = aimedGuard(plan.room, escape.doorOpen, escape.guards, view);
-  if (target === null) return { escape: { ...escape, charge }, fired: true, hit: null };
   const guards = escape.guards.slice();
-  const struck = hit(plan.guards[target].kind, guards[target]);
-  // Hit and still standing: it turns on Danilo (a fight already on carries on).
-  guards[target] = struck.state === 'stunned' || isFighting(struck) ? struck : draw(struck, view);
-  const stuns = escape.stuns + (guards[target].state === 'stunned' ? 1 : 0);
-  return { escape: { ...escape, charge, guards, stuns }, fired: true, hit: target };
+  if (target !== null) {
+    const struck = hit(plan.guards[target].kind, guards[target]);
+    // Hit and still standing: it turns on Danilo (a fight already on carries on).
+    guards[target] = struck.state === 'stunned' || isFighting(struck) ? struck : draw(struck, view);
+  }
+  guards.forEach((guard, i) => {
+    if (i === target || isOutOfIt(guard) || isFighting(guard) || guard.task) return;
+    if (!noticeRate(plan.room, escape.doorOpen, plan.guards[i].kind, guard.patrol, view, sightOf(escape))) return;
+    guards[i] = startRaise(plan.room, plan.alarm, guard, view, escape.doorOpen);
+  });
+  const stuns = escape.stuns + (target !== null && guards[target].state === 'stunned' ? 1 : 0);
+  // On high alert, a shot is another incident: the quiet minute starts over.
+  const highAlert = escape.highAlert && raiseHighAlert();
+  return { escape: { ...escape, charge, guards, stuns, highAlert }, fired: true, hit: target, noise };
+}
+
+/** How much further than usual the aliens see: further on high alert. */
+export const sightOf = (escape: Escape) => (escape.highAlert ? ALARM.sight : 1);
+
+/** On high alert, a round (or an errand) walked quicker. */
+function paced(escape: Escape, plan: GuardPlan): GuardPlan {
+  if (!escape.highAlert) return plan;
+  const { speed, turnSpeed } = plan.route;
+  return { ...plan, route: { ...plan.route, speed: speed * ALARM.pace, turnSpeed: turnSpeed * ALARM.pace } };
 }
 
 /** The checkpoint to start again from after passing `player`. */
@@ -270,15 +325,22 @@ export function stepEscape(
   const doorOpen =
     escape.doorOpen || (!!drone && Math.hypot(drone.patrol.x - door.x, drone.patrol.z - door.z) <= DOOR_REACH);
   let shots = 0;
+  let raised = false;
   const stepped = escape.guards.map((_, i) => {
     const alien = stepAlien(plan, escape, i, player, doorOpen, dt, noises);
     if (alien.fired) shots++;
+    raised ||= alien.raised;
     return alien.guard;
   });
   const { guards, breakTime } = escape.breakTime
     ? stepBreak(plan.room, stepped, escape.breakTime, doorOpen, dt)
     : { guards: stepped, breakTime: null };
-  const cageSeen = escape.cageOpen ? spotOpenCage(plan, guards, escape.cageSeen, doorOpen) : escape.cageSeen;
+  // A body found: the finder goes over to shake it awake; one shaken long enough comes to.
+  spotBodies(plan.room, plan.guards, guards, doorOpen, sightOf(escape));
+  wakeBodies(plan.room, guards, doorOpen);
+  const cageSeen = escape.cageOpen
+    ? spotOpenCage(plan, guards, escape.cageSeen, doorOpen, sightOf(escape))
+    : escape.cageSeen;
   const hurt = stepHurt(escape.hurt, shots, dt);
   const caught = isDowned(hurt) || guards.some((guard) => guard.state === 'caught');
   const checkpoint = player && !caught ? checkpointAt(plan, escape.checkpoint, player) : escape.checkpoint;
@@ -293,16 +355,20 @@ export function stepEscape(
     cageSeen,
     charge: stepCharge(escape.charge, dt),
     hurt,
+    highAlert: raised ? raiseHighAlert() : stepHighAlert(escape.highAlert, dt),
     checkpoint,
     caught,
     storyStop: reached ? stop.id : null
   };
 }
 
+/** Armed, a full "!" doesn't catch Danilo: the alien draws on him instead. */
+const drawIfArmed = (escape: Escape, guard: Guard) => (escape.armed && guard.state === 'caught' ? draw(guard) : guard);
+
 /**
- * One frame of alien `i`: on its round (or its errand, on a break), or, once
- * it's drawn on Danilo, the fight. Armed, a full "!" draws on him instead of
- * catching him. `fired`: a shot that hits him.
+ * One frame of alien `i`: on its round (or its errand, on a break), on a task
+ * (raising the alarm, reviving a body), or, once it's drawn on Danilo, the
+ * fight. `fired`: a shot that hits him; `raised`: it pressed an alarm panel that works.
  */
 function stepAlien(
   plan: EscapePlan,
@@ -312,13 +378,38 @@ function stepAlien(
   doorsOpen: boolean,
   dt: number,
   noises: readonly Noise[]
-): { guard: Guard; fired: boolean } {
+): { guard: Guard; fired: boolean; raised: boolean } {
   const guard = escape.guards[i];
-  if (isFighting(guard)) return stepFight(plan.room, plan.guards[i].kind, guard, player, doorsOpen, dt);
+  const sight = sightOf(escape);
+  if (isFighting(guard))
+    return { ...stepFight(plan.room, plan.guards[i].kind, guard, player, doorsOpen, dt, sight), raised: false };
+  if (guard.task) return { ...stepTask(plan, escape, i, player, doorsOpen, dt), fired: false };
   // On a break, an alien walks its errand instead of its round.
-  const route = escape.breakTime?.errands[i]?.plan ?? plan.guards[i];
-  const next = stepGuard(plan.room, route, guard, player, doorsOpen, dt, noises);
-  return { guard: escape.armed && next.state === 'caught' ? draw(next) : next, fired: false };
+  const round = paced(escape, escape.breakTime?.errands[i]?.plan ?? plan.guards[i]);
+  const next = stepGuard(plan.room, round, guard, player, doorsOpen, dt, noises, sight);
+  return { guard: drawIfArmed(escape, next), fired: false, raised: false };
+}
+
+/**
+ * One frame of alien `i` on its task: running to raise the alarm (`raised`
+ * once it's pressed a panel that works), or seeing to a body, still keeping an
+ * eye out for Danilo.
+ */
+function stepTask(
+  plan: EscapePlan,
+  escape: Escape,
+  i: number,
+  player: CellCenter | null,
+  doorsOpen: boolean,
+  dt: number
+): { guard: Guard; raised: boolean } {
+  const guard = escape.guards[i];
+  const { route, kind } = plan.guards[i];
+  if (guard.task?.kind !== 'revive')
+    return stepRaise(plan.room, plan.alarm, route, guard, escape.panelsHacked, doorsOpen, dt);
+  const rate = player ? noticeRate(plan.room, doorsOpen, kind, guard.patrol, player, sightOf(escape)) : 0;
+  const next = stepRevive(route, guard, escape.guards[guard.task.body], rate, dt);
+  return { guard: drawIfArmed(escape, next), raised: false };
 }
 
 /**
@@ -326,12 +417,13 @@ function stepAlien(
  * searching: off to look at it as if it had seen you there. Writes the
  * searchers into `guards`; returns who has seen it now.
  */
-function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[], doorsOpen: boolean) {
+function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[], doorsOpen: boolean, sight: number) {
   const { front } = plan.cage;
   let now = seen;
   guards.forEach((guard, i) => {
-    if (seen[i] || isOutOfIt(guard) || isFighting(guard)) return;
-    if (!noticeRate(plan.room, doorsOpen, plan.guards[i].kind, guard.patrol, front)) return;
+    // Busy raising the alarm or seeing to a body, it doesn't stop for the cage (it may notice it after).
+    if (seen[i] || isOutOfIt(guard) || isFighting(guard) || guard.task) return;
+    if (!noticeRate(plan.room, doorsOpen, plan.guards[i].kind, guard.patrol, front, sight)) return;
     guards[i] = startSearch(plan.room, guard, front, doorsOpen);
     if (now === seen) now = [...seen];
     (now as boolean[])[i] = true;

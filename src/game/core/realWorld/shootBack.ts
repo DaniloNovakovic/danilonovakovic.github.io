@@ -39,6 +39,7 @@ export const draw = (guard: Guard, from: CellCenter | null = guard.lookAt): Guar
   lookAt: from && { x: from.x, z: from.z },
   fight: 0,
   investigation: null,
+  task: null,
   patrol: { ...guard.patrol, moving: false }
 });
 
@@ -46,7 +47,7 @@ export const draw = (guard: Guard, from: CellCenter | null = guard.lookAt): Guar
  * One frame of an alien drawing on Danilo at `player` (null: he's gone from
  * the deck) or firing at him: it keeps facing him while it can see him, and
  * `fired` is a shot that hits him. Out of its sight, it goes searching where
- * it last saw him.
+ * it last saw him. `sight`: how much further than usual it sees.
  */
 export function stepFight(
   room: RealWorldRoom,
@@ -54,12 +55,13 @@ export function stepFight(
   guard: Guard,
   player: CellCenter | null,
   doorsOpen: boolean,
-  dt: number
+  dt: number,
+  sight = 1
 ): { guard: Guard; fired: boolean } {
   const { patrol } = guard;
   const yaw = player ? yawTowards(patrol.x, patrol.z, player.x, player.z) : patrol.yaw;
   const eye = { ...patrol, yaw };
-  if (!player || !noticeRate(room, doorsOpen, kind, eye, player)) {
+  if (!player || !noticeRate(room, doorsOpen, kind, eye, player, sight)) {
     const lost: Guard = { ...guard, state: 'searching', alert: 0, fight: 0 };
     return { guard: guard.lookAt ? startSearch(room, lost, guard.lookAt, doorsOpen) : lost, fired: false };
   }

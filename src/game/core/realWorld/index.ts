@@ -1,4 +1,5 @@
 export type { Point3, View } from './aim';
+export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, type Charge } from './blaster';
 export { eyeOf, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export { startGlimpse, stepGlimpse, GLIMPSE, type Glimpse } from './glimpse';
@@ -16,13 +17,16 @@ export * from './labRoom';
 export {
   aimedDock,
   aimedSwitch,
+  isAlarmSwitch,
   operate,
   retry,
   shoot,
+  sightOf,
   startArmed,
   startEscape,
   stepEscape,
   wakeDrone,
+  type AlarmSwitch,
   type DeckSwitch,
   type Escape,
   type EscapePlan,

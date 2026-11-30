@@ -275,6 +275,57 @@ describe('sneaking to the blaster', () => {
   });
 });
 
+describe('sneaking on high alert (#187): every sneak route stays open', () => {
+  /** The deck on high alert the whole way: it never dies down. */
+  const onHighAlert = () => {
+    const bot = sneak();
+    bot.set({ ...bot.escape, highAlert: { left: Infinity } });
+    return bot;
+  };
+
+  it('down the corridor: the doorway, the nook, past the officer', () => {
+    const bot = onHighAlert();
+    bot.set(wakeDrone(PLAN, bot.escape, 0));
+    bot.waitUntil((escape) => escape.doorOpen, 12);
+    bot.walk([16.8, 22.5]);
+    bot.waitUntil((escape) => researcher(escape).z < 14 && researcher(escape).moving);
+    bot.walk([13.5, 22.5], [13.5, 30], [16.6, 31.5]);
+    bot.waitUntil(
+      (escape) => officerFacingAway(escape) && researcher(escape).z < 22 && researcher(escape).direction === -1
+    );
+    bot.walk([13.5, 33.5], [13.5, 37], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
+    expect(bot.escape.highAlert).not.toBeNull();
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.atCage).toBe(true);
+  });
+
+  it('the long way round, through the laundry', () => {
+    const bot = onHighAlert();
+    bot.set(wakeDrone(PLAN, bot.escape, 1));
+    bot.waitUntil((escape) => escape.doorOpen, 12);
+    bot.walk([16.8, 22.5]);
+    bot.waitUntil((escape) => researcher(escape).z > 25 && researcher(escape).moving);
+    bot.walk(
+      [13.5, 22.5],
+      [13.5, 7.8],
+      [4.5, 7.8],
+      [6, 13],
+      [7.4, 18.6],
+      [7.4, 21.8],
+      [4.5, 22.2],
+      [4.5, 26],
+      [6, 32],
+      [4.5, 35],
+      [4.5, 38.5]
+    );
+    bot.waitUntil(officerFacingAway);
+    bot.walk([4.5, 41], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
+    expect(bot.escape.highAlert).not.toBeNull();
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.atCage).toBe(true);
+  });
+});
+
 describe('the armoury cage', () => {
   /** Standing at the officer's side of the desk, looking down at the release button. */
   const atDesk = { x: 16.3, y: REAL_WORLD_EYE_HEIGHT, z: 39.9, yaw: SOUTH, pitch: -0.5 };

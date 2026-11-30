@@ -221,5 +221,13 @@ export const DECK_ESCAPE: EscapePlan = {
       // The officer: at the end of the mess table, looking down the room.
       { x: 11.2, z: 7.2, look: WEST }
     ]
+  },
+  alarm: {
+    panels: [
+      // In the security post, on the north wall by the corridor door: across the room from the officer's desk.
+      { id: 'post', face: { x: 11.6, y: 1.4, z: 36.08 }, stand: { x: 11.6, z: 36.8 } },
+      // In the break room, on the north wall past the drinks machine.
+      { id: 'breakRoom', face: { x: 19.5, y: 1.4, z: 3.08 }, stand: { x: 19.5, z: 3.8 } }
+    ]
   }
 };
