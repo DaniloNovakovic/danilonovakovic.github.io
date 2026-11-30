@@ -39,12 +39,16 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   radians (`0` faces north, `3.14` south). Use it to stage a view or a
   stealth case; leave `SHIP_DECK.wake` alone.
 - When `navigator.webdriver` is true, a failed pointer lock doesn't pause the
-  game. The Playwright MCP browser reports `false`, so the game pauses at once;
-  force it before `goto`:
-  `page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }))`.
-  Turn by restarting with a new `yaw`.
+  game, and Wake up doesn't go fullscreen (an agent's browser leaves the screen
+  to whoever, or whatever, else is using it). The Playwright MCP and wmux
+  browsers report `false`; force it before `goto`:
+  `page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }))`,
+  or, in a browser without init scripts, define it on `navigator` before
+  clicking Wake up.
 - Phaser's canvas stays on the page underneath, so scope locators to the real
   world: `page.getByTestId('real-world').locator('canvas')`.
+- Once booted, drive it through `window.__realWorldDebug`
+  ([Real World Debug Hook](#real-world-debug-hook)) rather than timed key holds.
 
 ### Dev Debug Hook
 
@@ -72,6 +76,41 @@ const { x } = await page.evaluate(() => window.__sketchbookDebug.player());
 
 Prefer the Game Console Core for progression and state questions; use the hook
 when the answer depends on what Phaser actually renders (bounds, positions).
+
+### Real World Debug Hook
+
+The Three.js real world has its own dev-only hook, `window.__realWorldDebug`,
+installed when the real world boots and removed on dispose. Source:
+`src/game/realWorld/debugHook.ts`. Coordinates are room-local metres, as in
+`?at=`.
+
+| Call                   | Does                                                                                                                                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state()`              | Danilo's room (`lab`/`deck`), `x`, `z`, `yaw`; each guard's `kind`, position, `alert` (0..1), `state` and `onBreak` (`going`/`back`/`null`); `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `breakTime` (`{ left }`), `caught`, `storyStop`, `paused` |
+| `teleport(x, z, yaw?)` | Moves Danilo in his room, standing still; keeps his facing when `yaw` is omitted                                                                                                                                                                      |
+| `pause()` / `resume()` | Freezes or restarts the game clock. No pause card; the view keeps rendering                                                                                                                                                                           |
+| `step(seconds)`        | Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`                                                                                                                                                                 |
+
+Pause first, then step: the game holds still between tool calls, so a check is
+deterministic and can be split across calls. A stepped second costs about
+150 ms of real time, so keep each call to tens of seconds. Held keys count
+during `step`: dispatch `keydown` before it and `keyup` after.
+
+```js
+// The PA hack: hold E at the panel, hide, and watch the break play out.
+await page.evaluate(() => {
+  const rw = window.__realWorldDebug;
+  rw.pause();
+  rw.teleport(3.6, 4, 0); // facing the panel; wait for the researcher to leave first
+  rw.step(0.1); // aim at it
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
+  rw.step(3);
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }));
+  rw.teleport(20.75, 22.5); // the storeroom
+});
+const after = await page.evaluate(() => window.__realWorldDebug.step(45));
+// after.breakTime === null, every guard back on 'patrol' with onBreak === null
+```
 
 ## Transition Owners
 

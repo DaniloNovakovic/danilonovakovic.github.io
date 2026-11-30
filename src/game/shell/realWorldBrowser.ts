@@ -1,7 +1,12 @@
 import type { RealWorldOptions } from '@/game/realWorld';
 /** Browser checks for the real-world takeover (ADR-0007), kept out of the Three.js chunk. */
+/**
+ * Wake up takes the whole screen. Not for a browser an agent or test drives
+ * (`navigator.webdriver`): a headed run would take over the screen someone,
+ * or another agent, is using.
+ */
 export function requestFullscreenQuietly() {
-  if (typeof document === 'undefined' || document.fullscreenElement) return;
+  if (typeof document === 'undefined' || document.fullscreenElement || navigator.webdriver) return;
   document.documentElement.requestFullscreen?.().catch(() => {});
 }
 

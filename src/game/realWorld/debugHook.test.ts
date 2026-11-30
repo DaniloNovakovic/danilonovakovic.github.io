@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DECK_ESCAPE,
+  LAB_ROOM,
+  operate,
+  SHIP_DECK,
+  startEscape,
+  startExplorer,
+  stepEscape,
+  type Escape,
+  type Explorer
+} from '@/game/core/realWorld';
+import {
+  createRealWorldDebugHook,
+  installRealWorldDebugHook,
+  REAL_WORLD_DEBUG_GLOBAL,
+  type RealWorldDebugTarget
+} from './debugHook';
+
+/** A stand-in for the booted real world: Danilo on the deck at the start, the aliens on their rounds. */
+function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape = startEscape(DECK_ESCAPE)) {
+  const world = {
+    explorer,
+    escape,
+    yaw: 1.5,
+    frozen: false,
+    advanced: [] as number[],
+    target: {} as RealWorldDebugTarget
+  };
+  world.target = {
+    explorer: () => world.explorer,
+    escape: () => world.escape,
+    yaw: () => world.yaw,
+    place(explorer, yaw) {
+      world.explorer = explorer;
+      if (yaw !== undefined) world.yaw = yaw;
+    },
+    setFrozen(frozen) {
+      world.frozen = frozen;
+    },
+    // One frame of the deck, Danilo out of the aliens' way (as if falling).
+    advance(dt) {
+      world.advanced.push(dt);
+      world.escape = stepEscape(DECK_ESCAPE, world.escape, null, dt, []);
+    }
+  };
+  return world;
+}
+
+describe('real-world debug hook', () => {
+  it('reports where Danilo is, the aliens on their rounds, and the escape so far', () => {
+    const world = fakeWorld();
+    const hook = createRealWorldDebugHook(world.target);
+
+    expect(hook.state()).toEqual({
+      danilo: { room: 'deck', x: 20.75, z: 22.5, yaw: 1.5 },
+      checkpoint: 'storeroom',
+      guards: [
+        { kind: 'researcher', x: 16.2, z: 5.3, yaw: expect.any(Number), alert: 0, state: 'patrol', onBreak: null },
+        { kind: 'officer', x: 16, z: 39.6, yaw: expect.any(Number), alert: 0, state: 'patrol', onBreak: null }
+      ],
+      doorOpen: false,
+      cageOpen: false,
+      armed: false,
+      breakTime: null,
+      caught: false,
+      storyStop: null,
+      paused: false
+    });
+  });
+
+  it('says the lab when Danilo is still upstairs', () => {
+    const world = fakeWorld(startExplorer(LAB_ROOM));
+    expect(createRealWorldDebugHook(world.target).state().danilo.room).toBe('lab');
+  });
+
+  it('shows the break: time to the chime, and every alien on its way there', () => {
+    const world = fakeWorld(undefined, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'));
+    const { breakTime, guards } = createRealWorldDebugHook(world.target).state();
+
+    expect(breakTime).toEqual({ left: 35 });
+    expect(guards.map((guard) => guard.onBreak)).toEqual(['going', 'going']);
+  });
+
+  it('teleports Danilo, standing still, keeping his facing unless given one', () => {
+    const world = fakeWorld({ ...startExplorer(SHIP_DECK), walker: { x: 20, z: 22, vx: 1, vz: -1 } });
+    const hook = createRealWorldDebugHook(world.target);
+
+    hook.teleport(4.4, 3.9);
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 4.4, z: 3.9, yaw: 1.5 });
+    expect(world.explorer.walker).toMatchObject({ vx: 0, vz: 0 });
+
+    hook.teleport(17.3, 40, 2.23);
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 17.3, z: 40, yaw: 2.23 });
+  });
+
+  it('freezes the game clock, and steps it in frame-sized steps', () => {
+    const world = fakeWorld();
+    const hook = createRealWorldDebugHook(world.target);
+
+    hook.pause();
+    expect(world.frozen).toBe(true);
+    expect(hook.state().paused).toBe(true);
+
+    hook.step(0.1);
+    expect(world.advanced).toHaveLength(6);
+    expect(Math.max(...world.advanced)).toBeLessThanOrEqual(1 / 60);
+    expect(world.advanced.reduce((sum, dt) => sum + dt, 0)).toBeCloseTo(0.1);
+
+    hook.resume();
+    expect(world.frozen).toBe(false);
+    expect(hook.state().paused).toBe(false);
+  });
+
+  it('steps through a whole break: both aliens go, and both come back to their rounds', () => {
+    const world = fakeWorld(undefined, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'));
+    const hook = createRealWorldDebugHook(world.target);
+
+    const during = hook.step(10);
+    expect(during.breakTime?.left).toBeCloseTo(25);
+    expect(during.guards.map((guard) => guard.onBreak)).toEqual(['going', 'going']);
+
+    const after = hook.step(60);
+    expect(after.breakTime).toBeNull();
+    expect(after.guards.map((guard) => [guard.state, guard.onBreak])).toEqual([
+      ['patrol', null],
+      ['patrol', null]
+    ]);
+  });
+
+  it('removes only its own hook on uninstall, and lets the clock run again', () => {
+    const first = fakeWorld();
+    const target: Record<string, unknown> = {};
+    const uninstallFirst = installRealWorldDebugHook(target, first.target);
+    (target[REAL_WORLD_DEBUG_GLOBAL] as { pause(): void }).pause();
+    const uninstallSecond = installRealWorldDebugHook(target, fakeWorld().target);
+    const second = target[REAL_WORLD_DEBUG_GLOBAL];
+
+    uninstallFirst();
+    expect(first.frozen).toBe(false);
+    expect(target[REAL_WORLD_DEBUG_GLOBAL]).toBe(second);
+    uninstallSecond();
+    expect(target).not.toHaveProperty(REAL_WORLD_DEBUG_GLOBAL);
+  });
+});

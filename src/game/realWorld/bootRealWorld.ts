@@ -28,6 +28,7 @@ import {
 } from '@/game/core/realWorld';
 import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom } from './buildRoom';
+import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { blaster } from './deckProps';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
@@ -69,6 +70,8 @@ const FOG_DUCT = { near: 1.5, far: 11 };
 /** Where a held thing is let go of at the vent's mouth: about hand height on hands and knees. */
 const PUT_DOWN_HEIGHT = 0.4;
 const STANDING_STILL = { forward: 0, strafe: 0 } as const;
+/** A frame stepped by the debug hook: the mouse doesn't turn the view. */
+const NO_LOOK = { dx: 0, dy: 0 } as const;
 /** Off the deck (or not standing), no drone or switch to aim at. */
 const NOTHING_ON_DECK = { dock: null, deckSwitch: null } as const;
 /** At a story stop, a beat to take it in (the blaster in hand) before the card comes up. */
@@ -291,48 +294,71 @@ export function bootRealWorld(
   // ---- loop ----
   let frame = 0;
   let last = performance.now();
+  /** The game clock, in seconds: runs only while the game does, for the rooms' and actors' motions. */
+  let clock = last / 1000;
+  /** Dev only: the debug hook stopped the game clock (no card; the view still renders). */
+  let frozen = false;
+  /** One frame of the game, `dt` seconds long, turning the view by `look`. */
+  const advance = (dt: number, look: { dx: number; dy: number } = NO_LOOK) => {
+    clock += dt;
+    wakeT = Math.min(WAKE_SECONDS, wakeT + dt);
+    const awake = wakeT / WAKE_SECONDS;
+    yaw.rotation.y -= look.dx;
+    pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy));
+    const canWalk = awake > 0.6 && !stopped;
+    const wasIn = explorer.room;
+    const { forward, strafe } = canWalk ? input.move() : STANDING_STILL;
+    explorer = stepExplorer(explorer, { forward, strafe, yaw: yaw.rotation.y }, dt, fixtures.opened);
+    if (explorer.room !== wasIn) {
+      // Dropped into the room below, still facing the way you crawled; no fall under reduced motion.
+      if (reducedMotion) explorer = { ...explorer, fall: null };
+    }
+    const { crawl } = explorer;
+    const eye = eyeOf(explorer);
+    // Waking: from slumped low and looking down, up to standing.
+    const ease = 1 - (1 - awake) ** 3;
+    yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
+    camera.rotation.x = -(1 - ease) * 0.9;
+    setAtmosphere(crawl, dt);
+    // Both hands to crawl: whatever was held is set down at the vent's mouth.
+    if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
+    fixtures.step(dt);
+    stepDeck(dt, clock);
+    lab.update(clock);
+    deck.update(clock);
+    scene.updateMatrixWorld();
+    stepLoose(dt);
+    aim();
+    actors.project(camera, host.clientWidth, host.clientHeight);
+  };
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
     // The first frame's timestamp can come before the one taken at boot: never step backwards.
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
     const look = input.takeLook();
-    if (!paused) {
-      wakeT = Math.min(WAKE_SECONDS, wakeT + dt);
-      const awake = wakeT / WAKE_SECONDS;
-      yaw.rotation.y -= look.dx;
-      pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy));
-      const canWalk = awake > 0.6 && !stopped;
-      const wasIn = explorer.room;
-      const { forward, strafe } = canWalk ? input.move() : STANDING_STILL;
-      explorer = stepExplorer(explorer, { forward, strafe, yaw: yaw.rotation.y }, dt, fixtures.opened);
-      if (explorer.room !== wasIn) {
-        // Dropped into the room below, still facing the way you crawled; no fall under reduced motion.
-        if (reducedMotion) explorer = { ...explorer, fall: null };
-      }
-      const { crawl } = explorer;
-      const eye = eyeOf(explorer);
-      // Waking: from slumped low and looking down, up to standing.
-      const ease = 1 - (1 - awake) ** 3;
-      yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
-      camera.rotation.x = -(1 - ease) * 0.9;
-      setAtmosphere(crawl, dt);
-      // Both hands to crawl: whatever was held is set down at the vent's mouth.
-      if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
-      fixtures.step(dt);
-      const seconds = now / 1000;
-      stepDeck(dt, seconds);
-      lab.update(seconds);
-      deck.update(seconds);
-      scene.updateMatrixWorld();
-      stepLoose(dt);
-      aim();
-      actors.project(camera, host.clientWidth, host.clientHeight);
-    }
+    if (!paused && !frozen) advance(dt, look);
     ink.render(scene, camera);
   };
   frame = requestAnimationFrame(tick);
   input.lockPointer();
+
+  // Dev only: `window.__realWorldDebug` for agents and Playwright (read, teleport, freeze and step).
+  const uninstallDebugHook = import.meta.env.DEV
+    ? installRealWorldDebugHook(window as unknown as Record<string, unknown>, {
+        explorer: () => explorer,
+        escape: () => escape,
+        yaw: () => yaw.rotation.y,
+        place(next, faceYaw) {
+          explorer = next;
+          if (faceYaw !== undefined) yaw.rotation.y = faceYaw;
+        },
+        setFrozen(next) {
+          frozen = next;
+        },
+        advance
+      })
+    : undefined;
 
   return {
     resume() {
@@ -349,6 +375,7 @@ export function bootRealWorld(
       input.lockPointer();
     },
     dispose() {
+      uninstallDebugHook?.();
       cancelAnimationFrame(frame);
       clearTimeout(storyBeat);
       resizeObserver.disconnect();
