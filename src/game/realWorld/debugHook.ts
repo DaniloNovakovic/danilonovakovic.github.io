@@ -1,13 +1,16 @@
 import {
   DECK_ESCAPE,
   heatPips,
+  hit,
   hurtLevel,
   isDowned,
   SHIP_DECK,
   taskProgress,
   volley,
   type Escape,
+  type EscapePlan,
   type Explorer,
+  type Guard,
   type GuardKind,
   type GuardState,
   type StoryStopId
@@ -32,6 +35,8 @@ export interface RealWorldDebugTarget {
   pitch(): number;
   /** Still getting up at the start: the view isn't level yet (never under automation or reduced motion). */
   waking(): boolean;
+  /** Swap in a staged escape (see `stage()`), from the next frame on. */
+  setEscape(escape: Escape): void;
   /** Put Danilo here, turning the view to `yaw` and tipping it to `pitch` when given. */
   place(explorer: Explorer, yaw?: number, pitch?: number): void;
   /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
@@ -97,6 +102,21 @@ export interface RealWorldDebugState {
   waking: boolean;
 }
 
+/**
+ * A scene to set up on the deck in one call, instead of playing up to it: only
+ * what's given changes. The rules take it from there on the next `step()`.
+ */
+export interface RealWorldStage {
+  /** High alert on, with this many seconds of its quiet minute left; null: calm. */
+  highAlert?: number | null;
+  /** By panel id (`post`, `breakRoom`): hacked or not. */
+  panels?: Record<string, boolean>;
+  /** null: the break called off, each alien on an errand back where it left its round. */
+  breakTime?: null;
+  /** By guard index: laid down stunned here, as enough blaster hits would leave it (a body to find). */
+  stunned?: Record<number, { x: number; z: number; yaw?: number }>;
+}
+
 export interface RealWorldDebugHook {
   state(): RealWorldDebugState;
   /**
@@ -113,6 +133,41 @@ export interface RealWorldDebugHook {
   resume(): void;
   /** Run the game `seconds` on, frame by frame, right now (paused or not); returns the state after. */
   step(seconds: number): RealWorldDebugState;
+  /** Set up a scene (high alert, hacked panels, no break, …) right now; returns the state after. */
+  stage(stage: RealWorldStage): RealWorldDebugState;
+}
+
+/** `escape` with `stage` applied: only what's given changes. */
+function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): Escape {
+  let next = escape;
+  if (stage.highAlert !== undefined)
+    next = { ...next, highAlert: stage.highAlert === null ? null : { left: stage.highAlert } };
+  const { panels } = stage;
+  if (panels)
+    next = { ...next, panelsHacked: plan.alarm.panels.map(({ id }, i) => panels[id] ?? next.panelsHacked[i]) };
+  const errands = next.breakTime?.errands;
+  if (stage.breakTime === null && errands) {
+    // Each one still on its errand is back where it left its round, as the walk back would leave it.
+    const guards = next.guards.map((guard, i) => {
+      const errand = errands[i];
+      return errand && guard.state === 'patrol' ? { ...guard, patrol: errand.resume } : guard;
+    });
+    next = { ...next, guards, breakTime: null };
+  }
+  const { stunned } = stage;
+  if (stunned)
+    next = {
+      ...next,
+      guards: next.guards.map((guard, i) => (stunned[i] ? layDown(plan, i, guard, stunned[i]) : guard))
+    };
+  return next;
+}
+
+/** Guard `i` stunned where it's put: shot until it drops, then moved there. */
+function layDown(plan: EscapePlan, i: number, guard: Guard, at: { x: number; z: number; yaw?: number }): Guard {
+  let down = guard;
+  while (down.state !== 'stunned') down = hit(plan.guards[i].kind, down);
+  return { ...down, patrol: { ...down.patrol, x: at.x, z: at.z, yaw: at.yaw ?? down.patrol.yaw, moving: false } };
 }
 
 export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorldDebugHook {
@@ -125,6 +180,10 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
   const hook: RealWorldDebugHook = {
     pause: () => setPaused(true),
     resume: () => setPaused(false),
+    stage(stage) {
+      target.setEscape(stageEscape(plan, target.escape(), stage));
+      return hook.state();
+    },
     step(seconds) {
       const frames = Math.ceil(seconds / STEP_FRAME - 1e-9);
       for (let i = 0; i < frames; i++) target.advance(seconds / frames);

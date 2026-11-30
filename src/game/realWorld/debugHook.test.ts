@@ -37,6 +37,9 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     yaw: () => world.yaw,
     pitch: () => world.pitch,
     waking: () => world.waking,
+    setEscape(escape) {
+      world.escape = escape;
+    },
     place(explorer, yaw, pitch) {
       world.explorer = explorer;
       if (yaw !== undefined) world.yaw = yaw;
@@ -248,6 +251,37 @@ describe('real-world debug hook', () => {
       ['patrol', null],
       ['patrol', null]
     ]);
+  });
+
+  it('stages the ship: high alert on (or off), panels hacked, the break called off', () => {
+    const world = fakeWorld(undefined, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'));
+    const hook = createRealWorldDebugHook(world.target);
+    const onRounds = startEscape(DECK_ESCAPE).guards.map(({ patrol }) => ({ x: patrol.x, z: patrol.z }));
+    hook.step(5);
+
+    const staged = hook.stage({ highAlert: 30, panels: { breakRoom: true }, breakTime: null });
+    expect(staged.highAlert).toEqual({ left: 30 });
+    expect(staged.panels).toEqual([
+      { id: 'post', hacked: false },
+      { id: 'breakRoom', hacked: true }
+    ]);
+    expect(staged.breakTime).toBeNull();
+    // Back where each left its round for the break, not stranded halfway there.
+    expect(staged.guards.map(({ onBreak, state, x, z }) => ({ onBreak, state, x, z }))).toEqual(
+      onRounds.map((at) => ({ onBreak: null, state: 'patrol', ...at }))
+    );
+
+    expect(hook.stage({ highAlert: null }).highAlert).toBeNull();
+  });
+
+  it('stages a body: an alien laid down stunned where asked, and the rules take it from there', () => {
+    const hook = createRealWorldDebugHook(fakeWorld().target);
+
+    // In the light inside the post's corridor door, where the officer at its desk sees it.
+    const staged = hook.stage({ stunned: { 0: { x: 13.5, z: 37 } } });
+    expect(staged.guards[0]).toMatchObject({ x: 13.5, z: 37, state: 'stunned', stunned: true, hits: 1 });
+
+    expect(hook.step(3).guards[1].state).toBe('reviving');
   });
 
   it('removes only its own hook on uninstall, and lets the clock run again', () => {
