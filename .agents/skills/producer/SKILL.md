@@ -15,8 +15,6 @@ it.
 2. `docs/game-design/ridge/README.md` (router + status matrix only; follow its
    pointers for the specific slice)
 3. The issue, artifact, route beat, area, scene, or diff under discussion
-4. For issue work: `docs/agents/issue-tracker.md` and
-   `.agents/skills/to-tickets/SKILL.md`
 
 Completion: the active milestone and the concrete surface under discussion are
 named.
@@ -51,18 +49,12 @@ Completion: every recommended task is AFK/HITL-labeled with a verification note.
 
 ## Issue Publishing
 
-When Danilo asks to create issues:
+When Danilo asks to create issues, run `/to-tickets`; it owns the quiz,
+dependency order, triage labels, and blocker links. The Producer adds only:
 
-1. Draft tracer-bullet slices with `/to-tickets` against the Ridge docs the
-   router selected — not against a local backlog mirror.
-2. Confirm granularity, dependencies, and HITL/AFK with Danilo unless he
-   authorized a first batch.
-3. Publish in dependency order; apply triage labels from
-   `docs/agents/triage-labels.md`; record blockers with real issue numbers.
-4. Do not copy new issue bodies into local docs.
-
-Completion: every published ticket has a number, triage label, and recorded
-blockers.
+- Source the slices from the Ridge docs the router selected, not a local backlog
+  mirror.
+- Do not copy new issue bodies into local docs.
 
 ## Hiring / Firing
 
