@@ -109,7 +109,8 @@ export const SHIP_DECK: RealWorldRoom = {
     { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' }
   ],
   strips: [
-    // The break room: over the table, by the drinks machine.
+    // The break room: over the galley's sink (and the PA panel by it), over the table, by the drinks machine.
+    { x: 4.5, z: 4.5 },
     { x: 7.5, z: 5.5 },
     { x: 16.5, z: 7.5 },
     // The corridor, in pools: one just past the grate, so whoever stops under it stands in the light.
@@ -138,8 +139,9 @@ export const DECK_ESCAPE: EscapePlan = {
   room: SHIP_DECK,
   guards: [
     {
-      // The researcher Danilo saw from the vent: a drink at the machine, down the corridor,
-      // a sniff under the grate, a look towards security, and back.
+      // The researcher Danilo saw from the vent: a drink from the machine, sipped at the end of the
+      // table looking down the room (at the galley and its PA panel), down the corridor, a sniff
+      // under the grate, a look towards security, and back.
       kind: 'researcher',
       route: {
         mode: 'pingPong',
@@ -147,6 +149,7 @@ export const DECK_ESCAPE: EscapePlan = {
         turnSpeed: 2.2,
         posts: [
           { x: 16.2, z: 5.3, wait: 4, look: NORTH },
+          { x: 11.4, z: 4.5, wait: 3, look: WEST },
           { x: 13.5, z: 10.5 },
           { x: 13.75, z: 19.9, wait: 3 },
           { x: 13.5, z: 31, wait: 3.5, look: SOUTH }
@@ -171,7 +174,9 @@ export const DECK_ESCAPE: EscapePlan = {
   checkpoints: [
     { id: 'storeroom', rank: 0, area: { x0: 18, z0: 18, x1: 24, z1: 27 }, spawn: { x: 20.75, z: 22.5 } },
     { id: 'laundry', rank: 1, area: { x0: 3, z0: 12, x1: 9, z1: 33 }, spawn: { x: 6, z: 18.8 } },
-    { id: 'nook', rank: 1, area: { x0: 15, z0: 30, x1: 18, z1: 33 }, spawn: { x: 16.6, z: 31.5 } }
+    { id: 'nook', rank: 1, area: { x0: 15, z0: 30, x1: 18, z1: 33 }, spawn: { x: 16.6, z: 31.5 } },
+    // Taking the blaster: in the shadow by the lockers, out of the cage's light.
+    { id: 'armoury', rank: 2, spawn: { x: 7, z: 41 } }
   ],
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
@@ -195,6 +200,25 @@ export const DECK_ESCAPE: EscapePlan = {
       ]
     }
   },
-  // OB3 ends in front of the cage, the blaster out of reach.
-  storyStop: { id: 'cage', ...ARMOURY_CAGE, reach: 1.4 }
+  // For now, OB4 ends with the blaster in hand at the cage (until the fight ships).
+  storyStop: { id: 'armed', ...ARMOURY_CAGE, reach: 2.5, armed: true },
+  cage: {
+    front: ARMOURY_CAGE,
+    // On the desk top in front of the officer's chair, by the keyboard.
+    button: { x: 16, y: 0.99, z: 41 },
+    // On its pegs at the back of the cage's recess.
+    blaster: { x: ARMOURY_CAGE.x, y: 1.35, z: 42.35 },
+    checkpoint: 'armoury'
+  },
+  breakTime: {
+    // On the wall by the galley sink, under the wall cupboards: its face, just proud of the wall.
+    panel: { x: 3.6, y: 1.4, z: 3.08 },
+    seconds: 35,
+    spots: [
+      // The researcher: a drink from the machine.
+      { x: 16.2, z: 5.3, look: NORTH },
+      // The officer: at the end of the mess table, looking down the room.
+      { x: 11.2, z: 7.2, look: WEST }
+    ]
+  }
 };

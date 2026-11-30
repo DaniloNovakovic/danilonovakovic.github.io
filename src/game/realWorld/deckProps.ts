@@ -25,6 +25,7 @@ const LOCKER = 0x6f7d9e;
 const LOCKER_DARK = 0x3a4466;
 const HAZARD = 0xd9a63a;
 const SCREEN_GLOW = 0x9fe8c8;
+const SCREEN_CSS = '#9fe8c8';
 const BLASTER = 0x4a5578;
 
 /** The crew's table: benches either side, mugs, a tray, someone's wrapper. */
@@ -437,8 +438,8 @@ export function serviceDoor(kit: PropKit, width: number, { forAnyone = false } =
   };
 }
 
-/** A chunky alien stun blaster: a bulb of an emitter ringed with coils, a fat grip. */
-function blaster(kit: PropKit) {
+/** A chunky alien stun blaster: a bulb of an emitter ringed with coils, a fat grip. Its muzzle points +x. */
+export function blaster(kit: PropKit) {
   const group = new Group();
   const body = kit.toon(BLASTER);
   const coil = new MeshBasicMaterial({ color: NIGHT_LAB.fluid });
@@ -454,34 +455,139 @@ function blaster(kit: PropKit) {
   return group;
 }
 
+export interface ArmouryCageView {
+  root: Group;
+  /** Swing the barred door open (or shut): it eases there, or jumps under reduced motion. */
+  setOpen(open: boolean): void;
+  /** The blaster's gone off its pegs (or back on them). */
+  setTaken(taken: boolean): void;
+}
+
+/** How far the cage door swings out into the room, and how long it takes. */
+const CAGE_SWING = 1.9;
+const CAGE_SWING_SECONDS = 0.8;
+
 /**
  * The armoury cage, set into the wall (+z out into the room, built into a
- * recess `depth` deep): the blaster on its pegs behind bars, a keypad lock
- * glowing red. Close enough to see, not to touch.
+ * recess `depth` deep): the blaster on its pegs behind a barred door, a keypad
+ * lock glowing red until the release on the officer's desk swings it open.
  */
-export function armouryCage(kit: PropKit, width: number, height: number, depth: number) {
-  const group = new Group();
+export function armouryCage(kit: PropKit, width: number, height: number, depth: number): ArmouryCageView {
+  const root = new Group();
   const steel = kit.toon(NIGHT_LAB.steel);
-  group.add(mesh(new BoxGeometry(width, height, 0.06), kit.toon(LOCKER_DARK), 0, height / 2, -depth + 0.03));
+  root.add(mesh(new BoxGeometry(width, height, 0.06), kit.toon(LOCKER_DARK), 0, height / 2, -depth + 0.03));
   const gun = blaster(kit);
   gun.position.set(0, 1.35, -depth + 0.25);
   gun.rotation.set(0, 0, 0.08);
   for (const x of [-0.25, 0.25])
-    group.add(mesh(new CylinderGeometry(0.025, 0.025, 0.2, 5), steel, x, 1.22, -depth + 0.13).rotateX(Math.PI / 2));
-  group.add(gun);
-  // Bars across the front, a frame round them.
+    root.add(mesh(new CylinderGeometry(0.025, 0.025, 0.2, 5), steel, x, 1.22, -depth + 0.13).rotateX(Math.PI / 2));
+  root.add(gun);
+  // The door: bars across the front, a frame round them, hinged at its left edge.
+  const door = new Group();
+  door.position.set(-width / 2, 0, -0.04);
+  root.add(door);
   const bars = Math.round(width / 0.22);
   for (let i = 1; i < bars; i++) {
-    group.add(
-      mesh(new CylinderGeometry(0.022, 0.022, height, 5), steel, -width / 2 + (i * width) / bars, height / 2, -0.04)
-    );
+    door.add(mesh(new CylinderGeometry(0.022, 0.022, height, 5), steel, (i * width) / bars, height / 2, 0));
   }
   for (const y of [0.04, height - 0.04, height / 2])
-    group.add(mesh(new BoxGeometry(width, 0.07, 0.07), steel, 0, y, -0.04));
+    door.add(mesh(new BoxGeometry(width, 0.07, 0.07), steel, width / 2, y, 0));
   const lock = new Group();
-  lock.position.set(width / 2 - 0.3, 1.2, 0.02);
+  lock.position.set(width - 0.3, 1.2, 0.06);
   lock.add(mesh(new BoxGeometry(0.22, 0.32, 0.06), kit.toon(NIGHT_LAB.cable)));
-  lock.add(mesh(new BoxGeometry(0.1, 0.05, 0.02), new MeshBasicMaterial({ color: NIGHT_LAB.alert }), 0, 0.1, 0.035));
-  group.add(lock);
-  return group;
+  const lamp = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
+  lock.add(mesh(new BoxGeometry(0.1, 0.05, 0.02), lamp, 0, 0.1, 0.035));
+  door.add(lock);
+  let target = 0;
+  let at = 0;
+  let last = -1;
+  const swing = (t: number) => {
+    door.rotation.y = -CAGE_SWING * t * t * (3 - 2 * t);
+  };
+  kit.animate((seconds) => {
+    const dt = last < 0 ? 0 : seconds - last;
+    last = seconds;
+    if (at === target) return;
+    const step = dt / CAGE_SWING_SECONDS;
+    at = target > at ? Math.min(target, at + step) : Math.max(target, at - step);
+    swing(at);
+  });
+  return {
+    root,
+    setOpen(open) {
+      const next = open ? 1 : 0;
+      if (next === target) return;
+      target = next;
+      lamp.color.setHex(open ? NIGHT_LAB.fluid : NIGHT_LAB.alert);
+      if (kit.reducedMotion) swing((at = target));
+    },
+    setTaken(taken) {
+      gun.visible = !taken;
+    }
+  };
+}
+
+/** The cage's release on the officer's desk: a red mushroom button on a hazard-striped base. */
+export function releaseButton(kit: PropKit) {
+  const root = new Group();
+  root.add(mesh(new BoxGeometry(0.2, 0.04, 0.2), kit.toon(HAZARD), 0, 0.02));
+  const cap = mesh(new CylinderGeometry(0.06, 0.07, 0.05, 10), new MeshBasicMaterial({ color: NIGHT_LAB.alert }));
+  cap.position.y = 0.065;
+  root.add(cap);
+  return {
+    root,
+    /** Pressed in: the cage is open. */
+    setPressed(pressed: boolean) {
+      cap.position.y = pressed ? 0.045 : 0.065;
+    }
+  };
+}
+
+/** What the PA panel's screen shows: the PA idle, being hijacked (and how far), break time called. */
+export type PaScreen = 'idle' | 'hijacking' | 'break';
+
+/** Words on the PA panel's screen, from the i18n messages. */
+export type PaWords = Readonly<Record<PaScreen, string>>;
+
+/**
+ * The PA panel on the wall by the galley sink (+z out of the wall): a grille
+ * and a small screen. Hijacking it shows on the screen, a bar filling.
+ */
+export function paPanel(kit: PropKit, words: PaWords) {
+  const root = new Group();
+  root.add(mesh(new BoxGeometry(0.46, 0.4, 0.05), kit.toon(NIGHT_LAB.cable), 0, 0, 0.025));
+  for (let i = 0; i < 4; i++)
+    root.add(mesh(new BoxGeometry(0.12, 0.02, 0.01), kit.toon(NIGHT_LAB.steel), -0.13, -0.1 + i * 0.05, 0.055));
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 96;
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  root.add(noInk(mesh(new PlaneGeometry(0.24, 0.18), new MeshBasicMaterial({ map: texture }), 0.08, 0.04, 0.052)));
+  let drawn = '';
+  /** Show `screen`; while hijacking, `progress` (0..1) fills the bar. */
+  const show = (screen: PaScreen, progress = 0) => {
+    // Steps of a tenth: redrawn only when what it shows changes.
+    const step = screen === 'hijacking' ? Math.floor(progress * 10) : 0;
+    const key = `${screen}${step}`;
+    if (key === drawn) return;
+    drawn = key;
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    const alarm = screen !== 'idle';
+    g.fillStyle = alarm ? '#2a0f14' : '#0b1a17';
+    g.fillRect(0, 0, 128, 96);
+    g.fillStyle = alarm ? '#ff9fbf' : SCREEN_CSS;
+    g.font = 'bold 16px monospace';
+    g.textAlign = 'center';
+    g.fillText(words[screen], 64, 40);
+    if (screen === 'hijacking') {
+      g.strokeStyle = '#ff9fbf';
+      g.strokeRect(14, 58, 100, 14);
+      g.fillRect(16, 60, (96 * step) / 10, 10);
+    }
+    texture.needsUpdate = true;
+  };
+  show('idle');
+  return { root, show };
 }

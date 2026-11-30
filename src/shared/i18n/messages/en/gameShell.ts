@@ -49,15 +49,28 @@ export const gameShellMessages = {
     promptWakeTouch: 'Hold to wake',
     promptDronesOnly: 'Locked · opens for cleaning drones',
     promptCage: 'Locked in the armoury cage',
+    promptRelease: 'Hold click or E to press the cage release',
+    promptReleaseTouch: 'Hold to press',
+    promptHack: 'Hold click or E to hijack the PA',
+    promptHackTouch: 'Hold to hijack',
+    promptTake: 'Click or E to take the blaster',
     grab: 'Grab',
     throw: 'Throw',
     pry: 'Pry',
     wake: 'Wake',
+    press: 'Press',
+    hack: 'Hack',
+    take: 'Take',
+    /** The PA panel's little screen by the galley sink. */
+    paScreen: { idle: 'PA', hijacking: 'HIJACKING…', break: 'BREAK TIME' },
+    /** What the PA says, as a caption: calling break time, and the chime that ends it. */
+    announceBreak: '“All crew to the break room. Break time.”',
+    announceBack: '*ding* “Break’s over. Back to your rounds.”',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',
     tryAgain: 'Try again',
     /** The cliffhanger card for each story stop: wherever this stretch of the real world ends for now. */
     storyStops: {
-      cage: 'The blaster. Right there behind the bars, charged and humming, and locked in. Out of reach, for now. To be continued.'
+      armed: 'The blaster, heavy and humming in your hand. Now for the way out. To be continued.'
     }
   }
 } as const;

@@ -1,7 +1,8 @@
-import { aimMiss, type View } from './aim';
+import { aimMiss, type Point3, type View } from './aim';
+import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
 import { isInside, type Area, type CellCenter, type RealWorldRoom } from './labRoom';
 import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
-import { startGuard, stepGuard, type Guard, type GuardPlan } from './stealth';
+import { noticeRate, startGuard, startSearch, stepGuard, type Guard, type GuardPlan } from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -14,7 +15,8 @@ import type { Noise } from './throwables';
 export interface Checkpoint {
   id: string;
   rank: number;
-  area: Area;
+  /** Walk in here to reach it; none: reached by what you do there (taking the blaster). */
+  area?: Area;
   spawn: CellCenter;
 }
 
@@ -28,13 +30,32 @@ export interface DronePlan {
 }
 
 /** The cliffhanger cards: which one ends this stretch picks its text. */
-export type StoryStopId = 'cage';
+export type StoryStopId = 'armed';
 
-/** Where this stretch of the story ends for now: get within `reach` and the card `id` comes up. */
+/**
+ * Where this stretch of the story ends for now: get within `reach` (with the
+ * blaster in hand, if it's `armed`) and the card `id` comes up.
+ */
 export interface StoryStop extends CellCenter {
   id: StoryStopId;
   reach: number;
+  armed?: boolean;
 }
+
+/** The armoury cage in the security post: the release button on the desk, the blaster inside. */
+export interface CagePlan {
+  /** In front of it: an alien that sees it standing open comes to look. */
+  front: CellCenter;
+  /** The release button on the officer's desk. */
+  button: Point3;
+  /** The blaster on its pegs inside. */
+  blaster: Point3;
+  /** The checkpoint taking it sets. */
+  checkpoint: string;
+}
+
+/** Something on the deck worked by hand: the cage's release button, the blaster in it, the PA panel. */
+export type DeckSwitch = 'release' | 'blaster' | 'pa';
 
 export interface EscapePlan {
   room: RealWorldRoom;
@@ -43,6 +64,8 @@ export interface EscapePlan {
   drones: DronePlan;
   /** The end of this stretch. Each slice of the story moves it on. */
   storyStop: StoryStop;
+  cage: CagePlan;
+  breakTime: BreakTimePlan;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -58,6 +81,14 @@ export interface Escape {
   drone: Drone | null;
   /** The storeroom door: once a drone opens it, it stays open. */
   doorOpen: boolean;
+  /** The armoury cage, swung open by the button on the desk. */
+  cageOpen: boolean;
+  /** Which aliens (in `guards` order) have seen it standing open: each searches once. */
+  cageSeen: readonly boolean[];
+  /** The blaster is in Danilo's hand. */
+  armed: boolean;
+  /** Called over the PA: the aliens are off to the break room, or on their way back. */
+  breakTime: BreakTime | null;
   checkpoint: number;
   caught: boolean;
   /** Reached the plan's story stop: the end of this stretch, for now. */
@@ -74,6 +105,10 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   guards: plan.guards.map(startGuard),
   drone: null,
   doorOpen: false,
+  cageOpen: false,
+  cageSeen: plan.guards.map(() => false),
+  armed: false,
+  breakTime: null,
   checkpoint: 0,
   caught: false,
   storyStop: null
@@ -123,9 +158,42 @@ export function aimedDock(plan: EscapePlan, escape: Escape, view: View): number 
   return best;
 }
 
+/** How far the look ray may pass from a switch and still be on it, and how far you reach. */
+const SWITCH_SLACK = 0.5;
+const SWITCH_REACH = 2.2;
+
+/** The switch under the crosshair and within reach that still does something, if any. */
+export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckSwitch | null {
+  const at = (point: Point3) => {
+    const aim = aimMiss(view, point, SWITCH_REACH);
+    return !!aim && aim.miss < SWITCH_SLACK;
+  };
+  if (!escape.cageOpen && at(plan.cage.button)) return 'release';
+  if (escape.cageOpen && !escape.armed && at(plan.cage.blaster)) return 'blaster';
+  if (!escape.breakTime && at(plan.breakTime.panel)) return 'pa';
+  return null;
+}
+
+/**
+ * Work `what`: the release button swings the cage open; taking the blaster
+ * puts it in hand and sets the checkpoint after it; the PA panel calls break time.
+ */
+export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
+  switch (what) {
+    case 'release':
+      return { ...escape, cageOpen: true };
+    case 'blaster': {
+      const checkpoint = plan.checkpoints.findIndex(({ id }) => id === plan.cage.checkpoint);
+      return { ...escape, armed: true, checkpoint: checkpoint < 0 ? escape.checkpoint : checkpoint };
+    }
+    case 'pa':
+      return { ...escape, ...callBreak(plan.room, plan.guards, escape.guards, plan.breakTime, escape.doorOpen) };
+  }
+}
+
 /** The checkpoint to start again from after passing `player`. */
 export function checkpointAt(plan: EscapePlan, current: number, player: CellCenter): number {
-  const index = plan.checkpoints.findIndex(({ area }) => isInside(area, player.x, player.z));
+  const index = plan.checkpoints.findIndex(({ area }) => !!area && isInside(area, player.x, player.z));
   if (index < 0 || index === current) return current;
   return plan.checkpoints[index].rank >= plan.checkpoints[current].rank ? index : current;
 }
@@ -149,20 +217,67 @@ export function stepEscape(
   const { door } = plan.drones;
   const doorOpen =
     escape.doorOpen || (!!drone && Math.hypot(drone.patrol.x - door.x, drone.patrol.z - door.z) <= DOOR_REACH);
-  const guards = escape.guards.map((guard, i) =>
-    stepGuard(plan.room, plan.guards[i], guard, player, doorOpen, dt, noises)
+  // On a break, an alien walks its errand instead of its round.
+  const stepped = escape.guards.map((guard, i) =>
+    stepGuard(plan.room, escape.breakTime?.errands[i]?.plan ?? plan.guards[i], guard, player, doorOpen, dt, noises)
   );
+  const { guards, breakTime } = escape.breakTime
+    ? stepBreak(plan.room, stepped, escape.breakTime, doorOpen, dt)
+    : { guards: stepped, breakTime: null };
+  const cageSeen = escape.cageOpen ? spotOpenCage(plan, guards, escape.cageSeen, doorOpen) : escape.cageSeen;
   const caught = guards.some((guard) => guard.state === 'caught');
   const checkpoint = player && !caught ? checkpointAt(plan, escape.checkpoint, player) : escape.checkpoint;
   const { storyStop: stop } = plan;
-  const reached = !caught && !!player && Math.hypot(player.x - stop.x, player.z - stop.z) <= stop.reach;
-  return { guards, drone, doorOpen, checkpoint, caught, storyStop: reached ? stop.id : null };
+  const reached =
+    !caught &&
+    !!player &&
+    (!stop.armed || escape.armed) &&
+    Math.hypot(player.x - stop.x, player.z - stop.z) <= stop.reach;
+  return {
+    ...escape,
+    guards,
+    drone,
+    doorOpen,
+    breakTime,
+    cageSeen,
+    checkpoint,
+    caught,
+    storyStop: reached ? stop.id : null
+  };
 }
 
-/** Start again after being caught: the aliens back on their rounds, you at the latest checkpoint. */
+/**
+ * Any alien that sees the cage standing open, for the first time, starts
+ * searching: off to look at it as if it had seen you there. Writes the
+ * searchers into `guards`; returns who has seen it now.
+ */
+function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[], doorsOpen: boolean) {
+  const { front } = plan.cage;
+  let now = seen;
+  guards.forEach((guard, i) => {
+    if (seen[i] || guard.state === 'caught') return;
+    if (!noticeRate(plan.room, doorsOpen, plan.guards[i].kind, guard.patrol, front)) return;
+    guards[i] = startSearch(plan.room, guard, front, doorsOpen);
+    if (now === seen) now = [...seen];
+    (now as boolean[])[i] = true;
+  });
+  return now;
+}
+
+/**
+ * Start again after being caught: the aliens back on their rounds (any break
+ * called off), the cage locked again, you at the latest checkpoint.
+ */
 export function retry(plan: EscapePlan, escape: Escape): { escape: Escape; spawn: CellCenter } {
   return {
-    escape: { ...escape, guards: plan.guards.map(startGuard), caught: false },
+    escape: {
+      ...escape,
+      guards: plan.guards.map(startGuard),
+      breakTime: null,
+      cageOpen: escape.armed,
+      cageSeen: plan.guards.map(() => false),
+      caught: false
+    },
     spawn: plan.checkpoints[escape.checkpoint].spawn
   };
 }

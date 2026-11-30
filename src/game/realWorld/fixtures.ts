@@ -1,4 +1,13 @@
-import { isPryable, PRYABLES, stepPry, type Fixture, type Opened, type Pry, type Pryable } from '@/game/core/realWorld';
+import {
+  isPryable,
+  PRYABLES,
+  stepPry,
+  type DeckSwitch,
+  type Fixture,
+  type Opened,
+  type Pry,
+  type Pryable
+} from '@/game/core/realWorld';
 import type { LabVent } from './buildVent';
 
 /** Words the prompts and the touch button show, from the i18n messages. */
@@ -16,6 +25,12 @@ export interface PromptText {
   /** Under the crosshair, on a sleeping drone (desktop, then touch). */
   promptWake: string;
   promptWakeTouch: string;
+  /** Under the crosshair, on the cage's release button / the PA panel / the blaster (desktop, then touch). */
+  promptRelease: string;
+  promptReleaseTouch: string;
+  promptHack: string;
+  promptHackTouch: string;
+  promptTake: string;
   /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury cage. */
   promptLocked: string;
   promptBolted: string;
@@ -26,6 +41,9 @@ export interface PromptText {
   throw: string;
   pry: string;
   wake: string;
+  press: string;
+  hack: string;
+  take: string;
 }
 
 /** What the crosshair offers. */
@@ -35,18 +53,22 @@ export type Prompt =
   | 'throwNoise'
   | 'pry'
   | 'wake'
+  | 'release'
+  | 'hack'
+  | 'take'
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
   | 'cage'
   | null;
 
-/** Things worked by holding the action: the grates, and waking a drone. */
-type Hold = Pryable | 'wake';
-const HOLDS: readonly Hold[] = [...PRYABLES, 'wake'];
+/** Things worked by holding the action: the grates, waking a drone, the cage's release button, the PA panel. */
+type Hold = Pryable | 'wake' | 'release' | 'pa';
+const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa'];
 
-/** Whether the prompt is worked by holding the action (pry a grate, wake a drone). */
-export const isHoldPrompt = (prompt: Prompt) => prompt === 'pry' || prompt === 'wake';
+/** Whether the prompt is worked by holding the action (pry a grate, wake a drone, press, hack). */
+export const isHoldPrompt = (prompt: Prompt) =>
+  prompt === 'pry' || prompt === 'wake' || prompt === 'release' || prompt === 'hack';
 
 const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   grate: 'pry',
@@ -57,8 +79,10 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   cage: 'cage'
 };
 
-/** How long holding on a drone takes to wake it. */
-const WAKE_SECONDS = 0.6;
+/** How long holding takes, past the grates' own: waking a drone, pressing the release, hijacking the PA. */
+const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 2.5 };
+/** What each deck switch's prompt is. */
+const SWITCH_PROMPT: Readonly<Record<DeckSwitch, Prompt>> = { release: 'release', pa: 'hack', blaster: 'take' };
 
 /** What's under the crosshair this frame. */
 export interface Aim {
@@ -68,6 +92,8 @@ export interface Aim {
   fixture: Fixture | null;
   /** A sleeping drone's dock. */
   dock: number | null;
+  /** A switch on the deck that still does something. */
+  deckSwitch: DeckSwitch | null;
 }
 
 export interface Fixtures {
@@ -79,19 +105,23 @@ export interface Fixtures {
   readonly action: HTMLButtonElement;
   /** Show what the crosshair offers. */
   aim(aim: Aim): void;
-  /** Pressing the action: true if it was taken (a hold started on a grate or a drone). */
+  /** Pressing the action: true if it was taken (a hold started, or the blaster taken). */
   press(): boolean;
   letGo(): void;
   /** Work a held grate or drone along; show it give. */
   step(dt: number): void;
   /** The service door opened (a drone went through it). */
   openDoor(): void;
+  /** How far the PA panel's hijacking has got, 0..1. */
+  readonly hacking: number;
   dispose(): void;
 }
 
 export interface FixtureHooks {
   /** A drone woke on `dock`. */
   onWake(dock: number): void;
+  /** A switch on the deck worked: held to the end, or the blaster taken. */
+  onSwitch(what: DeckSwitch): void;
 }
 
 /**
@@ -138,6 +168,13 @@ export function createFixtures(
     },
     pry: { text: isTouch ? text.promptPryTouch : text.promptPry, button: text.pry, textOnTouch: true },
     wake: { text: isTouch ? text.promptWakeTouch : text.promptWake, button: text.wake, textOnTouch: true },
+    release: {
+      text: isTouch ? text.promptReleaseTouch : text.promptRelease,
+      button: text.press,
+      textOnTouch: true
+    },
+    hack: { text: isTouch ? text.promptHackTouch : text.promptHack, button: text.hack, textOnTouch: true },
+    take: { text: text.promptTake, button: text.take, textOnTouch: false },
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
@@ -147,12 +184,15 @@ export function createFixtures(
   const holds: Record<Hold, Pry> = {
     grate: { progress: 0, open: false },
     dropGrate: { progress: 0, open: false },
-    wake: { progress: 0, open: false }
+    wake: { progress: 0, open: false },
+    release: { progress: 0, open: false },
+    pa: { progress: 0, open: false }
   };
   const opened = { grate: false, dropGrate: false, serviceDoor: false };
   let shown: Prompt = null;
   let aimed: Hold | null = null;
   let aimedDock: number | null = null;
+  let aimedSwitch: DeckSwitch | null = null;
   let holding: Hold | null = null;
   let holdingDock: number | null = null;
 
@@ -167,11 +207,17 @@ export function createFixtures(
     if (!isHoldPrompt(next)) holding = null;
   };
 
-  /** Something worked loose: a grate comes off, or a drone wakes. */
+  /** Something worked loose: a grate comes off, a drone wakes, a switch is worked. */
   const done = (hold: Hold) => {
     holding = null;
     if (hold === 'wake') {
       if (holdingDock !== null) hooks.onWake(holdingDock);
+      return;
+    }
+    if (hold === 'release' || hold === 'pa') {
+      // Ready to work again whenever the deck has a use for it (the PA, after the break).
+      holds[hold] = { progress: 0, open: false };
+      hooks.onSwitch(hold);
       return;
     }
     opened[hold] = true;
@@ -179,15 +225,16 @@ export function createFixtures(
   };
   const stepHold = (hold: Hold, dt: number) => {
     const was = holds[hold].open;
-    holds[hold] = stepPry(holds[hold], holding === hold, dt, hold === 'wake' ? WAKE_SECONDS : undefined);
-    if (hold !== 'wake') vent?.setPry(hold, holds[hold].progress);
+    holds[hold] = stepPry(holds[hold], holding === hold, dt, HOLD_SECONDS[hold]);
+    if (hold === 'grate' || hold === 'dropGrate') vent?.setPry(hold, holds[hold].progress);
     if (holds[hold].open && !was) done(hold);
   };
-  /** What the crosshair offers: loose things first, then a grate or a drone, then whatever else is there. */
+  /** What the crosshair offers: loose things first, then a grate, a drone or a switch, then whatever else is there. */
   const choose = ({ loose, holdingLoose, fixture }: Aim, pry: Pryable | null): Prompt => {
-    // Holding something up to a grate: prying wins (crawling in puts it down anyway).
-    if (loose && !(holdingLoose && pry)) return loose;
+    // Holding something up to a grate or a switch: working it wins (crawling in puts it down anyway).
+    if (loose && !(holdingLoose && (pry || aimedSwitch))) return loose;
     if (aimed === 'wake') return 'wake';
+    if (aimedSwitch) return SWITCH_PROMPT[aimedSwitch];
     return fixture ? FIXTURE_PROMPT[fixture] : null;
   };
 
@@ -200,10 +247,16 @@ export function createFixtures(
     aim(next) {
       const pry = isPryable(next.fixture) ? next.fixture : null;
       aimedDock = next.dock;
-      aimed = pry ?? (next.dock !== null && !holds.wake.open ? 'wake' : null);
+      aimedSwitch = next.deckSwitch;
+      const switchHold = next.deckSwitch === 'release' || next.deckSwitch === 'pa' ? next.deckSwitch : null;
+      aimed = pry ?? (next.dock !== null && !holds.wake.open ? 'wake' : switchHold);
       show(choose(next, pry));
     },
     press() {
+      if (shown === 'take') {
+        hooks.onSwitch('blaster');
+        return true;
+      }
       if (!isHoldPrompt(shown)) return false;
       holding = aimed;
       holdingDock = aimedDock;
@@ -220,6 +273,9 @@ export function createFixtures(
     },
     openDoor() {
       opened.serviceDoor = true;
+    },
+    get hacking() {
+      return holds.pa.progress;
     },
     dispose() {
       prompt.remove();
