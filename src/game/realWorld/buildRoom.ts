@@ -53,6 +53,7 @@ import {
   serviceDoor,
   vendingMachine,
   washer,
+  type ArmouryCageView,
   type ServiceDoorView
 } from './deckProps';
 import {
@@ -181,7 +182,7 @@ const CAGE = { width: 2.4, height: 2.5, depth: 0.6 };
  */
 function addCageWallCell(root: Group, map: RealWorldMap, cell: Cell, material: Material, kit: PropKit) {
   const side = openSide(map, cell.cx, cell.cz);
-  if (!side) return;
+  if (!side) return null;
   const frame = new Group();
   frame.position.set(cell.cx, 0, cell.cz);
   frame.rotation.y = Math.atan2(side[0], side[1]);
@@ -200,9 +201,10 @@ function addCageWallCell(root: Group, map: RealWorldMap, cell: Cell, material: M
     frame.add(block);
   }
   const cage = armouryCage(kit, CAGE.width, CAGE.height, CAGE.depth);
-  cage.position.z = face;
-  frame.add(cage);
+  cage.root.position.z = face;
+  frame.add(cage.root);
   root.add(frame);
+  return cage;
 }
 
 function addWallCell(root: Group, map: RealWorldMap, cell: Cell, materials: CellMaterials, fixture: Object3D | null) {
@@ -628,6 +630,8 @@ export interface BuiltRoom {
   vent: LabVent | null;
   /** The service door (`S`), if the room has one. */
   serviceDoor: ServiceDoorView | null;
+  /** The armoury cage (`A`), if the room has one. */
+  cage: ArmouryCageView | null;
   /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
   autoDoors: ReadonlyArray<{ door: AutoDoor; view: ServiceDoorView }>;
   /** For adding moving things to the room: they share its materials and its clock. */
@@ -762,6 +766,7 @@ export function buildRoom(
   const flickerCell = table ? `${Math.floor(table.x / CELL)},${Math.floor(table.z / CELL)}` : '';
   const monitors = { count: 0 };
   const doors: ServiceDoorView[] = [];
+  let cage: ArmouryCageView | null = null;
   const duct = room.vent;
   /** Cells with something built into them; the rest are plain wall or floor. */
   const special: Partial<Record<string, (cell: Cell) => void>> = {
@@ -769,7 +774,9 @@ export function buildRoom(
     ' ': () => {},
     V: (cell) =>
       duct ? addVentWallCell(root, cell, duct, materials.wall) : addWallCell(root, map, cell, materials, null),
-    A: (cell) => addCageWallCell(root, map, cell, materials.wall, kit),
+    A: (cell) => {
+      cage = addCageWallCell(root, map, cell, materials.wall, kit);
+    },
     S: (cell) => {
       addFloorCell(root, map, cell, materials);
       doors.push(addServiceDoor(root, map, cell, kit));
@@ -827,6 +834,7 @@ export function buildRoom(
     root,
     vent,
     serviceDoor: serviceDoorView,
+    cage,
     autoDoors,
     kit,
     setDark,

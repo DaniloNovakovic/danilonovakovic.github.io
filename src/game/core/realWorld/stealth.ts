@@ -233,6 +233,20 @@ function goLook(room: RealWorldRoom, guard: Guard, spot: CellCenter, doorsOpen: 
   return { noise: { x: spot.x, z: spot.z }, phase: 'going', way: shortOf(way, patrol), looked: 0, left };
 }
 
+/**
+ * It saw something wrong at `spot` (the armoury cage standing open): it starts
+ * searching, off to look there as if it had seen you.
+ */
+export function startSearch(room: RealWorldRoom, guard: Guard, spot: CellCenter, doorsOpen: boolean): Guard {
+  return {
+    ...guard,
+    alert: Math.max(guard.alert, STEALTH.searching),
+    state: 'searching',
+    lookAt: { x: spot.x, z: spot.z },
+    investigation: goLook(room, guard, spot, doorsOpen) ?? guard.investigation
+  };
+}
+
 /** Whether `investigation` is a look at `spot` (or near enough). */
 const lookingAt = (investigation: Investigation | null, spot: CellCenter): investigation is Investigation =>
   !!investigation && Math.hypot(spot.x - investigation.noise.x, spot.z - investigation.noise.z) < INVESTIGATE.sameSpot;

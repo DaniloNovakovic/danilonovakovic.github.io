@@ -2,11 +2,13 @@ import { Color, Fog, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 't
 import {
   aimedDock,
   aimedFixture,
+  aimedSwitch,
   DECK_ESCAPE,
   DECK_THROWABLES,
   eyeOf,
   LAB_ROOM,
   LAB_THROWABLES,
+  operate,
   retry,
   SHIP_DECK,
   startEscape,
@@ -17,14 +19,17 @@ import {
   stepGlimpse,
   toRoom,
   wakeDrone,
+  type DeckSwitch,
   type Escape,
   type Explorer,
   type Noise,
   type StoryStopId,
   type View
 } from '@/game/core/realWorld';
+import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom } from './buildRoom';
 import { createDeckActors } from './deckActors';
+import { blaster } from './deckProps';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
@@ -41,7 +46,7 @@ export interface RealWorldCallbacks {
 }
 
 /** Words the real world shows, from the i18n messages. */
-export type RealWorldText = PromptText;
+export type RealWorldText = PromptText & ArmouryText;
 
 export interface RealWorldHandle {
   /** Call from a click: unpauses and takes pointer lock back (desktop). */
@@ -64,6 +69,20 @@ const FOG_DUCT = { near: 1.5, far: 11 };
 /** Where a held thing is let go of at the vent's mouth: about hand height on hands and knees. */
 const PUT_DOWN_HEIGHT = 0.4;
 const STANDING_STILL = { forward: 0, strafe: 0 } as const;
+/** Off the deck (or not standing), no drone or switch to aim at. */
+const NOTHING_ON_DECK = { dock: null, deckSwitch: null } as const;
+/** At a story stop, a beat to take it in (the blaster in hand) before the card comes up. */
+const STORY_BEAT_MS = 1500;
+
+/** The blaster in hand, first person: low on the right, muzzle forward. */
+function heldBlaster(kit: Parameters<typeof blaster>[0]) {
+  const held = blaster(kit);
+  held.position.set(0.3, -0.28, -0.62);
+  held.rotation.set(0.04, Math.PI / 2 + 0.08, 0);
+  held.scale.setScalar(0.65);
+  held.visible = false;
+  return held;
+}
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
@@ -116,6 +135,9 @@ export function bootRealWorld(
   /** What landed with a clatter last frame, on the deck: the aliens hear it this one. */
   let noises: Noise[] = [];
   const actors = createDeckActors(deck, DECK_ESCAPE, host);
+  const armoury = createArmoury(deck, DECK_ESCAPE, host, text);
+  const held = heldBlaster(deck.kit);
+  camera.add(held);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
@@ -128,6 +150,13 @@ export function bootRealWorld(
     onWake(dock) {
       escape = wakeDrone(DECK_ESCAPE, escape, dock);
       actors.wakeDrone(dock);
+    },
+    onSwitch(what: DeckSwitch) {
+      escape = operate(DECK_ESCAPE, escape, what);
+      if (what !== 'blaster') return;
+      // Both hands for the blaster: whatever was held is set down.
+      if (deckThings.holding) deckThings.drop(localView());
+      held.visible = true;
     }
   });
   // Facing the table and the monitors; the pods (and the others) are behind.
@@ -137,6 +166,7 @@ export function bootRealWorld(
   let shipDark = startRoom === SHIP_DECK ? 1 : 0;
   /** Caught or at a story stop: the game holds still behind a card until a click. */
   let stopped: 'caught' | StoryStopId | null = null;
+  let storyBeat: ReturnType<typeof setTimeout> | undefined;
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host;
@@ -203,12 +233,13 @@ export function bootRealWorld(
     releaseInput();
     input.unlockPointer();
     if (why === 'caught') callbacks.onCaught();
-    else callbacks.onStoryStop(why);
+    else storyBeat = setTimeout(() => callbacks.onStoryStop(why), STORY_BEAT_MS);
   };
 
   /** What the crosshair rests on: loose things first (hands free), then fixtures and sleeping drones. */
   const aim = () => {
     const standing = !explorer.fall && !stopped;
+    const onTheDeck = standing && onDeck();
     const local = localView();
     const { prompt, holding } = throwing();
     fixtures.aim({
@@ -216,7 +247,9 @@ export function bootRealWorld(
       loose: handsFree() ? (prompt === 'throw' && onDeck() ? 'throwNoise' : prompt) : null,
       holdingLoose: holding,
       fixture: standing ? aimedFixture(explorer.room, local, fixtures.opened) : null,
-      dock: standing && onDeck() ? aimedDock(DECK_ESCAPE, escape, local) : null
+      ...(onTheDeck
+        ? { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) }
+        : NOTHING_ON_DECK)
     });
   };
 
@@ -229,8 +262,9 @@ export function bootRealWorld(
     }
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
+    armoury.show(escape, fixtures.hacking, dt);
   };
-  /** One frame of the escape across the deck: the door opening, being caught, reaching the cage. */
+  /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
   const sneak = (dt: number) => {
     escape = stepEscape(DECK_ESCAPE, escape, explorer.fall ? null : explorer.walker, dt, noises);
     for (const noise of noises) actors.showNoise(noise);
@@ -316,11 +350,13 @@ export function bootRealWorld(
     },
     dispose() {
       cancelAnimationFrame(frame);
+      clearTimeout(storyBeat);
       resizeObserver.disconnect();
       input.dispose();
       lab.dispose();
       deck.dispose();
       actors.dispose();
+      armoury.dispose();
       fixtures.dispose();
       ink.dispose();
       renderer.dispose();

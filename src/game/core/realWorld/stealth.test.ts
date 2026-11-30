@@ -113,7 +113,8 @@ describe('an alien on its round', () => {
   it('turns towards where it saw you while it’s suspicious', () => {
     // Standing at the end of the corridor, looking south into the security post.
     const start = startGuard(researcher);
-    const atEnd: Guard = { ...start, patrol: { ...start.patrol, x: 13.5, z: 31, yaw: SOUTH, target: 3 } };
+    const end = researcher.route.posts.length - 1;
+    const atEnd: Guard = { ...start, patrol: { ...start.patrol, x: 13.5, z: 31, yaw: SOUTH, target: end } };
     const offside = { x: 12.6, z: 36.8 };
     const looking = run(atEnd, offside, 0.45);
     expect(looking.state).toBe('suspicious');

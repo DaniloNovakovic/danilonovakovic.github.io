@@ -14,10 +14,13 @@ export {
 export * from './labRoom';
 export {
   aimedDock,
+  aimedSwitch,
+  operate,
   retry,
   startEscape,
   stepEscape,
   wakeDrone,
+  type DeckSwitch,
   type Escape,
   type EscapePlan,
   type StoryStop,

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { aimedDock, checkpointAt, retry, startEscape, stepEscape, wakeDrone, type Escape } from './escape';
+import {
+  aimedDock,
+  aimedSwitch,
+  checkpointAt,
+  operate,
+  retry,
+  startEscape,
+  stepEscape,
+  wakeDrone,
+  type DeckSwitch,
+  type Escape
+} from './escape';
 import { REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { angleBetween } from './patrol';
 import { ARMOURY_CAGE, DECK_ESCAPE as PLAN } from './shipDeck';
@@ -30,6 +41,10 @@ function sneak() {
     get caughtEver() {
       return caughtEver;
     },
+    /** Stood in front of the cage, not caught. */
+    get atCage() {
+      return !escape.caught && Math.hypot(walker.x - ARMOURY_CAGE.x, walker.z - ARMOURY_CAGE.z) < 0.5;
+    },
     set(next: Escape) {
       escape = next;
     },
@@ -51,6 +66,12 @@ function sneak() {
     },
     idle(seconds: number) {
       for (let t = 0; t < seconds; t += DT) tick();
+      return bot;
+    },
+    /** Hold the action on `what` for `seconds` (standing still), then it works. */
+    use(what: DeckSwitch, seconds = 0) {
+      bot.idle(seconds);
+      if (!escape.caught) escape = operate(PLAN, escape, what);
       return bot;
     },
     waitUntil(moment: (escape: Escape) => boolean, seconds = 120) {
@@ -125,19 +146,38 @@ describe('getting caught', () => {
   });
 });
 
+describe('trying again before the blaster', () => {
+  it('calls off any break and locks the cage again: the aliens back on their rounds', () => {
+    let escape = operate(PLAN, operate(PLAN, startEscape(PLAN), 'pa'), 'release');
+    escape = { ...stepEscape(PLAN, escape, null, 5), caught: true };
+    const again = retry(PLAN, escape).escape;
+    expect(again.breakTime).toBeNull();
+    expect(again.cageOpen).toBe(false);
+    expect(again.guards).toEqual(startEscape(PLAN).guards);
+  });
+
+  it('keeps the blaster in hand, and starts you again from the checkpoint after it', () => {
+    const armed = operate(PLAN, operate(PLAN, startEscape(PLAN), 'release'), 'blaster');
+    const { escape, spawn } = retry(PLAN, { ...armed, caught: true });
+    expect(escape.armed).toBe(true);
+    expect(escape.cageOpen).toBe(true);
+    expect(spawn).toEqual(PLAN.checkpoints.find(({ id }) => id === 'armoury')!.spawn);
+  });
+});
+
 describe('the story stop', () => {
   it('ends the stretch wherever the plan puts it, and then everything holds still', () => {
-    const stop = { id: 'cage', x: 20.75, z: 21, reach: 1 } as const;
+    const stop = { id: 'armed', x: 20.75, z: 21, reach: 1 } as const;
     const plan = { ...PLAN, storyStop: stop };
     const near = { x: stop.x, z: stop.z - 0.5 };
     const escape = stepEscape(plan, startEscape(plan), near, DT);
-    expect(escape.storyStop).toBe('cage');
+    expect(escape.storyStop).toBe('armed');
     expect(stepEscape(plan, escape, near, 1)).toBe(escape);
     expect(stepEscape(plan, startEscape(plan), { x: stop.x, z: stop.z - 1.5 }, DT).storyStop).toBeNull();
   });
 
-  it('ends OB3 in front of the armoury cage', () => {
-    expect(PLAN.storyStop).toMatchObject({ id: 'cage', ...ARMOURY_CAGE });
+  it('ends OB4, for now, with the blaster in hand at the armoury cage', () => {
+    expect(PLAN.storyStop).toMatchObject({ id: 'armed', ...ARMOURY_CAGE, armed: true });
   });
 });
 
@@ -155,7 +195,7 @@ describe('sneaking to the blaster', () => {
     );
     bot.walk([13.5, 33.5], [13.5, 37], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.storyStop).toBe('cage');
+    expect(bot.atCage).toBe(true);
   });
 
   it('works the long way round: north behind the researcher, through the laundry, along the lockers', () => {
@@ -181,7 +221,7 @@ describe('sneaking to the blaster', () => {
     bot.waitUntil(officerFacingAway);
     bot.walk([4.5, 41], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.storyStop).toBe('cage');
+    expect(bot.atCage).toBe(true);
   });
 
   it('works with a distraction: a can thrown up the corridor draws the officer off the desk', () => {
@@ -208,7 +248,7 @@ describe('sneaking to the blaster', () => {
     bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 36);
     bot.walk([4.5, 38.5], [4.5, 41], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.storyStop).toBe('cage');
+    expect(bot.atCage).toBe(true);
   });
 
   it('is not a stroll: walking in through the corridor door while the officer watches it gets you caught', () => {
@@ -222,6 +262,147 @@ describe('sneaking to the blaster', () => {
     );
     bot.walk([13.5, 33.5], [13.5, 37], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(true);
-    expect(bot.escape.storyStop).toBeNull();
+    expect(bot.atCage).toBe(false);
+  });
+});
+
+describe('the armoury cage', () => {
+  /** Standing at the officer's side of the desk, looking down at the release button. */
+  const atDesk = { x: 16.3, y: REAL_WORLD_EYE_HEIGHT, z: 39.9, yaw: SOUTH, pitch: -0.5 };
+
+  it('opens with the release button on the desk', () => {
+    const escape = startEscape(PLAN);
+    expect(escape.cageOpen).toBe(false);
+    expect(aimedSwitch(PLAN, escape, atDesk)).toBe('release');
+    const opened = operate(PLAN, escape, 'release');
+    expect(opened.cageOpen).toBe(true);
+    // Nothing left to press.
+    expect(aimedSwitch(PLAN, opened, atDesk)).toBeNull();
+  });
+
+  /** In front of the cage, looking in at the blaster on its pegs. */
+  const atCage = { x: ARMOURY_CAGE.x, y: REAL_WORLD_EYE_HEIGHT, z: 40.8, yaw: SOUTH, pitch: -0.16 };
+  const player = { x: atCage.x, z: atCage.z };
+
+  it('lets you take the blaster once it’s open: a checkpoint, then the story stop', () => {
+    const shut = startEscape(PLAN);
+    expect(aimedSwitch(PLAN, shut, atCage)).toBeNull();
+    // Unarmed at the bars, the stretch goes on.
+    expect(stepEscape(PLAN, shut, player, DT).storyStop).toBeNull();
+    const open = operate(PLAN, shut, 'release');
+    expect(aimedSwitch(PLAN, open, atCage)).toBe('blaster');
+    const armed = operate(PLAN, open, 'blaster');
+    expect(armed.armed).toBe(true);
+    expect(aimedSwitch(PLAN, armed, atCage)).toBeNull();
+    const after = stepEscape(PLAN, armed, player, DT);
+    expect(PLAN.checkpoints[after.checkpoint].id).toBe('armoury');
+    expect(after.storyStop).toBe('armed');
+  });
+});
+
+describe('break time', () => {
+  const BREAK_ROOM = { x0: 3, z0: 3, x1: 21, z1: 9 };
+  const inBreakRoom = ({ patrol }: Escape['guards'][number]) =>
+    patrol.x > BREAK_ROOM.x0 && patrol.x < BREAK_ROOM.x1 && patrol.z > BREAK_ROOM.z0 && patrol.z < BREAK_ROOM.z1;
+  /** At the galley sink, looking at the PA panel on the wall by it. */
+  const atSink = { x: 3.7, y: REAL_WORLD_EYE_HEIGHT, z: 4.3, yaw: 0, pitch: -0.16 };
+
+  it('is called from the PA panel by the galley sink: both aliens go to the break room, then back to their rounds', () => {
+    const bot = sneak().idle(2);
+    expect(aimedSwitch(PLAN, bot.escape, atSink)).toBe('pa');
+    bot.set(operate(PLAN, bot.escape, 'pa'));
+    // Already called: nothing to hijack until it's over.
+    expect(aimedSwitch(PLAN, bot.escape, atSink)).toBeNull();
+    bot.waitUntil(({ guards }) => guards.every(inBreakRoom), PLAN.breakTime.seconds);
+    expect(bot.escape.breakTime).not.toBeNull();
+    // The chime: back to their rounds, the officer back at its desk.
+    bot.waitUntil((escape) => escape.breakTime === null, 90);
+    const [, officer] = bot.escape.guards;
+    const desk = PLAN.guards[1].route.posts[0];
+    expect(Math.hypot(officer.patrol.x - desk.x, officer.patrol.z - desk.z)).toBeLessThan(0.1);
+    expect(bot.escape.guards.every(({ state }) => state === 'patrol')).toBe(true);
+    expect(aimedSwitch(PLAN, bot.escape, atSink)).toBe('pa');
+  });
+
+  it('ends with the officer coming back to an open cage: it starts searching, at the cage', () => {
+    const bot = sneak().idle(2);
+    bot.set(operate(PLAN, bot.escape, 'pa'));
+    bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 30);
+    // The cage opened while the post was empty, and the blaster left in it.
+    bot.set(operate(PLAN, bot.escape, 'release'));
+    bot.waitUntil(({ guards: [, officer] }) => officer.state === 'searching', 120);
+    const [, officer] = bot.escape.guards;
+    expect(officer.lookAt).toEqual({ x: ARMOURY_CAGE.x, z: ARMOURY_CAGE.z });
+    // It goes over to look.
+    bot.waitUntil(
+      ({ guards: [, { patrol }] }) => Math.hypot(patrol.x - ARMOURY_CAGE.x, patrol.z - ARMOURY_CAGE.z) < 2,
+      20
+    );
+  });
+
+  it('is a risk to call: stand at the panel through the researcher’s drink stop and it sees you', () => {
+    const atPanel = { x: atSink.x, z: atSink.z };
+    let escape = startEscape(PLAN);
+    let seenAt: number | null = null;
+    for (let t = 0; t < 30 && !escape.caught; t += DT) {
+      escape = stepEscape(PLAN, escape, atPanel, DT);
+      if (seenAt === null && escape.guards[0].alert > 0) seenAt = researcher(escape).x;
+    }
+    // Over in the break room with its drink, not from down the corridor.
+    expect(seenAt).not.toBeNull();
+    expect(seenAt!).toBeLessThan(13);
+    expect(escape.caught).toBe(true);
+  });
+});
+
+describe('two ways into the cage', () => {
+  /** Through the laundry to its doorway into the security post. */
+  const LONG_WAY = [
+    [13.5, 22.5],
+    [13.5, 7.8],
+    [4.5, 7.8],
+    [6, 13],
+    [7.4, 18.6],
+    [7.4, 21.8],
+    [4.5, 22.2],
+    [4.5, 26],
+    [6, 32],
+    [4.5, 34.5]
+  ] as const;
+  const DESK = [16.3, 39.9] as const;
+  const CAGE = [ARMOURY_CAGE.x, 40.8] as const;
+
+  it('the can way: draw the officer off, hold the release button, take the blaster', () => {
+    const bot = sneak();
+    bot.set(wakeDrone(PLAN, bot.escape, 1));
+    bot.waitUntil((escape) => escape.doorOpen, 12);
+    bot.walk([16.8, 22.5]);
+    bot.waitUntil((escape) => researcher(escape).z > 25 && researcher(escape).moving);
+    bot.walk(...LONG_WAY);
+    bot.clatter(13.5, 31);
+    bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 36);
+    bot.walk([4.5, 38.5], [12, 39.5], DESK).use('release', 1);
+    expect(bot.escape.cageOpen).toBe(true);
+    bot.walk(CAGE).use('blaster');
+    bot.idle(DT);
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.escape.storyStop).toBe('armed');
+  });
+
+  it('the hack way: break time over the PA, out through the laundry, the post empty', () => {
+    const bot = sneak();
+    bot.set(wakeDrone(PLAN, bot.escape, 1));
+    bot.waitUntil((escape) => escape.doorOpen, 12);
+    bot.walk([16.8, 22.5]);
+    bot.waitUntil((escape) => researcher(escape).z > 25 && researcher(escape).moving);
+    bot.walk([13.5, 22.5], [13.5, 7.8], [3.7, 4.3]);
+    bot.use('pa', 2.5);
+    expect(bot.escape.breakTime).not.toBeNull();
+    // Out through the laundry as they come in, and the long way round to the empty post.
+    bot.walk(...LONG_WAY.slice(3), [4.5, 38.5], [12, 39.5], DESK).use('release', 1);
+    bot.walk(CAGE).use('blaster');
+    bot.idle(DT);
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.escape.storyStop).toBe('armed');
   });
 });
