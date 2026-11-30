@@ -2,6 +2,7 @@ import { Color, Fog, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 't
 import {
   aimedDock,
   aimedFixture,
+  aimedGuard,
   aimedSwitch,
   DECK_ESCAPE,
   DECK_THROWABLES,
@@ -11,6 +12,7 @@ import {
   operate,
   retry,
   SHIP_DECK,
+  shoot,
   startEscape,
   startExplorer,
   startGlimpse,
@@ -30,8 +32,8 @@ import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
-import { blaster } from './deckProps';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
+import { createHeldBlaster } from './heldBlaster';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
 import { createThrowing } from './throwing';
@@ -76,16 +78,8 @@ const NO_LOOK = { dx: 0, dy: 0 } as const;
 const NOTHING_ON_DECK = { dock: null, deckSwitch: null } as const;
 /** At a story stop, a beat to take it in (the blaster in hand) before the card comes up. */
 const STORY_BEAT_MS = 1500;
-
-/** The blaster in hand, first person: low on the right, muzzle forward. */
-function heldBlaster(kit: Parameters<typeof blaster>[0]) {
-  const held = blaster(kit);
-  held.position.set(0.3, -0.28, -0.62);
-  held.rotation.set(0.04, Math.PI / 2 + 0.08, 0);
-  held.scale.setScalar(0.65);
-  held.visible = false;
-  return held;
-}
+/** Touch aim assist: over an alien the blaster would hit, the look slows to this. */
+const AIM_ASSIST = 0.4;
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
@@ -139,8 +133,7 @@ export function bootRealWorld(
   let noises: Noise[] = [];
   const actors = createDeckActors(deck, DECK_ESCAPE, host);
   const armoury = createArmoury(deck, DECK_ESCAPE, host, text);
-  const held = heldBlaster(deck.kit);
-  camera.add(held);
+  const held = createHeldBlaster(deck.kit, camera);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
@@ -159,7 +152,7 @@ export function bootRealWorld(
       if (what !== 'blaster') return;
       // Both hands for the blaster: whatever was held is set down.
       if (deckThings.holding) deckThings.drop(localView());
-      held.visible = true;
+      held.setShown(true);
     }
   });
   // Facing the table and the monitors; the pods (and the others) are behind.
@@ -198,11 +191,31 @@ export function bootRealWorld(
   const localView = () => toRoom(explorer.room, view());
   /** The loose things in the room you're in. */
   const throwing = () => (onDeck() ? deckThings : labThings);
-  /** Hands free for loose things: standing, not falling. */
-  const handsFree = () => explorer.crawl <= CRAWL_HANDS && !explorer.fall;
-  /** Pressing the action: `gentle` is E, which puts a held thing down instead of throwing it. */
+  /** Hands free for loose things: standing, not falling, and not holding the blaster. */
+  const handsFree = () => explorer.crawl <= CRAWL_HANDS && !explorer.fall && !escape.armed;
+  /** Touch only: the alien under the crosshair that a shot would hit, as of the last frame. */
+  let assisting: number | null = null;
+  /** Pull the trigger: the alien under the crosshair takes a hit; nothing if it's overheated. */
+  const fire = () => {
+    if (explorer.fall) return;
+    const local = localView();
+    const shot = shoot(DECK_ESCAPE, escape, local);
+    if (!shot.fired) return;
+    escape = shot.escape;
+    const target = shot.hit === null ? null : escape.guards[shot.hit].patrol;
+    held.fire(target && Math.hypot(target.x - local.x, target.z - local.z));
+  };
+  /**
+   * Pressing the action: `gentle` is E, which puts a held thing down instead
+   * of throwing it. With the blaster in hand and nothing else to do, a click fires.
+   */
   const press = (gentle: boolean) => {
-    if (stopped || fixtures.press() || !handsFree()) return;
+    if (stopped || fixtures.press()) return;
+    if (escape.armed && onDeck()) {
+      if (!gentle) fire();
+      return;
+    }
+    if (!handsFree()) return;
     if (gentle) throwing().drop(localView());
     else throwing().act(localView());
   };
@@ -239,12 +252,18 @@ export function bootRealWorld(
     else storyBeat = setTimeout(() => callbacks.onStoryStop(why), STORY_BEAT_MS);
   };
 
+  /** Touch only, the same rule as the shot: the look slows only over an alien a shot would hit. */
+  const assist = (armed: boolean, local: View) =>
+    isTouch && armed ? aimedGuard(SHIP_DECK, escape.doorOpen, escape.guards, local) : null;
+
   /** What the crosshair rests on: loose things first (hands free), then fixtures and sleeping drones. */
   const aim = () => {
     const standing = !explorer.fall && !stopped;
     const onTheDeck = standing && onDeck();
     const local = localView();
     const { prompt, holding } = throwing();
+    const armed = onTheDeck && escape.armed;
+    assisting = assist(armed, local);
     fixtures.aim({
       // On the deck, a throw is a distraction: the prompt says so.
       loose: handsFree() ? (prompt === 'throw' && onDeck() ? 'throwNoise' : prompt) : null,
@@ -252,7 +271,8 @@ export function bootRealWorld(
       fixture: standing ? aimedFixture(explorer.room, local, fixtures.opened) : null,
       ...(onTheDeck
         ? { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) }
-        : NOTHING_ON_DECK)
+        : NOTHING_ON_DECK),
+      armed
     });
   };
 
@@ -266,6 +286,7 @@ export function bootRealWorld(
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
     armoury.show(escape, fixtures.hacking, dt);
+    held.show(escape.charge, dt, seconds);
   };
   /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
   const sneak = (dt: number) => {
@@ -303,8 +324,9 @@ export function bootRealWorld(
     clock += dt;
     wakeT = Math.min(WAKE_SECONDS, wakeT + dt);
     const awake = wakeT / WAKE_SECONDS;
-    yaw.rotation.y -= look.dx;
-    pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy));
+    const slow = assisting === null ? 1 : AIM_ASSIST;
+    yaw.rotation.y -= look.dx * slow;
+    pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy * slow));
     const canWalk = awake > 0.6 && !stopped;
     const wasIn = explorer.room;
     const { forward, strafe } = canWalk ? input.move() : STANDING_STILL;
@@ -318,7 +340,8 @@ export function bootRealWorld(
     // Waking: from slumped low and looking down, up to standing.
     const ease = 1 - (1 - awake) ** 3;
     yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
-    camera.rotation.x = -(1 - ease) * 0.9;
+    // A shot kicks the view up a touch (never under reduced motion: the kick is 0).
+    camera.rotation.x = -(1 - ease) * 0.9 + held.kick;
     setAtmosphere(crawl, dt);
     // Both hands to crawl: whatever was held is set down at the vent's mouth.
     if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
@@ -349,9 +372,11 @@ export function bootRealWorld(
         explorer: () => explorer,
         escape: () => escape,
         yaw: () => yaw.rotation.y,
-        place(next, faceYaw) {
+        pitch: () => pitch.rotation.x,
+        place(next, faceYaw, tilt) {
           explorer = next;
           if (faceYaw !== undefined) yaw.rotation.y = faceYaw;
+          if (tilt !== undefined) pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, tilt));
         },
         setFrozen(next) {
           frozen = next;
@@ -384,6 +409,7 @@ export function bootRealWorld(
       deck.dispose();
       actors.dispose();
       armoury.dispose();
+      held.dispose();
       fixtures.dispose();
       ink.dispose();
       renderer.dispose();

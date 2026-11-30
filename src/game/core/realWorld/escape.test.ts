@@ -167,17 +167,25 @@ describe('trying again before the blaster', () => {
 
 describe('the story stop', () => {
   it('ends the stretch wherever the plan puts it, and then everything holds still', () => {
-    const stop = { id: 'armed', x: 20.75, z: 21, reach: 1 } as const;
+    const stop = { id: 'armed', area: { x0: 19, z0: 19, x1: 22, z1: 21 } } as const;
     const plan = { ...PLAN, storyStop: stop };
-    const near = { x: stop.x, z: stop.z - 0.5 };
-    const escape = stepEscape(plan, startEscape(plan), near, DT);
+    const inside = { x: 20.75, z: 20.5 };
+    const escape = stepEscape(plan, startEscape(plan), inside, DT);
     expect(escape.storyStop).toBe('armed');
-    expect(stepEscape(plan, escape, near, 1)).toBe(escape);
-    expect(stepEscape(plan, startEscape(plan), { x: stop.x, z: stop.z - 1.5 }, DT).storyStop).toBeNull();
+    expect(stepEscape(plan, escape, inside, 1)).toBe(escape);
+    expect(stepEscape(plan, startEscape(plan), { x: 20.75, z: 22 }, DT).storyStop).toBeNull();
   });
 
-  it('ends OB4, for now, with the blaster in hand at the armoury cage', () => {
-    expect(PLAN.storyStop).toMatchObject({ id: 'armed', ...ARMOURY_CAGE, armed: true });
+  /** Taken the blaster, stood at the cage. */
+  const armedAtCage = () => operate(PLAN, operate(PLAN, startEscape(PLAN), 'release'), 'blaster');
+
+  it('ends OB4, for now, out of the security post with the blaster: not at the cage, so there’s time to shoot', () => {
+    expect(stepEscape(PLAN, armedAtCage(), { x: ARMOURY_CAGE.x, z: 40.8 }, DT).storyStop).toBeNull();
+    // Out through the corridor door, or the laundry's.
+    expect(stepEscape(PLAN, armedAtCage(), { x: 13.5, z: 32 }, DT).storyStop).toBe('armed');
+    expect(stepEscape(PLAN, armedAtCage(), { x: 4.5, z: 32 }, DT).storyStop).toBe('armed');
+    // Not before the blaster.
+    expect(stepEscape(PLAN, startEscape(PLAN), { x: 13.5, z: 32 }, DT).storyStop).toBeNull();
   });
 });
 
@@ -284,7 +292,7 @@ describe('the armoury cage', () => {
   const atCage = { x: ARMOURY_CAGE.x, y: REAL_WORLD_EYE_HEIGHT, z: 40.8, yaw: SOUTH, pitch: -0.16 };
   const player = { x: atCage.x, z: atCage.z };
 
-  it('lets you take the blaster once it’s open: a checkpoint, then the story stop', () => {
+  it('lets you take the blaster once it’s open: a checkpoint, and the stretch goes on', () => {
     const shut = startEscape(PLAN);
     expect(aimedSwitch(PLAN, shut, atCage)).toBeNull();
     // Unarmed at the bars, the stretch goes on.
@@ -296,7 +304,7 @@ describe('the armoury cage', () => {
     expect(aimedSwitch(PLAN, armed, atCage)).toBeNull();
     const after = stepEscape(PLAN, armed, player, DT);
     expect(PLAN.checkpoints[after.checkpoint].id).toBe('armoury');
-    expect(after.storyStop).toBe('armed');
+    expect(after.storyStop).toBeNull();
   });
 });
 
@@ -386,7 +394,7 @@ describe('two ways into the cage', () => {
     bot.walk(CAGE).use('blaster');
     bot.idle(DT);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.storyStop).toBe('armed');
+    expect(bot.escape.armed).toBe(true);
   });
 
   it('the hack way: break time over the PA, out through the laundry, the post empty', () => {
@@ -403,6 +411,6 @@ describe('two ways into the cage', () => {
     bot.walk(CAGE).use('blaster');
     bot.idle(DT);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.storyStop).toBe('armed');
+    expect(bot.escape.armed).toBe(true);
   });
 });

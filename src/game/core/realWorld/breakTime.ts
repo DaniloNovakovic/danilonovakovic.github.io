@@ -2,7 +2,7 @@ import type { Point3 } from './aim';
 import { wayTo } from './hearing';
 import type { RealWorldRoom } from './labRoom';
 import { startPatrol, type Patrol, type Post } from './patrol';
-import type { Guard, GuardPlan } from './stealth';
+import { isOutOfIt, type Guard, type GuardPlan } from './stealth';
 
 /**
  * Break time (#184): hijack the PA panel by the galley sink and it calls the
@@ -58,7 +58,7 @@ function errand(
   return { plan: { kind: plan.kind, route }, patrol: { ...startPatrol(route), yaw: from.yaw } };
 }
 
-/** The PA calls break time: everyone not already caught drops what it's doing and heads for its spot. */
+/** The PA calls break time: everyone not caught or stunned drops what it's doing and heads for its spot. */
 export function callBreak(
   room: RealWorldRoom,
   plans: readonly GuardPlan[],
@@ -69,7 +69,7 @@ export function callBreak(
   const errands: (Errand | null)[] = [];
   const called = guards.map((guard, i) => {
     const spot = breakTime.spots[i];
-    if (!spot || guard.state === 'caught') {
+    if (!spot || isOutOfIt(guard)) {
       errands.push(null);
       return guard;
     }
@@ -84,7 +84,8 @@ export function callBreak(
 /**
  * After the guards' frame: count down to the chime; at the chime, send each
  * one back to where it left its round; once one is back and settled, it's on
- * its round again. Null once everyone's back.
+ * its round again (one stunned on the way stays where it fell). Null once
+ * everyone's back.
  */
 export function stepBreak(
   room: RealWorldRoom,
@@ -95,8 +96,9 @@ export function stepBreak(
 ): { guards: Guard[]; breakTime: BreakTime | null } {
   const left = breakTime.left - dt;
   const errands = breakTime.errands.map((errandOf, i) => {
-    if (!errandOf) return null;
     const guard = guards[i];
+    // Stunned on the way: it's out of it, lying where it fell.
+    if (!errandOf || guard.state === 'stunned') return null;
     if (left <= 0 && errandOf.phase === 'going') {
       const { resume } = errandOf;
       const back = errand(

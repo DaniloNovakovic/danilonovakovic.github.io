@@ -3,7 +3,9 @@ import {
   DECK_ESCAPE,
   LAB_ROOM,
   operate,
+  REAL_WORLD_EYE_HEIGHT,
   SHIP_DECK,
+  shoot,
   startEscape,
   startExplorer,
   stepEscape,
@@ -23,6 +25,7 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     explorer,
     escape,
     yaw: 1.5,
+    pitch: 0,
     frozen: false,
     advanced: [] as number[],
     target: {} as RealWorldDebugTarget
@@ -31,9 +34,11 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     explorer: () => world.explorer,
     escape: () => world.escape,
     yaw: () => world.yaw,
-    place(explorer, yaw) {
+    pitch: () => world.pitch,
+    place(explorer, yaw, pitch) {
       world.explorer = explorer;
       if (yaw !== undefined) world.yaw = yaw;
+      if (pitch !== undefined) world.pitch = pitch;
     },
     setFrozen(frozen) {
       world.frozen = frozen;
@@ -53,20 +58,55 @@ describe('real-world debug hook', () => {
     const hook = createRealWorldDebugHook(world.target);
 
     expect(hook.state()).toEqual({
-      danilo: { room: 'deck', x: 20.75, z: 22.5, yaw: 1.5 },
+      danilo: { room: 'deck', x: 20.75, z: 22.5, yaw: 1.5, pitch: 0 },
       checkpoint: 'storeroom',
       guards: [
-        { kind: 'researcher', x: 16.2, z: 5.3, yaw: expect.any(Number), alert: 0, state: 'patrol', onBreak: null },
-        { kind: 'officer', x: 16, z: 39.6, yaw: expect.any(Number), alert: 0, state: 'patrol', onBreak: null }
+        {
+          kind: 'researcher',
+          x: 16.2,
+          z: 5.3,
+          yaw: expect.any(Number),
+          alert: 0,
+          state: 'patrol',
+          onBreak: null,
+          hits: 0,
+          stunned: false
+        },
+        {
+          kind: 'officer',
+          x: 16,
+          z: 39.6,
+          yaw: expect.any(Number),
+          alert: 0,
+          state: 'patrol',
+          onBreak: null,
+          hits: 0,
+          stunned: false
+        }
       ],
       doorOpen: false,
       cageOpen: false,
       armed: false,
+      charge: { heat: 0, overheated: false, pips: 0 },
+      stuns: 0,
       breakTime: null,
       caught: false,
       storyStop: null,
       paused: false
     });
+  });
+
+  it('shows the blaster at work: who’s stunned, the hits, the heat, and the stun count', () => {
+    const armed = { ...startEscape(DECK_ESCAPE), armed: true };
+    // In the break room, aiming north at the researcher at its drinks machine.
+    const view = { x: 16.2, y: REAL_WORLD_EYE_HEIGHT, z: 8.6, yaw: 0, pitch: -0.1 };
+    const world = fakeWorld(undefined, shoot(DECK_ESCAPE, armed, view).escape);
+    const state = createRealWorldDebugHook(world.target).state();
+
+    expect(state.guards[0]).toMatchObject({ state: 'stunned', hits: 1, stunned: true });
+    expect(state.guards[1]).toMatchObject({ hits: 0, stunned: false });
+    expect(state.charge).toEqual({ heat: 0.25, overheated: false, pips: 1 });
+    expect(state.stuns).toBe(1);
   });
 
   it('says the lab when Danilo is still upstairs', () => {
@@ -87,11 +127,15 @@ describe('real-world debug hook', () => {
     const hook = createRealWorldDebugHook(world.target);
 
     hook.teleport(4.4, 3.9);
-    expect(hook.state().danilo).toEqual({ room: 'deck', x: 4.4, z: 3.9, yaw: 1.5 });
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 4.4, z: 3.9, yaw: 1.5, pitch: 0 });
     expect(world.explorer.walker).toMatchObject({ vx: 0, vz: 0 });
 
     hook.teleport(17.3, 40, 2.23);
-    expect(hook.state().danilo).toEqual({ room: 'deck', x: 17.3, z: 40, yaw: 2.23 });
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 17.3, z: 40, yaw: 2.23, pitch: 0 });
+
+    // Looking down at the desk's release button, say.
+    hook.teleport(16.3, 39.9, Math.PI, -0.5);
+    expect(hook.state().danilo).toMatchObject({ yaw: Math.PI, pitch: -0.5 });
   });
 
   it('freezes the game clock, and steps it in frame-sized steps', () => {

@@ -44,6 +44,8 @@ export interface PromptText {
   press: string;
   hack: string;
   take: string;
+  /** With the blaster in hand, whenever there's nothing else to do. */
+  fire: string;
 }
 
 /** What the crosshair offers. */
@@ -94,6 +96,8 @@ export interface Aim {
   dock: number | null;
   /** A switch on the deck that still does something. */
   deckSwitch: DeckSwitch | null;
+  /** The blaster's in hand: with nothing else to do, the touch button fires it. */
+  armed: boolean;
 }
 
 export interface Fixtures {
@@ -105,7 +109,7 @@ export interface Fixtures {
   readonly action: HTMLButtonElement;
   /** Show what the crosshair offers. */
   aim(aim: Aim): void;
-  /** Pressing the action: true if it was taken (a hold started, or the blaster taken). */
+  /** Pressing the action: true if it was taken (a hold started, or the blaster taken); false, armed, fires. */
   press(): boolean;
   letGo(): void;
   /** Work a held grate or drone along; show it give. */
@@ -190,20 +194,26 @@ export function createFixtures(
   };
   const opened = { grate: false, dropGrate: false, serviceDoor: false };
   let shown: Prompt = null;
+  let shownArmed = false;
   let aimed: Hold | null = null;
   let aimedDock: number | null = null;
   let aimedSwitch: DeckSwitch | null = null;
   let holding: Hold | null = null;
   let holdingDock: number | null = null;
 
-  const show = (next: Prompt) => {
-    if (next === shown) return;
+  /** The touch button's label: armed, it fires whenever there's nothing else it does. */
+  const buttonFor = (entry: (typeof words)['none'], armed: boolean) => entry.button || (armed ? text.fire : '');
+
+  const show = (next: Prompt, armed: boolean) => {
+    if (next === shown && armed === shownArmed) return;
     shown = next;
+    shownArmed = armed;
     const entry = words[next ?? 'none'];
+    const button = buttonFor(entry, armed);
     prompt.textContent = entry.text;
-    action.textContent = entry.button;
+    action.textContent = button;
     prompt.classList.toggle('hidden', !entry.text || (isTouch && !entry.textOnTouch));
-    action.classList.toggle('hidden', !isTouch || !entry.button);
+    action.classList.toggle('hidden', !isTouch || !button);
     if (!isHoldPrompt(next)) holding = null;
   };
 
@@ -250,7 +260,7 @@ export function createFixtures(
       aimedSwitch = next.deckSwitch;
       const switchHold = next.deckSwitch === 'release' || next.deckSwitch === 'pa' ? next.deckSwitch : null;
       aimed = pry ?? (next.dock !== null && !holds.wake.open ? 'wake' : switchHold);
-      show(choose(next, pry));
+      show(choose(next, pry), next.armed);
     },
     press() {
       if (shown === 'take') {

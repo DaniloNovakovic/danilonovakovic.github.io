@@ -598,6 +598,9 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      breach**: the crew file into the escape pods and launch, and the
      control room is empty. Or stun the crew and tip the pilot off the seat.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
+   - **For now** (#185, until the camera corridor ships): the "To be continued"
+     card comes up once you walk out of the security post with the blaster,
+     not as you take it, so there's a moment to try it on the officer.
    - **Quietly counted.** The session keeps a silent count of stuns; OB4
      never shows it (a later act or #141 decides where it surfaces).
    - **Later, not OB4.** A hacking minigame of our own (Deus Ex as a feeling
