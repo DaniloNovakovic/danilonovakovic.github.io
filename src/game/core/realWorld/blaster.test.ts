@@ -11,12 +11,12 @@ const NORTH = 0;
 const atResearcher = { x: 16.2, y: REAL_WORLD_EYE_HEIGHT, z: 8.6, yaw: NORTH, pitch: -0.1 };
 const armed = (): Escape => ({ ...startEscape(PLAN), armed: true });
 
-/** Stood at (x, z), aiming at the chest of alien `i` where it stands now. */
-function aimAt(escape: Escape, i: number, x: number, z: number) {
+/** Stood at (x, z), aiming at alien `i` where it stands now, `height` up it (its chest unless given). */
+function aimAt(escape: Escape, i: number, x: number, z: number, height = 1.25) {
   const { patrol } = escape.guards[i];
   const dx = patrol.x - x;
   const dz = patrol.z - z;
-  const pitch = Math.atan2(1.25 - REAL_WORLD_EYE_HEIGHT, Math.hypot(dx, dz));
+  const pitch = Math.atan2(height - REAL_WORLD_EYE_HEIGHT, Math.hypot(dx, dz));
   return { x, y: REAL_WORLD_EYE_HEIGHT, z, yaw: Math.atan2(-dx, -dz), pitch };
 }
 /** Inside the security post's corridor door, the officer at its desk. */
@@ -49,6 +49,17 @@ describe('the stun blaster', () => {
     expect(shoot(PLAN, armed(), { ...atResearcher, yaw: Math.PI / 2 }).hit).toBeNull();
     // From the laundry, the officer is behind the security post's wall.
     expect(shoot(PLAN, armed(), aimAt(armed(), 1, 6, 30)).hit).toBeNull();
+  });
+
+  it('hits an alien anywhere on it: the head (where you’d aim first), the chest, the legs', () => {
+    for (const height of [2.2, 1.8, 1.25, 0.5]) {
+      expect(shoot(PLAN, armed(), aimAt(armed(), 1, 10, 39.6, height)).hit, `at ${height} m`).toBe(1);
+    }
+  });
+
+  it('misses over its head, and under its feet', () => {
+    expect(shoot(PLAN, armed(), aimAt(armed(), 1, 10, 39.6, 3.1)).hit).toBeNull();
+    expect(shoot(PLAN, armed(), aimAt(armed(), 1, 10, 39.6, -0.6)).hit).toBeNull();
   });
 
   it('does nothing unarmed', () => {

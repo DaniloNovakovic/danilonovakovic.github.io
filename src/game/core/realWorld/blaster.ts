@@ -1,4 +1,4 @@
-import { aimMiss, type View } from './aim';
+import { aimMissUpright, type View } from './aim';
 import type { RealWorldRoom } from './labRoom';
 import { hasLineOfSight, isOutOfIt, type Guard, type GuardKind } from './stealth';
 
@@ -11,9 +11,12 @@ export const HITS_TO_STUN: Readonly<Record<GuardKind, number>> = { researcher: 1
 export const BLASTER = {
   /** How far a shot carries. */
   range: 16,
-  /** Where a shot aims on an alien: its chest. */
+  /** Where an alien's bolt comes from: its chest. */
   chest: 1.25,
-  /** How far the shot may pass from its chest and still hit (an alien is about this wide). */
+  /** A shot hits an alien anywhere from its feet to the top of its head (#186: the head is where you aim first). */
+  feet: 0.2,
+  head: 2.4,
+  /** How far the shot may pass from its body and still hit (an alien is about this wide). */
   slack: 0.45,
   /** Heat each shot adds: four quick ones and it's overheated (at 1). */
   shotHeat: 0.25,
@@ -74,7 +77,7 @@ export function aimedGuard(
   guards.forEach((guard, i) => {
     if (guard.state === 'stunned') return;
     const { x, z } = guard.patrol;
-    const aim = aimMiss(view, { x, y: BLASTER.chest, z }, BLASTER.range);
+    const aim = aimMissUpright(view, x, z, BLASTER.feet, BLASTER.head, BLASTER.range);
     if (!aim || aim.miss > BLASTER.slack || aim.along >= nearest) return;
     if (!hasLineOfSight(room, doorsOpen, view, guard.patrol)) return;
     best = i;
