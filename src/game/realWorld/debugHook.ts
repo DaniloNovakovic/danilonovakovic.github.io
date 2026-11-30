@@ -26,11 +26,13 @@ export interface RealWorldDebugTarget {
   /** Which way the view faces, and how far up (+) or down, in radians. */
   yaw(): number;
   pitch(): number;
+  /** Still getting up at the start: the view isn't level yet (never under automation or reduced motion). */
+  waking(): boolean;
   /** Put Danilo here, turning the view to `yaw` and tipping it to `pitch` when given. */
   place(explorer: Explorer, yaw?: number, pitch?: number): void;
   /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
   setFrozen(frozen: boolean): void;
-  /** Run one frame of the game, `dt` seconds long. */
+  /** Run one frame of the game, `dt` seconds long, turning the view by any look input waiting. */
   advance(dt: number): void;
 }
 
@@ -73,6 +75,8 @@ export interface RealWorldDebugState {
   storyStop: StoryStopId | null;
   /** The game clock is frozen by `pause()`. */
   paused: boolean;
+  /** Danilo is still getting up: the view is tipped down until it's false. */
+  waking: boolean;
 }
 
 export interface RealWorldDebugHook {
@@ -83,7 +87,10 @@ export interface RealWorldDebugHook {
    * automation the mouse can't look, so this is how a check aims.
    */
   teleport(x: number, z: number, yaw?: number, pitch?: number): void;
-  /** Freeze the game clock: nothing moves until `step()` or `resume()`. No pause card. */
+  /**
+   * Freeze the game clock: nothing moves until `step()` or `resume()`. No pause
+   * card. Look input (a mouse or touch drag) waits, and the next `step()` turns the view by it.
+   */
   pause(): void;
   resume(): void;
   /** Run the game `seconds` on, frame by frame, right now (paused or not); returns the state after. */
@@ -140,7 +147,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
         caught: escape.caught,
         storyStop: escape.storyStop,
-        paused
+        paused,
+        waking: target.waking()
       };
     },
     teleport(x, z, yaw, pitch) {

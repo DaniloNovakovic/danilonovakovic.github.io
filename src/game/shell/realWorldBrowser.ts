@@ -29,13 +29,17 @@ export function hasWebGL(): boolean {
  * Dev only, for playtests and browser checks:
  * - `?rw=deck` wakes up on the ship deck, skipping the lab and the vent.
  * - `&at=x,z[,yaw]` wakes up there instead (room-local metres, yaw in radians).
+ * - `?armed=1` wakes up on the deck already armed: break called, cage open,
+ *   blaster in hand, standing at the cage (or `&at=`).
  * - Under Playwright (`navigator.webdriver`), losing the pointer lock doesn't pause.
  */
 export function devOptions(search: string, automated: boolean): RealWorldOptions {
   const params = new URLSearchParams(search);
   const [x, z, yaw = 0] = (params.get('at') ?? '').split(',').map(Number);
+  const armed = params.get('armed') === '1';
   return {
-    start: params.get('rw') === 'deck' ? 'deck' : 'lab',
+    start: armed || params.get('rw') === 'deck' ? 'deck' : 'lab',
+    ...(armed ? { armed } : {}),
     ...(Number.isFinite(x) && Number.isFinite(z) && params.has('at') ? { at: { x, z, yaw: yaw || 0 } } : {}),
     ...(automated ? { automated } : {})
   };

@@ -13,6 +13,8 @@ Fallow is the repo's codebase-intelligence gate: dead code, duplication, complex
 
 CI runs `pnpm fallow:ci`, which is the same audit gate with baselines and `origin/main` as the diff base.
 
+Both end on a verdict line (on stderr): `✓ No issues in N changed files`, or `⚠ dead code: 1 issue · complexity: 1 finding (warn)`. A warn verdict exits 0 but is still a finding your change introduced: fix it or say why in the PR. Read it with `pnpm fallow:ci 2>&1 | tail -3`.
+
 ## What CI enforces
 
 - **Gate:** `new-only` — PRs fail only on findings **introduced** in changed files.
