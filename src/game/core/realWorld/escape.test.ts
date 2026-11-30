@@ -216,6 +216,11 @@ describe('the story stop', () => {
     const [door] = findCells(PLAN.room.walls, 'D');
     expect(stepEscape(PLAN, armed, { x: door.x - 2, z: door.z }, DT).storyStop).toBe('antechamber');
   });
+
+  it('doesn’t ask for the blaster: sneaking past the cage gets there too', () => {
+    const [door] = findCells(PLAN.room.walls, 'D');
+    expect(stepEscape(PLAN, startEscape(PLAN), { x: door.x - 2, z: door.z }, DT).storyStop).toBe('antechamber');
+  });
 });
 
 describe('sneaking to the blaster', () => {

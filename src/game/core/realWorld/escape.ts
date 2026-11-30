@@ -97,6 +97,9 @@ export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !
 /** Whether `what` is a terminal. */
 export const isTerminalSwitch = (what: DeckSwitch | null): what is TerminalSwitch => !!what?.startsWith('terminal:');
 
+/** The plan `id` of the alarm panel or terminal `what` names. */
+export const switchId = (what: AlarmSwitch | TerminalSwitch): string => what.slice(what.indexOf(':') + 1);
+
 export interface EscapePlan {
   room: RealWorldRoom;
   guards: readonly GuardPlan[];
@@ -297,9 +300,9 @@ export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => sta
  * time; an alarm panel is hacked; a terminal's hack card comes up.
  */
 export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
-  if (isTerminalSwitch(what)) return { ...escape, hackCard: what.slice('terminal:'.length) };
+  if (isTerminalSwitch(what)) return { ...escape, hackCard: switchId(what) };
   if (isAlarmSwitch(what)) {
-    const id = what.slice('alarm:'.length);
+    const id = switchId(what);
     const panelsHacked = plan.alarm.panels.map(({ id: each }, i) => escape.panelsHacked[i] || each === id);
     return { ...escape, panelsHacked };
   }
@@ -341,12 +344,10 @@ export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
   const noise: Noise = { x: view.x, z: view.z, reach: ALARM.shotReach };
   const alien = aimedGuard(plan.room, escape.doorOpen, escape.guards, view);
   const lens = aimedCamera(plan.room, escape.doorOpen, plan.hack.cameras, escape.cameras, view);
-  // A camera in front of the alien (or no alien): the camera takes it.
-  const alienAt =
-    alien === null
-      ? Infinity
-      : Math.hypot(escape.guards[alien].patrol.x - view.x, escape.guards[alien].patrol.z - view.z);
-  const camera = lens && lens.along < alienAt ? lens.camera : null;
+  // A camera in front of the alien (or no alien): the camera takes it. Both measured across the floor.
+  const across = ({ x, z }: { x: number; z: number }) => Math.hypot(x - view.x, z - view.z);
+  const alienAt = alien === null ? Infinity : across(escape.guards[alien].patrol);
+  const camera = lens && across(plan.hack.cameras[lens.camera].lens) < alienAt ? lens.camera : null;
   const target = camera === null ? alien : null;
   const cameras =
     camera === null ? escape.cameras : escape.cameras.map((each, i) => (i === camera ? shootCamera(each) : each));

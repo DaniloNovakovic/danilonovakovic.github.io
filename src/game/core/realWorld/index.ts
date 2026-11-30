@@ -23,6 +23,7 @@ export {
   hack,
   isAlarmSwitch,
   isTerminalSwitch,
+  switchId,
   operate,
   retry,
   shoot,

@@ -54,11 +54,11 @@ export function createHackCard(
   card.setAttribute('role', 'dialog');
   card.dataset.hackCard = '';
   card.className =
-    'absolute hidden rounded-2xl border-[3px] border-[#0b0e1c] bg-[#f4efe2] p-3 text-[#0b0e1c] shadow-[0_4px_0_#0b0e1c]';
+    'absolute z-10 hidden rounded-2xl border-[3px] border-[#0b0e1c] bg-[#f4efe2] p-3 text-[#0b0e1c] shadow-[0_4px_0_#0b0e1c]';
   // Desktop: under the crosshair, taking no clicks (the mouse stays locked for looking; the keys pick).
-  // Touch: low on the left, in reach of a thumb and clear of the corner button, whatever the screen's shape.
+  // Touch: high on the left, clear of where the left thumb walks and of the corner button, whatever the screen's shape.
   const placed = isTouch
-    ? 'pointer-events-auto left-[max(1rem,env(safe-area-inset-left))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(18rem,calc(100%-9rem))]'
+    ? 'pointer-events-auto left-[max(1rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] w-[min(18rem,calc(100%-9rem))]'
     : 'pointer-events-none left-1/2 top-[calc(50%+64px)] w-80 -translate-x-1/2';
   card.classList.add(...placed.split(' '));
   const title = document.createElement('p');

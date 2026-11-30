@@ -599,7 +599,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      control room is empty. Or stun the crew and tip the pilot off the seat.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
    - **For now** (#188, until the antechamber ships): the "To be continued"
-     card comes up at the antechamber's door, at the end of the camera
+     card comes up at the antechamber's door, armed or not, at the end of the camera
      corridor. The corridor's terminal offers cameras off (~30 s), opening the
      locked side room that runs alongside it (out of the cameras' sight), and
      calming the alarm (high alert off, every panel hacked).

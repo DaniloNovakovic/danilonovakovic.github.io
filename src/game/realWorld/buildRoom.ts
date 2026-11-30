@@ -638,8 +638,8 @@ export interface BuiltRoom {
   vent: LabVent | null;
   /** The service door (`S`), if the room has one. */
   serviceDoor: ServiceDoorView | null;
-  /** The locked door (`L`) a terminal opens, if the room has one. */
-  lockedDoor: ServiceDoorView | null;
+  /** The side room's door (`L`), locked until a terminal opens it, if the room has one. */
+  sideDoor: ServiceDoorView | null;
   /** The armoury cage (`A`), if the room has one. */
   cage: ArmouryCageView | null;
   /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
@@ -777,7 +777,7 @@ export function buildRoom(
   const flickerCell = table ? `${Math.floor(table.x / CELL)},${Math.floor(table.z / CELL)}` : '';
   const monitors = { count: 0 };
   const doors: ServiceDoorView[] = [];
-  const lockedDoors: ServiceDoorView[] = [];
+  const sideDoors: ServiceDoorView[] = [];
   let cage: ArmouryCageView | null = null;
   const duct = room.vent;
   /** Cells with something built into them; the rest are plain wall or floor. */
@@ -795,7 +795,7 @@ export function buildRoom(
     },
     L: (cell) => {
       addFloorCell(root, room, cell, materials);
-      lockedDoors.push(addServiceDoor(root, map, cell, kit));
+      sideDoors.push(addServiceDoor(root, map, cell, kit));
     },
     // A passage with a sliding door across it: each room's walls run up to the door.
     P: (cell) => {
@@ -844,14 +844,14 @@ export function buildRoom(
   const vent = room.vent ? buildVent(kit, room.vent) : null;
   if (vent) root.add(vent.root);
   const serviceDoorView = doors[0] ?? null;
-  const lockedDoorView = lockedDoors[0] ?? null;
+  const sideDoorView = sideDoors[0] ?? null;
   const autoDoors = autoDoorsOf(map).map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
 
   return {
     root,
     vent,
     serviceDoor: serviceDoorView,
-    lockedDoor: lockedDoorView,
+    sideDoor: sideDoorView,
     cage,
     autoDoors,
     kit,
@@ -860,7 +860,7 @@ export function buildRoom(
       for (const update of updates) update(seconds);
       vent?.update(seconds);
       serviceDoorView?.update(seconds);
-      lockedDoorView?.update(seconds);
+      sideDoorView?.update(seconds);
       for (const { view } of autoDoors) view.update(seconds);
     },
     dispose: () => dispose(root)

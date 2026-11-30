@@ -21,6 +21,7 @@ import {
   startExplorer,
   startGlimpse,
   stepEscape,
+  switchId,
   stepExplorer,
   stepGlimpse,
   toRoom,
@@ -326,14 +327,14 @@ export function bootRealWorld(
   const alarmHacking = () => {
     const hacking = fixtures.alarmHacking;
     if (!hacking) return null;
-    const id = hacking.what.slice('alarm:'.length);
+    const id = switchId(hacking.what);
     return { panel: DECK_ESCAPE.alarm.panels.findIndex((panel) => panel.id === id), progress: hacking.progress };
   };
   /** The terminal being logged into (in the plan's order) and how far it's got, if any. */
   const terminalLogin = () => {
     const login = fixtures.terminalLogin;
     if (!login) return null;
-    const id = login.what.slice('terminal:'.length);
+    const id = switchId(login.what);
     return { terminal: DECK_ESCAPE.hack.terminals.findIndex((each) => each.id === id), progress: login.progress };
   };
   /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
@@ -345,7 +346,7 @@ export function bootRealWorld(
     // Opened from a terminal: a doorway now, for walking too.
     if (escape.lockedDoorOpen && !fixtures.opened.lockedDoor) {
       fixtures.unlockDoor();
-      deck.lockedDoor?.setOpen(true);
+      deck.sideDoor?.setOpen(true);
     }
     if (escape.caught) stop('caught');
     else if (escape.storyStop) stop(escape.storyStop);
