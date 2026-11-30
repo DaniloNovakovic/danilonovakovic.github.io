@@ -4,6 +4,7 @@ import {
   aimedFixture,
   aimedGuard,
   aimedSwitch,
+  ARMOURY_CAGE,
   DECK_ESCAPE,
   DECK_THROWABLES,
   eyeOf,
@@ -13,6 +14,7 @@ import {
   retry,
   SHIP_DECK,
   shoot,
+  startArmed,
   startEscape,
   startExplorer,
   startGlimpse,
@@ -80,6 +82,8 @@ const NOTHING_ON_DECK = { dock: null, deckSwitch: null } as const;
 const STORY_BEAT_MS = 1500;
 /** Touch aim assist: over an alien the blaster would hit, the look slows to this. */
 const AIM_ASSIST = 0.4;
+/** Dev only (`?armed=1`): in front of the armoury cage, facing it. */
+const ARMED_AT = { x: ARMOURY_CAGE.x, z: 40.8, yaw: Math.PI } as const;
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
@@ -92,7 +96,9 @@ export interface RealWorldOptions {
   start?: 'lab' | 'deck';
   /** Dev only: wake up here in the start room instead (room-local), facing `yaw`. */
   at?: { x: number; z: number; yaw: number };
-  /** Dev only: driven by a browser test, where pointer lock fails; never pause for it. */
+  /** Dev only: wake up on the deck already armed (`startArmed`), at the cage unless `at` says otherwise. */
+  armed?: boolean;
+  /** Dev only: driven by a browser test, where pointer lock fails; never pause for it, and skip the slow wake. */
   automated?: boolean;
 }
 
@@ -138,10 +144,13 @@ export function bootRealWorld(
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
   let explorer: Explorer = startExplorer(startRoom);
-  if (options.at) explorer = { ...explorer, walker: { ...explorer.walker, x: options.at.x, z: options.at.z } };
+  const armedStart = options.armed && startRoom === SHIP_DECK;
+  const at = options.at ?? (armedStart ? ARMED_AT : undefined);
+  if (at) explorer = { ...explorer, walker: { ...explorer.walker, x: at.x, z: at.z } };
   // The researcher below the bolted grate waits until Danilo is in the duct.
   let glimpse = startGlimpse();
-  let escape: Escape = startEscape(DECK_ESCAPE);
+  let escape: Escape = armedStart ? startArmed(DECK_ESCAPE) : startEscape(DECK_ESCAPE);
+  held.setShown(escape.armed);
   const fixtures = createFixtures(host, text, isTouch, lab.vent, {
     onWake(dock) {
       escape = wakeDrone(DECK_ESCAPE, escape, dock);
@@ -156,8 +165,9 @@ export function bootRealWorld(
     }
   });
   // Facing the table and the monitors; the pods (and the others) are behind.
-  yaw.rotation.y = options.at?.yaw ?? startRoom.wake.yaw;
-  let wakeT = reducedMotion ? WAKE_SECONDS : 0;
+  yaw.rotation.y = at?.yaw ?? startRoom.wake.yaw;
+  // Reduced motion, or a browser test: up at once, without the slow rise.
+  let wakeT = reducedMotion || options.automated ? WAKE_SECONDS : 0;
   /** How far the all-over light has dimmed for the deck, 0..1. */
   let shipDark = startRoom === SHIP_DECK ? 1 : 0;
   /** Caught or at a story stop: the game holds still behind a card until a click. */
@@ -359,8 +369,11 @@ export function bootRealWorld(
     // The first frame's timestamp can come before the one taken at boot: never step backwards.
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
-    const look = input.takeLook();
-    if (!paused && !frozen) advance(dt, look);
+    // Frozen by the debug hook, the look waits for `step()`; behind the pause card it's dropped.
+    if (!frozen) {
+      const look = input.takeLook();
+      if (!paused) advance(dt, look);
+    }
     ink.render(scene, camera);
   };
   frame = requestAnimationFrame(tick);
@@ -378,10 +391,11 @@ export function bootRealWorld(
           if (faceYaw !== undefined) yaw.rotation.y = faceYaw;
           if (tilt !== undefined) pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, tilt));
         },
+        waking: () => wakeT < WAKE_SECONDS,
         setFrozen(next) {
           frozen = next;
         },
-        advance
+        advance: (dt) => advance(dt, input.takeLook())
       })
     : undefined;
 

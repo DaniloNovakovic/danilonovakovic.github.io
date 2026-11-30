@@ -27,6 +27,7 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     yaw: 1.5,
     pitch: 0,
     frozen: false,
+    waking: false,
     advanced: [] as number[],
     target: {} as RealWorldDebugTarget
   };
@@ -35,6 +36,7 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     escape: () => world.escape,
     yaw: () => world.yaw,
     pitch: () => world.pitch,
+    waking: () => world.waking,
     place(explorer, yaw, pitch) {
       world.explorer = explorer;
       if (yaw !== undefined) world.yaw = yaw;
@@ -92,8 +94,15 @@ describe('real-world debug hook', () => {
       breakTime: null,
       caught: false,
       storyStop: null,
-      paused: false
+      paused: false,
+      waking: false
     });
+  });
+
+  it('says when Danilo is still getting up, so a check waits before aiming', () => {
+    const world = fakeWorld();
+    world.waking = true;
+    expect(createRealWorldDebugHook(world.target).state().waking).toBe(true);
   });
 
   it('shows the blaster at work: who’s stunned, the hits, the heat, and the stun count', () => {

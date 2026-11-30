@@ -38,8 +38,12 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
 - `&at=x,z[,yaw]` wakes at that room-local point (metres), facing `yaw`
   radians (`0` faces north, `3.14` south). Use it to stage a view or a
   stealth case; leave `SHIP_DECK.wake` alone.
+- `?armed=1` wakes on the deck as the hack way leaves it (`startArmed`): break
+  called over the PA, the cage open, the blaster in hand, standing at the cage
+  (or at `&at=`). Start every blaster check here.
 - When `navigator.webdriver` is true, a failed pointer lock doesn't pause the
-  game, and Wake up doesn't go fullscreen (an agent's browser leaves the screen
+  game, a click on the canvas acts, Danilo is up at once (no slow wake rise),
+  and Wake up doesn't go fullscreen (an agent's browser leaves the screen
   to whoever, or whatever, else is using it). The Playwright MCP and wmux
   browsers report `false`; force it before `goto`:
   `page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }))`,
@@ -49,6 +53,16 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   world: `page.getByTestId('real-world').locator('canvas')`.
 - Once booted, drive it through `window.__realWorldDebug`
   ([Real World Debug Hook](#real-world-debug-hook)) rather than timed key holds.
+- **Headless checks:** `pnpm rw:check` is a smoke check (boots `?armed=1`,
+  fires, saves a clipped JPEG). For a slice's own check, import
+  `openRealWorld` from `scripts/real-world-check.mjs` in a scratch script: it
+  starts vite if none is up (and stops it after), launches headless Chromium,
+  Edge or Chrome, forces `webdriver`, clicks Wake up and pauses, and hands
+  back `state`, `step`, `teleport`, `aimAt`, `hold`, `click`, `waitFor` and
+  `shot` (clipped JPEG). Pass `context: { hasTouch: true, isMobile: true }`
+  or `{ reducedMotion: 'reduce' }` for the touch and reduced-motion runs.
+- Stopping a background `pnpm dev` on Windows leaves `vite` holding port 5173;
+  free it with `Stop-Process` on the port's owner, or let the harness own vite.
 
 ### Dev Debug Hook
 
@@ -84,12 +98,12 @@ installed when the real world boots and removed on dispose. Source:
 `src/game/realWorld/debugHook.ts`. Coordinates are room-local metres, as in
 `?at=`.
 
-| Call                           | Does                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state()`                      | Danilo's room (`lab`/`deck`), `x`, `z`, `yaw`, `pitch`; each guard's `kind`, position, `alert` (0..1), `state`, `onBreak` (`going`/`back`/`null`), blaster `hits` and `stunned`; `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `charge` (`{ heat, overheated, pips }`), `stuns`, `breakTime` (`{ left }`), `caught`, `storyStop`, `paused` |
-| `teleport(x, z, yaw?, pitch?)` | Moves Danilo in his room, standing still; keeps his facing when `yaw` / `pitch` (up is +) are omitted. Under automation the mouse can't look: this is how a check aims                                                                                                                                                                      |
-| `pause()` / `resume()`         | Freezes or restarts the game clock. No pause card; the view keeps rendering                                                                                                                                                                                                                                                                 |
-| `step(seconds)`                | Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`                                                                                                                                                                                                                                                       |
+| Call                           | Does                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state()`                      | Danilo's room (`lab`/`deck`), `x`, `z`, `yaw`, `pitch`; each guard's `kind`, position, `alert` (0..1), `state`, `onBreak` (`going`/`back`/`null`), blaster `hits` and `stunned`; `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `charge` (`{ heat, overheated, pips }`), `stuns`, `breakTime` (`{ left }`), `caught`, `storyStop`, `paused`, `waking` |
+| `teleport(x, z, yaw?, pitch?)` | Moves Danilo in his room, standing still; keeps his facing when `yaw` / `pitch` (up is +) are omitted. Under automation the mouse can't look: this is how a check aims                                                                                                                                                                                |
+| `pause()` / `resume()`         | Freezes or restarts the game clock. No pause card; the view keeps rendering                                                                                                                                                                                                                                                                           |
+| `step(seconds)`                | Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`                                                                                                                                                                                                                                                                 |
 
 Pause first, then step: the game holds still between tool calls, so a check is
 deterministic and can be split across calls. A stepped second costs about
@@ -97,7 +111,11 @@ deterministic and can be split across calls. A stepped second costs about
 during `step`: dispatch `keydown` before it and `keyup` after. Under
 `navigator.webdriver` a left click on the canvas acts without pointer lock
 (with the blaster in hand, it fires); step a frame after `teleport` so the
-crosshair's aim catches up before clicking.
+crosshair's aim catches up before clicking. Look input (a mouse move or touch
+drag) waits while paused and turns the view on the next `step`, so drags can
+be measured frame-exactly. Without automation, `state().waking` is true while
+Danilo is still getting up with the view tipped down: step until it's false
+before aiming.
 
 ```js
 // The PA hack: hold E at the panel, hide, and watch the break play out.

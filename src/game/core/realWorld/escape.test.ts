@@ -5,6 +5,7 @@ import {
   checkpointAt,
   operate,
   retry,
+  startArmed,
   startEscape,
   stepEscape,
   wakeDrone,
@@ -412,5 +413,22 @@ describe('two ways into the cage', () => {
     bot.idle(DT);
     expect(bot.caughtEver).toBe(false);
     expect(bot.escape.armed).toBe(true);
+  });
+});
+
+describe('the armed dev start', () => {
+  it('starts as the hack way ends: break called, the cage open, the blaster in hand', () => {
+    const escape = startArmed(PLAN);
+    expect(escape.breakTime).not.toBeNull();
+    expect(escape.cageOpen).toBe(true);
+    expect(escape.armed).toBe(true);
+    expect(PLAN.checkpoints[escape.checkpoint].id).toBe(PLAN.cage.checkpoint);
+  });
+
+  it('is safe to stand at the cage while they are on their break', () => {
+    let escape = startArmed(PLAN);
+    const at = { x: ARMOURY_CAGE.x, z: 40.8 };
+    for (let t = 0; t < 5; t += DT) escape = stepEscape(PLAN, escape, at, DT, []);
+    expect(escape.caught).toBe(false);
   });
 });

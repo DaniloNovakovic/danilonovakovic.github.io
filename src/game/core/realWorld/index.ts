@@ -1,5 +1,5 @@
 export type { Point3, View } from './aim';
-export { aimedGuard, BLASTER, heatPips, HITS_TO_STUN, type Charge } from './blaster';
+export { aimedGuard, BLASTER, heatPips, type Charge } from './blaster';
 export { eyeOf, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export { startGlimpse, stepGlimpse, GLIMPSE, type Glimpse } from './glimpse';
 export {
@@ -19,6 +19,7 @@ export {
   operate,
   retry,
   shoot,
+  startArmed,
   startEscape,
   stepEscape,
   wakeDrone,
@@ -28,7 +29,7 @@ export {
   type StoryStop,
   type StoryStopId
 } from './escape';
-export { DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
+export { ARMOURY_CAGE, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export { lightAt, SIGHT, sightFan, sightRange, STEALTH, type Guard, type GuardKind, type GuardState } from './stealth';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';

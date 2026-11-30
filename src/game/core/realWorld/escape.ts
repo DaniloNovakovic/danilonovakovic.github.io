@@ -121,6 +121,13 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   storyStop: null
 });
 
+/**
+ * Dev only, for playtests and browser checks (`?armed=1`): the deck as the
+ * hack way leaves it, break called over the PA, the cage open, the blaster in hand.
+ */
+export const startArmed = (plan: EscapePlan): Escape =>
+  (['pa', 'release', 'blaster'] as const).reduce((escape, what) => operate(plan, escape, what), startEscape(plan));
+
 /** A woken drone's way out: off the dock, to the door, through it. */
 function rollOut(plan: DronePlan, dock: number): Route {
   const from = plan.docks[dock];

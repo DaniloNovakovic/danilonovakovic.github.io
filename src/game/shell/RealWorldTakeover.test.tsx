@@ -127,4 +127,8 @@ describe('dev start options', () => {
     expect(devOptions('?at=4,5', false).at).toEqual({ x: 4, z: 5, yaw: 0 });
     expect(devOptions('?at=nonsense', false).at).toBeUndefined();
   });
+
+  it('wakes on the deck already armed with ?armed=1', () => {
+    expect(devOptions('?armed=1', false)).toEqual({ start: 'deck', armed: true });
+  });
 });
