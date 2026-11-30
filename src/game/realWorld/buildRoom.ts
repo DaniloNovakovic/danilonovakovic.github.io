@@ -22,9 +22,10 @@ import {
   autoDoorsOf,
   cellAt,
   distanceTo,
+  finishAt,
+  finishSpan,
   footprintsOf,
   furnitureOf,
-  isInside,
   isSolidAt,
   NEIGHBOURS,
   REAL_WORLD_CELL as CELL,
@@ -474,20 +475,24 @@ const RIB_CLEARANCE = 0.4;
 
 function addFloorCell(
   root: Group,
-  map: RealWorldMap,
+  room: RealWorldRoom,
   { cx, cz, ribbed }: Cell,
   materials: CellMaterials,
   finish: Material | null = null,
   against: readonly Footprint[] = []
 ) {
+  const map = room.walls;
   for (const side of NEIGHBOURS) {
     const [dx, dz] = side;
     if (!isSolidAt(map, cx + dx * CELL, cz + dz * CELL)) continue;
     const wall = cellAt(map, cx + dx * CELL, cz + dz * CELL);
     addSkirting(root, cx, cz, side, materials.trim, skirtingGap(wall));
-    if (finish && wall === '#') addFinish(root, cx, cz, side, finish);
-    // No rib in front of a vent, door, cage or monitor: they sit mid-face, where a rib would.
-    if (ribbed && wall === '#') addRib(root, cx, cz, side, materials.wall, against);
+    if (wall !== '#') continue;
+    const span = finish ? finishSpan(room, cx, cz, side) : 0;
+    if (finish) addFinish(root, cx, cz, side, finish, span);
+    // A finish that stops halfway ends at a rib. No rib in front of a vent,
+    // door, cage or monitor: they sit mid-face, where a rib would.
+    if (ribbed || span) addRib(root, cx, cz, side, materials.wall, against);
   }
 }
 
@@ -778,15 +783,15 @@ export function buildRoom(
       cage = addCageWallCell(root, map, cell, materials.wall, kit);
     },
     S: (cell) => {
-      addFloorCell(root, map, cell, materials);
+      addFloorCell(root, room, cell, materials);
       doors.push(addServiceDoor(root, map, cell, kit));
     },
     // A passage with a sliding door across it: each room's walls run up to the door.
     P: (cell) => {
-      addFloorCell(root, map, cell, materials);
+      addFloorCell(root, room, cell, materials);
       const alongZ = autoDoorsOf(map).find((door) => door.x === cell.cx && door.z === cell.cz)?.alongZ ?? true;
       for (const half of [-1, 1] as const) {
-        const beyond = finishAt(cell.cx + (alongZ ? 0 : half * CELL), cell.cz + (alongZ ? half * CELL : 0));
+        const beyond = finishMaterialAt(cell.cx + (alongZ ? 0 : half * CELL), cell.cz + (alongZ ? half * CELL : 0));
         if (!beyond) continue;
         for (const side of NEIGHBOURS) {
           if (cellAt(map, cell.cx + side[0] * CELL, cell.cz + side[1] * CELL) === '#')
@@ -798,11 +803,11 @@ export function buildRoom(
   const footprints = footprintsOf(room);
   const finishMaterial = finishMaterials(kit);
   /** How the walls round a floor cell are done up, if its room says. */
-  const finishAt = (x: number, z: number) => {
-    const found = room.finishes?.find(({ area }) => isInside(area, x, z));
-    return found ? finishMaterial(found.finish) : null;
+  const finishMaterialAt = (x: number, z: number) => {
+    const finish = finishAt(room, x, z);
+    return finish ? finishMaterial(finish) : null;
   };
-  const finishOf = (cell: Cell) => finishAt(cell.cx, cell.cz);
+  const finishOf = (cell: Cell) => finishMaterialAt(cell.cx, cell.cz);
   /** Without its own strips, a room gets one over every other floor cell (the lab's over the table flickers). */
   const gridStrip = (cell: Cell, xi: number, zi: number) => {
     const flickers = `${xi},${zi}` === flickerCell;
@@ -816,7 +821,7 @@ export function buildRoom(
       if (build) return build(cell);
       if (isSolidAt(map, cell.cx, cell.cz))
         return addWallCell(root, map, cell, materials, wallFixture(kit, char, monitors));
-      addFloorCell(root, map, cell, materials, finishOf(cell), footprints);
+      addFloorCell(root, room, cell, materials, finishOf(cell), footprints);
       gridStrip(cell, xi, zi);
     });
   });

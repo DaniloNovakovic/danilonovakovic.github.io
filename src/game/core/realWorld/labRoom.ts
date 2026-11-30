@@ -199,6 +199,31 @@ export type WallFinish = 'tiles' | 'panelling' | 'security' | 'service';
 export const isInside = (area: Area, x: number, z: number) =>
   x >= area.x0 && x <= area.x1 && z >= area.z0 && z <= area.z1;
 
+/** The finish on the walls round the floor cell at (x, z), if its room has one. */
+export const finishAt = (room: RealWorldRoom, x: number, z: number): WallFinish | null =>
+  room.finishes?.find(({ area }) => isInside(area, x, z))?.finish ?? null;
+
+/**
+ * How much of the wall face from the floor cell at (x, z) towards `side`
+ * carries its finish: all of it (0), or only the half towards -x/-z (-1) or
+ * +x/+z (1). Where the floor carries on along that wall into a plain cell
+ * done up differently (a corridor out of the room), the finish stops
+ * halfway, at a rib, not mid-wall at the cell's edge.
+ */
+export function finishSpan(room: RealWorldRoom, x: number, z: number, [dx, dz]: readonly [number, number]): -1 | 0 | 1 {
+  const own = finishAt(room, x, z);
+  const carriesOn = (step: -1 | 1) => {
+    const nx = x + (dx ? 0 : step * REAL_WORLD_CELL);
+    const nz = z + (dz ? 0 : step * REAL_WORLD_CELL);
+    // Walls, doors and passages (which do up their own halves) don't break it.
+    return cellAt(room.walls, nx, nz) !== '.' || finishAt(room, nx, nz) === own;
+  };
+  const back = carriesOn(-1);
+  const on = carriesOn(1);
+  if (back === on) return 0;
+  return back ? -1 : 1;
+}
+
 /**
  * The lab's vent: in through the east wall, a bend north in the dark, east
  * over a bolted grate above the lit corridor (something walks past below),
