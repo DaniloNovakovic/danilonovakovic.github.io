@@ -14,12 +14,15 @@ import {
 } from 'three';
 import {
   autoDoorOpen,
+  BLASTER,
   GLIMPSE,
+  isFighting,
   lightAt,
   SIGHT,
   sightFan,
   sightRange,
   STEALTH,
+  volley,
   type Guard,
   type GuardState,
   type Escape,
@@ -48,12 +51,17 @@ const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
   caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  // Armed (#186): the alert-red tell, then firing.
+  drawing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  firing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   // Never shown: a stunned alien has no cone or marker.
   stunned: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' }
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
 const meterStage = (alert: number): GuardState =>
   alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
+/** How much it twitches: calm on its round, steady while it aims at Danilo, jittery otherwise. */
+const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) ? 0 : 1);
 /** How quickly the cone's colour follows the stage. */
 const CONE_TINT = 5;
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
@@ -74,6 +82,12 @@ const BUZZ_STUN = FLOP.seize + FLOP.spin;
 const BUZZ_HIT = 0.3;
 /** Points along the buzz's zig-zag, up its body. */
 const BUZZ_POINTS = 12;
+/** An alien's stun bolt at Danilo: a streak this long-lived, ending at his chest. */
+const BOLT_SECONDS = 0.15;
+const DANILO_CHEST = 1.2;
+/** Drawing on Danilo, its "!" blinks this many times a second (steady under reduced motion). */
+const TELL_BLINK = 6;
+const TELL_SCALE = '1.6';
 
 interface GuardView {
   kind: GuardKind;
@@ -94,6 +108,21 @@ interface GuardView {
   buzzing: number;
   down: number;
   buzz: Line;
+  /** Shots fired at Danilo, as last shown; and seconds of its bolt left. */
+  shots: number;
+  boltLeft: number;
+  bolt: Line;
+}
+
+/** An alien's bolt: a straight streak from its chest, reshaped to Danilo each shot. */
+function boltLine(material: LineBasicMaterial) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(6), 3));
+  const line = new Line(geometry, material);
+  line.userData.noInk = true;
+  line.frustumCulled = false;
+  line.visible = false;
+  return line;
 }
 
 /** The buzz: a crackling zig-zag up an alien's body, the blaster's colour. */
@@ -366,6 +395,7 @@ function noiseRings(parent: Group, reducedMotion: boolean) {
 export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement): DeckActors {
   const { kit } = deck;
   const buzzMaterial = new LineBasicMaterial({ color: NIGHT_LAB.fluid });
+  const boltMaterial = new LineBasicMaterial({ color: NIGHT_LAB.alert });
   const guards: GuardView[] = plan.guards.map(({ kind }) => {
     const alien = kind === 'officer' ? insectOfficer(kit) : insectResearcher(kit);
     // Yaw first, then any tip over in its own frame: so it falls on its back whichever way it faced.
@@ -374,7 +404,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     alien.root.add(buzz);
     const { cone, sees, fan } = sightCone();
     cone.visible = false;
-    deck.root.add(alien.root, cone);
+    const bolt = boltLine(boltMaterial);
+    deck.root.add(alien.root, cone, bolt);
     return {
       kind,
       alien,
@@ -388,7 +419,10 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       hits: 0,
       buzzing: 0,
       down: -1,
-      buzz
+      buzz,
+      shots: 0,
+      boltLeft: 0,
+      bolt
     };
   });
   const drones: DroneBody[] = plan.drones.docks.map((dock, i) => {
@@ -424,6 +458,42 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.buzzing = Math.max(0, view.buzzing - dt);
     view.buzz.visible = view.buzzing > 0;
     if (view.buzzing > 0 && !kit.reducedMotion) crackle(view.buzz, seconds);
+  };
+
+  /**
+   * Its stun bolts at Danilo: a red streak from its chest to his, each time
+   * `volley` (the rule that fires them) counts another shot.
+   */
+  const fireBolts = (view: GuardView, guard: Guard, player: { x: number; z: number }, dt: number) => {
+    const shots = volley(guard.fight);
+    if (shots > view.shots) {
+      view.boltLeft = BOLT_SECONDS;
+      const position = view.bolt.geometry.getAttribute('position') as BufferAttribute;
+      position.setXYZ(0, guard.patrol.x, BLASTER.chest, guard.patrol.z);
+      position.setXYZ(1, player.x, DANILO_CHEST, player.z);
+      position.needsUpdate = true;
+    }
+    view.shots = shots;
+    view.boltLeft = Math.max(0, view.boltLeft - dt);
+    view.bolt.visible = view.boltLeft > 0;
+  };
+
+  /**
+   * The "?" over its head and its meter, coloured by stage: gone to look at a
+   * noise, a "?" with nothing filled yet; drawing on Danilo (the tell), a big blinking "!".
+   */
+  const showMarker = (view: GuardView, guard: Guard, seconds: number) => {
+    const stage = STAGE[guard.state];
+    const showing = guard.alert > 0.02 || guard.state !== 'patrol';
+    view.marker.style.display = showing ? 'flex' : 'none';
+    view.marker.firstChild!.textContent = stage.mark;
+    view.marker.style.color = stage.css;
+    const blink = guard.state === 'drawing' && !kit.reducedMotion && Math.sin(seconds * TELL_BLINK * 2 * Math.PI) < 0;
+    view.marker.style.opacity = blink ? '0.35' : '1';
+    // Drawing or firing, the "!" stands out bigger.
+    view.marker.style.scale = isFighting(guard) ? TELL_SCALE : '1';
+    view.fill.style.background = STAGE[meterStage(guard.alert)].css;
+    view.fill.style.transform = `scaleX(${guard.alert})`;
   };
 
   /** Stunned: seize up, spin, flop over on its back, and lie there. */
@@ -478,10 +548,11 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         const view = guards[i];
         view.alien.root.visible = true;
         buzz(view, guard, seconds, dt);
+        fireBolts(view, guard, player, dt);
         if (guard.state === 'stunned') return flop(view, guard, seconds, dt);
         view.down = -1;
         const { x, z, yaw } = guard.patrol;
-        place(view, x, z, yaw, guard.state === 'patrol' ? 0.2 : 1, seconds);
+        place(view, x, z, yaw, twitchFor(guard), seconds);
         // Buzzing from a hit that didn't stun it: a jolt.
         if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;
         const sees = sightRange(view.kind, light);
@@ -492,17 +563,10 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         // Only Danilo opens a sliding door for the cone, as for the look itself: it never shows sight you're safe from.
         const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS);
         shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
-        const stage = STAGE[guard.state];
-        tint.setHex(stage.colour);
+        tint.setHex(STAGE[guard.state].colour);
         view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
         view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
-        // Gone to look at a noise: a "?" with nothing filled yet.
-        const showing = guard.alert > 0.02 || guard.state !== 'patrol';
-        view.marker.style.display = showing ? 'flex' : 'none';
-        view.marker.firstChild!.textContent = stage.mark;
-        view.marker.style.color = stage.css;
-        view.fill.style.background = STAGE[meterStage(guard.alert)].css;
-        view.fill.style.transform = `scaleX(${guard.alert})`;
+        showMarker(view, guard, seconds);
       });
       const drone = escape.drone;
       if (drone) {
@@ -539,7 +603,9 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     dispose() {
       rings.dispose();
       buzzMaterial.dispose();
+      boltMaterial.dispose();
       for (const view of guards) view.buzz.geometry.dispose();
+      for (const view of guards) view.bolt.geometry.dispose();
       for (const view of guards) view.marker.remove();
       gem.gem.remove();
       gem.shade.remove();

@@ -36,6 +36,7 @@ import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
+import { createHitHaze } from './hitHaze';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
 import { createThrowing } from './throwing';
@@ -44,7 +45,7 @@ import { makeToon, NIGHT_LAB } from './toon';
 export interface RealWorldCallbacks {
   /** The game paused itself (lost pointer lock, `Esc`, tab hidden) or resumed. */
   onPausedChange(paused: boolean): void;
-  /** An alien caught Danilo: everything holds still until `retry()`. */
+  /** An alien caught Danilo, or (armed) their bolts downed him: everything holds still until `retry()`. */
   onCaught(): void;
   /** Danilo reached a story stop: the end of this stretch, behind the card `stop` names. */
   onStoryStop(stop: StoryStopId): void;
@@ -140,6 +141,7 @@ export function bootRealWorld(
   const actors = createDeckActors(deck, DECK_ESCAPE, host);
   const armoury = createArmoury(deck, DECK_ESCAPE, host, text);
   const held = createHeldBlaster(deck.kit, camera);
+  const haze = createHitHaze(host, reducedMotion);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
@@ -291,12 +293,14 @@ export function bootRealWorld(
     if (!onDeck()) {
       glimpse = stepGlimpse(glimpse, explorer, dt);
       actors.showGlimpse(glimpse, seconds);
+      haze.show(null, seconds);
       return;
     }
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
     armoury.show(escape, fixtures.hacking, dt);
     held.show(escape.charge, dt, seconds);
+    haze.show(escape.hurt, seconds);
   };
   /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
   const sneak = (dt: number) => {
@@ -352,6 +356,8 @@ export function bootRealWorld(
     yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
     // A shot kicks the view up a touch (never under reduced motion: the kick is 0).
     camera.rotation.x = -(1 - ease) * 0.9 + held.kick;
+    // A stun bolt jolts the view (never under reduced motion: the jolt is 0).
+    camera.rotation.z = haze.jolt;
     setAtmosphere(crawl, dt);
     // Both hands to crawl: whatever was held is set down at the vent's mouth.
     if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
@@ -424,6 +430,7 @@ export function bootRealWorld(
       actors.dispose();
       armoury.dispose();
       held.dispose();
+      haze.dispose();
       fixtures.dispose();
       ink.dispose();
       renderer.dispose();

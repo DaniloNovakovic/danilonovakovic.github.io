@@ -29,8 +29,19 @@ export {
   type StoryStop,
   type StoryStopId
 } from './escape';
+export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { ARMOURY_CAGE, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
-export { lightAt, SIGHT, sightFan, sightRange, STEALTH, type Guard, type GuardKind, type GuardState } from './stealth';
+export {
+  isFighting,
+  lightAt,
+  SIGHT,
+  sightFan,
+  sightRange,
+  STEALTH,
+  type Guard,
+  type GuardKind,
+  type GuardState
+} from './stealth';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';
 export type { Walker, WalkInput } from './walker';

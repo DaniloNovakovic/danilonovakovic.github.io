@@ -175,9 +175,19 @@ export interface GuardPlan {
 /**
  * Walking its round; gone to look at a noise; stopped and turned to look
  * (something's there); gone to look where it last saw you; caught you;
- * stunned by the blaster, flopped over and out of it.
+ * stunned by the blaster, flopped over and out of it. Once Danilo is armed
+ * (#186), a full "!" doesn't catch him: it's drawing on him (the alert-red
+ * tell), then firing at him (`shootBack`).
  */
-export type GuardState = 'patrol' | 'investigating' | 'suspicious' | 'searching' | 'caught' | 'stunned';
+export type GuardState =
+  | 'patrol'
+  | 'investigating'
+  | 'suspicious'
+  | 'searching'
+  | 'caught'
+  | 'stunned'
+  | 'drawing'
+  | 'firing';
 
 /** Off its round to look at something (a noise, or where it last saw you): there, a look round, and back. */
 export interface Investigation {
@@ -202,6 +212,8 @@ export interface Guard {
   investigation: Investigation | null;
   /** Blaster hits taken: enough for its kind and it's stunned. */
   hits: number;
+  /** Seconds since it drew on Danilo, drawing or firing; 0 otherwise. */
+  fight: number;
 }
 
 export const startGuard = (plan: GuardPlan): Guard => ({
@@ -210,11 +222,15 @@ export const startGuard = (plan: GuardPlan): Guard => ({
   state: 'patrol',
   lookAt: null,
   investigation: null,
-  hits: 0
+  hits: 0,
+  fight: 0
 });
 
 /** Caught you, or stunned: either way it does nothing more until the deck starts again. */
 export const isOutOfIt = (guard: Guard) => guard.state === 'caught' || guard.state === 'stunned';
+
+/** Drawing on Danilo or firing at him: `shootBack` steps it, not its round. */
+export const isFighting = (guard: Guard) => guard.state === 'drawing' || guard.state === 'firing';
 
 /**
  * Going to look at a noise, it hurries a little; it stops this short of it,
@@ -342,14 +358,15 @@ export function stepGuard(
   const state = nextState(guard, alert, !!heard);
   const { patrol } = guard;
   const { hits } = guard;
+  const fight = 0;
   if (state === 'patrol')
-    return { patrol: stepPatrol(plan.route, patrol, dt), alert, state, lookAt, investigation: null, hits };
+    return { patrol: stepPatrol(plan.route, patrol, dt), alert, state, lookAt, investigation: null, hits, fight };
   // Searching and it's lost you: off to where it last saw you (it stands and stares while it can see you).
   const search = state === 'searching' && !rate ? searchFor(room, guard, lookAt, doorsOpen) : null;
   const going = state === 'investigating' ? heard : search;
   if (going) {
     const next = investigate(room, plan.route, patrol, going, doorsOpen, dt);
-    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits };
+    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits, fight };
   }
   const towards = lookAt ? yawTowards(patrol.x, patrol.z, lookAt.x, lookAt.z) : patrol.yaw;
   const turn = state === 'caught' ? Math.PI : plan.route.turnSpeed * dt;
@@ -359,6 +376,7 @@ export function stepGuard(
     state,
     lookAt,
     investigation: heard,
-    hits
+    hits,
+    fight
   };
 }
