@@ -5,6 +5,7 @@ import {
   cellAt,
   distanceTo,
   findCells,
+  finishSpan,
   footprintsOf,
   isSolidAt,
   LAB_ROOM,
@@ -192,5 +193,22 @@ describe('the ship deck under the vent', () => {
     ] as const;
     walkRoute(corridor);
     walkRoute(laundry);
+  });
+});
+
+describe('each room’s wall finish', () => {
+  const WEST = [-1, 0] as const;
+  const EAST = [1, 0] as const;
+
+  it('stops at the rib in the corridor’s mouth, where the plain corridor wall carries on', () => {
+    // The mouth of the corridor out of the security post: only the half towards the post (+z).
+    expect(finishSpan(SHIP_DECK, 13.5, 34.5, WEST)).toBe(1);
+    expect(finishSpan(SHIP_DECK, 13.5, 34.5, EAST)).toBe(1);
+  });
+
+  it('covers the whole face along a room’s own walls, and beside a sliding door', () => {
+    expect(finishSpan(SHIP_DECK, 4.5, 37.5, WEST)).toBe(0);
+    // The laundry's last cell, the sliding door into the security post just south.
+    expect(finishSpan(SHIP_DECK, 4.5, 31.5, WEST)).toBe(0);
   });
 });
