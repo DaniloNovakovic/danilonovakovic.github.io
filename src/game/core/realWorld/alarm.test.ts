@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import type { View } from './aim';
+import { aimedSwitch, operate, shoot, startEscape, stepEscape, type Escape } from './escape';
+import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
+import { yawTowards } from './patrol';
+import type { Guard } from './stealth';
+import { DECK_ESCAPE as PLAN } from './shipDeck';
+
+const DT = 1 / 30;
+const NORTH = 0;
+
+/** Inside the security post's corridor door, in the officer's eye as it watches that door from its desk. */
+const IN_ITS_EYE = { x: 13.5, z: 36.5 };
+
+const armed = (): Escape => ({ ...startEscape(PLAN), armed: true });
+const officer = (escape: Escape) => escape.guards[1];
+const panelAt = (id: string) => PLAN.alarm.panels.find((panel) => panel.id === id)!;
+
+/** Danilo at `at`, looking `yaw` (level): a shot along it. */
+const looking = (at: CellCenter, yaw: number): View => ({ x: at.x, y: REAL_WORLD_EYE_HEIGHT, z: at.z, yaw, pitch: 0 });
+
+/** Step the deck `seconds` on with Danilo at `at` (null: off the deck), or until `until`. */
+function run(escape: Escape, at: CellCenter | null, seconds: number, until?: (escape: Escape) => boolean) {
+  let now = escape;
+  for (let t = 0; t < seconds - 1e-9 && !now.caught && !until?.(now); t += DT) now = stepEscape(PLAN, now, at, DT);
+  return now;
+}
+
+/** Fire one shot at nothing (up the corridor) from inside the post's door, in the officer's eye. */
+const shotInFrontOfOfficer = (escape = armed()) => shoot(PLAN, escape, looking(IN_ITS_EYE, NORTH)).escape;
+
+describe('a shot', () => {
+  it('makes a big noise where Danilo stands, as loud as a can, and an alien that hears it comes to look', () => {
+    // Up the corridor in the dark, out of everyone's sight; the officer hears it from its desk,
+    // further off than a can would carry.
+    const upTheCorridor = { x: 13, z: 30 };
+    const { noise, escape } = shoot(PLAN, armed(), looking(upTheCorridor, NORTH));
+    expect(noise).toMatchObject({ x: upTheCorridor.x, z: upTheCorridor.z });
+    expect(noise!.reach).toBeGreaterThanOrEqual(10);
+    expect(escape.guards.map(({ state }) => state)).toEqual(['patrol', 'patrol']);
+    const heard = stepEscape(PLAN, escape, null, DT, [noise!]);
+    expect(officer(heard).state).toBe('investigating');
+  });
+});
+
+describe('an alien that saw Danilo shoot', () => {
+  it('runs to the nearest alarm panel and raises high alert there', () => {
+    const witnessed = shotInFrontOfOfficer();
+    expect(officer(witnessed).state).toBe('raising');
+    expect(witnessed.highAlert).toBeNull();
+    const raised = run(witnessed, null, 20, (now) => !!now.highAlert);
+    expect(raised.highAlert).not.toBeNull();
+    const { stand } = panelAt('post');
+    expect(Math.hypot(officer(raised).patrol.x - stand.x, officer(raised).patrol.z - stand.z)).toBeLessThan(0.6);
+  });
+
+  it('is stopped by stunning it on the way: no high alert', () => {
+    let escape = run(shotInFrontOfOfficer(), IN_ITS_EYE, 1);
+    expect(officer(escape).state).toBe('raising');
+    // Two hits put an officer down.
+    for (let shot = 0; shot < 2; shot++) {
+      const { x, z } = officer(escape).patrol;
+      const at = looking(IN_ITS_EYE, yawTowards(IN_ITS_EYE.x, IN_ITS_EYE.z, x, z));
+      escape = shoot(PLAN, escape, { ...at, pitch: -0.15 }).escape;
+    }
+    expect(officer(escape).state).toBe('stunned');
+    expect(run(escape, null, 20).highAlert).toBeNull();
+  });
+
+  it('is stopped by hacking its panel first: it presses, nothing happens, and it goes searching', () => {
+    const { stand } = panelAt('post');
+    const atPanel = { ...looking(stand, NORTH), pitch: -0.1 };
+    const calm = armed();
+    expect(aimedSwitch(PLAN, calm, atPanel)).toBe('alarm:post');
+    const hacked = operate(PLAN, calm, 'alarm:post');
+    // Hacked: nothing left to do there.
+    expect(aimedSwitch(PLAN, hacked, atPanel)).toBeNull();
+    const after = run(shotInFrontOfOfficer(hacked), null, 20, (now) => officer(now).state !== 'raising');
+    expect(officer(after).state).toBe('searching');
+    expect(run(after, null, 10).highAlert).toBeNull();
+  });
+});
+
+describe('high alert', () => {
+  /** On high alert, the officer having just raised it. */
+  const raised = () => run(shotInFrontOfOfficer(), null, 20, (now) => !!now.highAlert);
+
+  it('dies down about a minute after the last incident', () => {
+    const quietMinute = run(raised(), null, 59);
+    expect(quietMinute.highAlert).not.toBeNull();
+    expect(run(quietMinute, null, 2).highAlert).toBeNull();
+  });
+
+  it('keeps going while there’s shooting: a shot starts the quiet minute over', () => {
+    const halfway = run(raised(), null, 30);
+    // A shot at nothing, from somewhere nobody sees.
+    const shot = shoot(PLAN, halfway, looking({ x: 20.75, z: 22.5 }, NORTH)).escape;
+    expect(run(shot, null, 45).highAlert).not.toBeNull();
+    expect(run(shot, null, 61).highAlert).toBeNull();
+  });
+
+  it('refuses the break-time hack: the PA panel offers nothing, and calling it does nothing', () => {
+    /** At the galley sink, looking at the PA panel on the wall by it. */
+    const atSink = { x: 3.7, y: REAL_WORLD_EYE_HEIGHT, z: 4.3, yaw: NORTH, pitch: -0.16 };
+    const calm = armed();
+    expect(aimedSwitch(PLAN, calm, atSink)).toBe('pa');
+    const onHighAlert = { ...calm, highAlert: { left: 30 } };
+    expect(aimedSwitch(PLAN, onHighAlert, atSink)).toBeNull();
+    expect(operate(PLAN, onHighAlert, 'pa').breakTime).toBeNull();
+  });
+
+  it('sees further: the officer makes Danilo out up the corridor from its desk', () => {
+    const upTheCorridor = { x: 13.5, z: 31 };
+    const calm = run(armed(), upTheCorridor, 0.2);
+    expect(officer(calm).alert).toBe(0);
+    const onHighAlert = run({ ...armed(), highAlert: { left: 30 } }, upTheCorridor, 0.2);
+    expect(officer(onHighAlert).alert).toBeGreaterThan(0);
+  });
+
+  it('walks the rounds quicker: the researcher gets down the corridor to the grate sooner', () => {
+    const secondsToGrate = (escape: Escape) => {
+      let now = escape;
+      let t = 0;
+      for (; t < 60 && now.guards[0].patrol.z < 19; t += DT) now = stepEscape(PLAN, now, null, DT);
+      return t;
+    };
+    const calm = secondsToGrate(armed());
+    expect(secondsToGrate({ ...armed(), highAlert: { left: 60 } })).toBeLessThan(calm - 3);
+  });
+});
+
+describe('a stunned alien, found', () => {
+  /** The researcher stunned in the light inside the post's corridor door, where the officer at its desk sees it. */
+  const bodyInThePost = (): Escape => {
+    const escape = armed();
+    const [researcher, ...rest] = escape.guards;
+    const lying = {
+      ...researcher,
+      state: 'stunned' as const,
+      hits: 1,
+      patrol: { ...researcher.patrol, x: 13.5, z: 37, moving: false }
+    };
+    return { ...escape, guards: [lying, ...rest] };
+  };
+  const researcher = (escape: Escape) => escape.guards[0];
+
+  it('is shaken awake by the one that finds it (about 5 s, kneeling), then both search; no alarm', () => {
+    const found = run(bodyInThePost(), null, 5, (now) => officer(now).state === 'reviving');
+    expect(officer(found).state).toBe('reviving');
+    // Over to it, then kneeling and shaking it.
+    const kneeling = run(found, null, 15, (now) => {
+      const { task } = officer(now);
+      return task?.kind === 'revive' && task.shaken > 0;
+    });
+    const { patrol } = officer(kneeling);
+    expect(Math.hypot(patrol.x - 13.5, patrol.z - 37)).toBeLessThan(1.3);
+    expect(researcher(run(kneeling, null, 4.7)).state).toBe('stunned');
+    const woken = run(kneeling, null, 5.3);
+    expect(researcher(woken).state).toBe('searching');
+    expect(researcher(woken).hits).toBe(0);
+    expect(officer(woken).state).toBe('searching');
+    expect(woken.highAlert).toBeNull();
+  });
+
+  /** The officer just inside the cage's light, looking straight at it standing open (nobody's seen it yet). */
+  const facingOpenCage = (escape: Escape, state: 'reviving' | 'raising', task: Guard['task']): Escape => {
+    const [researcher, officer] = escape.guards;
+    const patrol = { ...officer.patrol, x: 10.5, z: 39.4, yaw: Math.PI, moving: false };
+    return {
+      ...escape,
+      cageOpen: true,
+      cageSeen: [false, false],
+      guards: [researcher, { ...officer, state, alert: 1, patrol, task }]
+    };
+  };
+
+  it('keeps the one kneeling by it at its task, even when it first sees the armoury cage standing open', () => {
+    const escape = bodyInThePost();
+    const lying = { ...escape.guards[0], patrol: { ...escape.guards[0].patrol, x: 10.5, z: 40.4 } };
+    const kneeling = facingOpenCage({ ...escape, guards: [lying, escape.guards[1]] }, 'reviving', {
+      kind: 'revive',
+      body: 0,
+      way: [],
+      shaken: 1
+    });
+    expect(officer(run(kneeling, null, 0.2)).state).toBe('reviving');
+  });
+
+  it('keeps a witness running for the panel, even past the open cage', () => {
+    const { stand } = panelAt('post');
+    const running = facingOpenCage(armed(), 'raising', {
+      kind: 'raise',
+      panel: 0,
+      way: [stand],
+      pressed: 0,
+      seen: IN_ITS_EYE
+    });
+    expect(officer(run(running, null, 0.2)).state).toBe('raising');
+  });
+});

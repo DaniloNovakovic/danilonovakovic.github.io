@@ -20,6 +20,7 @@ import {
   lightAt,
   SIGHT,
   sightFan,
+  sightOf,
   sightRange,
   STEALTH,
   volley,
@@ -43,7 +44,8 @@ const STRIDE_PER_UNIT = 5.5;
 /**
  * Each stage's colour, on the cone, the "?" and its meter: calm pink (like the
  * aliens, so a cone never reads as a pool of light), yellow when something's
- * up, orange when it's gone looking for you, red once it has you.
+ * up, orange when it's gone looking for you, red once it has you. Running
+ * to an alarm panel, a red "!"; found a body, an orange "!" (#187).
  */
 const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' }>> = {
   patrol: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
@@ -54,12 +56,17 @@ const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?
   // Armed (#186): the alert-red tell, then firing.
   drawing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   firing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  // Saw Danilo shoot (#187): off to raise the alarm; found a stunned one: over to shake it awake.
+  raising: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  reviving: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
   // Never shown: a stunned alien has no cone or marker.
   stunned: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' }
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
 const meterStage = (alert: number): GuardState =>
   alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
+/** At the body it found, shaking it awake: there, not still walking over. */
+const kneeling = ({ task }: Guard) => task?.kind === 'revive' && task.way.length === 0;
 /** How much it twitches: calm on its round, steady while it aims at Danilo, jittery otherwise. */
 const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) ? 0 : 1);
 /** How quickly the cone's colour follows the stage. */
@@ -85,6 +92,11 @@ const BUZZ_POINTS = 12;
 /** An alien's stun bolt at Danilo: a streak this long-lived, ending at his chest. */
 const BOLT_SECONDS = 0.15;
 const DANILO_CHEST = 1.2;
+/**
+ * Kneeling by a body to shake it awake (#187): it sinks this far and leans in,
+ * rocking it (no rocking under reduced motion).
+ */
+const KNEEL = { drop: 0.55, lean: 0.35, rock: 0.08, rockRate: 9 } as const;
 /** Drawing on Danilo, its "!" blinks this many times a second (steady under reduced motion). */
 const TELL_BLINK = 6;
 const TELL_SCALE = '1.6';
@@ -496,6 +508,14 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.fill.style.transform = `scaleX(${guard.alert})`;
   };
 
+  /** Down on one knee by the body, leaning over it, rocking it. */
+  const kneel = (view: GuardView, seconds: number) => {
+    const root = view.alien.root;
+    root.position.y = -KNEEL.drop;
+    root.rotation.x = KNEEL.lean;
+    if (!kit.reducedMotion) root.rotation.z = Math.sin(seconds * KNEEL.rockRate) * KNEEL.rock;
+  };
+
   /** Stunned: seize up, spin, flop over on its back, and lie there. */
   const flop = (view: GuardView, guard: Guard, seconds: number, dt: number) => {
     view.down = view.down < 0 ? 0 : view.down + dt;
@@ -553,15 +573,17 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         view.down = -1;
         const { x, z, yaw } = guard.patrol;
         place(view, x, z, yaw, twitchFor(guard), seconds);
+        if (kneeling(guard)) kneel(view, seconds);
         // Buzzing from a hit that didn't stun it: a jolt.
         if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;
-        const sees = sightRange(view.kind, light);
+        const sight = sightOf(escape);
+        const sees = sightRange(view.kind, light, sight);
         view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
         view.cone.visible = true;
         view.cone.position.set(x, 0, z);
         view.cone.rotation.y = yaw;
         // Only Danilo opens a sliding door for the cone, as for the look itself: it never shows sight you're safe from.
-        const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS);
+        const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS, sight);
         shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
         tint.setHex(STAGE[guard.state].colour);
         view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));

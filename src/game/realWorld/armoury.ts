@@ -8,6 +8,9 @@ export interface ArmouryText {
   /** The PA, as a caption: calling break time, and the chime that ends it. */
   announceBreak: string;
   announceBack: string;
+  /** The PA, as a caption (#187): an alarm raised, and high alert dying down. */
+  announceHighAlert: string;
+  announceStandDown: string;
 }
 
 /** How long a PA caption stays up. */
@@ -32,7 +35,8 @@ export interface Armoury {
  * The two ways into the armoury cage (#184), drawn: the cage door swinging
  * open and the blaster gone from it, the release button on the officer's
  * desk, the PA panel by the galley sink with its "hijacking…" screen, and the
- * PA's announcements as captions. Rendered from the core's `Escape`; no rules here.
+ * PA's announcements as captions (break time, and high alert going on and off).
+ * Rendered from the core's `Escape`; no rules here.
  */
 export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement, text: ArmouryText): Armoury {
   const button = releaseButton(deck.kit);
@@ -70,6 +74,14 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
     was = now;
   };
 
+  /** Whether high alert was on last frame: going on or off is announced. */
+  let wasOnAlert = false;
+  const announceAlert = (on: boolean) => {
+    if (on === wasOnAlert) return;
+    say(on ? text.announceHighAlert : text.announceStandDown);
+    wasOnAlert = on;
+  };
+
   return {
     show(escape, hacking, dt) {
       deck.cage?.setOpen(escape.cageOpen);
@@ -77,6 +89,7 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
       button.setPressed(escape.cageOpen);
       const phase = breakPhase(escape);
       announce(phase);
+      announceAlert(!!escape.highAlert);
       panel.show(phase === 'called' ? 'break' : hacking > 0 ? 'hijacking' : 'idle', hacking);
       fadeCaption(dt);
     },

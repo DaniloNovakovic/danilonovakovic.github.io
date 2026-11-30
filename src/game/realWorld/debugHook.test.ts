@@ -54,6 +54,15 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
   return world;
 }
 
+/** Pressing the post's alarm panel, `pressed` seconds in. */
+const raiseTask = (pressed: number) => ({
+  kind: 'raise' as const,
+  panel: 0,
+  way: [],
+  pressed,
+  seen: { x: 13.5, z: 36.5 }
+});
+
 describe('real-world debug hook', () => {
   it('reports where Danilo is, the aliens on their rounds, and the escape so far', () => {
     const world = fakeWorld();
@@ -73,7 +82,9 @@ describe('real-world debug hook', () => {
           onBreak: null,
           hits: 0,
           stunned: false,
-          fight: null
+          fight: null,
+          raising: null,
+          reviving: null
         },
         {
           kind: 'officer',
@@ -85,7 +96,9 @@ describe('real-world debug hook', () => {
           onBreak: null,
           hits: 0,
           stunned: false,
-          fight: null
+          fight: null,
+          raising: null,
+          reviving: null
         }
       ],
       doorOpen: false,
@@ -96,6 +109,11 @@ describe('real-world debug hook', () => {
       downed: false,
       stuns: 0,
       breakTime: null,
+      highAlert: null,
+      panels: [
+        { id: 'post', hacked: false },
+        { id: 'breakRoom', hacked: false }
+      ],
       caught: false,
       storyStop: null,
       paused: false,
@@ -120,6 +138,34 @@ describe('real-world debug hook', () => {
     expect(state.guards[1].fight).toEqual({ phase: 'firing', seconds: 2, shots: 2 });
     expect(state.hurt).toEqual({ hits: 3, level: 1, sinceHit: 0 });
     expect(state.downed).toBe(true);
+  });
+
+  it('shows high alert: time left, which panels are hacked, and each alien raising or reviving', () => {
+    const start = operate(DECK_ESCAPE, { ...startEscape(DECK_ESCAPE), armed: true }, 'alarm:breakRoom');
+    const [researcher, officer] = start.guards;
+    const escape: Escape = {
+      ...start,
+      highAlert: { left: 42 },
+      guards: [
+        { ...researcher, state: 'stunned', hits: 1 },
+        { ...officer, state: 'reviving', task: { kind: 'revive', body: 0, way: [], shaken: 2.5 } }
+      ]
+    };
+    const state = createRealWorldDebugHook(fakeWorld(undefined, escape).target).state();
+
+    expect(state.highAlert).toEqual({ left: 42 });
+    expect(state.panels).toEqual([
+      { id: 'post', hacked: false },
+      { id: 'breakRoom', hacked: true }
+    ]);
+    expect(state.guards[1]).toMatchObject({ state: 'reviving', raising: null, reviving: { body: 0, progress: 0.5 } });
+
+    const running = {
+      ...escape,
+      guards: [researcher, { ...officer, state: 'raising' as const, task: raiseTask(0.25) }]
+    };
+    const raising = createRealWorldDebugHook(fakeWorld(undefined, running).target).state().guards[1];
+    expect(raising).toMatchObject({ raising: { panel: 'post', progress: 0.25 }, reviving: null });
   });
 
   it('says when Danilo is still getting up, so a check waits before aiming', () => {

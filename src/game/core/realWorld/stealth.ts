@@ -75,8 +75,12 @@ export function lightAt(room: RealWorldRoom, x: number, z: number): number {
   return STEALTH.ambient + (1 - STEALTH.ambient) * pool;
 }
 
-/** How far `kind` sees someone standing in `light`: never less than a few steps. */
-export const sightRange = (kind: GuardKind, light: number) => Math.max(STEALTH.darkSight, SIGHT[kind].range * light);
+/**
+ * How far `kind` sees someone standing in `light`: never less than a few
+ * steps. `sight`: how much further than usual (on high alert, #187).
+ */
+export const sightRange = (kind: GuardKind, light: number, sight = 1) =>
+  Math.max(STEALTH.darkSight, SIGHT[kind].range * sight * light);
 
 const tallByRoom = new WeakMap<RealWorldRoom, Footprint[]>();
 /** The furniture nobody sees over, worked out once per room. */
@@ -111,7 +115,8 @@ export function hasLineOfSight(room: RealWorldRoom, doorsOpen: boolean, from: Ce
  * The shape of `kind`'s sight, for its cone: how far it sees along each of
  * `rays` + 1 directions across its view (left edge to right edge), out to its
  * range in full light or the first wall, shut door or tall thing in the way.
- * `near`: whoever else is about, for the sliding doors.
+ * `near`: whoever else is about, for the sliding doors. `sight`: how much
+ * further than usual it sees.
  */
 export function sightFan(
   room: RealWorldRoom,
@@ -119,9 +124,11 @@ export function sightFan(
   kind: GuardKind,
   eye: Eye,
   near: readonly CellCenter[],
-  rays: number
+  rays: number,
+  sight = 1
 ): number[] {
-  const { range, halfAngle } = SIGHT[kind];
+  const { halfAngle } = SIGHT[kind];
+  const range = SIGHT[kind].range * sight;
   const blocked = sightBlocker(room, doorsOpen, shutTo(room, [eye, ...near]));
   const reach: number[] = [];
   for (let i = 0; i <= rays; i++) {
@@ -142,20 +149,24 @@ export interface Eye {
   yaw: number;
 }
 
-/** How fast `kind`, at `eye`, fills its alert on the player at `player`, per second; 0 if it can't see them. */
+/**
+ * How fast `kind`, at `eye`, fills its alert on the player at `player`, per
+ * second; 0 if it can't see them. `sight`: how much further than usual it sees.
+ */
 export function noticeRate(
   room: RealWorldRoom,
   doorsOpen: boolean,
   kind: GuardKind,
   eye: Eye,
-  player: CellCenter
+  player: CellCenter,
+  sight = 1
 ): number {
   const distance = Math.hypot(player.x - eye.x, player.z - eye.z);
   const { alertness } = SIGHT[kind];
   if (distance < STEALTH.touch)
     return hasLineOfSight(room, doorsOpen, eye, player) ? STEALTH.fillUpClose * alertness : 0;
   const light = lightAt(room, player.x, player.z);
-  const range = sightRange(kind, light);
+  const range = sightRange(kind, light, sight);
   if (distance > range) return 0;
   const off = Math.abs(angleBetween(eye.yaw, yawTowards(eye.x, eye.z, player.x, player.z)));
   if (off > SIGHT[kind].halfAngle) return 0;
@@ -177,7 +188,9 @@ export interface GuardPlan {
  * (something's there); gone to look where it last saw you; caught you;
  * stunned by the blaster, flopped over and out of it. Once Danilo is armed
  * (#186), a full "!" doesn't catch him: it's drawing on him (the alert-red
- * tell), then firing at him (`shootBack`).
+ * tell), then firing at him (`shootBack`). Saw him shoot (#187): running to
+ * an alarm panel to raise high alert. Found a stunned one: kneeling to shake
+ * it awake (`alarm`).
  */
 export type GuardState =
   | 'patrol'
@@ -187,7 +200,18 @@ export type GuardState =
   | 'caught'
   | 'stunned'
   | 'drawing'
-  | 'firing';
+  | 'firing'
+  | 'raising'
+  | 'reviving';
+
+/**
+ * What a `raising` or `reviving` alien is doing (#187): the way still to walk,
+ * then pressing the alarm on `panel` (in the plan's order) for `pressed`
+ * seconds, or shaking `body` (another alien, in `guards` order) for `shaken`.
+ */
+export type GuardTask =
+  | { kind: 'raise'; panel: number; way: CellCenter[]; pressed: number; seen: CellCenter }
+  | { kind: 'revive'; body: number; way: CellCenter[]; shaken: number };
 
 /** Off its round to look at something (a noise, or where it last saw you): there, a look round, and back. */
 export interface Investigation {
@@ -214,6 +238,8 @@ export interface Guard {
   hits: number;
   /** Seconds since it drew on Danilo, drawing or firing; 0 otherwise. */
   fight: number;
+  /** Raising the alarm or reviving a body; null otherwise. */
+  task: GuardTask | null;
 }
 
 export const startGuard = (plan: GuardPlan): Guard => ({
@@ -223,7 +249,8 @@ export const startGuard = (plan: GuardPlan): Guard => ({
   lookAt: null,
   investigation: null,
   hits: 0,
-  fight: 0
+  fight: 0,
+  task: null
 });
 
 /** Caught you, or stunned: either way it does nothing more until the deck starts again. */
@@ -278,8 +305,8 @@ const lookingAt = (investigation: Investigation | null, spot: CellCenter): inves
 const alreadyAt = (investigation: Investigation | null, spot: CellCenter) =>
   lookingAt(investigation, spot) && investigation.phase !== 'returning';
 
-/** Short of the noise by `INVESTIGATE.stopShort`, along the last stretch of the way. */
-function shortOf(way: CellCenter[], from: CellCenter): CellCenter[] {
+/** Short of the noise (or whatever it's going to) by `INVESTIGATE.stopShort`, along the last stretch of the way. */
+export function shortOf(way: CellCenter[], from: CellCenter): CellCenter[] {
   const end = way[way.length - 1];
   const before = way[way.length - 2] ?? from;
   const length = Math.hypot(end.x - before.x, end.z - before.z);
@@ -339,7 +366,8 @@ function investigate(
 /**
  * One frame: look for the player (null: not on this deck), fill or drain the
  * alert, listen for `noises`, and walk the round, go and look at a noise, or
- * stand and turn towards where it saw them. Caught stays caught.
+ * stand and turn towards where it saw them. Caught stays caught. `sight`: how
+ * much further than usual it sees.
  */
 export function stepGuard(
   room: RealWorldRoom,
@@ -348,10 +376,11 @@ export function stepGuard(
   player: CellCenter | null,
   doorsOpen: boolean,
   dt: number,
-  noises: readonly Noise[] = []
+  noises: readonly Noise[] = [],
+  sight = 1
 ): Guard {
   if (isOutOfIt(guard)) return guard;
-  const rate = player ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, player) : 0;
+  const rate = player ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, player, sight) : 0;
   const alert = rate ? Math.min(1, guard.alert + rate * dt) : Math.max(0, guard.alert - STEALTH.drain * dt);
   const lookAt = rate && player ? { x: player.x, z: player.z } : guard.lookAt;
   const heard = hearNoise(room, guard, noises, doorsOpen);
@@ -359,14 +388,15 @@ export function stepGuard(
   const { patrol } = guard;
   const { hits } = guard;
   const fight = 0;
+  const task = null;
   if (state === 'patrol')
-    return { patrol: stepPatrol(plan.route, patrol, dt), alert, state, lookAt, investigation: null, hits, fight };
+    return { patrol: stepPatrol(plan.route, patrol, dt), alert, state, lookAt, investigation: null, hits, fight, task };
   // Searching and it's lost you: off to where it last saw you (it stands and stares while it can see you).
   const search = state === 'searching' && !rate ? searchFor(room, guard, lookAt, doorsOpen) : null;
   const going = state === 'investigating' ? heard : search;
   if (going) {
     const next = investigate(room, plan.route, patrol, going, doorsOpen, dt);
-    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits, fight };
+    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits, fight, task };
   }
   const towards = lookAt ? yawTowards(patrol.x, patrol.z, lookAt.x, lookAt.z) : patrol.yaw;
   const turn = state === 'caught' ? Math.PI : plan.route.turnSpeed * dt;
@@ -377,6 +407,7 @@ export function stepGuard(
     lookAt,
     investigation: heard,
     hits,
-    fight
+    fight,
+    task
   };
 }

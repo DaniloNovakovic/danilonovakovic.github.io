@@ -53,6 +53,8 @@ export const gameShellMessages = {
     promptReleaseTouch: 'Hold to press',
     promptHack: 'Hold click or E to hijack the PA',
     promptHackTouch: 'Hold to hijack',
+    promptHackAlarm: 'Hold click or E to hack the alarm panel',
+    promptHackAlarmTouch: 'Hold to hack',
     promptTake: 'Click or E to take the blaster',
     grab: 'Grab',
     throw: 'Throw',
@@ -67,6 +69,11 @@ export const gameShellMessages = {
     /** What the PA says, as a caption: calling break time, and the chime that ends it. */
     announceBreak: '“All crew to the break room. Break time.”',
     announceBack: '*ding* “Break’s over. Back to your rounds.”',
+    /** An alarm panel's little screen (#187): armed, being hacked, hacked off, high alert. */
+    alarmScreen: { idle: 'ALARM', hacking: 'HACKING…', hacked: 'OFFLINE', alert: 'HIGH ALERT' },
+    /** What the PA says when an alarm goes off, and when high alert dies down. */
+    announceHighAlert: '*klaxon* “Weapons fire on deck. All crew, high alert.”',
+    announceStandDown: '“Stand down. Back to normal rounds.”',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',
     tryAgain: 'Try again',
     /** The cliffhanger card for each story stop: wherever this stretch of the real world ends for now. */
