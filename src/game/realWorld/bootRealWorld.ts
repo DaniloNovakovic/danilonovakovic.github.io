@@ -63,6 +63,7 @@ const FOG_DUCT = { near: 1.5, far: 11 };
 
 /** Where a held thing is let go of at the vent's mouth: about hand height on hands and knees. */
 const PUT_DOWN_HEIGHT = 0.4;
+const STANDING_STILL = { forward: 0, strafe: 0 } as const;
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
@@ -269,7 +270,7 @@ export function bootRealWorld(
       pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy));
       const canWalk = awake > 0.6 && !stopped;
       const wasIn = explorer.room;
-      const { forward, strafe } = canWalk ? input.move() : { forward: 0, strafe: 0 };
+      const { forward, strafe } = canWalk ? input.move() : STANDING_STILL;
       explorer = stepExplorer(explorer, { forward, strafe, yaw: yaw.rotation.y }, dt, fixtures.opened);
       if (explorer.room !== wasIn) {
         // Dropped into the room below, still facing the way you crawled; no fall under reduced motion.

@@ -3,6 +3,10 @@ const TOUCH_LOOK = 0.006;
 const STICK_REACH_PX = 50;
 /** On touch, pressing the button this long puts a held thing down instead of throwing it. */
 const PUT_DOWN_PRESS_MS = 400;
+const FORWARD = ['KeyW', 'ArrowUp'];
+const BACK = ['KeyS', 'ArrowDown'];
+const RIGHT = ['KeyD', 'ArrowRight'];
+const LEFT = ['KeyA', 'ArrowLeft'];
 
 /** What the input asks of the game it drives. */
 export interface InputHooks {
@@ -19,10 +23,10 @@ export interface InputHooks {
 }
 
 export interface Input {
-  /** Walking, from the keys and the touch stick: forward and strafe, each -1..1. */
-  move(): { forward: number; strafe: number };
-  /** How far to turn since last asked, in radians. */
-  takeLook(): { dx: number; dy: number };
+  /** Walking, from the keys and the touch stick: forward and strafe, each -1..1. Read it before the next call (reused each frame). */
+  move(): Readonly<{ forward: number; strafe: number }>;
+  /** How far to turn since last asked, in radians. Read it before the next call (reused each frame). */
+  takeLook(): Readonly<{ dx: number; dy: number }>;
   /** Desktop: take the mouse (does nothing on touch or under a browser test). */
   lockPointer(): void;
   /** Hand the pointer back, for a card's button. */
@@ -175,16 +179,23 @@ export function createInput(
   on(canvas, 'pointerup', onPointerUp);
   on(canvas, 'pointercancel', onPointerUp);
 
-  const axis = (plus: string[], minus: string[]) =>
-    (plus.some((code) => keys.has(code)) ? 1 : 0) - (minus.some((code) => keys.has(code)) ? 1 : 0);
+  const held = (codes: readonly string[]) => {
+    for (const code of codes) if (keys.has(code)) return 1;
+    return 0;
+  };
+  // Asked every frame: filled in place, never a new object.
+  const walk = { forward: 0, strafe: 0 };
+  const taken = { dx: 0, dy: 0 };
 
   return {
-    move: () => ({
-      forward: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) - touchStick.y,
-      strafe: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + touchStick.x
-    }),
+    move() {
+      walk.forward = held(FORWARD) - held(BACK) - touchStick.y;
+      walk.strafe = held(RIGHT) - held(LEFT) + touchStick.x;
+      return walk;
+    },
     takeLook() {
-      const taken = { ...look };
+      taken.dx = look.dx;
+      taken.dy = look.dy;
       look.dx = look.dy = 0;
       return taken;
     },
