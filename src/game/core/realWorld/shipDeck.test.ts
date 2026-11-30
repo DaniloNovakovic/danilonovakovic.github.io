@@ -15,7 +15,7 @@ import {
   REAL_WORLD_WALL_HEIGHT,
   VENT_CELL
 } from './labRoom';
-import { DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
+import { ARMOURY_CAGE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 import { hasLineOfSight } from './stealth';
 import { floorGrateCentre } from './vent';
 import { stepWalker, type Walker } from './walker';
@@ -168,7 +168,7 @@ describe('the ship deck under the vent', () => {
   });
 
   it('has more than one way from the storeroom to the cage: down the corridor, or round through the laundry', () => {
-    const { cage } = DECK_ESCAPE;
+    const cage = ARMOURY_CAGE;
     const corridor = [
       [17, 22.5],
       [13.5, 22.5],

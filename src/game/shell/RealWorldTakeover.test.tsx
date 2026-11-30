@@ -68,14 +68,23 @@ describe('RealWorldTakeover', () => {
   // Every card that stops the game needs its own button: pause is off once it has stopped, and touch has no other way on.
   it.each([
     ['caught', /try again/i],
-    ['reached', /back to the portfolio/i]
+    ['at a story stop', /back to the portfolio/i]
   ] as const)('once %s, the card offers a way on', async (end, button) => {
     withWebGL(true);
     render(<RealWorldTakeover onGiveUp={vi.fn()} />);
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
-    act(() => (end === 'caught' ? realWorld.callbacks().onCaught() : realWorld.callbacks().onReached()));
+    act(() => (end === 'caught' ? realWorld.callbacks().onCaught() : realWorld.callbacks().onStoryStop('cage')));
     expect(screen.getByRole('button', { name: button })).toBeTruthy();
+  });
+
+  it('shows the story stop’s own cliffhanger', async () => {
+    withWebGL(true);
+    render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+    await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
+
+    act(() => realWorld.callbacks().onStoryStop('cage'));
+    expect(screen.getByRole('alert').textContent).toMatch(/behind the bars.*to be continued/i);
   });
 
   it('without WebGL, says so and offers the only way back', async () => {

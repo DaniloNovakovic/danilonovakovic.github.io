@@ -20,12 +20,14 @@ import {
   type Escape,
   type Explorer,
   type Noise,
+  type StoryStopId,
   type View
 } from '@/game/core/realWorld';
 import { buildRoom } from './buildRoom';
 import { createDeckActors } from './deckActors';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createInkPass } from './inkPass';
+import { createInput } from './input';
 import { createThrowing } from './throwing';
 import { makeToon, NIGHT_LAB } from './toon';
 
@@ -34,8 +36,8 @@ export interface RealWorldCallbacks {
   onPausedChange(paused: boolean): void;
   /** An alien caught Danilo: everything holds still until `retry()`. */
   onCaught(): void;
-  /** Danilo reached the armoury cage: the end of this stretch. */
-  onReached(): void;
+  /** Danilo reached a story stop: the end of this stretch, behind the card `stop` names. */
+  onStoryStop(stop: StoryStopId): void;
 }
 
 /** Words the real world shows, from the i18n messages. */
@@ -50,9 +52,6 @@ export interface RealWorldHandle {
   dispose(): void;
 }
 
-const MOUSE_LOOK = 0.0022;
-const TOUCH_LOOK = 0.006;
-const STICK_REACH_PX = 50;
 const MAX_PITCH = 1.3;
 /** Waking up: the view lifts from the floor to eye level. */
 const WAKE_SECONDS = 2.2;
@@ -64,13 +63,11 @@ const FOG_DUCT = { near: 1.5, far: 11 };
 
 /** Where a held thing is let go of at the vent's mouth: about hand height on hands and knees. */
 const PUT_DOWN_HEIGHT = 0.4;
-/** On touch, pressing the button this long puts a held thing down instead of throwing it. */
-const PUT_DOWN_PRESS_MS = 400;
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
  * into `host` and drives first-person walking, crawling, dropping between
- * them, and sneaking across the deck. Everything it creates goes away with
+ * them, and sneaking across the deck to the story stop. Everything it creates goes away with
  * `dispose()`.
  */
 export interface RealWorldOptions {
@@ -94,13 +91,6 @@ export function bootRealWorld(
   canvas.className = 'block h-full w-full touch-none';
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
-  const stick = document.createElement('div');
-  stick.className =
-    'pointer-events-none fixed hidden h-[110px] w-[110px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/70';
-  const knob = document.createElement('div');
-  knob.className = 'absolute left-[35px] top-[35px] h-10 w-10 rounded-full bg-white/70';
-  stick.append(knob);
-  host.append(stick);
 
   const renderer = new WebGLRenderer({ canvas, antialias: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -144,8 +134,8 @@ export function bootRealWorld(
   let wakeT = reducedMotion ? WAKE_SECONDS : 0;
   /** How far the all-over light has dimmed for the deck, 0..1. */
   let shipDark = startRoom === SHIP_DECK ? 1 : 0;
-  /** Caught or at the cage: the game holds still behind a card until a click. */
-  let stopped: 'caught' | 'reached' | null = null;
+  /** Caught or at a story stop: the game holds still behind a card until a click. */
+  let stopped: 'caught' | StoryStopId | null = null;
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host;
@@ -161,54 +151,6 @@ export function bootRealWorld(
 
   // ---- input ----
   let paused = false;
-  const keys = new Set<string>();
-  const look = { dx: 0, dy: 0 };
-  const touchStick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
-  let lookId = -1;
-  let lastLook = { x: 0, y: 0 };
-
-  const releaseInput = () => {
-    keys.clear();
-    releaseStick();
-    lookId = -1;
-    fixtures.letGo();
-  };
-  const setPaused = (next: boolean) => {
-    if (paused === next || stopped) return;
-    paused = next;
-    releaseInput();
-    callbacks.onPausedChange(next);
-  };
-  const lockPointer = () => {
-    if (isTouch || options.automated || document.pointerLockElement === canvas) return;
-    try {
-      const pending = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
-      pending?.catch?.(() => setPaused(true));
-    } catch {
-      setPaused(true);
-    }
-  };
-  /** Caught, or at the cage: hold still and hand the pointer back for the card's button. */
-  const stop = (why: 'caught' | 'reached') => {
-    stopped = why;
-    releaseInput();
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
-    if (why === 'caught') callbacks.onCaught();
-    else callbacks.onReached();
-  };
-  const releaseStick = () => {
-    touchStick.id = -1;
-    touchStick.x = touchStick.y = 0;
-    stick.classList.add('hidden');
-    knob.style.transform = '';
-  };
-
-  const listeners: Array<[EventTarget, string, EventListener]> = [];
-  const on = <E extends Event>(target: EventTarget, type: string, handler: (event: E) => void) => {
-    target.addEventListener(type, handler as EventListener);
-    listeners.push([target, type, handler as EventListener]);
-  };
-
   /** The eye, in the world. */
   const view = (): View => ({
     x: yaw.position.x,
@@ -230,100 +172,38 @@ export function bootRealWorld(
     if (gentle) throwing().drop(localView());
     else throwing().act(localView());
   };
-  const letGo = () => fixtures.letGo();
-  on<KeyboardEvent>(window, 'keydown', (event) => {
-    if (event.key === 'Escape' && isTouch) setPaused(true);
-    if (paused || stopped) return;
-    keys.add(event.code);
-    if (event.code === 'KeyE' && !event.repeat) press(true);
-  });
-  on<KeyboardEvent>(window, 'keyup', (event) => {
-    keys.delete(event.code);
-    if (event.code === 'KeyE') letGo();
-  });
-  on(window, 'blur', () => {
-    keys.clear();
-    letGo();
-  });
-  on(document, 'visibilitychange', () => {
-    if (document.hidden) setPaused(true);
-  });
-  on(document, 'pointerlockchange', () => {
-    if (!isTouch && !options.automated && document.pointerLockElement !== canvas) setPaused(true);
-  });
-  on(document, 'pointerlockerror', () => {
-    if (!options.automated) setPaused(true);
-  });
-  on<MouseEvent>(document, 'mousemove', (event) => {
-    if (document.pointerLockElement !== canvas) return;
-    look.dx += event.movementX * MOUSE_LOOK;
-    look.dy += event.movementY * MOUSE_LOOK;
-  });
-  on<MouseEvent>(canvas, 'mousedown', (event) => {
-    if (isTouch || paused || stopped || event.button !== 0) return;
-    if (document.pointerLockElement === canvas) press(false);
-    else lockPointer();
-  });
-  on<MouseEvent>(window, 'mouseup', (event) => {
-    if (event.button === 0) letGo();
-  });
-  const { action } = fixtures;
-  /** Holding something, the touch button acts on release: a tap throws it, a long press puts it down. */
-  let pressedAt = -1;
-  on<PointerEvent>(action, 'pointerdown', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (paused) return;
-    if (throwing().holding && !isHoldPrompt(fixtures.prompt)) pressedAt = performance.now();
-    else press(false);
-  });
-  on(action, 'pointerup', () => {
-    if (pressedAt >= 0 && !paused) press(performance.now() - pressedAt >= PUT_DOWN_PRESS_MS);
-    pressedAt = -1;
-    letGo();
-  });
-  const cancelPress = () => {
-    pressedAt = -1;
-    letGo();
+  const setPaused = (next: boolean) => {
+    if (paused === next || stopped) return;
+    paused = next;
+    releaseInput();
+    callbacks.onPausedChange(next);
   };
-  on(action, 'pointercancel', cancelPress);
-  on(action, 'pointerleave', cancelPress);
-  on<PointerEvent>(canvas, 'pointerdown', (event) => {
-    if (paused || stopped || event.pointerType !== 'touch') return;
-    if (event.clientX < host.clientWidth / 2 && touchStick.id === -1) {
-      Object.assign(touchStick, { id: event.pointerId, ox: event.clientX, oy: event.clientY, x: 0, y: 0 });
-      stick.style.left = `${event.clientX}px`;
-      stick.style.top = `${event.clientY}px`;
-      stick.classList.remove('hidden');
-    } else if (lookId === -1) {
-      lookId = event.pointerId;
-      lastLook = { x: event.clientX, y: event.clientY };
+  const input = createInput(
+    host,
+    canvas,
+    fixtures.action,
+    { isTouch, automated: !!options.automated },
+    {
+      isPaused: () => paused,
+      isStopped: () => !!stopped,
+      pause: () => setPaused(true),
+      press,
+      letGo: () => fixtures.letGo(),
+      actsOnRelease: () => throwing().holding && !isHoldPrompt(fixtures.prompt)
     }
-  });
-  on<PointerEvent>(canvas, 'pointermove', (event) => {
-    if (event.pointerId === touchStick.id) {
-      let x = event.clientX - touchStick.ox;
-      let y = event.clientY - touchStick.oy;
-      const length = Math.hypot(x, y);
-      if (length > STICK_REACH_PX) {
-        x = (x / length) * STICK_REACH_PX;
-        y = (y / length) * STICK_REACH_PX;
-      }
-      touchStick.x = x / STICK_REACH_PX;
-      touchStick.y = y / STICK_REACH_PX;
-      knob.style.transform = `translate(${x}px, ${y}px)`;
-    } else if (event.pointerId === lookId) {
-      look.dx += (event.clientX - lastLook.x) * TOUCH_LOOK;
-      look.dy += (event.clientY - lastLook.y) * TOUCH_LOOK;
-      lastLook = { x: event.clientX, y: event.clientY };
-    }
-  });
-  const onPointerUp = (event: PointerEvent) => {
-    if (event.pointerId === touchStick.id) releaseStick();
-    if (event.pointerId === lookId) lookId = -1;
+  );
+  const releaseInput = () => {
+    input.release();
+    fixtures.letGo();
   };
-  on(canvas, 'pointerup', onPointerUp);
-  on(canvas, 'pointercancel', onPointerUp);
+  /** Caught, or at a story stop: hold still and hand the pointer back for the card's button. */
+  const stop = (why: 'caught' | StoryStopId) => {
+    stopped = why;
+    releaseInput();
+    input.unlockPointer();
+    if (why === 'caught') callbacks.onCaught();
+    else callbacks.onStoryStop(why);
+  };
 
   /** What the crosshair rests on: loose things first (hands free), then fixtures and sleeping drones. */
   const aim = () => {
@@ -356,7 +236,7 @@ export function bootRealWorld(
     noises = [];
     if (escape.doorOpen && !fixtures.opened.serviceDoor) fixtures.openDoor();
     if (escape.caught) stop('caught');
-    else if (escape.reached) stop('reached');
+    else if (escape.storyStop) stop(escape.storyStop);
   };
 
   /** The loose things in the room you're in; on the deck, what clatters down is heard next frame. */
@@ -374,8 +254,6 @@ export function bootRealWorld(
   };
 
   // ---- loop ----
-  const axis = (plus: string[], minus: string[]) =>
-    (plus.some((code) => keys.has(code)) ? 1 : 0) - (minus.some((code) => keys.has(code)) ? 1 : 0);
   let frame = 0;
   let last = performance.now();
   const tick = (now: number) => {
@@ -383,6 +261,7 @@ export function bootRealWorld(
     // The first frame's timestamp can come before the one taken at boot: never step backwards.
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
+    const look = input.takeLook();
     if (!paused) {
       wakeT = Math.min(WAKE_SECONDS, wakeT + dt);
       const awake = wakeT / WAKE_SECONDS;
@@ -390,16 +269,8 @@ export function bootRealWorld(
       pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy));
       const canWalk = awake > 0.6 && !stopped;
       const wasIn = explorer.room;
-      explorer = stepExplorer(
-        explorer,
-        {
-          forward: canWalk ? axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) - touchStick.y : 0,
-          strafe: canWalk ? axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) + touchStick.x : 0,
-          yaw: yaw.rotation.y
-        },
-        dt,
-        fixtures.opened
-      );
+      const { forward, strafe } = canWalk ? input.move() : { forward: 0, strafe: 0 };
+      explorer = stepExplorer(explorer, { forward, strafe, yaw: yaw.rotation.y }, dt, fixtures.opened);
       if (explorer.room !== wasIn) {
         // Dropped into the room below, still facing the way you crawled; no fall under reduced motion.
         if (reducedMotion) explorer = { ...explorer, fall: null };
@@ -423,16 +294,15 @@ export function bootRealWorld(
       aim();
       actors.project(camera, host.clientWidth, host.clientHeight);
     }
-    look.dx = look.dy = 0;
     ink.render(scene, camera);
   };
   frame = requestAnimationFrame(tick);
-  lockPointer();
+  input.lockPointer();
 
   return {
     resume() {
       setPaused(false);
-      lockPointer();
+      input.lockPointer();
     },
     retry() {
       if (stopped !== 'caught') return;
@@ -441,13 +311,12 @@ export function bootRealWorld(
       // Back at the checkpoint, still facing the way you were: no turning the camera for you.
       explorer = { ...explorer, walker: { x: again.spawn.x, z: again.spawn.z, vx: 0, vz: 0 }, fall: null };
       stopped = null;
-      lockPointer();
+      input.lockPointer();
     },
     dispose() {
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
-      for (const [target, type, handler] of listeners) target.removeEventListener(type, handler);
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      input.dispose();
       lab.dispose();
       deck.dispose();
       actors.dispose();
@@ -456,7 +325,6 @@ export function bootRealWorld(
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();
-      stick.remove();
     }
   };
 }

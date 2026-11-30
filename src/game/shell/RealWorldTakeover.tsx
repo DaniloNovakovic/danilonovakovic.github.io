@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
+import type { RealWorldHandle, RealWorldOptions, StoryStopId } from '@/game/realWorld';
 import { getMessages } from '@/shared/i18n';
 import { devOptions, exitFullscreenQuietly, hasWebGL, requestFullscreenQuietly } from './realWorldBrowser';
 
-type Status = 'loading' | 'running' | 'paused' | 'caught' | 'reached' | 'noWebGL' | 'loadFailed';
+type Status = 'loading' | 'running' | 'paused' | 'caught' | { storyStop: StoryStopId } | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
@@ -70,7 +70,7 @@ function Card({ message, action, onAction, dim = false, alert = false }: CardPro
  * Out of Bounds Act 4 (ADR-0007): the real world takes the whole viewport. The
  * Three.js chunk loads here and only here. No exit UI while playing: `Esc`
  * pauses, a reload starts over. The way back is for when the real world can't
- * run at all, or once you've reached the end for now.
+ * run at all, or once you've reached a story stop, the end for now.
  */
 export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
   const text = getMessages().gameShell.realWorld;
@@ -91,7 +91,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           {
             onPausedChange: (paused) => setStatus(paused ? 'paused' : 'running'),
             onCaught: () => setStatus('caught'),
-            onReached: () => setStatus('reached')
+            onStoryStop: (storyStop) => setStatus({ storyStop })
           },
           getMessages().gameShell.realWorld,
           devStart()
@@ -135,7 +135,9 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
       {status === 'loading' && <Card message={text.loading} />}
       {status === 'paused' && <Card message={text.paused} action={text.keepGoing} onAction={resume} dim />}
       {status === 'caught' && <Card alert message={text.caught} action={text.tryAgain} onAction={tryAgain} dim />}
-      {status === 'reached' && <Card alert message={text.reached} action={text.back} onAction={giveUp} dim />}
+      {typeof status === 'object' && (
+        <Card alert message={text.storyStops[status.storyStop]} action={text.back} onAction={giveUp} dim />
+      )}
       {status === 'noWebGL' && <Card alert message={text.noWebGL} action={text.back} onAction={giveUp} />}
       {status === 'loadFailed' && <Card alert message={text.loadFailed} action={text.back} onAction={giveUp} />}
     </div>
