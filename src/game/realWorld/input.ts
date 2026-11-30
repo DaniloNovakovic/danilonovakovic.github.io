@@ -20,7 +20,12 @@ export interface InputHooks {
   letGo(): void;
   /** Whether the touch button acts on release (a tap throws, a long press puts down) instead of on press. */
   actsOnRelease(): boolean;
+  /** A number key, `1`–`3`: the choice on the hack card, if one's up (#188). */
+  choose(choice: number): void;
 }
+
+/** The number keys, top row or keypad: their number. */
+const NUMBER_KEY = /^(?:Digit|Numpad)([1-9])$/;
 
 export interface Input {
   /** Walking, from the keys and the touch stick: forward and strafe, each -1..1. Read it before the next call (reused each frame). */
@@ -89,6 +94,8 @@ export function createInput(
     if (blocked()) return;
     keys.add(event.code);
     if (event.code === 'KeyE' && !event.repeat) hooks.press(true);
+    const number = NUMBER_KEY.exec(event.code);
+    if (number && !event.repeat) hooks.choose(Number(number[1]));
   });
   on<KeyboardEvent>(window, 'keyup', (event) => {
     keys.delete(event.code);

@@ -117,11 +117,38 @@ describe('real-world debug hook', () => {
         { id: 'post', hacked: false },
         { id: 'breakRoom', hacked: false }
       ],
+      cameras: [
+        { id: 'west', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null },
+        { id: 'east', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null }
+      ],
+      hackCard: null,
+      lockedDoorOpen: false,
       caught: false,
       storyStop: null,
       paused: false,
       waking: false
     });
+  });
+
+  it('shows each camera’s state, meter and hack timer, and the hack card up on its terminal (#188)', () => {
+    const start = startEscape(DECK_ESCAPE);
+    const escape: Escape = {
+      ...start,
+      cameras: [
+        { state: 'noticing', phase: 2, alert: 0.4 },
+        { state: 'hacked', phase: 0, left: 12.5 }
+      ],
+      hackCard: 'corridor',
+      lockedDoorOpen: true
+    };
+    const state = createRealWorldDebugHook(fakeWorld(undefined, escape).target).state();
+
+    expect(state.cameras).toEqual([
+      { id: 'west', state: 'noticing', yaw: expect.any(Number), meter: 0.4, hackLeft: null },
+      { id: 'east', state: 'hacked', yaw: expect.any(Number), meter: 0, hackLeft: 12.5 }
+    ]);
+    expect(state.hackCard).toEqual({ terminal: 'corridor' });
+    expect(state.lockedDoorOpen).toBe(true);
   });
 
   it('shows aliens shooting back: the tell, the shots, and Danilo’s hit meter', () => {

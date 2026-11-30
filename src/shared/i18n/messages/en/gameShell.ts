@@ -55,6 +55,8 @@ export const gameShellMessages = {
     promptHackTouch: 'Hold to hijack',
     promptHackAlarm: 'Hold click or E to hack the alarm panel',
     promptHackAlarmTouch: 'Hold to hack',
+    promptTerminal: 'Hold click or E to use the terminal',
+    promptTerminalTouch: 'Hold to use',
     promptTake: 'Click or E to take the blaster',
     grab: 'Grab',
     throw: 'Throw',
@@ -62,6 +64,7 @@ export const gameShellMessages = {
     wake: 'Wake',
     press: 'Press',
     hack: 'Hack',
+    use: 'Use',
     take: 'Take',
     fire: 'Fire',
     /** The PA panel's little screen by the galley sink. */
@@ -71,14 +74,26 @@ export const gameShellMessages = {
     announceBack: '*ding* “Break’s over. Back to your rounds.”',
     /** An alarm panel's little screen (#187): armed, being hacked, hacked off, high alert. */
     alarmScreen: { idle: 'ALARM', hacking: 'HACKING…', hacked: 'OFFLINE', alert: 'HIGH ALERT' },
+    /** A terminal's screen (#188): waiting, being logged into, its hack card up. */
+    terminalScreen: { idle: 'TERMINAL', login: 'LOGIN…', open: 'SELECT' },
+    /** The hack card a terminal brings up: its title, each choice by its key, and the hint under them. */
+    hackCard: {
+      title: 'Terminal',
+      cameras: 'Cameras off',
+      door: 'Open the side door',
+      alarm: 'Calm the alarm',
+      hintKeys: 'Press 1–3 · walk away to close',
+      hintTouch: 'Tap one · walk away to close'
+    },
     /** What the PA says when an alarm goes off, and when high alert dies down. */
-    announceHighAlert: '*klaxon* “Weapons fire on deck. All crew, high alert.”',
+    announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',
     announceStandDown: '“Stand down. Back to normal rounds.”',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',
     tryAgain: 'Try again',
     /** The cliffhanger card for each story stop: wherever this stretch of the real world ends for now. */
     storyStops: {
-      armed: 'The blaster, heavy and humming in your hand. Now for the way out. To be continued.'
+      antechamber:
+        'The antechamber door. Voices behind it, two of them, and past them the control room. To be continued.'
     }
   }
 } as const;

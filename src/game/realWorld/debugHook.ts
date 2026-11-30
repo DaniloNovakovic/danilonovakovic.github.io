@@ -1,12 +1,15 @@
 import {
+  cameraYaw,
   DECK_ESCAPE,
   heatPips,
   hit,
   hurtLevel,
   isDowned,
+  meterOf,
   SHIP_DECK,
   taskProgress,
   volley,
+  type Camera,
   type Escape,
   type EscapePlan,
   type Explorer,
@@ -70,6 +73,18 @@ export interface RealWorldDebugGuard {
   reviving: { body: number; progress: number } | null;
 }
 
+/** A camera on the deck (#188), in the plan's order. */
+export interface RealWorldDebugCamera {
+  id: string;
+  state: Camera['state'];
+  /** Which way it faces now, in radians. */
+  yaw: number;
+  /** Its "?" meter, 0..1: full raises high alert. */
+  meter: number;
+  /** Hacked off: seconds until it comes back on; null otherwise. */
+  hackLeft: number | null;
+}
+
 export interface RealWorldDebugState {
   /** Room-local metres (the same as `?at=`), yaw and pitch (up is +) in radians. */
   danilo: { room: 'lab' | 'deck'; x: number; z: number; yaw: number; pitch: number };
@@ -94,6 +109,12 @@ export interface RealWorldDebugState {
   highAlert: { left: number } | null;
   /** The alarm panels, in the plan's order: hacked, pressing one does nothing. */
   panels: { id: string; hacked: boolean }[];
+  /** The cameras, in the plan's order (#188). */
+  cameras: RealWorldDebugCamera[];
+  /** The hack card, while it's up: on which terminal (its plan id). */
+  hackCard: { terminal: string } | null;
+  /** The side room's locked door, opened from a terminal. */
+  lockedDoorOpen: boolean;
   caught: boolean;
   storyStop: StoryStopId | null;
   /** The game clock is frozen by `pause()`. */
@@ -236,6 +257,15 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
         highAlert: escape.highAlert ? { left: escape.highAlert.left } : null,
         panels: plan.alarm.panels.map(({ id }, i) => ({ id, hacked: escape.panelsHacked[i] })),
+        cameras: escape.cameras.map((camera, i) => ({
+          id: plan.hack.cameras[i].id,
+          state: camera.state,
+          yaw: cameraYaw(plan.hack.cameras[i], camera),
+          meter: meterOf(camera),
+          hackLeft: camera.state === 'hacked' ? camera.left : null
+        })),
+        hackCard: escape.hackCard ? { terminal: escape.hackCard } : null,
+        lockedDoorOpen: escape.lockedDoorOpen,
         caught: escape.caught,
         storyStop: escape.storyStop,
         paused,

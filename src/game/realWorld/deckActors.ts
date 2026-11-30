@@ -15,6 +15,7 @@ import {
 import {
   autoDoorOpen,
   BLASTER,
+  deckRoom,
   GLIMPSE,
   isFighting,
   lightAt,
@@ -47,7 +48,7 @@ const STRIDE_PER_UNIT = 5.5;
  * up, orange when it's gone looking for you, red once it has you. Running
  * to an alarm panel, a red "!"; found a body, an orange "!" (#187).
  */
-const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' }>> = {
+export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' }>> = {
   patrol: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
   investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
@@ -63,16 +64,16 @@ const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?
   stunned: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' }
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
-const meterStage = (alert: number): GuardState =>
+export const meterStage = (alert: number): GuardState =>
   alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
 /** At the body it found, shaking it awake: there, not still walking over. */
 const kneeling = ({ task }: Guard) => task?.kind === 'revive' && task.way.length === 0;
 /** How much it twitches: calm on its round, steady while it aims at Danilo, jittery otherwise. */
 const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) ? 0 : 1);
 /** How quickly the cone's colour follows the stage. */
-const CONE_TINT = 5;
+export const CONE_TINT = 5;
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
-const CONE_EASE = 6;
+export const CONE_EASE = 6;
 /** Where an alien's head is, for its marker. */
 const HEAD_HEIGHT = 2.5;
 /** A noise's ring spreads out to how far it carries, then fades. */
@@ -166,10 +167,10 @@ function crackle(line: Line, seconds: number) {
 }
 
 /** Rays across a sight cone: enough that it hugs a doorway's edge. */
-const CONE_RAYS = 28;
+export const CONE_RAYS = 28;
 /** The cone calm, and how much stronger it gets as the alien's alert fills. */
-const CONE_OPACITY = 0.2;
-const CONE_ALERT_OPACITY = 0.18;
+export const CONE_OPACITY = 0.2;
+export const CONE_ALERT_OPACITY = 0.18;
 
 /** A flat fan on the floor, its middle at the origin, its rim reshaped each frame by `shapeFan`. */
 function fanMesh(material: MeshBasicMaterial, y: number) {
@@ -186,7 +187,7 @@ function fanMesh(material: MeshBasicMaterial, y: number) {
 }
 
 /** Each of the fan's rays out to `reach` (as far as it's clear), but no further than `cap`. */
-function shapeFan(fan: Mesh, halfAngle: number, reach: readonly number[], cap: number) {
+export function shapeFan(fan: Mesh, halfAngle: number, reach: readonly number[], cap: number) {
   const position = fan.geometry.getAttribute('position') as BufferAttribute;
   for (let i = 0; i <= CONE_RAYS; i++) {
     const turn = -halfAngle + (2 * halfAngle * i) / CONE_RAYS;
@@ -202,7 +203,7 @@ function shapeFan(fan: Mesh, halfAngle: number, reach: readonly number[], cap: n
  * dark), stopping at walls, shut doors and anything tall. Only what catches
  * you: stand outside it and you're not seen.
  */
-function sightCone() {
+export function sightCone() {
   const fan = new MeshBasicMaterial({
     color: STAGE.patrol.colour,
     transparent: true,
@@ -220,7 +221,7 @@ function sightCone() {
  * A "?" over its head, on screen, with a meter under it: yellow while it makes
  * up its mind, orange once it's gone to look for you, "!" when it has you.
  */
-function alertMarker(overlay: HTMLElement) {
+export function alertMarker(overlay: HTMLElement) {
   const marker = document.createElement('div');
   marker.setAttribute('aria-hidden', 'true');
   marker.className =
@@ -564,6 +565,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     },
     show(escape, player, seconds, dt) {
       const light = lightAt(plan.room, player.x, player.z);
+      // The deck as it stands: the side room's door open once it's been hacked, for the cones as for the look.
+      const room = deckRoom(plan, escape);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
         view.alien.root.visible = true;
@@ -583,7 +586,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         view.cone.position.set(x, 0, z);
         view.cone.rotation.y = yaw;
         // Only Danilo opens a sliding door for the cone, as for the look itself: it never shows sight you're safe from.
-        const clear = sightFan(plan.room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS, sight);
+        const clear = sightFan(room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS, sight);
         shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
         tint.setHex(STAGE[guard.state].colour);
         view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
