@@ -561,8 +561,8 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    then let the player use it; every moment offers at least two ways.
    - **Opening the cage.** Two ways: lob a can to draw the officer off its
      desk and hold the **release button** on the desk; or **hack the PA
-     panel** in the break room's galley, by the sink (hold to use, a
-     "hijacking…" screen). It announces **break time**: both aliens walk to
+     panel** in the break room's galley, by the sink (hold to step up to its
+     screen, #202, and pick "Call break time"). It announces **break time**: both aliens walk to
      the break room for ~35 s, then a chime sends them back. You slip out
      through the laundry's sliding door as they come in, and take the long
      way round to the empty security post. Whoever comes back to an open
@@ -586,9 +586,14 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      checkpoint: after taking the blaster and on entering each encounter.
      Stunned aliens stay stunned across a Try again. Light aim assist on
      touch only.
-   - **Hacking, second step.** Terminals open a small card of 2–3 big
-     choices (cameras off / open a door / alarm), `1`–`3` on desktop. The
-     world doesn't pause.
+   - **Hacking, second step.** Holding on a terminal (or the PA panel) steps
+     you up to its screen (#202): the view moves onto the glass, an in-screen
+     pointer on desktop (a tap on touch), 2–3 big choices (cameras off / open
+     a door / alarm; break time on the PA), `1`–`3` too. It stays up for as
+     many choices as you like, each shown done; the corridor terminal shows
+     each camera's live feed. The world doesn't pause: that's the tension at
+     the quiet moments. Alarm panels stay a quick hold (you're under fire
+     there).
    - **Cameras.** They sweep slowly with the same pink cone and "?" meter.
      Full, the camera raises the alarm itself. Hacked off for ~30 s, or shot
      (1 hit, sparks, gone for good, but loud).

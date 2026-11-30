@@ -74,16 +74,25 @@ export const gameShellMessages = {
     announceBack: '*ding* “Break’s over. Back to your rounds.”',
     /** An alarm panel's little screen (#187): armed, being hacked, hacked off, high alert. */
     alarmScreen: { idle: 'ALARM', hacking: 'HACKING…', hacked: 'OFFLINE', alert: 'HIGH ALERT' },
-    /** A terminal's screen (#188): waiting, being logged into, its hack card up. */
+    /** A terminal's little screen (#188): waiting, being logged into, Danilo at it. */
     terminalScreen: { idle: 'TERMINAL', login: 'LOGIN…', open: 'SELECT' },
-    /** The hack card a terminal brings up: its title, each choice by its key, and the hint under them. */
-    hackCard: {
-      title: 'Terminal',
+    /**
+     * A terminal's or the PA panel's screen, stepped up to (#202): its title (by
+     * screen id), each choice, what a done one says, a locked one, each camera
+     * feed's state, the hint along the bottom, and the touch back button.
+     */
+    screen: {
+      titles: { corridor: 'CORRIDOR SECURITY', pa: 'PA · BREAK ROOM' },
       cameras: 'Cameras off',
       door: 'Open the side door',
       alarm: 'Calm the alarm',
-      hintKeys: 'Press 1–3 · walk away to close',
-      hintTouch: 'Tap one · walk away to close'
+      break: 'Call break time',
+      done: { cameras: 'OFF', door: 'OPEN', alarm: 'CALM', break: 'ON BREAK' },
+      locked: 'HIGH ALERT',
+      feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
+      hintKeys: 'Click a choice or press its number · Esc to step back',
+      hintTouch: 'Tap a choice · Back to step back',
+      back: 'Back'
     },
     /** What the PA says when an alarm goes off, and when high alert dies down. */
     announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',

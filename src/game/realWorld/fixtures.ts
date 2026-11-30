@@ -106,7 +106,7 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
  * How long holding takes, past the grates' own: waking a drone, pressing the
  * release, hijacking the PA, hacking an alarm panel, logging in at a terminal.
  */
-const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 2.5, alarm: 2, terminal: 1 };
+const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 1, alarm: 2, terminal: 1 };
 /** What each deck switch's prompt is. */
 const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch>, Prompt>> = {
   release: 'release',

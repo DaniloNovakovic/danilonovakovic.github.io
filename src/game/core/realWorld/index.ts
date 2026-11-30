@@ -2,7 +2,7 @@ export type { Point3, View } from './aim';
 export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, hit, type Charge } from './blaster';
 export { cameraEye, cameraYaw, isWatching, meterOf, type Camera, type CameraPlan } from './cameras';
-export type { HackChoice, Terminal } from './hacking';
+export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
 export { eyeOf, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export { startGlimpse, stepGlimpse, GLIMPSE, type Glimpse } from './glimpse';
 export {
@@ -19,12 +19,16 @@ export * from './labRoom';
 export {
   aimedDock,
   aimedSwitch,
+  choiceStatus,
   deckRoom,
   hack,
+  leaveScreen,
   isAlarmSwitch,
   isTerminalSwitch,
   switchId,
   operate,
+  PA_SCREEN,
+  screenOf,
   retry,
   shoot,
   sightOf,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heatPips } from './blaster';
-import { operate, retry, shoot, startEscape, stepEscape, type Escape } from './escape';
+import { hack, operate, retry, shoot, startEscape, stepEscape, type Escape } from './escape';
 import { REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
 
@@ -139,7 +139,7 @@ describe('stunned aliens and trying again', () => {
 
   it('a stunned alien isn’t called to break time, and the break still ends', () => {
     let escape = shoot(PLAN, armed(), atResearcher).escape;
-    escape = operate(PLAN, escape, 'pa');
+    escape = hack(PLAN, operate(PLAN, escape, 'pa'), 'break');
     expect(escape.breakTime!.errands[0]).toBeNull();
     for (let t = 0; t < 90 && escape.breakTime; t += DT) escape = stepEscape(PLAN, escape, null, DT);
     expect(escape.breakTime).toBeNull();
@@ -147,7 +147,7 @@ describe('stunned aliens and trying again', () => {
   });
 
   it('a stunned alien on its way to the break is out of it, and the break still ends', () => {
-    let escape = operate(PLAN, armed(), 'pa');
+    let escape = hack(PLAN, operate(PLAN, armed(), 'pa'), 'break');
     escape = stepEscape(PLAN, escape, null, 1);
     escape = shoot(PLAN, escape, aimAt(escape, 0, 16.2, 8.6)).escape;
     expect(escape.guards[0].state).toBe('stunned');

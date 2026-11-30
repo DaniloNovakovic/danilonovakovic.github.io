@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { View } from './aim';
-import { aimedSwitch, operate, shoot, startEscape, stepEscape, type Escape } from './escape';
+import { aimedSwitch, choiceStatus, hack, operate, shoot, startEscape, stepEscape, type Escape } from './escape';
 import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
 import { yawTowards } from './patrol';
 import type { Guard } from './stealth';
@@ -100,14 +100,15 @@ describe('high alert', () => {
     expect(run(shot, null, 61).highAlert).toBeNull();
   });
 
-  it('refuses the break-time hack: the PA panel offers nothing, and calling it does nothing', () => {
+  it('refuses the break-time hack: the PA panel’s screen shows it locked, and picking it does nothing', () => {
     /** At the galley sink, looking at the PA panel on the wall by it. */
     const atSink = { x: 3.7, y: REAL_WORLD_EYE_HEIGHT, z: 4.3, yaw: NORTH, pitch: -0.16 };
-    const calm = armed();
-    expect(aimedSwitch(PLAN, calm, atSink)).toBe('pa');
-    const onHighAlert = { ...calm, highAlert: { left: 30 } };
-    expect(aimedSwitch(PLAN, onHighAlert, atSink)).toBeNull();
-    expect(operate(PLAN, onHighAlert, 'pa').breakTime).toBeNull();
+    const onHighAlert = { ...armed(), highAlert: { left: 30 } };
+    // Its screen still comes up: it says why.
+    expect(aimedSwitch(PLAN, onHighAlert, atSink)).toBe('pa');
+    const atScreen = operate(PLAN, onHighAlert, 'pa');
+    expect(choiceStatus(atScreen, 'break')).toBe('locked');
+    expect(hack(PLAN, atScreen, 'break')).toBe(atScreen);
   });
 
   it('sees further: the officer makes Danilo out up the corridor from its desk', () => {
@@ -194,7 +195,7 @@ describe('an alien on a task', () => {
     'a body in view': (escape) => ({ escape }),
     'the armoury cage standing open': (escape) => ({ escape: { ...escape, cageOpen: true, cageSeen: [false, false] } }),
     'a noise at its feet': (escape) => ({ escape, noises: [{ x: 10.5, z: 38.5, reach: 6 }] }),
-    'the break called over the PA': (escape) => ({ escape: operate(PLAN, escape, 'pa') })
+    'the break called over the PA': (escape) => ({ escape: hack(PLAN, operate(PLAN, escape, 'pa'), 'break') })
   };
 
   for (const [task, start] of Object.entries(TASKS))

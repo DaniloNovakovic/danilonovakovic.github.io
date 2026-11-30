@@ -12,9 +12,9 @@ import {
   type HighAlert
 } from './alarm';
 import { aimedGuard, hit, pullTrigger, startCharge, stepCharge, type Charge } from './blaster';
-import { aimedCamera, hackCamera, shootCamera, startCamera, stepCamera, type Camera } from './cameras';
+import { aimedCamera, hackCamera, isWatching, shootCamera, startCamera, stepCamera, type Camera } from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
-import type { HackChoice, HackPlan } from './hacking';
+import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
 import { isInside, unlocked, type Area, type CellCenter, type RealWorldRoom } from './labRoom';
 import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
 import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './shootBack';
@@ -82,7 +82,7 @@ export interface CagePlan {
 /** An alarm panel, by its plan `id`: hacked, pressing it does nothing. */
 export type AlarmSwitch = `alarm:${string}`;
 
-/** A terminal, by its plan `id`: held, its hack card comes up. */
+/** A terminal, by its plan `id`: held, Danilo steps up to its screen. */
 export type TerminalSwitch = `terminal:${string}`;
 
 /**
@@ -146,8 +146,8 @@ export interface Escape {
   panelsHacked: readonly boolean[];
   /** The cameras, in the plan's order (#188). */
   cameras: readonly Camera[];
-  /** The terminal (its plan `id`) whose hack card is up; null while none is. */
-  hackCard: string | null;
+  /** The screen Danilo is at (#202): a terminal's plan `id`, or `pa`, the PA panel's; null while he's at none. */
+  screen: string | null;
   /** The side room's locked door (`L`), opened from a terminal: it stays open. */
   lockedDoorOpen: boolean;
   checkpoint: number;
@@ -177,7 +177,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   highAlert: null,
   panelsHacked: plan.alarm.panels.map(() => false),
   cameras: plan.hack.cameras.map(startCamera),
-  hackCard: null,
+  screen: null,
   lockedDoorOpen: false,
   checkpoint: 0,
   caught: false,
@@ -191,7 +191,8 @@ export const startEscape = (plan: EscapePlan): Escape => ({
  */
 export function startArmed(plan: EscapePlan): Escape {
   const opened: Escape = { ...startEscape(plan), doorOpen: true };
-  return (['pa', 'release', 'blaster'] as const).reduce((escape, what) => operate(plan, escape, what), opened);
+  const called = leaveScreen(hack(plan, operate(plan, opened, 'pa'), 'break'));
+  return (['release', 'blaster'] as const).reduce((escape, what) => operate(plan, escape, what), called);
 }
 
 /** A woken drone's way out: off the dock, to the door, through it. */
@@ -250,37 +251,68 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
   };
   if (!escape.cageOpen && at(plan.cage.button)) return 'release';
   if (escape.cageOpen && !escape.armed && at(plan.cage.blaster)) return 'blaster';
-  // On high alert, the break-time hack doesn't work.
-  if (!escape.breakTime && !escape.highAlert && at(plan.breakTime.panel)) return 'pa';
+  // The PA panel and the terminals, unless Danilo's at that screen already.
+  if (escape.screen !== PA_SCREEN && at(plan.breakTime.panel)) return 'pa';
   const panel = plan.alarm.panels.findIndex(({ face }, i) => !escape.panelsHacked[i] && at(face));
   if (panel >= 0) return `alarm:${plan.alarm.panels[panel].id}`;
-  // A terminal, unless its card is already up.
-  const terminal = plan.hack.terminals.find(({ id, face }) => escape.hackCard !== id && at(face));
+  const terminal = plan.hack.terminals.find(({ id, face }) => escape.screen !== id && at(face));
   return terminal ? `terminal:${terminal.id}` : null;
 }
 
-/** Walk further than this from the terminal and its card goes away. */
-const CARD_REACH = 2.6;
+/** Walk further than this from a screen and Danilo has stepped back from it. */
+const SCREEN_REACH = 2.6;
+
+/** The PA panel's screen id (#202): its one choice is calling break time. */
+export const PA_SCREEN = 'pa';
+
+/** The screen `id` names: a terminal's, or the PA panel's (`pa`); undefined for none. */
+export function screenOf(plan: EscapePlan, id: string | null): Terminal | undefined {
+  if (id === PA_SCREEN) return { id, face: plan.breakTime.panel, choices: ['break'] };
+  return plan.hack.terminals.find((terminal) => terminal.id === id);
+}
 
 /**
- * Pick `choice` on the hack card that's up: the cameras go off for a while,
- * the side room's locked door opens, or the alarm calms down (high alert
- * called off, every alarm panel hacked). The card goes away. Nothing happens
- * with no card up, or a choice its terminal doesn't offer.
+ * `choice` as the deck stands: done while it holds (every camera off or dead,
+ * the side door open, the ship calm with every panel hacked, break time on),
+ * break time locked on high alert, otherwise there to pick.
  */
-export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice): Escape {
-  const terminal = plan.hack.terminals.find(({ id }) => id === escape.hackCard);
-  if (!terminal?.choices.includes(choice)) return escape;
-  const done = { ...escape, hackCard: null };
+export function choiceStatus(escape: Escape, choice: HackChoice): ChoiceStatus {
   switch (choice) {
     case 'cameras':
-      return { ...done, cameras: escape.cameras.map(hackCamera) };
+      return escape.cameras.some(isWatching) ? 'ready' : 'done';
     case 'door':
-      return { ...done, lockedDoorOpen: true };
+      return escape.lockedDoorOpen ? 'done' : 'ready';
     case 'alarm':
-      return { ...done, highAlert: null, panelsHacked: plan.alarm.panels.map(() => true) };
+      return !escape.highAlert && escape.panelsHacked.every(Boolean) ? 'done' : 'ready';
+    case 'break':
+      return escape.highAlert ? 'locked' : escape.breakTime ? 'done' : 'ready';
   }
 }
+
+/**
+ * Pick `choice` on the screen Danilo is at: the cameras go off for a while,
+ * the side room's locked door opens, the alarm calms down (high alert called
+ * off, every alarm panel hacked), or break time is called. He stays at the
+ * screen. Nothing happens away from a screen, with a choice it doesn't offer,
+ * or one that isn't there to pick (done already, or locked).
+ */
+export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice): Escape {
+  if (!screenOf(plan, escape.screen)?.choices.includes(choice)) return escape;
+  if (choiceStatus(escape, choice) !== 'ready') return escape;
+  switch (choice) {
+    case 'cameras':
+      return { ...escape, cameras: escape.cameras.map(hackCamera) };
+    case 'door':
+      return { ...escape, lockedDoorOpen: true };
+    case 'alarm':
+      return { ...escape, highAlert: null, panelsHacked: plan.alarm.panels.map(() => true) };
+    case 'break':
+      return { ...escape, ...callBreak(plan.room, plan.guards, escape.guards, plan.breakTime, escape.doorOpen) };
+  }
+}
+
+/** Step back from the screen Danilo is at (`Esc`, the back button, walking off). */
+export const leaveScreen = (escape: Escape): Escape => (escape.screen ? { ...escape, screen: null } : escape);
 
 const unlockedPlans = new WeakMap<EscapePlan, EscapePlan>();
 /** The plan with the deck as it stands: its locked doors open once a terminal has opened them. */
@@ -296,11 +328,11 @@ export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => sta
 
 /**
  * Work `what`: the release button swings the cage open; taking the blaster
- * puts it in hand and sets the checkpoint after it; the PA panel calls break
- * time; an alarm panel is hacked; a terminal's hack card comes up.
+ * puts it in hand and sets the checkpoint after it; an alarm panel is hacked;
+ * at the PA panel or a terminal, Danilo steps up to its screen.
  */
 export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
-  if (isTerminalSwitch(what)) return { ...escape, hackCard: switchId(what) };
+  if (isTerminalSwitch(what)) return { ...escape, screen: switchId(what) };
   if (isAlarmSwitch(what)) {
     const id = switchId(what);
     const panelsHacked = plan.alarm.panels.map(({ id: each }, i) => escape.panelsHacked[i] || each === id);
@@ -316,8 +348,7 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
       return { ...escape, armed: true, checkpoint: later ? taken : escape.checkpoint };
     }
     case 'pa':
-      if (escape.highAlert) return escape;
-      return { ...escape, ...callBreak(plan.room, plan.guards, escape.guards, plan.breakTime, escape.doorOpen) };
+      return { ...escape, screen: PA_SCREEN };
   }
 }
 
@@ -437,7 +468,7 @@ export function stepEscape(
     breakTime,
     cageSeen,
     cameras: watched.cameras,
-    hackCard: caught ? null : cardStillUp(plan, escape, player),
+    screen: caught ? null : stillAtScreen(plan, escape, player),
     charge: stepCharge(escape.charge, dt),
     hurt,
     highAlert: raised ? raiseHighAlert() : stepHighAlert(escape.highAlert, dt),
@@ -459,11 +490,11 @@ function stepCameras(plan: EscapePlan, escape: Escape, player: CellCenter | null
   return { cameras, raised };
 }
 
-/** The hack card that's up, still up unless Danilo has walked off from its terminal. */
-function cardStillUp(plan: EscapePlan, escape: Escape, player: CellCenter | null): string | null {
-  const terminal = plan.hack.terminals.find(({ id }) => id === escape.hackCard);
-  if (!terminal || !player) return null;
-  return Math.hypot(terminal.face.x - player.x, terminal.face.z - player.z) <= CARD_REACH ? terminal.id : null;
+/** The screen Danilo is at, still, unless he has walked off from it. */
+function stillAtScreen(plan: EscapePlan, escape: Escape, player: CellCenter | null): string | null {
+  const screen = screenOf(plan, escape.screen);
+  if (!screen || !player) return null;
+  return Math.hypot(screen.face.x - player.x, screen.face.z - player.z) <= SCREEN_REACH ? screen.id : null;
 }
 
 /** Armed, a full "!" doesn't catch Danilo: the alien draws on him instead. */
@@ -557,7 +588,7 @@ export function retry(plan: EscapePlan, escape: Escape): { escape: Escape; spawn
       cameras: escape.cameras.map((camera, i) =>
         camera.state === 'dead' ? camera : startCamera(plan.hack.cameras[i])
       ),
-      hackCard: null,
+      screen: null,
       caught: false
     },
     spawn: plan.checkpoints[escape.checkpoint].spawn

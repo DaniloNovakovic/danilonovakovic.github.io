@@ -594,7 +594,8 @@ function panelScreen(x: number, y: number, z = 0.052) {
 
 /**
  * The PA panel on the wall by the galley sink (+z out of the wall): a grille
- * and a small screen. Hijacking it shows on the screen, a bar filling.
+ * and a small screen. Hijacking it shows on the screen, a bar filling;
+ * `screen` is its glass, to step up to (#202).
  */
 export function paPanel(kit: PropKit, words: PaWords) {
   const root = new Group();
@@ -607,7 +608,7 @@ export function paPanel(kit: PropKit, words: PaWords) {
   const show = (shown: PaScreen, progress = 0) =>
     draw(words[shown], shown !== 'idle', shown === 'hijacking' ? progress : null);
   show('idle');
-  return { root, show };
+  return { root, screen, show };
 }
 
 /** What an alarm panel's screen shows (#187): armed, being hacked (and how far), hacked off, high alert. */
@@ -653,7 +654,7 @@ export function alarmPanel(kit: PropKit, words: AlarmWords) {
   };
 }
 
-/** What a terminal's screen shows (#188): waiting, being logged into (and how far), its hack card up. */
+/** What a terminal's screen shows (#188): waiting, being logged into (and how far), Danilo at it. */
 export type TerminalScreen = 'idle' | 'login' | 'open';
 
 /** Words on a terminal's screen, from the i18n messages. */
@@ -662,7 +663,7 @@ export type TerminalWords = Readonly<Record<TerminalScreen, string>>;
 /**
  * A terminal on a wall (+z out of the wall): a slab of a console with a
  * keyboard ledge and a bigger screen than the panels', a green lamp. Logging
- * in shows on the screen, a bar filling; with its hack card up, it says so.
+ * in shows on the screen, a bar filling. `screen` is its glass, to step up to.
  */
 export function terminal(kit: PropKit, words: TerminalWords) {
   const root = new Group();
@@ -678,7 +679,7 @@ export function terminal(kit: PropKit, words: TerminalWords) {
   /** Show `shown`; logging in, `progress` (0..1) fills the bar. */
   const show = (shown: TerminalScreen, progress = 0) => draw(words[shown], false, shown === 'login' ? progress : null);
   show('idle');
-  return { root, show, dispose: () => lamp.dispose() };
+  return { root, screen, show, dispose: () => lamp.dispose() };
 }
 
 /** How far a camera's head droops, switched off or shot. */

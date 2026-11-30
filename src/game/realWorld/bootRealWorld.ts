@@ -12,7 +12,9 @@ import {
   eyeOf,
   LAB_ROOM,
   LAB_THROWABLES,
+  leaveScreen,
   operate,
+  PA_SCREEN,
   retry,
   SHIP_DECK,
   shoot,
@@ -39,8 +41,8 @@ import { buildRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
+import { createDeckScreens, type ScreenText } from './deckScreens';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
-import { createHackCard, type HackCardText } from './hackCard';
 import { createHeldBlaster } from './heldBlaster';
 import { createHighAlert, type HighAlertText } from './highAlert';
 import { createHitHaze } from './hitHaze';
@@ -59,7 +61,7 @@ export interface RealWorldCallbacks {
 }
 
 /** Words the real world shows, from the i18n messages. */
-export type RealWorldText = PromptText & ArmouryText & HighAlertText & HackCardText;
+export type RealWorldText = PromptText & ArmouryText & HighAlertText & ScreenText;
 
 export interface RealWorldHandle {
   /** Call from a click: unpauses and takes pointer lock back (desktop). */
@@ -119,7 +121,8 @@ export function bootRealWorld(
   const isTouch = matchMedia('(pointer: coarse)').matches;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canvas = document.createElement('canvas');
-  canvas.className = 'block h-full w-full touch-none';
+  // At a screen (#202) the pointer is drawn on its glass instead.
+  canvas.className = 'block h-full w-full touch-none [[data-at-screen]_&]:cursor-none';
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
 
@@ -162,11 +165,17 @@ export function bootRealWorld(
   let glimpse = startGlimpse();
   let escape: Escape = armedStart ? startArmed(DECK_ESCAPE) : startEscape(DECK_ESCAPE);
   held.setShown(escape.armed);
-  /** A choice on the hack card (#188): picked as the world goes on, it doesn't pause for it. */
+  /** A choice on the screen Danilo's at (#188, #202): picked as the world goes on, it doesn't pause for it. */
   const choose = (choice: HackChoice) => {
     if (!stopped && !paused) escape = hack(DECK_ESCAPE, escape, choice);
   };
-  const hackCard = createHackCard(deck, DECK_ESCAPE, host, text, isTouch, choose);
+  /** Step back from the screen (`Esc`, the back button, a click off it). */
+  const stepBack = () => {
+    if (!stopped && !paused) escape = leaveScreen(escape);
+  };
+  const screens = createDeckScreens(deck, DECK_ESCAPE, host, text, isTouch, { onChoose: choose, onBack: stepBack });
+  /** At a screen on the deck: the mouse is for its pointer, the keys for its choices. */
+  const atScreen = () => onDeck() && !!escape.screen;
   const fixtures = createFixtures(host, text, isTouch, lab.vent, {
     onWake(dock) {
       escape = wakeDrone(DECK_ESCAPE, escape, dock);
@@ -239,7 +248,8 @@ export function bootRealWorld(
    * of throwing it. With the blaster in hand and nothing else to do, a click fires.
    */
   const press = (gentle: boolean) => {
-    if (stopped || fixtures.press()) return;
+    // At a screen, its pointer and keys do the work (the input sends them there).
+    if (stopped || atScreen() || fixtures.press()) return;
     if (escape.armed && onDeck()) {
       if (!gentle) fire();
       return;
@@ -266,7 +276,11 @@ export function bootRealWorld(
       press,
       letGo: () => fixtures.letGo(),
       actsOnRelease: () => throwing().holding && !isHoldPrompt(fixtures.prompt),
-      choose: (number) => hackCard.choose(number)
+      choose: (number) => screens.choose(number),
+      atScreen,
+      pointAt: (x, y) => screens.pointAt(x, y),
+      pickAt: (x, y) => screens.pickAt(x, y),
+      stepBack
     }
   );
   const releaseInput = () => {
@@ -288,7 +302,12 @@ export function bootRealWorld(
 
   /** What the crosshair rests on: loose things first (hands free), then fixtures and sleeping drones. */
   const aim = () => {
-    const standing = !explorer.fall && !stopped;
+    // At a screen: nothing under the crosshair (it's away), nothing on the button.
+    const standing = !explorer.fall && !stopped && !atScreen();
+    aimStanding(standing);
+  };
+  /** What the crosshair rests on, `standing` up and free to look round. */
+  const aimStanding = (standing: boolean) => {
     const onTheDeck = standing && onDeck();
     const local = localView();
     const { prompt, holding } = throwing();
@@ -317,8 +336,8 @@ export function bootRealWorld(
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
     cameras.show(escape, explorer.walker, dt);
-    hackCard.show(escape, terminalLogin());
-    armoury.show(escape, fixtures.hacking, dt);
+    screens.show(escape, screenLogin());
+    armoury.show(escape, dt);
     highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
@@ -330,12 +349,24 @@ export function bootRealWorld(
     const id = switchId(hacking.what);
     return { panel: DECK_ESCAPE.alarm.panels.findIndex((panel) => panel.id === id), progress: hacking.progress };
   };
-  /** The terminal being logged into (in the plan's order) and how far it's got, if any. */
-  const terminalLogin = () => {
+  /** The screen being logged into (a terminal, or the PA panel being hijacked) and how far it's got, if any. */
+  const screenLogin = () => {
     const login = fixtures.terminalLogin;
-    if (!login) return null;
-    const id = switchId(login.what);
-    return { terminal: DECK_ESCAPE.hack.terminals.findIndex((each) => each.id === id), progress: login.progress };
+    if (login) return { screen: switchId(login.what), progress: login.progress };
+    return fixtures.hacking > 0 ? { screen: PA_SCREEN, progress: fixtures.hacking } : null;
+  };
+  /** The screen the view was last at: stepping up frees the mouse for its pointer, stepping back takes it again. */
+  let wasAtScreen = false;
+  const followScreen = () => {
+    const now = atScreen();
+    if (now === wasAtScreen) return;
+    wasAtScreen = now;
+    if (now) host.dataset.atScreen = '';
+    else delete host.dataset.atScreen;
+    if (stopped) return;
+    input.release();
+    if (now) input.unlockPointer();
+    else input.lockPointer();
   };
   /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
   const sneak = (dt: number) => {
@@ -348,6 +379,7 @@ export function bootRealWorld(
       fixtures.unlockDoor();
       deck.sideDoor?.setOpen(true);
     }
+    followScreen();
     if (escape.caught) stop('caught');
     else if (escape.storyStop) stop(escape.storyStop);
   };
@@ -374,21 +406,28 @@ export function bootRealWorld(
   /** Dev only: the debug hook stopped the game clock (no card; the view still renders). */
   let frozen = false;
   /** One frame of the game, `dt` seconds long, turning the view by `look`. */
+  /** Turn the view by `look` (slower over an alien a shot would hit, touch only); at a screen the view is on its glass. */
+  const lookRound = (look: { dx: number; dy: number }) => {
+    const slow = atScreen() ? 0 : assisting === null ? 1 : AIM_ASSIST;
+    yaw.rotation.y -= look.dx * slow;
+    pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy * slow));
+  };
+  /** Walk (once up), `dt` seconds on: walking off steps back from a screen. */
+  const walk = (dt: number, awake: number) => {
+    const canWalk = awake > 0.6 && !stopped;
+    const wasIn = explorer.room;
+    const { forward, strafe } = canWalk ? input.move() : STANDING_STILL;
+    if (atScreen() && (forward || strafe)) escape = leaveScreen(escape);
+    explorer = stepExplorer(explorer, { forward, strafe, yaw: yaw.rotation.y }, dt, fixtures.opened);
+    // Dropped into the room below, still facing the way you crawled; no fall under reduced motion.
+    if (explorer.room !== wasIn && reducedMotion) explorer = { ...explorer, fall: null };
+  };
   const advance = (dt: number, look: { dx: number; dy: number } = NO_LOOK) => {
     clock += dt;
     wakeT = Math.min(WAKE_SECONDS, wakeT + dt);
     const awake = wakeT / WAKE_SECONDS;
-    const slow = assisting === null ? 1 : AIM_ASSIST;
-    yaw.rotation.y -= look.dx * slow;
-    pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy * slow));
-    const canWalk = awake > 0.6 && !stopped;
-    const wasIn = explorer.room;
-    const { forward, strafe } = canWalk ? input.move() : STANDING_STILL;
-    explorer = stepExplorer(explorer, { forward, strafe, yaw: yaw.rotation.y }, dt, fixtures.opened);
-    if (explorer.room !== wasIn) {
-      // Dropped into the room below, still facing the way you crawled; no fall under reduced motion.
-      if (reducedMotion) explorer = { ...explorer, fall: null };
-    }
+    lookRound(look);
+    walk(dt, awake);
     const { crawl } = explorer;
     const eye = eyeOf(explorer);
     // Waking: from slumped low and looking down, up to standing.
@@ -398,6 +437,8 @@ export function bootRealWorld(
     camera.rotation.x = -(1 - ease) * 0.9 + held.kick;
     // A stun bolt jolts the view (never under reduced motion: the jolt is 0).
     camera.rotation.z = haze.jolt;
+    // Stepped up to a screen, the view is on its glass, the blaster lowered out of it.
+    held.setShown(escape.armed && !screens.frame(camera, dt));
     setAtmosphere(crawl, dt);
     // Both hands to crawl: whatever was held is set down at the vent's mouth.
     if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
@@ -421,6 +462,7 @@ export function bootRealWorld(
       const look = input.takeLook();
       if (!paused) advance(dt, look);
     }
+    screens.renderFeeds(renderer, scene);
     ink.render(scene, camera);
   };
   frame = requestAnimationFrame(tick);
@@ -445,7 +487,8 @@ export function bootRealWorld(
         setFrozen(next) {
           frozen = next;
         },
-        advance: (dt) => advance(dt, input.takeLook())
+        advance: (dt) => advance(dt, input.takeLook()),
+        screenPoint: (choice) => screens.whereIs(choice)
       })
     : undefined;
 
@@ -473,7 +516,7 @@ export function bootRealWorld(
       deck.dispose();
       actors.dispose();
       cameras.dispose();
-      hackCard.dispose();
+      screens.dispose();
       armoury.dispose();
       highAlert.dispose();
       held.dispose();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DECK_ESCAPE,
   LAB_ROOM,
+  hack,
   operate,
   REAL_WORLD_EYE_HEIGHT,
   SHIP_DECK,
@@ -48,6 +49,8 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     setFrozen(frozen) {
       world.frozen = frozen;
     },
+    // The open screen's "door" choice, wherever the view has put it on the page.
+    screenPoint: (choice) => (choice === 'door' && world.escape.screen ? { x: 320, y: 200 } : null),
     // One frame of the deck, Danilo out of the aliens' way (as if falling).
     advance(dt) {
       world.advanced.push(dt);
@@ -121,7 +124,7 @@ describe('real-world debug hook', () => {
         { id: 'west', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null },
         { id: 'east', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null }
       ],
-      hackCard: null,
+      screen: null,
       lockedDoorOpen: false,
       caught: false,
       storyStop: null,
@@ -130,7 +133,7 @@ describe('real-world debug hook', () => {
     });
   });
 
-  it('shows each camera’s state, meter and hack timer, and the hack card up on its terminal (#188)', () => {
+  it('shows each camera’s state, meter and hack timer, and the screen he’s at with its choices (#188, #202)', () => {
     const start = startEscape(DECK_ESCAPE);
     const escape: Escape = {
       ...start,
@@ -138,7 +141,7 @@ describe('real-world debug hook', () => {
         { state: 'noticing', phase: 2, alert: 0.4 },
         { state: 'hacked', phase: 0, left: 12.5 }
       ],
-      hackCard: 'corridor',
+      screen: 'corridor',
       lockedDoorOpen: true
     };
     const state = createRealWorldDebugHook(fakeWorld(undefined, escape).target).state();
@@ -147,8 +150,23 @@ describe('real-world debug hook', () => {
       { id: 'west', state: 'noticing', yaw: expect.any(Number), meter: 0.4, hackLeft: null },
       { id: 'east', state: 'hacked', yaw: expect.any(Number), meter: 0, hackLeft: 12.5 }
     ]);
-    expect(state.hackCard).toEqual({ terminal: 'corridor' });
+    expect(state.screen).toEqual({
+      id: 'corridor',
+      choices: [
+        { choice: 'cameras', status: 'ready' },
+        { choice: 'door', status: 'done' },
+        { choice: 'alarm', status: 'ready' }
+      ]
+    });
     expect(state.lockedDoorOpen).toBe(true);
+  });
+
+  it('says where a choice is on the page while Danilo is at a screen, for a check’s mouse (#202)', () => {
+    const world = fakeWorld(undefined, { ...startEscape(DECK_ESCAPE), screen: 'corridor' });
+    const hook = createRealWorldDebugHook(world.target);
+    expect(hook.screenPoint('door')).toEqual({ x: 320, y: 200 });
+    world.escape = { ...world.escape, screen: null };
+    expect(hook.screenPoint('door')).toBeNull();
   });
 
   it('shows aliens shooting back: the tell, the shots, and Danilo’s hit meter', () => {
@@ -223,7 +241,10 @@ describe('real-world debug hook', () => {
   });
 
   it('shows the break: time to the chime, and every alien on its way there', () => {
-    const world = fakeWorld(undefined, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'));
+    const world = fakeWorld(
+      undefined,
+      hack(DECK_ESCAPE, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'), 'break')
+    );
     const { breakTime, guards } = createRealWorldDebugHook(world.target).state();
 
     expect(breakTime).toEqual({ left: 35 });
@@ -265,7 +286,10 @@ describe('real-world debug hook', () => {
   });
 
   it('steps through a whole break: both aliens go, and both come back to their rounds', () => {
-    const world = fakeWorld(undefined, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'));
+    const world = fakeWorld(
+      undefined,
+      hack(DECK_ESCAPE, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'), 'break')
+    );
     const hook = createRealWorldDebugHook(world.target);
 
     const during = hook.step(10);
@@ -281,7 +305,10 @@ describe('real-world debug hook', () => {
   });
 
   it('stages the ship: high alert on (or off), panels hacked, the break called off', () => {
-    const world = fakeWorld(undefined, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'));
+    const world = fakeWorld(
+      undefined,
+      hack(DECK_ESCAPE, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'), 'break')
+    );
     const hook = createRealWorldDebugHook(world.target);
     const onRounds = startEscape(DECK_ESCAPE).guards.map(({ patrol }) => ({ x: patrol.x, z: patrol.z }));
     hook.step(5);
