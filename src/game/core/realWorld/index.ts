@@ -1,6 +1,6 @@
 export type { Point3, View } from './aim';
 export { taskProgress } from './alarm';
-export { aimedGuard, BLASTER, heatPips, type Charge } from './blaster';
+export { aimedGuard, BLASTER, heatPips, hit, type Charge } from './blaster';
 export { eyeOf, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export { startGlimpse, stepGlimpse, GLIMPSE, type Glimpse } from './glimpse';
 export {
