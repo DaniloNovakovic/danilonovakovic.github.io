@@ -42,6 +42,8 @@ storybook-static
 .codex/
 .claude/*
 !.claude/skills
+!.claude/settings.json
+!.claude/hooks/
 .playwright-cli/
 .playwright-mcp/
 .antigravitycli/

@@ -38,8 +38,13 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
 - `&at=x,z[,yaw]` wakes at that room-local point (metres), facing `yaw`
   radians (`0` faces north, `3.14` south). Use it to stage a view or a
   stealth case; leave `SHIP_DECK.wake` alone.
-- Under Playwright (`navigator.webdriver`), a failed pointer lock doesn't pause
-  the game, so no stub script is needed. Turn by restarting with a new `yaw`.
+- When `navigator.webdriver` is true, a failed pointer lock doesn't pause the
+  game. The Playwright MCP browser reports `false`, so the game pauses at once;
+  force it before `goto`:
+  `page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }))`.
+  Turn by restarting with a new `yaw`.
+- Phaser's canvas stays on the page underneath, so scope locators to the real
+  world: `page.getByTestId('real-world').locator('canvas')`.
 
 ### Dev Debug Hook
 

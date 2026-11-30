@@ -12,8 +12,12 @@ it.
 ## Load First
 
 1. `docs/agents/sketchbook-ridge-team.md`
-2. `docs/game-design/ridge/README.md` (router + status matrix only; follow its
-   pointers for the specific slice)
+2. The router for the work under discussion:
+   - Ridge: `docs/game-design/ridge/README.md` (router + status matrix only;
+     follow its pointers for the specific slice).
+   - Out of Bounds (the secret true-ending arc, OB milestones):
+     `docs/game-design/secrets/out-of-bounds.md`, its Milestone Plan plus the
+     act the next milestone builds.
 3. The issue, artifact, route beat, area, scene, or diff under discussion
 
 Completion: the active milestone and the concrete surface under discussion are
@@ -23,7 +27,8 @@ named.
 
 When Danilo asks what to do next:
 
-1. Name the current milestone from the Ridge status matrix / open issues.
+1. Name the current milestone from the router's status matrix or milestone
+   plan, and the open issues.
 2. Recommend **1–3** next tasks — next useful slice, not a roadmap.
 3. Assign each to the smallest fitting owner from the team roster.
 4. Name shared-file / protected-seam conflict risks (Architect serializes shared
