@@ -28,11 +28,15 @@ const EPSILON = 1e-9;
 export const volley = (fight: number) =>
   fight < SHOOT_BACK.tell - EPSILON ? 0 : 1 + Math.floor((fight - SHOOT_BACK.tell) / SHOOT_BACK.gap + EPSILON);
 
-/** A full "!" while Danilo's armed: it stops where it is and draws on him. */
-export const draw = (guard: Guard): Guard => ({
+/**
+ * A full "!" while Danilo's armed, or a hit that didn't stun it (Danilo at
+ * `from`, where the shot came from): it stops where it is and draws on him.
+ */
+export const draw = (guard: Guard, from: CellCenter | null = guard.lookAt): Guard => ({
   ...guard,
   state: 'drawing',
   alert: 1,
+  lookAt: from && { x: from.x, z: from.z },
   fight: 0,
   investigation: null,
   patrol: { ...guard.patrol, moving: false }

@@ -224,7 +224,7 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
 
 /**
  * Pull the trigger, looking along `view` (room-local): the alien under the
- * crosshair takes a hit. `hit` is which one (in `guards` order), or null for a miss.
+ * crosshair takes a hit; one still standing draws on Danilo. `hit` is which one (in `guards` order), or null for a miss.
  */
 export function shoot(
   plan: EscapePlan,
@@ -236,7 +236,9 @@ export function shoot(
   const target = aimedGuard(plan.room, escape.doorOpen, escape.guards, view);
   if (target === null) return { escape: { ...escape, charge }, fired: true, hit: null };
   const guards = escape.guards.slice();
-  guards[target] = hit(plan.guards[target].kind, guards[target]);
+  const struck = hit(plan.guards[target].kind, guards[target]);
+  // Hit and still standing: it turns on Danilo (a fight already on carries on).
+  guards[target] = struck.state === 'stunned' || isFighting(struck) ? struck : draw(struck, view);
   const stuns = escape.stuns + (guards[target].state === 'stunned' ? 1 : 0);
   return { escape: { ...escape, charge, guards, stuns }, fired: true, hit: target };
 }

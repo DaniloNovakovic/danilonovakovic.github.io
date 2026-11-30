@@ -95,3 +95,25 @@ describe('trying again after being downed', () => {
     expect(escape.stuns).toBe(1);
   });
 });
+
+describe('shooting an officer that doesn’t go down', () => {
+  /** West of its desk, off to the side of where it looks: it hasn't seen you. */
+  const BESIDE = { x: 10, z: 39.6 };
+  const aimAtOfficer = (escape: Escape) => {
+    const { x, z } = officer(escape).patrol;
+    const dx = x - BESIDE.x;
+    const dz = z - BESIDE.z;
+    const pitch = Math.atan2(1.25 - REAL_WORLD_EYE_HEIGHT, Math.hypot(dx, dz));
+    return { ...BESIDE, y: REAL_WORLD_EYE_HEIGHT, yaw: Math.atan2(-dx, -dz), pitch };
+  };
+
+  it('turns it on you: it draws, and shoots back after the tell', () => {
+    const unseen = stand(armed(), BESIDE, 0.1);
+    expect(officer(unseen).alert).toBe(0);
+    const { escape, hit } = shoot(PLAN, unseen, aimAtOfficer(unseen));
+    expect(hit).toBe(1);
+    expect(officer(escape).state).toBe('drawing');
+    const later = stand(escape, BESIDE, 1);
+    expect(later.hurt.hits).toBe(1);
+  });
+});
