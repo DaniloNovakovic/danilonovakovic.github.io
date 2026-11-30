@@ -55,7 +55,9 @@ export const gameShellMessages = {
     wake: 'Wake',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',
     tryAgain: 'Try again',
-    reached:
-      'The blaster. Right there behind the bars, charged and humming, and locked in. Out of reach, for now. To be continued.'
+    /** The cliffhanger card for each story stop: wherever this stretch of the real world ends for now. */
+    storyStops: {
+      cage: 'The blaster. Right there behind the bars, charged and humming, and locked in. Out of reach, for now. To be continued.'
+    }
   }
 } as const;

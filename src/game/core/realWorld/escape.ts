@@ -5,8 +5,8 @@ import { startGuard, stepGuard, type Guard, type GuardPlan } from './stealth';
 import type { Noise } from './throwables';
 
 /**
- * The run across the ship deck (#145), from the storeroom to the blaster in
- * its cage: the cleaning drone that opens the storeroom's door, the aliens on
+ * The run across the ship deck (#145), from the storeroom to the story stop
+ * (for now, the blaster in its cage): the cleaning drone that opens the storeroom's door, the aliens on
  * their rounds, the checkpoints, getting caught, and getting there.
  */
 
@@ -27,13 +27,22 @@ export interface DronePlan {
   beat: Route;
 }
 
+/** The cliffhanger cards: which one ends this stretch picks its text. */
+export type StoryStopId = 'cage';
+
+/** Where this stretch of the story ends for now: get within `reach` and the card `id` comes up. */
+export interface StoryStop extends CellCenter {
+  id: StoryStopId;
+  reach: number;
+}
+
 export interface EscapePlan {
   room: RealWorldRoom;
   guards: readonly GuardPlan[];
   checkpoints: readonly Checkpoint[];
   drones: DronePlan;
-  /** In front of the armoury cage: get this close and you've made it. */
-  cage: CellCenter & { reach: number };
+  /** The end of this stretch. Each slice of the story moves it on. */
+  storyStop: StoryStop;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -51,8 +60,8 @@ export interface Escape {
   doorOpen: boolean;
   checkpoint: number;
   caught: boolean;
-  /** At the cage: the end of this stretch. */
-  reached: boolean;
+  /** Reached the plan's story stop: the end of this stretch, for now. */
+  storyStop: StoryStopId | null;
 }
 
 /** A drone opens the door from this close. */
@@ -67,7 +76,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   doorOpen: false,
   checkpoint: 0,
   caught: false,
-  reached: false
+  storyStop: null
 });
 
 /** A woken drone's way out: off the dock, to the door, through it. */
@@ -125,8 +134,8 @@ export function checkpointAt(plan: EscapePlan, current: number, player: CellCent
  * One frame on the deck: the drone rolls (and opens the door), the aliens look
  * for `player` (null: not on the deck yet) and listen for `noises` (things
  * Danilo threw clattering down), checkpoints are passed, and either
- * one of them has caught you or you've reached the cage. Then it all holds
- * still until `retry`.
+ * one of them has caught you or you've reached the story stop. Then it all
+ * holds still (until `retry`, if caught).
  */
 export function stepEscape(
   plan: EscapePlan,
@@ -135,7 +144,7 @@ export function stepEscape(
   dt: number,
   noises: readonly Noise[] = []
 ): Escape {
-  if (escape.caught || escape.reached) return escape;
+  if (escape.caught || escape.storyStop) return escape;
   const drone = escape.drone && stepDrone(plan.drones, escape.drone, dt);
   const { door } = plan.drones;
   const doorOpen =
@@ -145,8 +154,9 @@ export function stepEscape(
   );
   const caught = guards.some((guard) => guard.state === 'caught');
   const checkpoint = player && !caught ? checkpointAt(plan, escape.checkpoint, player) : escape.checkpoint;
-  const reached = !caught && !!player && Math.hypot(player.x - plan.cage.x, player.z - plan.cage.z) <= plan.cage.reach;
-  return { guards, drone, doorOpen, checkpoint, caught, reached };
+  const { storyStop: stop } = plan;
+  const reached = !caught && !!player && Math.hypot(player.x - stop.x, player.z - stop.z) <= stop.reach;
+  return { guards, drone, doorOpen, checkpoint, caught, storyStop: reached ? stop.id : null };
 }
 
 /** Start again after being caught: the aliens back on their rounds, you at the latest checkpoint. */

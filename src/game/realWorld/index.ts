@@ -6,3 +6,4 @@ export {
   type RealWorldOptions,
   type RealWorldText
 } from './bootRealWorld';
+export type { StoryStopId } from '@/game/core/realWorld';

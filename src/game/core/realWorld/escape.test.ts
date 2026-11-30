@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aimedDock, checkpointAt, retry, startEscape, stepEscape, wakeDrone, type Escape } from './escape';
 import { REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { angleBetween } from './patrol';
-import { DECK_ESCAPE as PLAN } from './shipDeck';
+import { ARMOURY_CAGE, DECK_ESCAPE as PLAN } from './shipDeck';
 import { lightAt } from './stealth';
 import type { Noise } from './throwables';
 import { stepWalker, type Walker } from './walker';
@@ -35,7 +35,7 @@ function sneak() {
     },
     walk(...points: ReadonlyArray<readonly [number, number]>) {
       for (const [x, z] of points) {
-        for (let t = 0; t < 15 && !escape.caught && !escape.reached; t += DT) {
+        for (let t = 0; t < 15 && !escape.caught && !escape.storyStop; t += DT) {
           const dx = x - walker.x;
           const dz = z - walker.z;
           if (Math.hypot(dx, dz) < 0.15) break;
@@ -125,6 +125,22 @@ describe('getting caught', () => {
   });
 });
 
+describe('the story stop', () => {
+  it('ends the stretch wherever the plan puts it, and then everything holds still', () => {
+    const stop = { id: 'cage', x: 20.75, z: 21, reach: 1 } as const;
+    const plan = { ...PLAN, storyStop: stop };
+    const near = { x: stop.x, z: stop.z - 0.5 };
+    const escape = stepEscape(plan, startEscape(plan), near, DT);
+    expect(escape.storyStop).toBe('cage');
+    expect(stepEscape(plan, escape, near, 1)).toBe(escape);
+    expect(stepEscape(plan, startEscape(plan), { x: stop.x, z: stop.z - 1.5 }, DT).storyStop).toBeNull();
+  });
+
+  it('ends OB3 in front of the armoury cage', () => {
+    expect(PLAN.storyStop).toMatchObject({ id: 'cage', ...ARMOURY_CAGE });
+  });
+});
+
 describe('sneaking to the blaster', () => {
   it('works down the corridor: wait in the doorway, hide in the nook, slip past the officer', () => {
     const bot = sneak();
@@ -137,9 +153,9 @@ describe('sneaking to the blaster', () => {
     bot.waitUntil(
       (escape) => officerFacingAway(escape) && researcher(escape).z < 22 && researcher(escape).direction === -1
     );
-    bot.walk([13.5, 33.5], [13.5, 37], [PLAN.cage.x, PLAN.cage.z]);
+    bot.walk([13.5, 33.5], [13.5, 37], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.reached).toBe(true);
+    expect(bot.escape.storyStop).toBe('cage');
   });
 
   it('works the long way round: north behind the researcher, through the laundry, along the lockers', () => {
@@ -163,9 +179,9 @@ describe('sneaking to the blaster', () => {
     );
     expect(PLAN.checkpoints[bot.escape.checkpoint].id).toBe('laundry');
     bot.waitUntil(officerFacingAway);
-    bot.walk([4.5, 41], [PLAN.cage.x, PLAN.cage.z]);
+    bot.walk([4.5, 41], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.reached).toBe(true);
+    expect(bot.escape.storyStop).toBe('cage');
   });
 
   it('works with a distraction: a can thrown up the corridor draws the officer off the desk', () => {
@@ -190,9 +206,9 @@ describe('sneaking to the blaster', () => {
     bot.clatter(13.5, 31);
     expect(bot.escape.guards[1].state).toBe('investigating');
     bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 36);
-    bot.walk([4.5, 38.5], [4.5, 41], [PLAN.cage.x, PLAN.cage.z]);
+    bot.walk([4.5, 38.5], [4.5, 41], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.reached).toBe(true);
+    expect(bot.escape.storyStop).toBe('cage');
   });
 
   it('is not a stroll: walking in through the corridor door while the officer watches it gets you caught', () => {
@@ -204,8 +220,8 @@ describe('sneaking to the blaster', () => {
       ({ guards: [, officer] }) =>
         officer.patrol.target === 0 && officer.patrol.waited > 1 && officer.patrol.waited < 1.2
     );
-    bot.walk([13.5, 33.5], [13.5, 37], [PLAN.cage.x, PLAN.cage.z]);
+    bot.walk([13.5, 33.5], [13.5, 37], [ARMOURY_CAGE.x, ARMOURY_CAGE.z]);
     expect(bot.caughtEver).toBe(true);
-    expect(bot.escape.reached).toBe(false);
+    expect(bot.escape.storyStop).toBeNull();
   });
 });

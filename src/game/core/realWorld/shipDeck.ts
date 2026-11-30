@@ -127,9 +127,12 @@ export const SHIP_DECK: RealWorldRoom = {
   ]
 };
 
+/** In front of the armoury cage in the security post, where the stun blaster hangs. */
+export const ARMOURY_CAGE = { x: 10.5, z: 41.2 } as const;
+
 /**
- * Who's on the deck, where you start again when caught, the drones, and the
- * blaster: the run from the storeroom to the cage.
+ * Who's on the deck, where you start again when caught, the drones, and where
+ * this stretch ends: the run from the storeroom to the cage.
  */
 export const DECK_ESCAPE: EscapePlan = {
   room: SHIP_DECK,
@@ -192,5 +195,6 @@ export const DECK_ESCAPE: EscapePlan = {
       ]
     }
   },
-  cage: { x: 10.5, z: 41.2, reach: 1.4 }
+  // OB3 ends in front of the cage, the blaster out of reach.
+  storyStop: { id: 'cage', ...ARMOURY_CAGE, reach: 1.4 }
 };

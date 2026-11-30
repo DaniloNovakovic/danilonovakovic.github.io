@@ -12,7 +12,17 @@ export {
   type Pryable
 } from './interactions';
 export * from './labRoom';
-export { aimedDock, retry, startEscape, stepEscape, wakeDrone, type Escape, type EscapePlan } from './escape';
+export {
+  aimedDock,
+  retry,
+  startEscape,
+  stepEscape,
+  wakeDrone,
+  type Escape,
+  type EscapePlan,
+  type StoryStop,
+  type StoryStopId
+} from './escape';
 export { DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export { lightAt, SIGHT, sightFan, sightRange, STEALTH, type GuardKind, type GuardState } from './stealth';
 export type { Noise } from './throwables';

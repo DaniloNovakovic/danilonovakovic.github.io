@@ -1,0 +1,217 @@
+const MOUSE_LOOK = 0.0022;
+const TOUCH_LOOK = 0.006;
+const STICK_REACH_PX = 50;
+/** On touch, pressing the button this long puts a held thing down instead of throwing it. */
+const PUT_DOWN_PRESS_MS = 400;
+const FORWARD = ['KeyW', 'ArrowUp'];
+const BACK = ['KeyS', 'ArrowDown'];
+const RIGHT = ['KeyD', 'ArrowRight'];
+const LEFT = ['KeyA', 'ArrowLeft'];
+
+/** What the input asks of the game it drives. */
+export interface InputHooks {
+  isPaused(): boolean;
+  /** Caught, or at a story stop: holding still behind a card. */
+  isStopped(): boolean;
+  /** Lost pointer lock, `Esc` on touch, tab hidden. */
+  pause(): void;
+  /** The action: `gentle` puts a held thing down instead of throwing it. */
+  press(gentle: boolean): void;
+  letGo(): void;
+  /** Whether the touch button acts on release (a tap throws, a long press puts down) instead of on press. */
+  actsOnRelease(): boolean;
+}
+
+export interface Input {
+  /** Walking, from the keys and the touch stick: forward and strafe, each -1..1. Read it before the next call (reused each frame). */
+  move(): Readonly<{ forward: number; strafe: number }>;
+  /** How far to turn since last asked, in radians. Read it before the next call (reused each frame). */
+  takeLook(): Readonly<{ dx: number; dy: number }>;
+  /** Desktop: take the mouse (does nothing on touch or under a browser test). */
+  lockPointer(): void;
+  /** Hand the pointer back, for a card's button. */
+  unlockPointer(): void;
+  /** Let go of every key, the stick, and the look thumb. */
+  release(): void;
+  dispose(): void;
+}
+
+/**
+ * Keyboard, mouse and pointer lock on desktop; the left-thumb stick, the
+ * right-thumb look and the action button on touch. It reads; `hooks` decide.
+ */
+export function createInput(
+  host: HTMLElement,
+  canvas: HTMLCanvasElement,
+  action: HTMLButtonElement,
+  { isTouch, automated }: { isTouch: boolean; automated: boolean },
+  hooks: InputHooks
+): Input {
+  const stick = document.createElement('div');
+  stick.className =
+    'pointer-events-none fixed hidden h-[110px] w-[110px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/70';
+  const knob = document.createElement('div');
+  knob.className = 'absolute left-[35px] top-[35px] h-10 w-10 rounded-full bg-white/70';
+  stick.append(knob);
+  host.append(stick);
+
+  const keys = new Set<string>();
+  const look = { dx: 0, dy: 0 };
+  const touchStick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
+  let lookId = -1;
+  let lastLook = { x: 0, y: 0 };
+  const blocked = () => hooks.isPaused() || hooks.isStopped();
+
+  const releaseStick = () => {
+    touchStick.id = -1;
+    touchStick.x = touchStick.y = 0;
+    stick.classList.add('hidden');
+    knob.style.transform = '';
+  };
+  const lockPointer = () => {
+    if (isTouch || automated || document.pointerLockElement === canvas) return;
+    try {
+      const pending = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      pending?.catch?.(() => hooks.pause());
+    } catch {
+      hooks.pause();
+    }
+  };
+
+  const listeners: Array<[EventTarget, string, EventListener]> = [];
+  const on = <E extends Event>(target: EventTarget, type: string, handler: (event: E) => void) => {
+    target.addEventListener(type, handler as EventListener);
+    listeners.push([target, type, handler as EventListener]);
+  };
+
+  on<KeyboardEvent>(window, 'keydown', (event) => {
+    if (event.key === 'Escape' && isTouch) hooks.pause();
+    if (blocked()) return;
+    keys.add(event.code);
+    if (event.code === 'KeyE' && !event.repeat) hooks.press(true);
+  });
+  on<KeyboardEvent>(window, 'keyup', (event) => {
+    keys.delete(event.code);
+    if (event.code === 'KeyE') hooks.letGo();
+  });
+  on(window, 'blur', () => {
+    keys.clear();
+    hooks.letGo();
+  });
+  on(document, 'visibilitychange', () => {
+    if (document.hidden) hooks.pause();
+  });
+  on(document, 'pointerlockchange', () => {
+    if (!isTouch && !automated && document.pointerLockElement !== canvas) hooks.pause();
+  });
+  on(document, 'pointerlockerror', () => {
+    if (!automated) hooks.pause();
+  });
+  on<MouseEvent>(document, 'mousemove', (event) => {
+    if (document.pointerLockElement !== canvas) return;
+    look.dx += event.movementX * MOUSE_LOOK;
+    look.dy += event.movementY * MOUSE_LOOK;
+  });
+  on<MouseEvent>(canvas, 'mousedown', (event) => {
+    if (isTouch || blocked() || event.button !== 0) return;
+    if (document.pointerLockElement === canvas) hooks.press(false);
+    else lockPointer();
+  });
+  on<MouseEvent>(window, 'mouseup', (event) => {
+    if (event.button === 0) hooks.letGo();
+  });
+
+  /** Holding something, the touch button acts on release: a tap throws it, a long press puts it down. */
+  let pressedAt = -1;
+  on<PointerEvent>(action, 'pointerdown', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (hooks.isPaused()) return;
+    if (hooks.actsOnRelease()) pressedAt = performance.now();
+    else hooks.press(false);
+  });
+  on(action, 'pointerup', () => {
+    if (pressedAt >= 0 && !hooks.isPaused()) hooks.press(performance.now() - pressedAt >= PUT_DOWN_PRESS_MS);
+    pressedAt = -1;
+    hooks.letGo();
+  });
+  const cancelPress = () => {
+    pressedAt = -1;
+    hooks.letGo();
+  };
+  on(action, 'pointercancel', cancelPress);
+  on(action, 'pointerleave', cancelPress);
+
+  on<PointerEvent>(canvas, 'pointerdown', (event) => {
+    if (blocked() || event.pointerType !== 'touch') return;
+    if (event.clientX < host.clientWidth / 2 && touchStick.id === -1) {
+      Object.assign(touchStick, { id: event.pointerId, ox: event.clientX, oy: event.clientY, x: 0, y: 0 });
+      stick.style.left = `${event.clientX}px`;
+      stick.style.top = `${event.clientY}px`;
+      stick.classList.remove('hidden');
+    } else if (lookId === -1) {
+      lookId = event.pointerId;
+      lastLook = { x: event.clientX, y: event.clientY };
+    }
+  });
+  on<PointerEvent>(canvas, 'pointermove', (event) => {
+    if (event.pointerId === touchStick.id) {
+      let x = event.clientX - touchStick.ox;
+      let y = event.clientY - touchStick.oy;
+      const length = Math.hypot(x, y);
+      if (length > STICK_REACH_PX) {
+        x = (x / length) * STICK_REACH_PX;
+        y = (y / length) * STICK_REACH_PX;
+      }
+      touchStick.x = x / STICK_REACH_PX;
+      touchStick.y = y / STICK_REACH_PX;
+      knob.style.transform = `translate(${x}px, ${y}px)`;
+    } else if (event.pointerId === lookId) {
+      look.dx += (event.clientX - lastLook.x) * TOUCH_LOOK;
+      look.dy += (event.clientY - lastLook.y) * TOUCH_LOOK;
+      lastLook = { x: event.clientX, y: event.clientY };
+    }
+  });
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerId === touchStick.id) releaseStick();
+    if (event.pointerId === lookId) lookId = -1;
+  };
+  on(canvas, 'pointerup', onPointerUp);
+  on(canvas, 'pointercancel', onPointerUp);
+
+  const held = (codes: readonly string[]) => {
+    for (const code of codes) if (keys.has(code)) return 1;
+    return 0;
+  };
+  // Asked every frame: filled in place, never a new object.
+  const walk = { forward: 0, strafe: 0 };
+  const taken = { dx: 0, dy: 0 };
+
+  return {
+    move() {
+      walk.forward = held(FORWARD) - held(BACK) - touchStick.y;
+      walk.strafe = held(RIGHT) - held(LEFT) + touchStick.x;
+      return walk;
+    },
+    takeLook() {
+      taken.dx = look.dx;
+      taken.dy = look.dy;
+      look.dx = look.dy = 0;
+      return taken;
+    },
+    lockPointer,
+    unlockPointer() {
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    },
+    release() {
+      keys.clear();
+      releaseStick();
+      lookId = -1;
+    },
+    dispose() {
+      for (const [target, type, handler] of listeners) target.removeEventListener(type, handler);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      stick.remove();
+    }
+  };
+}
