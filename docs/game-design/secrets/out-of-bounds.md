@@ -547,15 +547,63 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    the collar). They wear what their job needs: lab coats for researchers,
    officer or police uniforms for the armed ones.
 
-3. **The gun.** A chunky alien stun blaster (from a weapons locker or a
-   stunned guard). The sneak flips into a hunt: from here on it's fast,
-   loud action.
+3. **The gun.** A chunky alien stun blaster, from the armoury cage in the
+   security post. Taking it is quiet: the "Doom" pace only arrives if you
+   choose to shoot (OB4 rules below).
 4. **Fight through the ship**, ~3 min, first-person, to the **control room**,
    and take the ship over. The aliens are the ones who kept Danilo in the
    simulation and want Danilo back in the pod: the insect people above, the
    armed ones in uniform. The blaster **stuns**: they seize up, spin and
    flop over with a buzz. No blood, nobody dies (same tone as Act 3's knock-outs). Each
    alien shows an alert-red tell before it shoots.
+
+   **OB4 rules** (Danilo, 2026-11-30; grilled on #138). Introduce a system,
+   then let the player use it; every moment offers at least two ways.
+   - **Opening the cage.** Two ways: lob a can to draw the officer off its
+     desk and hold the **release button** on the desk; or **hack the PA
+     panel** in the break room's galley, by the sink (hold to use, a
+     "hijacking…" screen). It announces **break time**: both aliens walk to
+     the break room for ~35 s, then a chime sends them back. You slip out
+     through the laundry's sliding door as they come in, and take the long
+     way round to the empty security post. Whoever comes back to an open
+     cage starts searching.
+   - **The blaster.** Stun only. A researcher goes down in 1 hit, an officer
+     in 2. A stunned alien stays down until another alien finds it: the
+     finder goes orange, kneels and shakes it awake (~5 s), then both search
+     the area. No alarm for a body. No ammo pickups: the charge overheats
+     after ~4 quick shots and cools down, shown as pips on the gun.
+   - **Noise and alert.** Every shot makes a big noise ring (like a can).
+     The ship goes on **high alert** only when an alien that saw you shoot
+     reaches an alarm panel (stun it or hack the panel first), or a camera
+     catches you. High alert: faster patrols, longer sight, no break-time
+     hack; it dies down after ~60 s quiet. Every sneak route must still be
+     possible on high alert.
+   - **Aliens once you're armed.** A full red "!" means it draws and fires
+     after a ~0.7 s alert-red tell. Unarmed, a full "!" is still caught.
+   - **Danilo.** About 3 hits down him; the meter refills after a few seconds
+     unhit, shown as the screen edges going blue and fuzzy (no bars or
+     numbers; the eye stays). Downed is "Try again" from the latest
+     checkpoint: after taking the blaster and on entering each encounter.
+     Stunned aliens stay stunned across a Try again. Light aim assist on
+     touch only.
+   - **Hacking, second step.** Terminals open a small card of 2–3 big
+     choices (cameras off / open a door / alarm), `1`–`3` on desktop. The
+     world doesn't pause.
+   - **Cameras.** They sweep slowly with the same pink cone and "?" meter.
+     Full, the camera raises the alarm itself. Hacked off for ~30 s, or shot
+     (1 hit, sparks, gone for good, but loud).
+   - **Encounters.** (1) The security post, the officer back at its desk.
+     (2) A camera corridor, where hacking gets its second step. (3) The
+     control-room antechamber: two officers. Its terminal can fake a **hull
+     breach**: the crew file into the escape pods and launch, and the
+     control room is empty. Or stun the crew and tip the pilot off the seat.
+   - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
+   - **Quietly counted.** The session keeps a silent count of stuns; OB4
+     never shows it (a later act or #141 decides where it surfaces).
+   - **Later, not OB4.** A hacking minigame of our own (Deus Ex as a feeling
+     only); pickpocketing (maybe the Coop, #173); dragging bodies, with
+     medics or backup coming for found ones; a lethal option (a story call
+     for #141/#173, not a gun mode).
 
 **No way out from here.** The game takes the full viewport: no portfolio
 header, no static switch, no Back. Real fullscreen where the browser allows
@@ -585,6 +633,13 @@ Enemies are the same insect aliens in chunky saucers and drones, with one big
 **mothership** boss. No chickens or birds: that keeps us clearly away from
 _Chicken Invaders_, and the evil chick and pigeons belong to the simulation.
 Wave patterns, power-ups and the boss are our own. Ends with Earth in view.
+
+Open (2026-11-30): whether the ships are real targets, or knocked out with
+their pilots floating off in escape bubbles (the mothership coming to take
+Danilo back, not kill him). The crew that fled the control room in escape
+pods are picked up by the mothership. Candidate: players who hurt nobody in
+OB4 get a different way home, a dodge-the-ships endless run instead of the
+shooter (inspired by the genre, never a copy).
 
 ### Act 6 — Homecoming (True Ending)
 
