@@ -110,15 +110,23 @@ broken.
 - Size evidence to the risk — one-off changes get a tight check, not a suite.
 - Prefer static → unit → harness before browser; Playwright/browser is last-mile
   integration and viewport proof, not the default full-level tester.
+- Browser checks share the machine with Danilo and other agents: run headless
+  or in a panel, and force `navigator.webdriver` so the real world stays out of
+  fullscreen.
 - Canonical browser path:
   [`docs/runtime-modes.md#smoke-path`](../../../docs/runtime-modes.md#smoke-path).
 - For the Three.js real world, start where the check needs to be with
   `?rw=deck&at=x,z,yaw`
-  ([`docs/runtime-modes.md#real-world-out-of-bounds-act-4`](../../../docs/runtime-modes.md#real-world-out-of-bounds-act-4)).
-- In the browser, assert positions and bounds through the dev-only
-  `window.__sketchbookDebug` hook
-  ([`docs/runtime-modes.md#dev-debug-hook`](../../../docs/runtime-modes.md#dev-debug-hook))
-  instead of judging screenshots.
+  ([`docs/runtime-modes.md#real-world-out-of-bounds-act-4`](../../../docs/runtime-modes.md#real-world-out-of-bounds-act-4)),
+  then `pause()`, `teleport` and `step` through `window.__realWorldDebug`
+  ([`docs/runtime-modes.md#real-world-debug-hook`](../../../docs/runtime-modes.md#real-world-debug-hook))
+  instead of timed walking.
+- In the browser, assert through the dev-only hooks: `window.__sketchbookDebug`
+  for Phaser
+  ([`docs/runtime-modes.md#dev-debug-hook`](../../../docs/runtime-modes.md#dev-debug-hook)),
+  `window.__realWorldDebug.state()` for the real world. Screenshots are for
+  what only a picture shows: take one after the hook confirms the moment, as
+  `type: 'jpeg', quality: 60`, clipped to the area being checked.
 - Escalate to bots, RL, or heavy E2E only after static/unit/harness carry their
   weight.
 - Release confidence comes from journeys, severity, and residual risk — not
