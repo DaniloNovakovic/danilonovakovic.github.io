@@ -200,8 +200,9 @@ export const DECK_ESCAPE: EscapePlan = {
       ]
     }
   },
-  // For now, OB4 ends with the blaster in hand at the cage (until the fight ships).
-  storyStop: { id: 'armed', ...ARMOURY_CAGE, reach: 2.5, armed: true },
+  // For now, OB4 ends out of the security post with the blaster in hand (through either door),
+  // until the camera corridor ships: time enough to try it out on whoever's in the post.
+  storyStop: { id: 'armed', area: { x0: 0, z0: 0, x1: 27, z1: 33 }, armed: true },
   cage: {
     front: ARMOURY_CAGE,
     // On the desk top in front of the officer's chair, by the keyboard.

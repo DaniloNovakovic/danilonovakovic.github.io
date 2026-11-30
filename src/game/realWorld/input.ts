@@ -114,7 +114,8 @@ export function createInput(
   });
   on<MouseEvent>(canvas, 'mousedown', (event) => {
     if (isTouch || blocked() || event.button !== 0) return;
-    if (document.pointerLockElement === canvas) hooks.press(false);
+    // A browser test never gets pointer lock: its clicks act (fire, throw) as a locked mouse's would.
+    if (automated || document.pointerLockElement === canvas) hooks.press(false);
     else lockPointer();
   });
   on<MouseEvent>(window, 'mouseup', (event) => {

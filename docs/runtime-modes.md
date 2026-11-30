@@ -84,17 +84,20 @@ installed when the real world boots and removed on dispose. Source:
 `src/game/realWorld/debugHook.ts`. Coordinates are room-local metres, as in
 `?at=`.
 
-| Call                   | Does                                                                                                                                                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `state()`              | Danilo's room (`lab`/`deck`), `x`, `z`, `yaw`; each guard's `kind`, position, `alert` (0..1), `state` and `onBreak` (`going`/`back`/`null`); `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `breakTime` (`{ left }`), `caught`, `storyStop`, `paused` |
-| `teleport(x, z, yaw?)` | Moves Danilo in his room, standing still; keeps his facing when `yaw` is omitted                                                                                                                                                                      |
-| `pause()` / `resume()` | Freezes or restarts the game clock. No pause card; the view keeps rendering                                                                                                                                                                           |
-| `step(seconds)`        | Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`                                                                                                                                                                 |
+| Call                           | Does                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state()`                      | Danilo's room (`lab`/`deck`), `x`, `z`, `yaw`, `pitch`; each guard's `kind`, position, `alert` (0..1), `state`, `onBreak` (`going`/`back`/`null`), blaster `hits` and `stunned`; `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `charge` (`{ heat, overheated, pips }`), `stuns`, `breakTime` (`{ left }`), `caught`, `storyStop`, `paused` |
+| `teleport(x, z, yaw?, pitch?)` | Moves Danilo in his room, standing still; keeps his facing when `yaw` / `pitch` (up is +) are omitted. Under automation the mouse can't look: this is how a check aims                                                                                                                                                                      |
+| `pause()` / `resume()`         | Freezes or restarts the game clock. No pause card; the view keeps rendering                                                                                                                                                                                                                                                                 |
+| `step(seconds)`                | Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`                                                                                                                                                                                                                                                       |
 
 Pause first, then step: the game holds still between tool calls, so a check is
 deterministic and can be split across calls. A stepped second costs about
 150 ms of real time, so keep each call to tens of seconds. Held keys count
-during `step`: dispatch `keydown` before it and `keyup` after.
+during `step`: dispatch `keydown` before it and `keyup` after. Under
+`navigator.webdriver` a left click on the canvas acts without pointer lock
+(with the blaster in hand, it fires); step a frame after `teleport` so the
+crosshair's aim catches up before clicking.
 
 ```js
 // The PA hack: hold E at the panel, hide, and watch the break play out.

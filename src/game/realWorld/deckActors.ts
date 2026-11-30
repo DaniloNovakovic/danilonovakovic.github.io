@@ -4,6 +4,8 @@ import {
   Color,
   DoubleSide,
   Group,
+  Line,
+  LineBasicMaterial,
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
@@ -18,6 +20,7 @@ import {
   sightFan,
   sightRange,
   STEALTH,
+  type Guard,
   type GuardState,
   type Escape,
   type EscapePlan,
@@ -44,7 +47,9 @@ const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?
   investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
-  caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' }
+  caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  // Never shown: a stunned alien has no cone or marker.
+  stunned: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' }
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
 const meterStage = (alert: number): GuardState =>
@@ -58,6 +63,17 @@ const HEAD_HEIGHT = 2.5;
 /** A noise's ring spreads out to how far it carries, then fades. */
 const NOISE_SECONDS = 0.9;
 const NOISE_HOLD_SECONDS = 0.6;
+/**
+ * Stunned (#185): it seizes up with a buzz, spins, and flops over on its back.
+ * Under reduced motion it's just down, the buzz showing still.
+ */
+const FLOP = { seize: 0.35, spin: 0.6, fall: 0.35, turns: Math.PI * 2.4, lie: 0.18 } as const;
+const FLOP_END = FLOP.seize + FLOP.spin + FLOP.fall;
+/** How long the buzz crackles round it: stunned, and on a hit that doesn't stun it (an officer's first). */
+const BUZZ_STUN = FLOP.seize + FLOP.spin;
+const BUZZ_HIT = 0.3;
+/** Points along the buzz's zig-zag, up its body. */
+const BUZZ_POINTS = 12;
 
 interface GuardView {
   kind: GuardKind;
@@ -72,6 +88,40 @@ interface GuardView {
   last: { x: number; z: number } | null;
   /** How far it sees you where you stand now, eased. */
   sees: number;
+  /** Hits taken, as last shown: one more and it buzzes. */
+  hits: number;
+  /** Seconds of buzz left; and seconds since it was stunned (-1: it isn't). */
+  buzzing: number;
+  down: number;
+  buzz: Line;
+}
+
+/** The buzz: a crackling zig-zag up an alien's body, the blaster's colour. */
+function buzzLine(material: LineBasicMaterial) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(BUZZ_POINTS * 3), 3));
+  const line = new Line(geometry, material);
+  line.userData.noInk = true;
+  line.frustumCulled = false;
+  line.visible = false;
+  crackle(line, 0);
+  return line;
+}
+
+/** Shape the buzz's zig-zag for the moment `seconds` (a fixed shape at 0). */
+function crackle(line: Line, seconds: number) {
+  const position = line.geometry.getAttribute('position') as BufferAttribute;
+  for (let i = 0; i < BUZZ_POINTS; i++) {
+    const side = i % 2 ? 1 : -1;
+    const jitter = Math.sin(seconds * 47 + i * 7.3);
+    position.setXYZ(
+      i,
+      side * (0.22 + 0.12 * jitter),
+      0.3 + (i / (BUZZ_POINTS - 1)) * 1.8,
+      0.15 * Math.sin(seconds * 31 + i * 3.1)
+    );
+  }
+  position.needsUpdate = true;
 }
 
 /** Rays across a sight cone: enough that it hugs a doorway's edge. */
@@ -315,8 +365,13 @@ function noiseRings(parent: Group, reducedMotion: boolean) {
  */
 export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement): DeckActors {
   const { kit } = deck;
+  const buzzMaterial = new LineBasicMaterial({ color: NIGHT_LAB.fluid });
   const guards: GuardView[] = plan.guards.map(({ kind }) => {
     const alien = kind === 'officer' ? insectOfficer(kit) : insectResearcher(kit);
+    // Yaw first, then any tip over in its own frame: so it falls on its back whichever way it faced.
+    alien.root.rotation.order = 'YXZ';
+    const buzz = buzzLine(buzzMaterial);
+    alien.root.add(buzz);
     const { cone, sees, fan } = sightCone();
     cone.visible = false;
     deck.root.add(alien.root, cone);
@@ -329,7 +384,11 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       ...alertMarker(overlay),
       stride: 0,
       last: null,
-      sees: STEALTH.darkSight
+      sees: STEALTH.darkSight,
+      hits: 0,
+      buzzing: 0,
+      down: -1,
+      buzz
     };
   });
   const drones: DroneBody[] = plan.drones.docks.map((dock, i) => {
@@ -350,12 +409,48 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.last = { x, z };
     view.stride = moved > 1e-4 ? view.stride + moved * STRIDE_PER_UNIT : 0;
     view.alien.root.position.set(x, 0, z);
-    view.alien.root.rotation.y = turnFor(yaw);
+    view.alien.root.rotation.set(0, turnFor(yaw), 0);
     view.alien.pose(
       kit.reducedMotion ? 0 : view.stride,
       kit.reducedMotion ? 0 : twitch,
       kit.reducedMotion ? 0 : seconds
     );
+  };
+
+  /** A hit buzzes it; a hit that stuns it starts the flop. */
+  const buzz = (view: GuardView, guard: Guard, seconds: number, dt: number) => {
+    if (guard.hits > view.hits) view.buzzing = guard.state === 'stunned' ? BUZZ_STUN : BUZZ_HIT;
+    view.hits = guard.hits;
+    view.buzzing = Math.max(0, view.buzzing - dt);
+    view.buzz.visible = view.buzzing > 0;
+    if (view.buzzing > 0 && !kit.reducedMotion) crackle(view.buzz, seconds);
+  };
+
+  /** Stunned: seize up, spin, flop over on its back, and lie there. */
+  const flop = (view: GuardView, guard: Guard, seconds: number, dt: number) => {
+    view.down = view.down < 0 ? 0 : view.down + dt;
+    view.cone.visible = false;
+    view.marker.style.display = 'none';
+    const { x, z, yaw } = guard.patrol;
+    const root = view.alien.root;
+    if (kit.reducedMotion) {
+      root.position.set(x, FLOP.lie, z);
+      root.rotation.set(-Math.PI / 2, turnFor(yaw), 0);
+      view.alien.pose(0, 0, 0);
+      return;
+    }
+    const t = view.down;
+    const seizing = t < FLOP.seize;
+    const spin = Math.min(1, Math.max(0, (t - FLOP.seize) / FLOP.spin));
+    const fall = Math.min(1, Math.max(0, (t - FLOP.seize - FLOP.spin) / FLOP.fall));
+    root.position.set(x, FLOP.lie * fall, z);
+    root.rotation.set(
+      -(Math.PI / 2) * fall * fall,
+      turnFor(yaw) + FLOP.turns * (1 - (1 - spin) ** 2),
+      seizing ? Math.sin(seconds * 70) * 0.08 : 0
+    );
+    // Seized up: everything twitching; then still, once it's down.
+    view.alien.pose(0, t < FLOP_END ? 3 : 0, t < FLOP_END ? seconds : 0);
   };
 
   return {
@@ -382,8 +477,13 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
         view.alien.root.visible = true;
+        buzz(view, guard, seconds, dt);
+        if (guard.state === 'stunned') return flop(view, guard, seconds, dt);
+        view.down = -1;
         const { x, z, yaw } = guard.patrol;
         place(view, x, z, yaw, guard.state === 'patrol' ? 0.2 : 1, seconds);
+        // Buzzing from a hit that didn't stun it: a jolt.
+        if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;
         const sees = sightRange(view.kind, light);
         view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
         view.cone.visible = true;
@@ -438,6 +538,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     },
     dispose() {
       rings.dispose();
+      buzzMaterial.dispose();
+      for (const view of guards) view.buzz.geometry.dispose();
       for (const view of guards) view.marker.remove();
       gem.gem.remove();
       gem.shade.remove();

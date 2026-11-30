@@ -61,6 +61,7 @@ export const gameShellMessages = {
     press: 'Press',
     hack: 'Hack',
     take: 'Take',
+    fire: 'Fire',
     /** The PA panel's little screen by the galley sink. */
     paScreen: { idle: 'PA', hijacking: 'HIJACKING…', break: 'BREAK TIME' },
     /** What the PA says, as a caption: calling break time, and the chime that ends it. */

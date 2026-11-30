@@ -1,5 +1,6 @@
 import {
   DECK_ESCAPE,
+  heatPips,
   SHIP_DECK,
   type Escape,
   type Explorer,
@@ -22,10 +23,11 @@ export const REAL_WORLD_DEBUG_GLOBAL = '__realWorldDebug';
 export interface RealWorldDebugTarget {
   explorer(): Explorer;
   escape(): Escape;
-  /** Which way the view faces, in radians. */
+  /** Which way the view faces, and how far up (+) or down, in radians. */
   yaw(): number;
-  /** Put Danilo here, turning the view to `yaw` when given. */
-  place(explorer: Explorer, yaw?: number): void;
+  pitch(): number;
+  /** Put Danilo here, turning the view to `yaw` and tipping it to `pitch` when given. */
+  place(explorer: Explorer, yaw?: number, pitch?: number): void;
   /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
   setFrozen(frozen: boolean): void;
   /** Run one frame of the game, `dt` seconds long. */
@@ -45,11 +47,15 @@ export interface RealWorldDebugGuard {
   state: GuardState;
   /** Called over the PA: on its way to the break room, or back. */
   onBreak: 'going' | 'back' | null;
+  /** Blaster hits taken. */
+  hits: number;
+  /** Flopped over, out of it. */
+  stunned: boolean;
 }
 
 export interface RealWorldDebugState {
-  /** Room-local metres (the same as `?at=`), yaw in radians. */
-  danilo: { room: 'lab' | 'deck'; x: number; z: number; yaw: number };
+  /** Room-local metres (the same as `?at=`), yaw and pitch (up is +) in radians. */
+  danilo: { room: 'lab' | 'deck'; x: number; z: number; yaw: number; pitch: number };
   /** The latest checkpoint reached on the deck. */
   checkpoint: string | null;
   /** In the plan's order. */
@@ -57,6 +63,10 @@ export interface RealWorldDebugState {
   doorOpen: boolean;
   cageOpen: boolean;
   armed: boolean;
+  /** The blaster's heat (0..1), whether it's overheated, and how many of its pips are lit. */
+  charge: { heat: number; overheated: boolean; pips: number };
+  /** Aliens stunned so far: the silent count. */
+  stuns: number;
   /** Seconds to the chime; at or under 0, they're on their way back. */
   breakTime: { left: number } | null;
   caught: boolean;
@@ -67,8 +77,12 @@ export interface RealWorldDebugState {
 
 export interface RealWorldDebugHook {
   state(): RealWorldDebugState;
-  /** Move Danilo in the room he's in (room-local metres), standing still; keeps his facing when `yaw` is omitted. */
-  teleport(x: number, z: number, yaw?: number): void;
+  /**
+   * Move Danilo in the room he's in (room-local metres), standing still;
+   * keeps his facing when `yaw` (and `pitch`, up is +) are omitted. Under
+   * automation the mouse can't look, so this is how a check aims.
+   */
+  teleport(x: number, z: number, yaw?: number, pitch?: number): void;
   /** Freeze the game clock: nothing moves until `step()` or `resume()`. No pause card. */
   pause(): void;
   resume(): void;
@@ -95,7 +109,13 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
       const { room, walker } = target.explorer();
       const escape = target.escape();
       return {
-        danilo: { room: room === SHIP_DECK ? 'deck' : 'lab', x: walker.x, z: walker.z, yaw: target.yaw() },
+        danilo: {
+          room: room === SHIP_DECK ? 'deck' : 'lab',
+          x: walker.x,
+          z: walker.z,
+          yaw: target.yaw(),
+          pitch: target.pitch()
+        },
         checkpoint: plan.checkpoints[escape.checkpoint]?.id ?? null,
         guards: escape.guards.map((guard, i) => ({
           kind: plan.guards[i].kind,
@@ -104,20 +124,28 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           yaw: guard.patrol.yaw,
           alert: guard.alert,
           state: guard.state,
-          onBreak: escape.breakTime?.errands[i]?.phase ?? null
+          onBreak: escape.breakTime?.errands[i]?.phase ?? null,
+          hits: guard.hits,
+          stunned: guard.state === 'stunned'
         })),
         doorOpen: escape.doorOpen,
         cageOpen: escape.cageOpen,
         armed: escape.armed,
+        charge: {
+          heat: escape.charge.heat,
+          overheated: escape.charge.overheated,
+          pips: heatPips(escape.charge)
+        },
+        stuns: escape.stuns,
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
         caught: escape.caught,
         storyStop: escape.storyStop,
         paused
       };
     },
-    teleport(x, z, yaw) {
+    teleport(x, z, yaw, pitch) {
       const explorer = target.explorer();
-      target.place({ ...explorer, walker: { x, z, vx: 0, vz: 0 }, fall: null }, yaw);
+      target.place({ ...explorer, walker: { x, z, vx: 0, vz: 0 }, fall: null }, yaw, pitch);
     }
   };
   return hook;
