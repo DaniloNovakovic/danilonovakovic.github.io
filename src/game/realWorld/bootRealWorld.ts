@@ -430,6 +430,9 @@ export function bootRealWorld(
     ? installRealWorldDebugHook(window as unknown as Record<string, unknown>, {
         explorer: () => explorer,
         escape: () => escape,
+        setEscape(next) {
+          escape = next;
+        },
         yaw: () => yaw.rotation.y,
         pitch: () => pitch.rotation.x,
         place(next, faceYaw, tilt) {

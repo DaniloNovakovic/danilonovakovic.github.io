@@ -4,6 +4,7 @@ import { aimedSwitch, operate, shoot, startEscape, stepEscape, type Escape } fro
 import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
 import { yawTowards } from './patrol';
 import type { Guard } from './stealth';
+import type { Noise } from './throwables';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
 
 const DT = 1 / 30;
@@ -161,40 +162,49 @@ describe('a stunned alien, found', () => {
     expect(officer(woken).state).toBe('searching');
     expect(woken.highAlert).toBeNull();
   });
+});
 
-  /** The officer just inside the cage's light, looking straight at it standing open (nobody's seen it yet). */
-  const facingOpenCage = (escape: Escape, state: 'reviving' | 'raising', task: Guard['task']): Escape => {
+/**
+ * Whatever a new rule has an alien notice, one on a task finishes it: only a
+ * stun (or catching Danilo) takes it off. Each new thing to notice joins
+ * `DISTRACTIONS`; each new task joins `TASKS`.
+ */
+describe('an alien on a task', () => {
+  /** The officer just inside the cage's light, facing it, the researcher lying stunned in front of it. */
+  const busy = (state: 'raising' | 'reviving', task: Guard['task']): Escape => {
+    const escape = armed();
     const [researcher, officer] = escape.guards;
-    const patrol = { ...officer.patrol, x: 10.5, z: 39.4, yaw: Math.PI, moving: false };
-    return {
-      ...escape,
-      cageOpen: true,
-      cageSeen: [false, false],
-      guards: [researcher, { ...officer, state, alert: 1, patrol, task }]
+    const lying = {
+      ...researcher,
+      state: 'stunned' as const,
+      hits: 1,
+      patrol: { ...researcher.patrol, x: 10.5, z: 40.4, moving: false }
     };
+    const patrol = { ...officer.patrol, x: 10.5, z: 39.4, yaw: Math.PI, moving: false };
+    return { ...escape, guards: [lying, { ...officer, state, alert: 1, patrol, task }] };
   };
 
-  it('keeps the one kneeling by it at its task, even when it first sees the armoury cage standing open', () => {
-    const escape = bodyInThePost();
-    const lying = { ...escape.guards[0], patrol: { ...escape.guards[0].patrol, x: 10.5, z: 40.4 } };
-    const kneeling = facingOpenCage({ ...escape, guards: [lying, escape.guards[1]] }, 'reviving', {
-      kind: 'revive',
-      body: 0,
-      way: [],
-      shaken: 1
-    });
-    expect(officer(run(kneeling, null, 0.2)).state).toBe('reviving');
-  });
+  const TASKS = {
+    'running for the panel': () =>
+      busy('raising', { kind: 'raise', panel: 0, way: [panelAt('post').stand], pressed: 0, seen: IN_ITS_EYE }),
+    'kneeling by a body': () => busy('reviving', { kind: 'revive', body: 0, way: [], shaken: 1 })
+  };
 
-  it('keeps a witness running for the panel, even past the open cage', () => {
-    const { stand } = panelAt('post');
-    const running = facingOpenCage(armed(), 'raising', {
-      kind: 'raise',
-      panel: 0,
-      way: [stand],
-      pressed: 0,
-      seen: IN_ITS_EYE
-    });
-    expect(officer(run(running, null, 0.2)).state).toBe('raising');
-  });
+  const DISTRACTIONS: Record<string, (escape: Escape) => { escape: Escape; noises?: Noise[] }> = {
+    'a body in view': (escape) => ({ escape }),
+    'the armoury cage standing open': (escape) => ({ escape: { ...escape, cageOpen: true, cageSeen: [false, false] } }),
+    'a noise at its feet': (escape) => ({ escape, noises: [{ x: 10.5, z: 38.5, reach: 6 }] }),
+    'the break called over the PA': (escape) => ({ escape: operate(PLAN, escape, 'pa') })
+  };
+
+  for (const [task, start] of Object.entries(TASKS))
+    for (const [distraction, add] of Object.entries(DISTRACTIONS))
+      it(`keeps ${task}, past ${distraction}`, () => {
+        const { escape, noises = [] } = add(start());
+        const kind = officer(escape).task?.kind;
+        let now = stepEscape(PLAN, escape, null, DT, noises);
+        for (let t = DT; t < 0.3; t += DT) now = stepEscape(PLAN, now, null, DT);
+        expect(officer(now).task?.kind).toBe(kind);
+        expect(officer(now).state).toBe(officer(escape).state);
+      });
 });
