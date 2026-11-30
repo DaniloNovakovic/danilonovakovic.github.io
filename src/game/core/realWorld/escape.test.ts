@@ -419,6 +419,7 @@ describe('two ways into the cage', () => {
 describe('the armed dev start', () => {
   it('starts as the hack way ends: break called, the cage open, the blaster in hand', () => {
     const escape = startArmed(PLAN);
+    expect(escape.doorOpen).toBe(true);
     expect(escape.breakTime).not.toBeNull();
     expect(escape.cageOpen).toBe(true);
     expect(escape.armed).toBe(true);

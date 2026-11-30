@@ -137,8 +137,9 @@ export async function openRealWorld(browser, { origin = ORIGIN, query = '?armed=
 // Smoke check: armed at the cage, one shot into the dark heats the gun a pip.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const server = await ensureDevServer();
-  const browser = await launch();
+  let browser;
   try {
+    browser = await launch();
     const world = await openRealWorld(browser);
     const before = await world.state();
     await world.click();
@@ -158,7 +159,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     );
     process.exitCode = ok ? 0 : 1;
   } finally {
-    await browser.close();
+    await browser?.close();
     server.stop();
   }
 }
