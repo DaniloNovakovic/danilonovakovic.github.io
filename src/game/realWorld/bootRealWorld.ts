@@ -141,7 +141,7 @@ export function bootRealWorld(
   scene.add(yaw);
   const lab = buildRoom(LAB_ROOM, reducedMotion);
   const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false });
-  scene.add(lab.root, deck.root);
+  scene.add(lab.root, lab.always, deck.root, deck.always);
   // Loose things stay in their room: you need both hands to crawl.
   const toon = makeToon();
   const labThings = createThrowing(lab.root, LAB_ROOM, toon, LAB_THROWABLES);
@@ -393,6 +393,16 @@ export function bootRealWorld(
     if (onDeck() && !stopped) noises.push(...landed);
   };
 
+  /**
+   * Only the room Danilo's in is drawn, and only its lights light anything:
+   * the deck from when the vent's open (its glimpses through the duct's
+   * grates), the lab until he's landed below. Each room is about half the scene.
+   */
+  const showRooms = () => {
+    lab.setShown(!onDeck() || !!explorer.fall);
+    deck.setShown(onDeck() || fixtures.opened.grate);
+  };
+
   /** The dark closing in down in the duct; on the deck, the strips do the lighting, the dark between them is dark. */
   const setAtmosphere = (crawl: number, dt: number) => {
     fog.near = FOG_STANDING.near + (FOG_DUCT.near - FOG_STANDING.near) * crawl;
@@ -400,6 +410,19 @@ export function bootRealWorld(
     shipDark += ((onDeck() ? 1 : 0) - shipDark) * Math.min(1, dt * 2);
     lab.setDark(shipDark);
   };
+
+  // A room shown or hidden changes how many lights the shaders loop over: build
+  // each set's shaders now, in the background, so the vent or the drop doesn't stutter.
+  for (const [labShown, deckShown] of [
+    [true, false],
+    [true, true],
+    [false, true]
+  ] as const) {
+    lab.setShown(labShown);
+    deck.setShown(deckShown);
+    renderer.compileAsync(scene, camera).catch(() => {});
+  }
+  showRooms();
 
   // ---- loop ----
   let frame = 0;
@@ -443,6 +466,7 @@ export function bootRealWorld(
     // Stepped up to a screen, the view is on its glass, the blaster lowered out of it.
     held.setShown(escape.armed && !screens.frame(camera, dt));
     setAtmosphere(crawl, dt);
+    showRooms();
     // Both hands to crawl: whatever was held is set down at the vent's mouth.
     if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
     fixtures.step(dt);

@@ -54,6 +54,8 @@ export {
   sightFan,
   sightRange,
   STEALTH,
+  STRIP,
+  stripLight,
   type Guard,
   type GuardKind,
   type GuardState
