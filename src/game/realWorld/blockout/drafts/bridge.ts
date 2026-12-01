@@ -24,8 +24,9 @@ const walls = [...SPINE_DRAFT.room.walls];
 // The pod corridor: four pod hatches in its north wall; the muster station's alarm panel at the cockpit end.
 walls[12] = '#.....#       ##EEEE###';
 walls[13] = '#.....#      #........#';
-// Into it: from the checkpoint's north-east corner, and from the cockpit.
-walls[14] = '#P#A###DDD####P######P#';
+// Into it: from the checkpoint's north-east corner, and from the cockpit. Between it and the ops room, glass:
+// the ops room watches the pods (new rule: a glass wall stops feet, not sight).
+walls[14] = '#P#A###DDD####P#WWW##P#';
 // The checkpoint (9 × 9 m) between its bulkhead door (west) and the bridge door (east);
 // the ops room past it; the cockpit forward of that, behind its own bulkhead and door; the window east.
 walls[15] = '#.#####...D#...#...#..W';
@@ -53,7 +54,7 @@ const plan: EscapePlan = {
       ...SPINE_DRAFT.room.furniture.filter((piece) => !pastTheSpine(piece)),
       // The checkpoint: the sign-in desk beside the bridge door, the guard behind it facing the way in.
       { kind: 'securityDesk', x: 42.3, z: 52.4, facing: 'east' },
-      // The ops room: the navigator's console on the north wall, its back to the room while it works.
+      // The ops room: the navigator's console against the glass, its back to the room while it works, looking out at the pods.
       { kind: 'navConsole', x: 52.5, z: 45.7, facing: 'south' },
       // The cockpit: the pilot seat and helm at the window, the cockpit door behind, as in any cockpit.
       { kind: 'pilotSeat', x: PILOT_SEAT.x, z: PILOT_SEAT.z, facing: 'east' },
@@ -112,7 +113,7 @@ const plan: EscapePlan = {
       route: { mode: 'pingPong', speed: 1, turnSpeed: 1, posts: [{ ...PILOT_SEAT, wait: 1 }] }
     },
     {
-      // The navigator: at its console, facing the wall; then through to the pilot's shoulder with the course.
+      // The navigator: at its console, facing the glass; then through to the pilot's shoulder with the course.
       kind: 'researcher',
       route: {
         mode: 'pingPong',
@@ -166,6 +167,7 @@ const notes: Mark[] = [
   { kind: 'note', label: 'coffee machine: loud while it runs', x: 37.2, z: 48.2 },
   { kind: 'note', label: 'comms to the bridge', x: 44.6, z: 53.6 },
   { kind: 'note', label: 'pod corridor: emergency floor lights only', x: 45.6, z: 41.2 },
+  { kind: 'note', label: 'glass: lit side sees its reflection, dark side sees in', x: 48.6, z: 44.2 },
   { kind: 'note', label: 'muster station: general alarm by the pods', x: 60.5, z: 41.3 },
   { kind: 'note', label: "captain's chair: back to the wall, eyes on the door", x: 54.2, z: 50.7 },
   { kind: 'note', label: 'a message waiting for the captain', x: 49.6, z: 51 },
@@ -197,9 +199,9 @@ export const BRIDGE_NOTES = [
   'The bridge checkpoint (9 × 9 m): visitors come in by the bulkhead door and walk past the sign-in desk to the bridge door. The desk sits beside the bridge door, facing the way in: that’s the desk guard’s job.',
   'How you get past it: the desk guard is dozing late in a long shift (it snores, so you can hear it’s safe), and sees nothing until a noise wakes it. The runner makes the bridge’s coffee with its back to the room, the machine loud enough to cover footsteps, then carries it through to the pilot. Your windows: while the machine runs, and while the runner is up front. The danger: the runner walking back, facing the way in, and anything loud enough to wake the desk.',
   'The terminal is the damage-control panel by the bulkhead door, where ships keep them, which is why it can sound a hull breach. It’s dark because the bulkhead frame has no strip.',
-  'The ops room (9 × 9 m): the navigator’s console on the north wall, the navigator facing it while it works; comms on the south wall with a message waiting for the captain; the captain’s chair, empty, against the cockpit bulkhead with its back to the wall and its eyes on the door in.',
+  'The ops room (9 × 9 m): its north wall is glass onto the pod corridor, so the bridge watches its pods (and you watch the bridge). The navigator’s console stands against the glass, the navigator facing it while it works; comms on the south wall with a message waiting for the captain; the captain’s chair, empty, against the cockpit bulkhead with its back to the wall and its eyes on the door in.',
   'The cockpit (6 × 9 m), forward behind its own bulkhead and door: the pilot seat and helm at the window, lights low so the window reads. The pilot’s back is to the cockpit door, as in any cockpit, and the door is the only thing behind it. The runner brings the coffee to its left shoulder, the navigator the course to its right.',
-  'The pod corridor: the crew’s way to the pods, from the checkpoint’s north-east corner and from the cockpit, lit only by emergency floor lights because nobody works there. The general alarm is the muster station’s, by the pods at the cockpit end: an alien that saw you shoot runs there. The side way round: past the checkpoint, along the dark corridor, hack the alarm, into the cockpit from the side. The loop (checkpoint, ops room, cockpit, corridor) also gives a fight somewhere to go.',
+  'The pod corridor: the crew’s way to the pods, from the checkpoint’s north-east corner and from the cockpit, lit only by emergency floor lights because nobody works there. Behind the ops room’s glass: from the lit side the navigator mostly sees its own reflection, so it only makes you out close up, while from the dark side you see straight in and can time it. On a hull breach the ops room watches them run past to the pods. The general alarm is the muster station’s, by the pods at the cockpit end: an alien that saw you shoot runs there. The side way round: past the checkpoint, along the dark corridor, hack the alarm, into the cockpit from the side. The loop (checkpoint, ops room, cockpit, corridor) also gives a fight somewhere to go.',
   'On a hull breach the four of them (both guards, the pilot, the navigator) still run for the pods, now through the corridor.'
 ];
 

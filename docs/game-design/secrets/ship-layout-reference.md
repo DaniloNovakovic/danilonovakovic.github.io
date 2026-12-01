@@ -309,3 +309,7 @@ floors.
   general alarm, and the side way round for stealth (dark because nobody
   works there, not a convenient shadow by a door). Checkpoint, ops room,
   cockpit and corridor make a loop, for stealth and for a fight.
+  The ops room's north wall is glass onto the pod corridor (Danilo): the
+  bridge watches its pods, and on a breach the crew run past it. Lit side
+  sees its reflection, dark side sees in, so the corridor stays the side way
+  round. Needs one new rule: a glass wall stops feet, not sight.
