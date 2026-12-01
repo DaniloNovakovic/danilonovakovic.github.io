@@ -9,7 +9,7 @@ import type { CameraPlan } from './cameras';
 
 /**
  * What a screen can do: turn the cameras off for a while, open a locked door,
- * calm the alarm (a terminal's); call break time (the PA panel's).
+ * turn off the alarm system (a terminal's); call break time (the PA panel's).
  */
 export type HackChoice = 'cameras' | 'door' | 'alarm' | 'break';
 
