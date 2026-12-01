@@ -294,6 +294,12 @@ floors.
   and stays the checkpoint.
   The cameras guard what matters to the crew (Danilo): the west one the
   service passage's door, the east one the sleeping crew on the landing.
+  The cage becomes a walk-in **armoury** (Danilo): a small room off the
+  post's north-east corner behind a locked sliding door, which the desk's
+  release button opens. Inside: spare uniforms, the one blaster on its
+  charging pegs, the rest in a sealed crate, uncharged. Its camera is out of
+  order with a work order to fix it tomorrow, so the officer watches the door
+  itself tonight. One cabin gives way to it.
 - **Draft 2: the bridge checkpoint and the bridge.** In review. Both shrink to
   the crew who work in them; the terminal becomes the damage-control panel by
   the bulkhead door.
@@ -313,3 +319,11 @@ floors.
   bridge watches its pods, and on a breach the crew run past it. Lit side
   sees its reflection, dark side sees in, so the corridor stays the side way
   round. Needs one new rule: a glass wall stops feet, not sight.
+- **Draft 3: the upper deck, the research floor (#208).** In review. The lab
+  and vent as built, the rest wrapped round the vent's duct: the lift landing
+  (rota, ward list, a delivery), a corridor along the lab's south wall with a
+  viewing window, the records room (a monitor per subject, harm and kindness
+  tallies, a live log of this escape), the collection (Earth, shelved and
+  labelled), and the lead researcher's office (the one room about the aliens
+  themselves). Night shift: nobody up there but the drone, and two basic
+  cameras in the corridor, each on one door (Danilo).

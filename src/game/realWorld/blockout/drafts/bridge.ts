@@ -22,11 +22,11 @@ const towards = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(t
 
 const walls = [...SPINE_DRAFT.room.walls];
 // The pod corridor: four pod hatches in its north wall; the muster station's alarm panel at the cockpit end.
-walls[12] = '#.....#       ##EEEE###';
-walls[13] = '#.....#      #........#';
+walls[12] = walls[12]!.slice(0, 9) + '     ##EEEE###';
+walls[13] = walls[13]!.slice(0, 9) + '    #........#';
 // Into it: from the checkpoint's north-east corner, and from the cockpit. Between it and the ops room, glass:
 // the ops room watches the pods (new rule: a glass wall stops feet, not sight).
-walls[14] = '#P#A###DDD####P#WWW##P#';
+walls[14] = '#P######DD####P#WWW##P#';
 // The checkpoint (9 × 9 m) between its bulkhead door (west) and the bridge door (east);
 // the ops room past it; the cockpit forward of that, behind its own bulkhead and door; the window east.
 walls[15] = '#.#####...D#...#...#..W';

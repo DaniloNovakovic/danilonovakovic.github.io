@@ -4,6 +4,7 @@ import { DECK_ESCAPE } from '@/game/core/realWorld/shipDeck';
 import { blockoutOf, type ShipMap } from './blockout';
 import { BRIDGE_MAP, BRIDGE_NOTES } from './drafts/bridge';
 import { SPINE_MAP, SPINE_NOTES } from './drafts/spine';
+import { UPPER_MAP, UPPER_NOTES } from './drafts/upperDeck';
 import { ShipMapView } from './ShipMapView';
 
 /**
@@ -49,6 +50,15 @@ export const DraftBridge: Story = {
     notes: BRIDGE_NOTES,
     map: BRIDGE_MAP,
     focused: true
+  }
+};
+
+export const DraftUpperDeck: Story = {
+  name: 'Draft 3 / The upper deck, the research floor',
+  args: {
+    title: 'Draft 3: the upper deck, the research floor (#208)',
+    notes: UPPER_NOTES,
+    map: UPPER_MAP
   }
 };
 

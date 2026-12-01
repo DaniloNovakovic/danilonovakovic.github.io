@@ -13,8 +13,12 @@ import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../block
 const walls = [...SHIP_DECK.walls];
 // Off the main corridor's east side, between the storeroom and the break room: the lift lobby, the freight lift's doors in its east wall.
 walls[4] = '#..#..D  ';
-// Off the spine's north side, the crew quarters' landing: three cabin doors (shut, the off-shift crew asleep)…
-walls[14] = '#P#A###DDD##....#......W';
+// The armoury (Danilo, step 3): a walk-in room off the security post's north-east corner, behind a locked
+// sliding door, in place of the cage in the post's wall. The release button on the officer's desk opens it.
+walls[12] = '#.....L.#' + walls[12]!.slice(9);
+walls[13] = '#.....#.#' + walls[13]!.slice(9);
+// Off the spine's north side, the crew quarters' landing: two cabin doors (shut, the off-shift crew asleep)…
+walls[14] = '#P######DD##....#......W';
 // …and the landing itself, with the captain's door at its east end, nearest the bridge.
 walls[15] = '#.#####...D#....#......W';
 // The nook at the main corridor's south end becomes the washroom's way in: a sliding door east into it.
@@ -42,7 +46,12 @@ export const SPINE_NOTE_MARKS: Mark[] = [
   { kind: 'note', label: 'blown strip: spare tubes are in the storeroom', x: 4.5, z: 50.5 },
   { kind: 'note', label: 'bulkhead frame: no strip in it', x: 31.5, z: 50.5 },
   { kind: 'note', label: 'motion lights: off with nobody working', x: 14, z: 55.6 },
-  { kind: 'note', label: 'washroom: light off, nobody in', x: 21.6, z: 31.4 }
+  { kind: 'note', label: 'washroom: light off, nobody in', x: 21.6, z: 31.4 },
+  // The armoury's own camera, dead: so the officer watches the door itself until it's fixed.
+  { kind: 'camera', label: 'camera: out of order', x: 3.3, z: 36.6, look: Math.atan2(-(19.5 - 3.3), -(37.5 - 36.6)) },
+  { kind: 'note', label: 'work order: armoury camera, fix tomorrow', x: 13.2, z: 42.6 },
+  { kind: 'note', label: 'armoury door: sliding, locked', x: 19.6, z: 35.4 },
+  { kind: 'note', label: 'one blaster on its charger', x: 24.4, z: 41.6 }
 ];
 
 export const SPINE_DRAFT: BlockoutPlan = {
@@ -50,7 +59,13 @@ export const SPINE_DRAFT: BlockoutPlan = {
     ...SHIP_DECK,
     walls,
     furniture: [...SHIP_DECK.furniture, { kind: 'hamper', x: 28.6, z: 45.6, facing: 'south' }],
-    finishes: [...(SHIP_DECK.finishes ?? []), { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' }]
+    finishes: [
+      ...(SHIP_DECK.finishes ?? []),
+      { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' },
+      { area: { x0: 21, z0: 36, x1: 24, z1: 42 }, finish: 'security' }
+    ],
+    // The cage's light moves into the armoury: on while the door's open, as store rooms' are.
+    strips: [...(SHIP_DECK.strips ?? []).filter(({ x, z }) => !(x === 10.5 && z === 40.5)), { x: 22.5, z: 39 }]
   },
   props: [
     // The lift lobby: a drone parks on the pad and the lift reads its tag, the way the storeroom door does.
@@ -76,7 +91,12 @@ export const SPINE_DRAFT: BlockoutPlan = {
     { label: 'stall', x: 26.3, z: 30.75, width: 1.4, depth: 1.4, facing: 'west' },
     { label: 'stall', x: 26.3, z: 32.25, width: 1.4, depth: 1.4, facing: 'west' },
     // Mopped not long ago: the cleaners' sign still out, their rota clipped inside the door.
-    { label: 'wet floor', x: 23.4, z: 32.3, width: 0.5, depth: 0.4, facing: 'west' }
+    { label: 'wet floor', x: 23.4, z: 32.3, width: 0.5, depth: 0.4, facing: 'west' },
+    // The armoury: the officers' spare uniforms, the one blaster on its charging pegs at the back,
+    // the rest of the ship's blasters in a sealed crate, uncharged.
+    { label: 'uniforms', x: 23.6, z: 37.5, width: 2.2, depth: 0.7, facing: 'west' },
+    { label: 'charging pegs: blaster', x: 22.5, z: 41.65, width: 1.6, depth: 0.4, facing: 'north' },
+    { label: 'sealed crate: blasters, uncharged', x: 21.7, z: 40, width: 1.2, depth: 1.6, facing: 'east' }
   ],
   actors: asBuilt.actors,
   marks: [...(asBuilt.marks ?? []), ...SPINE_NOTE_MARKS],
@@ -86,7 +106,8 @@ export const SPINE_DRAFT: BlockoutPlan = {
 export const SPINE_NOTES = [
   'Who: everyone going forward to the bridge at shift change, the runner guard, crew to and from their cabins. The drones come through their flap into the service passage.',
   'The spine is the ship’s main way forward. Two cameras: one on the way in from the security post, one on the quarters landing and the walk to the bridge.',
-  'Crew quarters off the spine: three cabins (shut, the off-shift crew asleep), a boot bench, a hamper of laundry put out for the cleaners. The captain’s door at the end nearest the bridge.',
+  'Crew quarters off the spine: two cabins (shut, the off-shift crew asleep), a boot bench, a hamper of laundry put out for the cleaners. The captain’s door at the end nearest the bridge.',
+  'The armoury (in place of the cage in the post’s wall): a walk-in room off the post’s north-east corner, behind a locked sliding door that the release button on the officer’s desk opens, as it opened the cage. Inside: the officers’ spare uniforms, the one blaster on its charging pegs at the back, the rest of the ship’s blasters in a sealed crate, uncharged. Its camera is out of order, a work order on the desk to fix it tomorrow (the same engineer who left the breaker panel open), so for tonight the officer watches the door itself. One cabin gives way to it.',
   'The terminal (as built, same switches) is the service-access console beside the service passage’s door: engineers unlock the passage from it, and its maintenance mode pauses the cameras.',
   'The west end is dark because its strip is blown (the spare tubes are in the storeroom). The east end is dark because the bulkhead frame before the checkpoint has no strip in it.',
   'The service passage: a pipe run, a breaker panel left open mid-repair with a ladder and toolbox, a drone charger by the drones’ flap. No strips: its lights only come on for someone working.',
