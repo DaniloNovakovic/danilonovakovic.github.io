@@ -26,9 +26,13 @@ import type { Noise } from './throwables';
 export const STEALTH = {
   /** How lit the darkest corner is, 0..1. */
   ambient: 0.15,
-  /** Full light this close under a strip; none past `poolReach`. */
-  poolCore: 1,
-  poolReach: 2.3,
+  /**
+   * Full light this close to a strip's own rectangle (measured on the floor);
+   * none past `poolReach`. Between, it fades off gradually: the further out
+   * you stand, the less you're seen, not lit-or-not.
+   */
+  poolCore: 0.5,
+  poolReach: 2.6,
   /** However dark it is, an alien sees this far ahead of it. */
   darkSight: 3,
   /** How much slower the meter fills on someone in the dark than in full light. */
@@ -68,16 +72,30 @@ export const SIGHT: Readonly<Record<WatcherKind, { range: number; halfAngle: num
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** How lit (x, z) is, from `STEALTH.ambient` in the dark to 1 under a strip. */
+/** A light strip in the ceiling: a long, narrow panel lying east–west. */
+export const STRIP = { length: 1.6, width: 0.35 } as const;
+
+/**
+ * How much of one strip's light reaches `dx`, `dz` from its middle, 0..1:
+ * full under the panel and a little round it, then fading off evenly on every
+ * side. Measured from the panel's edge, not its middle, so the pool it throws
+ * is the panel's shape, a soft rounded rectangle, not a disc.
+ */
+export function stripLight(dx: number, dz: number): number {
+  const out = Math.hypot(Math.max(0, Math.abs(dx) - STRIP.length / 2), Math.max(0, Math.abs(dz) - STRIP.width / 2));
+  if (out >= STEALTH.poolReach) return 0;
+  if (out <= STEALTH.poolCore) return 1;
+  return 1 - smooth((out - STEALTH.poolCore) / (STEALTH.poolReach - STEALTH.poolCore));
+}
+
+/**
+ * How lit (x, z) is, from `STEALTH.ambient` in the dark to 1 under a strip.
+ * Where two pools overlap, their light adds up (never past full).
+ */
 export function lightAt(room: RealWorldRoom, x: number, z: number): number {
-  let pool = 0;
-  for (const strip of room.strips ?? []) {
-    const d = Math.hypot(x - strip.x, z - strip.z);
-    if (d >= STEALTH.poolReach) continue;
-    const t = d <= STEALTH.poolCore ? 1 : 1 - (d - STEALTH.poolCore) / (STEALTH.poolReach - STEALTH.poolCore);
-    pool = Math.max(pool, smooth(t));
-  }
-  return STEALTH.ambient + (1 - STEALTH.ambient) * pool;
+  let dark = 1;
+  for (const strip of room.strips ?? []) dark *= 1 - stripLight(x - strip.x, z - strip.z);
+  return STEALTH.ambient + (1 - STEALTH.ambient) * (1 - dark);
 }
 
 /**

@@ -9,7 +9,9 @@ import {
   sightFan,
   sightRange,
   STEALTH,
+  STRIP,
   startGuard,
+  stripLight,
   stepGuard,
   type Guard
 } from './stealth';
@@ -26,6 +28,19 @@ describe('light and shadow on the deck', () => {
     expect(lightAt(SHIP_DECK, 13.5, 17.5)).toBeLessThan(0.3);
     expect(lightAt(SHIP_DECK, 13.5, 29.5)).toBeLessThan(0.3);
     expect(lightAt(SHIP_DECK, 40, 40)).toBeCloseTo(STEALTH.ambient);
+  });
+
+  it('throws a pool the strip’s own shape: further along it than across it', () => {
+    const along = stripLight(STRIP.length / 2 + 1, 0);
+    const across = stripLight(0, STRIP.length / 2 + 1);
+    expect(along).toBeGreaterThan(across);
+    expect(stripLight(STRIP.length / 2, 0)).toBe(1);
+  });
+
+  it('fades off gradually, not lit-or-not: each step out you’re a little harder to see', () => {
+    const steps = [0.5, 1, 1.5, 2, 2.5].map((out) => stripLight(0, STRIP.width / 2 + out));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]);
+    expect(steps.filter((light) => light > 0.1 && light < 0.9).length).toBeGreaterThanOrEqual(3);
   });
 
   it('keeps the storeroom’s doorway and the corridor’s nook in the dark: places to hide', () => {

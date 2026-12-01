@@ -2,11 +2,8 @@ import {
   AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
-  CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
-  DoubleSide,
   Group,
   HemisphereLight,
   Mesh,
@@ -33,6 +30,8 @@ import {
   grateCentre,
   mouthOf,
   STEALTH,
+  STRIP,
+  stripLight,
   VENT_CELL,
   type AutoDoor,
   type Facing,
@@ -222,31 +221,37 @@ function addWallCell(root: Group, map: RealWorldMap, cell: Cell, materials: Cell
 
 /** A light strip in the ceiling at (x, z): the light the aliens see you in, and the dark between. */
 function addStrip(root: Group, x: number, z: number, strip: Material) {
-  const light = new Mesh(new BoxGeometry(1.6, 0.08, 0.35), strip);
+  const light = new Mesh(new BoxGeometry(STRIP.length, 0.08, STRIP.width), strip);
   light.position.set(x, H - 0.05, z);
   root.add(light);
 }
 
+/** The warm of the strips' light, as RGB. */
+const STRIP_GLOW = [255, 211, 110] as const;
+
 /**
- * The pool of light a strip throws on the floor, shaped like the core's
- * `lightAt`: full under it, fading out to its reach. What you see is what
- * they see you by.
+ * A canvas texture of a strip's glow over a `width` × `depth` patch centred on
+ * it: `glow(dx, dz)` gives how bright each point is, 0..1.
  */
-function poolTexture() {
+function glowTexture(width: number, depth: number, glow: (dx: number, dz: number) => number) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = 128;
+  canvas.height = Math.max(8, Math.round((128 * depth) / width));
   const g = canvas.getContext('2d');
   if (g) {
-    const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    const core = STEALTH.poolCore / STEALTH.poolReach;
-    gradient.addColorStop(0, 'rgba(255,211,110,1)');
-    for (let i = 0; i <= 6; i++) {
-      const t = i / 6;
-      const light = 1 - t * t * (3 - 2 * t);
-      gradient.addColorStop(core + (1 - core) * t, `rgba(255,211,110,${light.toFixed(3)})`);
+    const image = g.createImageData(canvas.width, canvas.height);
+    for (let py = 0; py < canvas.height; py++) {
+      for (let px = 0; px < canvas.width; px++) {
+        const dx = ((px + 0.5) / canvas.width - 0.5) * width;
+        const dz = ((py + 0.5) / canvas.height - 0.5) * depth;
+        const i = (py * canvas.width + px) * 4;
+        image.data[i] = STRIP_GLOW[0];
+        image.data[i + 1] = STRIP_GLOW[1];
+        image.data[i + 2] = STRIP_GLOW[2];
+        image.data[i + 3] = Math.round(255 * glow(dx, dz));
+      }
     }
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, 128, 128);
+    g.putImageData(image, 0, 0);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -254,61 +259,58 @@ function poolTexture() {
 }
 
 /** A strip's own light: it lights whoever walks under it, and what's near. */
-const STRIP_LIGHT = { intensity: 3.2, distance: STEALTH.poolReach * 2.2, decay: 1.2 };
+const STRIP_LIGHT = {
+  intensity: 3.2,
+  distance: (STRIP.length / 2 + STEALTH.poolReach) * 1.8,
+  decay: 1.2
+};
 
-/** A soft haze of light hanging under a strip, brightest at the strip, thinning to the floor. */
-function shaftTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 4;
-  canvas.height = 64;
-  const g = canvas.getContext('2d');
-  if (g) {
-    const gradient = g.createLinearGradient(0, 0, 0, 64);
-    gradient.addColorStop(0, 'rgba(255,211,110,1)');
-    gradient.addColorStop(1, 'rgba(255,211,110,0.15)');
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, 4, 64);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
+/** How far the glow on the ceiling spreads past the panel's edge. */
+const CEILING_GLOW = 0.7;
 
 /**
- * Under each strip: a pool of light on the floor (what they see you by), a
- * real light (so whoever stands in it is lit, and whoever's out of it isn't),
- * and a faint shaft between, so a pool reads from across the room.
+ * Under each strip: the pool of light it throws on the floor, the panel's own
+ * shape grown soft (the core's `stripLight`, so what you see is what they see
+ * you by); a glow on the ceiling round the panel, so it reads as giving off
+ * light every way rather than down a beam; and a real light, so whoever
+ * stands in it is lit, and less so the further out they stand.
  */
 function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>) {
-  const material = new MeshBasicMaterial({
-    map: poolTexture(),
+  const reach = STEALTH.poolReach;
+  const poolSize = { width: STRIP.length + 2 * reach, depth: STRIP.width + 2 * reach };
+  const pool = new MeshBasicMaterial({
+    map: glowTexture(poolSize.width, poolSize.depth, stripLight),
     transparent: true,
     opacity: 0.3,
     depthWrite: false,
     blending: AdditiveBlending
   });
-  const geometry = new CircleGeometry(STEALTH.poolReach, 32);
-  const shaft = new MeshBasicMaterial({
-    map: shaftTexture(),
+  const poolGeometry = new PlaneGeometry(poolSize.width, poolSize.depth);
+  const haloSize = { width: STRIP.length + 2 * CEILING_GLOW, depth: STRIP.width + 2 * CEILING_GLOW };
+  const halo = new MeshBasicMaterial({
+    map: glowTexture(haloSize.width, haloSize.depth, (dx, dz) => {
+      const out = Math.hypot(Math.max(0, Math.abs(dx) - STRIP.length / 2), Math.max(0, Math.abs(dz) - STRIP.width / 2));
+      const t = Math.max(0, 1 - out / CEILING_GLOW);
+      return t * t;
+    }),
     transparent: true,
-    opacity: 0.07,
+    opacity: 0.35,
     depthWrite: false,
-    side: DoubleSide,
     blending: AdditiveBlending
   });
-  const shaftHeight = H - 0.1;
-  const shaftGeometry = new CylinderGeometry(0.6, STEALTH.poolCore * 1.3, shaftHeight, 20, 1, true);
+  const haloGeometry = new PlaneGeometry(haloSize.width, haloSize.depth);
   for (const { x, z } of strips) {
-    const pool = new Mesh(geometry, material);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(x, 0.015, z);
-    pool.userData.noInk = true;
-    const haze = new Mesh(shaftGeometry, shaft);
-    haze.position.set(x, shaftHeight / 2, z);
-    haze.userData.noInk = true;
+    const floor = new Mesh(poolGeometry, pool);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(x, 0.015, z);
+    floor.userData.noInk = true;
+    const ceiling = new Mesh(haloGeometry, halo);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(x, H - 0.012, z);
+    ceiling.userData.noInk = true;
     const light = new PointLight(NIGHT_LAB.strip, STRIP_LIGHT.intensity, STRIP_LIGHT.distance, STRIP_LIGHT.decay);
-    light.position.set(x, H - 0.4, z);
-    root.add(pool, haze, light);
+    light.position.set(x, H - 0.3, z);
+    root.add(floor, ceiling, light);
   }
 }
 
