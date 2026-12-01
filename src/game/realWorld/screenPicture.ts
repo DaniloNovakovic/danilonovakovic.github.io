@@ -21,7 +21,7 @@ export interface Rect {
 export const isInside = ({ x, y, w, h }: Rect, px: number, py: number) =>
   px >= x && px <= x + w && py >= y && py <= y + h;
 
-/** Where things go: a feed per camera along the top (`feeds` of them), then `choices` big buttons. */
+/** Where things go: back in the title bar's corner, a feed per camera along the top (`feeds` of them), then `choices` big buttons. */
 export function screenLayout(feeds: number, choices: number) {
   const gap = 16;
   const w = (SCREEN_W - 48 - gap * (feeds - 1)) / feeds;
@@ -33,7 +33,8 @@ export function screenLayout(feeds: number, choices: number) {
     w: SCREEN_W - 48,
     h: 58
   }));
-  return { feeds: feedRects, buttons };
+  const back: Rect = { x: SCREEN_W - 180, y: 0, w: 180, h: 44 };
+  return { back, feeds: feedRects, buttons };
 }
 
 export interface FeedPicture {
@@ -54,6 +55,8 @@ export interface ChoicePicture {
 
 export interface ScreenPicture {
   title: string;
+  /** The back button in the title bar's corner: its word, and whether the pointer is over it. */
+  back: { label: string; hovered: boolean };
   feeds: FeedPicture[];
   choices: ChoicePicture[];
   hint: string;
@@ -63,13 +66,19 @@ export interface ScreenPicture {
 
 const INK = { bg: '#0b1a17', text: '#9fe8c8', dim: '#4f7d6d', pink: '#ff9fbf', alert: '#ff5a6e', dark: '#05100d' };
 
-function drawTitle(g: CanvasRenderingContext2D, title: string) {
+function drawTitle(g: CanvasRenderingContext2D, title: string, back: Rect, { label, hovered }: ScreenPicture['back']) {
   g.fillStyle = INK.text;
   g.fillRect(0, 0, SCREEN_W, 44);
   g.fillStyle = INK.bg;
   g.font = 'bold 22px monospace';
   g.textAlign = 'left';
   g.fillText(title, 24, 23);
+  // Back: a dark tab in the corner, pink under the pointer.
+  g.fillStyle = hovered ? INK.pink : INK.bg;
+  g.fillRect(back.x, back.y, back.w, back.h);
+  g.fillStyle = hovered ? INK.bg : INK.text;
+  g.textAlign = 'center';
+  g.fillText(label, back.x + back.w / 2, back.y + back.h / 2 + 1);
 }
 
 /** No picture: static, and the word why. */
@@ -152,7 +161,7 @@ export function drawScreen(
   g.fillStyle = INK.bg;
   g.fillRect(0, 0, SCREEN_W, SCREEN_H);
   g.textBaseline = 'middle';
-  drawTitle(g, picture.title);
+  drawTitle(g, picture.title, layout.back, picture.back);
   layout.feeds.forEach((rect, i) => drawFeed(g, rect, picture.feeds[i]));
   layout.buttons.forEach((rect, i) => drawChoice(g, rect, i + 1, picture.choices[i]));
   g.textAlign = 'center';

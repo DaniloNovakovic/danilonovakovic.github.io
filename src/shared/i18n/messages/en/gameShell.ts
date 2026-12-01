@@ -79,7 +79,7 @@ export const gameShellMessages = {
     /**
      * A terminal's or the PA panel's screen, stepped up to (#202): its title (by
      * screen id), each choice, what a done one says, a locked one, each camera
-     * feed's state, the hint along the bottom, and the touch back button.
+     * feed's state, the hint along the bottom, and the back button in its title bar.
      */
     screen: {
       titles: { corridor: 'CORRIDOR SECURITY', pa: 'PA · BREAK ROOM' },
@@ -90,9 +90,9 @@ export const gameShellMessages = {
       done: { cameras: 'OFF', door: 'OPEN', alarm: 'CALM', break: 'ON BREAK' },
       locked: 'HIGH ALERT',
       feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
-      hintKeys: 'Click a choice or press its number · Esc to step back',
-      hintTouch: 'Tap a choice · Back to step back',
-      back: 'Back'
+      hintKeys: 'Click a choice or press its number · E or walk away to step back',
+      hintTouch: 'Tap a choice · tap BACK or walk away to step back',
+      back: '‹ BACK'
     },
     /** What the PA says when an alarm goes off, and when high alert dies down. */
     announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',

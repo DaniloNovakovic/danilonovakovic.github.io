@@ -169,7 +169,7 @@ export function bootRealWorld(
   const choose = (choice: HackChoice) => {
     if (!stopped && !paused) escape = hack(DECK_ESCAPE, escape, choice);
   };
-  /** Step back from the screen (`Esc`, the back button, a click off it). */
+  /** Step back from the screen (`E` or Use again, its back button, a click off it, `Esc`). */
   const stepBack = () => {
     if (!stopped && !paused) escape = leaveScreen(escape);
   };
@@ -248,8 +248,9 @@ export function bootRealWorld(
    * of throwing it. With the blaster in hand and nothing else to do, a click fires.
    */
   const press = (gentle: boolean) => {
-    // At a screen, its pointer and keys do the work (the input sends them there).
-    if (stopped || atScreen() || fixtures.press()) return;
+    // At a screen, `E` again steps back: it toggles, like stepping up. Its pointer and number keys pick.
+    if (atScreen()) return stepBack();
+    if (stopped || fixtures.press()) return;
     if (escape.armed && onDeck()) {
       if (!gentle) fire();
       return;

@@ -591,8 +591,10 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      pointer on desktop (a tap on touch), 2–3 big choices (cameras off / open
      a door / alarm; break time on the PA), `1`–`3` too. It stays up for as
      many choices as you like, each shown done; the corridor terminal shows
-     each camera's live feed. The world doesn't pause: that's the tension at
-     the quiet moments. Alarm panels stay a quick hold (you're under fire
+     each camera's live feed. Walking away steps back (on every device; `E`
+     again, or **‹ BACK** on the screen, too; `Esc` works but isn't on the
+     hint, since the browser keeps it for leaving fullscreen). The world doesn't pause: that's the
+     tension at the quiet moments. Alarm panels stay a quick hold (you're under fire
      there).
    - **Cameras.** They sweep slowly with the same pink cone and "?" meter.
      Full, the camera raises the alarm itself. Hacked off for ~30 s, or shot

@@ -50,8 +50,8 @@ export interface RealWorldDebugTarget {
   setFrozen(frozen: boolean): void;
   /** Run one frame of the game, `dt` seconds long, turning the view by any look input waiting. */
   advance(dt: number): void;
-  /** Where `choice` is on the page, on the screen Danilo's at; null away from one, or if it doesn't offer it. */
-  screenPoint(choice: HackChoice): { x: number; y: number } | null;
+  /** Where `choice` (or the screen's back button, `'back'`) is on the page, on the screen Danilo's at; null away from one, or if it doesn't offer it. */
+  screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
 }
 
 /** `step()` runs the game in frames no longer than this, as the frame loop would. */
@@ -163,10 +163,11 @@ export interface RealWorldDebugHook {
   /** Set up a scene (high alert, hacked panels, no break, …) right now; returns the state after. */
   stage(stage: RealWorldStage): RealWorldDebugState;
   /**
-   * At a screen (#202): where `choice` is on the page, in client pixels, for
-   * a browser check's mouse (`page.mouse.click`) or tap; null away from one.
+   * At a screen (#202): where `choice` (or `'back'`, its back button) is on
+   * the page, in client pixels, for a browser check's mouse
+   * (`page.mouse.click`) or tap; null away from one.
    */
-  screenPoint(choice: HackChoice): { x: number; y: number } | null;
+  screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
 }
 
 /** The screen Danilo is at, and each choice on it as the deck stands (rule 14: as its screen shows them). */

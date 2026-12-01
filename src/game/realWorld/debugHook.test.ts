@@ -50,7 +50,14 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
       world.frozen = frozen;
     },
     // The open screen's "door" choice, wherever the view has put it on the page.
-    screenPoint: (choice) => (choice === 'door' && world.escape.screen ? { x: 320, y: 200 } : null),
+    screenPoint: (choice) =>
+      !world.escape.screen
+        ? null
+        : choice === 'door'
+          ? { x: 320, y: 200 }
+          : choice === 'back'
+            ? { x: 600, y: 20 }
+            : null,
     // One frame of the deck, Danilo out of the aliens' way (as if falling).
     advance(dt) {
       world.advanced.push(dt);
@@ -165,6 +172,7 @@ describe('real-world debug hook', () => {
     const world = fakeWorld(undefined, { ...startEscape(DECK_ESCAPE), screen: 'corridor' });
     const hook = createRealWorldDebugHook(world.target);
     expect(hook.screenPoint('door')).toEqual({ x: 320, y: 200 });
+    expect(hook.screenPoint('back')).toEqual({ x: 600, y: 20 });
     world.escape = { ...world.escape, screen: null };
     expect(hook.screenPoint('door')).toBeNull();
   });

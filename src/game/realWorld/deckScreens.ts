@@ -162,8 +162,8 @@ export interface DeckScreens {
   pickAt(clientX: number, clientY: number): boolean;
   /** A number key: the choice by that number on the screen he's at, if it has one; true if taken. */
   choose(number: number): boolean;
-  /** Dev only: where `choice` is on the page, on the screen he's at (for a browser check's mouse). */
-  whereIs(choice: HackChoice): { x: number; y: number } | null;
+  /** Dev only: where `choice` (or its back button, `'back'`) is on the page, on the screen he's at (for a browser check's mouse). */
+  whereIs(choice: HackChoice | 'back'): { x: number; y: number } | null;
   dispose(): void;
 }
 
@@ -171,8 +171,8 @@ export interface DeckScreens {
  * Terminals and the PA panel, and stepping up to their screens (#188, #202):
  * the view moves onto the glass, a pointer moves on it, the choices are
  * picked there, as many as Danilo likes; the corridor terminal shows each
- * camera's live feed from its lens. Esc, the back button or walking off steps
- * back. Rendered from the core's `Escape` (rule 14: each choice as
+ * camera's live feed from its lens. Walking off, `E`, the back button
+ * in its title bar, a click off it or Esc steps back. Rendered from the core's `Escape` (rule 14: each choice as
  * `choiceStatus` has it, each feed from `cameraEye`); the rules are the
  * core's `hack`, called through `onChoose`.
  */
@@ -209,19 +209,6 @@ export function createDeckScreens(
   const feedCamera = new PerspectiveCamera(FEED_FOV, FEED_PX.w / FEED_PX.h, FEED_NEAR, FEED_FAR);
   feedCamera.rotation.order = 'YXZ';
 
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.dataset.screenBack = '';
-  back.textContent = text.screen.back;
-  back.className =
-    'pointer-events-auto absolute left-[max(1rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] z-10 hidden min-h-11 rounded-xl border-2 border-[#0b0e1c] bg-[#f4efe2] px-4 font-bold text-[#0b0e1c] shadow-[0_3px_0_#0b0e1c]';
-  back.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    hooks.onBack();
-  });
-  host.append(back);
-
   /** The screen Danilo is at, as of the last `show`; and the one the view is on (stepping back, the last one). */
   let open: ScreenView | null = null;
   let shown: ScreenView | null = null;
@@ -257,7 +244,8 @@ export function createDeckScreens(
       return { state: camera.state, label: feedLabel(i, camera), word: text.screen.feeds[camera.state] };
     });
     const title = text.screen.titles[view.screen.id] ?? view.screen.id.toUpperCase();
-    return { title, feeds, choices, hint: isTouch ? text.screen.hintTouch : text.screen.hintKeys, pointer: at };
+    const back = { label: text.screen.back, hovered: !!at && isInside(view.layout.back, at.x, at.y) };
+    return { title, back, feeds, choices, hint: isTouch ? text.screen.hintTouch : text.screen.hintKeys, pointer: at };
   };
   const draw = (view: ScreenView, escape: Escape) => {
     const picture = pictureOf(view, escape);
@@ -276,7 +264,6 @@ export function createDeckScreens(
     pointer = at && !isTouch ? { x: SCREEN_W / 2, y: SCREEN_H / 2 } : null;
     open = at;
     if (at) shown = at;
-    back.classList.toggle('hidden', !at || !isTouch);
   };
   /** The props' own little screens: logging in, Danilo at one, break time on. */
   const showProps = (escape: Escape, login: { screen: string; progress: number } | null) => {
@@ -399,6 +386,10 @@ export function createDeckScreens(
       const at = pixelAt(clientX, clientY);
       if (!open || !at) return false;
       pointer = isTouch ? null : at;
+      if (isInside(open.layout.back, at.x, at.y)) {
+        hooks.onBack();
+        return true;
+      }
       const index = open.layout.buttons.findIndex((rect) => isInside(rect, at.x, at.y));
       if (index >= 0) pick(open, index);
       return true;
@@ -409,9 +400,9 @@ export function createDeckScreens(
       return true;
     },
     whereIs(choice) {
-      const index = open ? open.screen.choices.indexOf(choice) : -1;
-      if (!open || !lastCamera || index < 0) return null;
-      const rect = open.layout.buttons[index];
+      const index = open && choice !== 'back' ? open.screen.choices.indexOf(choice) : -1;
+      if (!open || !lastCamera || (choice !== 'back' && index < 0)) return null;
+      const rect = choice === 'back' ? open.layout.back : open.layout.buttons[index];
       const point = onGlass(open.glass, rect.x + rect.w / 2, rect.y + rect.h / 2, new Vector3());
       open.glass.localToWorld(point).project(lastCamera);
       const box = host.getBoundingClientRect();
@@ -429,7 +420,6 @@ export function createDeckScreens(
           (mesh.material as MeshBasicMaterial).dispose();
         }
       }
-      back.remove();
     }
   };
 }
