@@ -84,6 +84,8 @@ export async function openRealWorld(browser, { origin = ORIGIN, query = '?armed=
     errors,
     state: () => rw(() => window.__realWorldDebug.state()),
     step: (seconds) => rw((s) => window.__realWorldDebug.step(s), seconds),
+    /** What a frame costs to draw here: median ms, draw calls, triangles, meshes, lights. */
+    renderStats: (frames) => rw((f) => window.__realWorldDebug.renderStats(f ?? undefined), frames ?? null),
     teleport: (x, z, yaw, pitch) =>
       rw(
         ([x, z, yaw, pitch]) => window.__realWorldDebug.teleport(x, z, yaw ?? undefined, pitch ?? undefined),

@@ -115,8 +115,10 @@ broken.
   fullscreen.
 - Canonical browser path:
   [`docs/runtime-modes.md#smoke-path`](../../../docs/runtime-modes.md#smoke-path).
-- For the Three.js real world, start where the check needs to be with
-  `?rw=deck&at=x,z,yaw`
+- For the Three.js real world, write a scratch script on `openRealWorld` from
+  `scripts/real-world-check.mjs` (it starts vite, forces `webdriver`, wakes
+  and pauses) rather than hand-driving the Playwright MCP. Start where the
+  check needs to be with `?rw=deck&at=x,z,yaw`
   ([`docs/runtime-modes.md#real-world-out-of-bounds-act-4`](../../../docs/runtime-modes.md#real-world-out-of-bounds-act-4)),
   then `pause()`, `teleport` and `step` through `window.__realWorldDebug`
   ([`docs/runtime-modes.md#real-world-debug-hook`](../../../docs/runtime-modes.md#real-world-debug-hook))

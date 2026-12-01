@@ -24,6 +24,7 @@ import {
   type HackChoice,
   type StoryStopId
 } from '@/game/core/realWorld';
+import type { RenderStats } from './renderStats';
 
 /**
  * Dev-only window hook for agents and Playwright in the real world (ADR-0007):
@@ -54,6 +55,8 @@ export interface RealWorldDebugTarget {
   advance(dt: number): void;
   /** Where `choice` (or the screen's back button, `'back'`) is on the page, on the screen Danilo's at; null away from one, or if it doesn't offer it. */
   screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
+  /** Draw `frames` full frames (every pass), timed to the GPU, and count the scene: see `measureRender`. */
+  renderStats(frames: number): RenderStats;
 }
 
 /** `step()` runs the game in frames no longer than this, as the frame loop would. */
@@ -174,6 +177,13 @@ export interface RealWorldDebugHook {
    * (`page.mouse.click`) or tap; null away from one.
    */
   screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
+  /**
+   * What one frame costs to draw where Danilo stands now: median ms over
+   * `frames` frames (default 30) waiting for the GPU, draw calls and triangles
+   * summed over every pass, and the scene's meshes, geometries, materials and
+   * lights. Compare before and after a change, at the same spot (`teleport`).
+   */
+  renderStats(frames?: number): RenderStats;
 }
 
 /** The screen Danilo is at, and each choice on it as the deck stands (rule 14: as its screen shows them). */
@@ -237,6 +247,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
       return hook.state();
     },
     screenPoint: (choice) => target.screenPoint(choice),
+    renderStats: (frames = 30) => target.renderStats(frames),
     step(seconds) {
       const frames = Math.ceil(seconds / STEP_FRAME - 1e-9);
       for (let i = 0; i < frames; i++) target.advance(seconds / frames);
