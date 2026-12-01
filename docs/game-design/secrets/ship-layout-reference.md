@@ -288,3 +288,7 @@ game-style map with a floor picker, so the lift and the lab line up across
 floors.
 
 - **Draft 1: the spine, the service passage and the lift lobby.** In review.
+  Also turns the south nook into the way into a **washroom** (Danilo, step 3):
+  the deck had nowhere to wash, the security officer can't leave the desk for
+  long, and the researcher's round already ends there. The nook stays dark
+  and stays the checkpoint.

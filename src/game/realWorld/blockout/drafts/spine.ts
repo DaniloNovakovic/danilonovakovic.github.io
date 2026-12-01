@@ -16,6 +16,10 @@ walls[4] = '#..#..D  ';
 walls[14] = '#P#A###DDD##....#......W';
 // …and the landing itself, with the captain's door at its east end, nearest the bridge.
 walls[15] = '#.#####...D#....#......W';
+// The nook at the main corridor's south end becomes the washroom's way in: a sliding door east into it.
+walls[9] = '#..#.#####';
+walls[10] = '#..#..P..#';
+walls[11] = '#P##.#####';
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
 const asBuilt = blockoutOf(DECK_ESCAPE, NAMES);
@@ -27,14 +31,16 @@ const notes: Mark[] = [
   { kind: 'note', label: "captain's door, nameplate", x: 31.5, z: 46.5 },
   { kind: 'note', label: 'blown strip: spare tubes are in the storeroom', x: 4.5, z: 50.5 },
   { kind: 'note', label: 'bulkhead frame: no strip in it', x: 31.5, z: 50.5 },
-  { kind: 'note', label: 'motion lights: off with nobody working', x: 14, z: 55.6 }
+  { kind: 'note', label: 'motion lights: off with nobody working', x: 14, z: 55.6 },
+  { kind: 'note', label: 'washroom: light off, nobody in', x: 21.6, z: 31.4 }
 ];
 
 export const SPINE_DRAFT: BlockoutPlan = {
   room: {
     ...SHIP_DECK,
     walls,
-    furniture: [...SHIP_DECK.furniture, { kind: 'hamper', x: 28.6, z: 45.6, facing: 'south' }]
+    furniture: [...SHIP_DECK.furniture, { kind: 'hamper', x: 28.6, z: 45.6, facing: 'south' }],
+    finishes: [...(SHIP_DECK.finishes ?? []), { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' }]
   },
   props: [
     // The lift lobby: a drone parks on the pad and the lift reads its tag, the way the storeroom door does.
@@ -53,7 +59,14 @@ export const SPINE_DRAFT: BlockoutPlan = {
     // Someone's repair, unfinished: the breaker panel open, a stepladder under it, a toolbox, a mug on the box.
     { label: 'breaker panel (open)', x: 17.5, z: 54.1, width: 1.6, depth: 0.2, facing: 'south' },
     { label: 'ladder + toolbox', x: 19.6, z: 54.6, width: 1.3, depth: 0.8, facing: 'south' },
-    { label: 'cable spools', x: 7.2, z: 55.8, width: 1.2, depth: 1, facing: 'east' }
+    { label: 'cable spools', x: 7.2, z: 55.8, width: 1.2, depth: 1, facing: 'east' },
+    // The washroom, a step from the security post: the officer can't leave the desk for long.
+    { label: 'sink + mirror', x: 22.6, z: 30.35, width: 1.6, depth: 0.6, facing: 'south' },
+    { label: 'hand dryer', x: 24.3, z: 30.15, width: 0.5, depth: 0.25, facing: 'south' },
+    { label: 'stall', x: 26.3, z: 30.75, width: 1.4, depth: 1.4, facing: 'west' },
+    { label: 'stall', x: 26.3, z: 32.25, width: 1.4, depth: 1.4, facing: 'west' },
+    // Mopped not long ago: the cleaners' sign still out, their rota clipped inside the door.
+    { label: 'wet floor', x: 23.4, z: 32.3, width: 0.5, depth: 0.4, facing: 'west' }
   ],
   actors: asBuilt.actors,
   marks: [...(asBuilt.marks ?? []), ...notes],
@@ -67,7 +80,8 @@ export const SPINE_NOTES = [
   'The terminal (as built, same switches) is the service-access console beside the service passage’s door: engineers unlock the passage from it, and its maintenance mode pauses the cameras.',
   'The west end is dark because its strip is blown (the spare tubes are in the storeroom). The east end is dark because the bulkhead frame before the checkpoint has no strip in it.',
   'The service passage: a pipe run, a breaker panel left open mid-repair with a ladder and toolbox, a drone charger by the drones’ flap. No strips: its lights only come on for someone working.',
-  'The lift lobby: off the main corridor between the storeroom and the break room (on the right as you leave the storeroom). The upstairs crew come down it to eat, and the stores are next door. The freight lift’s doors in its east wall, a drone pad, a crew call panel. The south nook stays as built.'
+  'The lift lobby: off the main corridor between the storeroom and the break room (on the right as you leave the storeroom). The upstairs crew come down it to eat, and the stores are next door. The freight lift’s doors in its east wall, a drone pad, a crew call panel.',
+  'The washroom: the south nook becomes its way in (still dark, still the checkpoint), through a sliding door the drones can use. A step from the security post, because the officer can’t leave the desk for long; the researcher’s round ends here, washing its hands. A sink and mirror, a hand dryer, two stalls, a wet-floor sign still out.'
 ];
 
 /** Upstairs: the lab as built, and where the freight lift comes up (its landing is #208's to design). */
