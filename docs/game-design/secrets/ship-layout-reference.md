@@ -218,10 +218,12 @@ Aft (the lab and the deck) to fore (the bridge):
 
 1. **Upstairs: the lab floor.** The lab, and the research rooms around it
    (implied for now).
-2. **The freight lift**, beside the storeroom. That's where the stores going
-   up are: pod fluid, lab coats, crates. Researchers ride it too. The nook at
-   the corridor's south end, beside the storeroom, is a natural spot for its
-   doors (to be checked in step 3).
+2. **The freight lift**, in a small lobby off the main corridor between the
+   storeroom and the break room (on the right as you leave the storeroom;
+   Danilo, step 3). The upstairs crew come down it to eat, and the stores
+   going up (pod fluid, lab coats, crates) are next door. The drone heads
+   that way, towards the break room's food mess, away from where the
+   researcher's round ends at the south nook.
 3. **The deck, as built**: break room, laundry, storeroom, the main corridor,
    the security post where both ways meet.
 4. **The spine** (today's camera corridor): the ship's main way forward to the
@@ -257,7 +259,9 @@ puddle on the lab floor, so a drone is due upstairs to clean it.
 wake the second drone and send it upstairs. Follow it: its tag opens the lift,
 and Danilo rides up with it, back to the lab floor. A secret area, and the
 link to the lab Danilo wanted. For #207, the plan only needs to leave room for
-the lift beside the storeroom.
+the lift's lobby. The lab and its vent may move if the upstairs landing needs
+it (Danilo, 2026-12-01); that's #208's call, since the vent's grates over the
+corridor and its drop into the storeroom are what fix the lab's place today.
 
 ### Ship-plan checks
 
@@ -271,9 +275,16 @@ the lift beside the storeroom.
   bridge crew's alcove), stunning and tipping out the pilot, and sitting in
   the pilot seat.
 
-## For step 3: room by room
+## Step 3: room by room
 
 For each room (the spine with the service passage, the bridge checkpoint, the
 bridge): its occupants' routines → their furniture → the layout → where the
 encounter sits. Also: the light (over where people work), the first look in,
 the finish, and the traces of someone's day.
+
+Drafts are Storybook stories (**Real World → Blockout**, `pnpm storybook`),
+drawn from the game's own room data in `src/game/realWorld/blockout/`: a
+game-style map with a floor picker, so the lift and the lab line up across
+floors.
+
+- **Draft 1: the spine, the service passage and the lift lobby.** In review.
