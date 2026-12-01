@@ -106,7 +106,7 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
  * How long holding takes, past the grates' own: waking a drone, pressing the
  * release, hijacking the PA, hacking an alarm panel, logging in at a terminal.
  */
-const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 2.5, alarm: 2, terminal: 1 };
+const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 1, alarm: 2, terminal: 1 };
 /** What each deck switch's prompt is. */
 const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch>, Prompt>> = {
   release: 'release',
@@ -152,8 +152,8 @@ export interface Fixtures {
   step(dt: number): void;
   /** The service door opened (a drone went through it). */
   openDoor(): void;
-  /** The locked door opened (from a terminal). */
-  unlockDoor(): void;
+  /** The locked door unlocked from a terminal (`open`), or locked again (#202). */
+  setDoorUnlocked(open: boolean): void;
   /** How far the PA panel's hijacking has got, 0..1. */
   readonly hacking: number;
   /** The alarm panel being hacked and how far it's got (0..1), if any. */
@@ -353,8 +353,8 @@ export function createFixtures(
     openDoor() {
       opened.serviceDoor = true;
     },
-    unlockDoor() {
-      opened.lockedDoor = true;
+    setDoorUnlocked(open) {
+      opened.lockedDoor = open;
     },
     get hacking() {
       return holds.pa.progress;

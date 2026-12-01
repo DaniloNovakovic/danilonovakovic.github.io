@@ -20,9 +20,32 @@ export interface InputHooks {
   letGo(): void;
   /** Whether the touch button acts on release (a tap throws, a long press puts down) instead of on press. */
   actsOnRelease(): boolean;
-  /** A number key, `1`–`3`: the choice on the hack card, if one's up (#188). */
+  /** A number key, `1`–`3`: the choice by that number on the screen Danilo's at, if he's at one (#188, #202). */
   choose(choice: number): void;
+  /** At a screen (#202): the mouse is his, for its pointer, not locked for looking. */
+  atScreen(): boolean;
+  /** At a screen: the pointer to (`x`, `y`) on the page. */
+  pointAt(x: number, y: number): void;
+  /** At a screen: a click or tap at (`x`, `y`) on the page; true if it was on the screen. */
+  pickAt(x: number, y: number): boolean;
+  /** At a screen: `Esc`, or a click off it, steps back. */
+  stepBack(): void;
+  /** At a screen: `↑`/`↓` move its highlight. */
+  moveSelection(by: 1 | -1): void;
+  /** At a screen: `Enter`/`Space` pick what's highlighted. */
+  pickSelected(): void;
 }
+
+/** At a screen, these keys work its highlight instead of walking (WASD still walks, and steps back). */
+const SCREEN_KEYS: Readonly<Record<string, 1 | -1 | 'pick' | 'none'>> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+  ArrowLeft: 'none',
+  ArrowRight: 'none',
+  Enter: 'pick',
+  NumpadEnter: 'pick',
+  Space: 'pick'
+};
 
 /** The number keys, top row or keypad: their number. */
 const NUMBER_KEY = /^(?:Digit|Numpad)([1-9])$/;
@@ -89,9 +112,25 @@ export function createInput(
     listeners.push([target, type, handler as EventListener]);
   };
 
+  /** `Esc`: at a screen the mouse is free, so it's a key like any other and steps back; on touch it pauses. */
+  const onEscape = () => {
+    if (hooks.atScreen() && !blocked()) hooks.stepBack();
+    else if (isTouch) hooks.pause();
+  };
+  /** A key that works the screen's highlight: true if it was one. */
+  const onScreenKey = (event: KeyboardEvent) => {
+    const does = SCREEN_KEYS[event.code];
+    if (!does) return false;
+    event.preventDefault();
+    if (does === 'pick') {
+      if (!event.repeat) hooks.pickSelected();
+    } else if (does !== 'none') hooks.moveSelection(does);
+    return true;
+  };
   on<KeyboardEvent>(window, 'keydown', (event) => {
-    if (event.key === 'Escape' && isTouch) hooks.pause();
+    if (event.key === 'Escape') return onEscape();
     if (blocked()) return;
+    if (hooks.atScreen() && onScreenKey(event)) return;
     keys.add(event.code);
     if (event.code === 'KeyE' && !event.repeat) hooks.press(true);
     const number = NUMBER_KEY.exec(event.code);
@@ -109,18 +148,26 @@ export function createInput(
     if (document.hidden) hooks.pause();
   });
   on(document, 'pointerlockchange', () => {
-    if (!isTouch && !automated && document.pointerLockElement !== canvas) hooks.pause();
+    // Let go of on purpose at a screen: not a pause.
+    if (!isTouch && !automated && document.pointerLockElement !== canvas && !hooks.atScreen()) hooks.pause();
   });
   on(document, 'pointerlockerror', () => {
     if (!automated) hooks.pause();
   });
   on<MouseEvent>(document, 'mousemove', (event) => {
+    if (!isTouch && hooks.atScreen() && !blocked()) return hooks.pointAt(event.clientX, event.clientY);
     if (document.pointerLockElement !== canvas) return;
     look.dx += event.movementX * MOUSE_LOOK;
     look.dy += event.movementY * MOUSE_LOOK;
   });
   on<MouseEvent>(canvas, 'mousedown', (event) => {
     if (isTouch || blocked() || event.button !== 0) return;
+    // At a screen a click picks what's under the pointer; off the screen, it steps back (and takes the mouse back).
+    if (hooks.atScreen()) {
+      if (hooks.pickAt(event.clientX, event.clientY)) return;
+      hooks.stepBack();
+      return lockPointer();
+    }
     // A browser test never gets pointer lock: its clicks act (fire, throw) as a locked mouse's would.
     if (automated || document.pointerLockElement === canvas) hooks.press(false);
     else lockPointer();
@@ -152,6 +199,8 @@ export function createInput(
 
   on<PointerEvent>(canvas, 'pointerdown', (event) => {
     if (blocked() || event.pointerType !== 'touch') return;
+    // At a screen, a tap on it picks; anywhere else the thumbs walk (stepping back) and look as ever.
+    if (hooks.atScreen() && hooks.pickAt(event.clientX, event.clientY)) return;
     if (event.clientX < host.clientWidth / 2 && touchStick.id === -1) {
       Object.assign(touchStick, { id: event.pointerId, ox: event.clientX, oy: event.clientY, x: 0, y: 0 });
       stick.style.left = `${event.clientX}px`;

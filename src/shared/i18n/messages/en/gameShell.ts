@@ -74,16 +74,30 @@ export const gameShellMessages = {
     announceBack: '*ding* “Break’s over. Back to your rounds.”',
     /** An alarm panel's little screen (#187): armed, being hacked, hacked off, high alert. */
     alarmScreen: { idle: 'ALARM', hacking: 'HACKING…', hacked: 'OFFLINE', alert: 'HIGH ALERT' },
-    /** A terminal's screen (#188): waiting, being logged into, its hack card up. */
+    /** A terminal's little screen (#188): waiting, being logged into, Danilo at it. */
     terminalScreen: { idle: 'TERMINAL', login: 'LOGIN…', open: 'SELECT' },
-    /** The hack card a terminal brings up: its title, each choice by its key, and the hint under them. */
-    hackCard: {
-      title: 'Terminal',
-      cameras: 'Cameras off',
-      door: 'Open the side door',
-      alarm: 'Calm the alarm',
-      hintKeys: 'Press 1–3 · walk away to close',
-      hintTouch: 'Tap one · walk away to close'
+    /**
+     * A terminal's or the PA panel's screen, stepped up to (#202): its title (by
+     * screen id), each switch, how each reads on and off, break time on high alert, each camera
+     * feed's state, the hint along the bottom, and the back button in its title bar.
+     */
+    screen: {
+      titles: { corridor: 'CORRIDOR SECURITY', pa: 'PA · BREAK ROOM' },
+      cameras: 'Cameras',
+      door: 'Side door',
+      alarm: 'Alarm system',
+      break: 'Break time',
+      states: {
+        cameras: { on: 'ON', off: 'OFF' },
+        door: { on: 'LOCKED', off: 'OPEN' },
+        alarm: { on: 'ON', off: 'OFF' },
+        break: { on: 'ON', off: 'OFF' }
+      },
+      locked: 'HIGH ALERT',
+      feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
+      hintKeys: '↑↓ Enter or click to switch · E or walk away to step back',
+      hintTouch: 'Tap to switch · tap BACK or walk away to step back',
+      back: '‹ BACK'
     },
     /** What the PA says when an alarm goes off, and when high alert dies down. */
     announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',

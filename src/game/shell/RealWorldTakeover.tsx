@@ -12,7 +12,7 @@ const devStart = (): RealWorldOptions =>
 
 const isTouchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-/** Crosshair, plus a few seconds of how-to-move. */
+/** Crosshair (hidden at a screen, #202), plus a few seconds of how-to-move. */
 function RunningHud({ hint }: { hint: string }) {
   const [showHint, setShowHint] = useState(true);
   useEffect(() => {
@@ -23,7 +23,7 @@ function RunningHud({ hint }: { hint: string }) {
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 before:absolute before:left-[6px] before:top-0 before:h-3.5 before:w-0.5 before:bg-white before:shadow-[0_0_0_1px_#000] after:absolute after:left-0 after:top-[6px] after:h-0.5 after:w-3.5 after:bg-white after:shadow-[0_0_0_1px_#000]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-3.5 group-has-[[data-at-screen]]/rw:hidden -translate-x-1/2 -translate-y-1/2 before:absolute before:left-[6px] before:top-0 before:h-3.5 before:w-0.5 before:bg-white before:shadow-[0_0_0_1px_#000] after:absolute after:left-0 after:top-[6px] after:h-0.5 after:w-3.5 after:bg-white after:shadow-[0_0_0_1px_#000]"
       />
       {showHint && (
         <p className="pointer-events-none absolute left-1/2 top-[max(1rem,env(safe-area-inset-top))] -translate-x-1/2 whitespace-nowrap text-xs text-white [text-shadow:0_1px_2px_#000]">
@@ -127,7 +127,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
       role="application"
       aria-label={text.label}
       data-testid="real-world"
-      className="fixed inset-0 z-[90] select-none overflow-hidden bg-[#050505] font-mono text-[#d8d4ca]"
+      className="group/rw fixed inset-0 z-[90] select-none overflow-hidden bg-[#050505] font-mono text-[#d8d4ca]"
     >
       <div ref={host} className="absolute inset-0" />
 

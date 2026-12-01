@@ -1,21 +1,27 @@
 import {
+  canPick,
   cameraYaw,
+  choiceStatus,
   DECK_ESCAPE,
   heatPips,
   hit,
   hurtLevel,
   isDowned,
   meterOf,
+  screenOf,
   SHIP_DECK,
   taskProgress,
   volley,
   type Camera,
+  type CellCenter,
+  type ChoiceStatus,
   type Escape,
   type EscapePlan,
   type Explorer,
   type Guard,
   type GuardKind,
   type GuardState,
+  type HackChoice,
   type StoryStopId
 } from '@/game/core/realWorld';
 
@@ -46,6 +52,8 @@ export interface RealWorldDebugTarget {
   setFrozen(frozen: boolean): void;
   /** Run one frame of the game, `dt` seconds long, turning the view by any look input waiting. */
   advance(dt: number): void;
+  /** Where `choice` (or the screen's back button, `'back'`) is on the page, on the screen Danilo's at; null away from one, or if it doesn't offer it. */
+  screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
 }
 
 /** `step()` runs the game in frames no longer than this, as the frame loop would. */
@@ -111,9 +119,13 @@ export interface RealWorldDebugState {
   panels: { id: string; hacked: boolean }[];
   /** The cameras, in the plan's order (#188). */
   cameras: RealWorldDebugCamera[];
-  /** The hack card, while it's up: on which terminal (its plan id). */
-  hackCard: { terminal: string } | null;
-  /** The side room's locked door, opened from a terminal. */
+  /**
+   * The screen Danilo is at (#202): a terminal's plan id or `pa`, and each
+   * switch on it as the deck stands: `on`/`off`, and whether picking it does
+   * anything now.
+   */
+  screen: { id: string; choices: { choice: HackChoice; status: ChoiceStatus; pickable: boolean }[] } | null;
+  /** The side room's locked door, unlocked from a terminal (and locked again). */
   lockedDoorOpen: boolean;
   caught: boolean;
   storyStop: StoryStopId | null;
@@ -156,6 +168,24 @@ export interface RealWorldDebugHook {
   step(seconds: number): RealWorldDebugState;
   /** Set up a scene (high alert, hacked panels, no break, …) right now; returns the state after. */
   stage(stage: RealWorldStage): RealWorldDebugState;
+  /**
+   * At a screen (#202): where `choice` (or `'back'`, its back button) is on
+   * the page, in client pixels, for a browser check's mouse
+   * (`page.mouse.click`) or tap; null away from one.
+   */
+  screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
+}
+
+/** The screen Danilo is at, and each choice on it as the deck stands (rule 14: as its screen shows them). */
+function screenState(plan: EscapePlan, escape: Escape, player: CellCenter): RealWorldDebugState['screen'] {
+  const screen = screenOf(plan, escape.screen);
+  if (!screen) return null;
+  const choices = screen.choices.map((choice) => ({
+    choice,
+    status: choiceStatus(escape, choice),
+    pickable: canPick(plan, escape, choice, player)
+  }));
+  return { id: screen.id, choices };
 }
 
 /** `escape` with `stage` applied: only what's given changes. */
@@ -206,6 +236,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
       target.setEscape(stageEscape(plan, target.escape(), stage));
       return hook.state();
     },
+    screenPoint: (choice) => target.screenPoint(choice),
     step(seconds) {
       const frames = Math.ceil(seconds / STEP_FRAME - 1e-9);
       for (let i = 0; i < frames; i++) target.advance(seconds / frames);
@@ -264,7 +295,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           meter: meterOf(camera),
           hackLeft: camera.state === 'hacked' ? camera.left : null
         })),
-        hackCard: escape.hackCard ? { terminal: escape.hackCard } : null,
+        screen: screenState(plan, escape, walker),
         lockedDoorOpen: escape.lockedDoorOpen,
         caught: escape.caught,
         storyStop: escape.storyStop,

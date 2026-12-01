@@ -2,15 +2,25 @@ import type { Point3 } from './aim';
 import type { CameraPlan } from './cameras';
 
 /**
- * Hacking, its second step (#188): hold the action on a terminal and a small
- * card comes up of a few big choices, `1`–`3` on desktop or a tap on touch.
- * The world doesn't pause while it's up.
+ * Hacking, its second step (#188, #202): hold the action on a terminal (or the
+ * PA panel) and Danilo steps up to its screen, a few big choices on it, as
+ * many as he likes in one visit. The world doesn't pause while he's at it.
  */
 
-/** What a terminal can do: turn the cameras off for a while, open a locked door, calm the alarm. */
-export type HackChoice = 'cameras' | 'door' | 'alarm';
+/**
+ * What a screen switches (#202): the cameras (off for a while), the side
+ * room's locked door, the alarm system (a terminal's); break time (the PA
+ * panel's, called but never called off).
+ */
+export type HackChoice = 'cameras' | 'door' | 'alarm' | 'break';
 
-/** A terminal on a wall: its screen (what you aim at to use it), and the choices its card offers, in order. */
+/**
+ * A screen's switch as the deck stands: `on` (cameras watching, the side door
+ * locked, the alarm system live, break time called) or `off`.
+ */
+export type ChoiceStatus = 'on' | 'off';
+
+/** A terminal on a wall: its screen (what you aim at to use it), and the choices on it, in order. */
 export interface Terminal {
   id: string;
   face: Point3;

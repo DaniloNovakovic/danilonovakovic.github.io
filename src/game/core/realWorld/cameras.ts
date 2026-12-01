@@ -64,6 +64,10 @@ export const isWatching = (camera: Camera) => camera.state === 'sweeping' || cam
 export const hackCamera = (camera: Camera): Camera =>
   camera.state === 'dead' ? camera : { state: 'hacked', phase: camera.phase, left: CAMERA.offSeconds };
 
+/** Switched back on early (#202): a hacked one sweeps again from where it was. */
+export const switchOnCamera = (camera: Camera): Camera =>
+  camera.state === 'hacked' ? { state: 'sweeping', phase: camera.phase } : camera;
+
 /** Shot: dead for good. */
 export const shootCamera = (camera: Camera): Camera => ({ state: 'dead', phase: camera.phase });
 

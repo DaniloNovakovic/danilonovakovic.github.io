@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   aimedDock,
   aimedSwitch,
+  canPick,
   checkpointAt,
+  choiceStatus,
   deckRoom,
   hack,
+  leaveScreen,
   operate,
   retry,
   shoot,
@@ -91,7 +94,7 @@ function sneak(
       if (!escape.caught) escape = operate(PLAN, escape, what);
       return bot;
     },
-    /** Pick `choice` on the hack card that's up. */
+    /** Pick `choice` on the screen he's at. */
     hack(choice: HackChoice) {
       escape = hack(PLAN, escape, choice);
       return bot;
@@ -117,6 +120,8 @@ function sneak(
 }
 
 const researcher = (escape: Escape) => escape.guards[0].patrol;
+/** Break time called from the PA panel's screen, and a step back from it. */
+const calledBreak = (escape: Escape) => leaveScreen(hack(PLAN, operate(PLAN, escape, 'pa'), 'break'));
 /** The officer has just turned to the camera screens on the desk (it turns while it waits there). */
 const officerFacingAway = ({ guards: [, officer] }: Escape) =>
   officer.patrol.target === 2 &&
@@ -181,7 +186,7 @@ describe('getting caught', () => {
 
 describe('trying again before the blaster', () => {
   it('calls off any break and locks the cage again: the aliens back on their rounds', () => {
-    let escape = operate(PLAN, operate(PLAN, startEscape(PLAN), 'pa'), 'release');
+    let escape = operate(PLAN, calledBreak(startEscape(PLAN)), 'release');
     escape = { ...stepEscape(PLAN, escape, null, 5), caught: true };
     const again = retry(PLAN, escape).escape;
     expect(again.breakTime).toBeNull();
@@ -400,12 +405,20 @@ describe('break time', () => {
   /** At the galley sink, looking at the PA panel on the wall by it. */
   const atSink = { x: 3.7, y: REAL_WORLD_EYE_HEIGHT, z: 4.3, yaw: 0, pitch: -0.16 };
 
-  it('is called from the PA panel by the galley sink: both aliens go to the break room, then back to their rounds', () => {
+  it('is called from the PA panel’s screen by the galley sink: both aliens go to the break room, then back to their rounds', () => {
     const bot = sneak().idle(2);
     expect(aimedSwitch(PLAN, bot.escape, atSink)).toBe('pa');
-    bot.set(operate(PLAN, bot.escape, 'pa'));
-    // Already called: nothing to hijack until it's over.
-    expect(aimedSwitch(PLAN, bot.escape, atSink)).toBeNull();
+    bot.use('pa');
+    expect(bot.escape.screen).toBe('pa');
+    expect(choiceStatus(bot.escape, 'break')).toBe('off');
+    bot.hack('break');
+    // The screen stays up; called, it reads on until it's over, and can't be called off.
+    expect(bot.escape.screen).toBe('pa');
+    expect(bot.escape.breakTime).not.toBeNull();
+    expect(choiceStatus(bot.escape, 'break')).toBe('on');
+    expect(canPick(PLAN, bot.escape, 'break')).toBe(false);
+    expect(hack(PLAN, bot.escape, 'break')).toBe(bot.escape);
+    bot.set(leaveScreen(bot.escape));
     bot.waitUntil(({ guards }) => guards.every(inBreakRoom), PLAN.breakTime.seconds);
     expect(bot.escape.breakTime).not.toBeNull();
     // The chime: back to their rounds, the officer back at its desk.
@@ -414,12 +427,12 @@ describe('break time', () => {
     const desk = PLAN.guards[1].route.posts[0];
     expect(Math.hypot(officer.patrol.x - desk.x, officer.patrol.z - desk.z)).toBeLessThan(0.1);
     expect(bot.escape.guards.every(({ state }) => state === 'patrol')).toBe(true);
-    expect(aimedSwitch(PLAN, bot.escape, atSink)).toBe('pa');
+    expect(choiceStatus(bot.escape, 'break')).toBe('off');
   });
 
   it('ends with the officer coming back to an open cage: it starts searching, at the cage', () => {
     const bot = sneak().idle(2);
-    bot.set(operate(PLAN, bot.escape, 'pa'));
+    bot.set(calledBreak(bot.escape));
     bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 30);
     // The cage opened while the post was empty, and the blaster left in it.
     bot.set(operate(PLAN, bot.escape, 'release'));
@@ -489,7 +502,7 @@ describe('two ways into the cage', () => {
     bot.walk([16.8, 22.5]);
     bot.waitUntil((escape) => researcher(escape).z > 25 && researcher(escape).moving);
     bot.walk([13.5, 22.5], [13.5, 7.8], [3.7, 4.3]);
-    bot.use('pa', 2.5);
+    bot.use('pa', 1).hack('break');
     expect(bot.escape.breakTime).not.toBeNull();
     // Out through the laundry as they come in, and the long way round to the empty post.
     bot.walk(...LONG_WAY.slice(3), [4.5, 38.5], [12, 39.5], DESK).use('release', 1);
@@ -564,7 +577,7 @@ describe('shooting a camera (#188)', () => {
   });
 });
 
-describe('the hack card (#188)', () => {
+describe('a terminal’s screen (#202)', () => {
   const [terminal] = PLAN.hack.terminals;
   /** Stood at the terminal, in the dark at the corridor's west end. */
   const atTerminal = { x: terminal.face.x + 1.2, z: terminal.face.z };
@@ -574,54 +587,132 @@ describe('the hack card (#188)', () => {
     yaw: Math.PI / 2,
     pitch: Math.atan2(terminal.face.y - REAL_WORLD_EYE_HEIGHT, 1.2)
   };
-  const carded = () => operate(PLAN, startArmed(PLAN), `terminal:${terminal.id}`);
+  const atScreen = () => operate(PLAN, startArmed(PLAN), `terminal:${terminal.id}`);
+  const statuses = (escape: Escape) => terminal.choices.map((choice) => choiceStatus(escape, choice));
 
-  it('comes up holding the action on a terminal, and the world goes on while it’s up', () => {
+  it('comes up holding the action on a terminal, and the world goes on while he’s at it', () => {
     const escape = startArmed(PLAN);
     expect(aimedSwitch(PLAN, escape, lookingAtIt)).toBe(`terminal:${terminal.id}`);
-    const open = carded();
-    expect(open.hackCard).toBe(terminal.id);
+    const open = atScreen();
+    expect(open.screen).toBe(terminal.id);
     expect(terminal.choices).toEqual(['cameras', 'door', 'alarm']);
-    // Already up: nothing more to hold there.
+    // Already at it: nothing more to hold there.
     expect(aimedSwitch(PLAN, open, lookingAtIt)).toBeNull();
     const later = stepEscape(PLAN, open, atTerminal, 1);
-    expect(later.hackCard).toBe(terminal.id);
+    expect(later.screen).toBe(terminal.id);
     expect(later.guards[0].patrol).not.toEqual(open.guards[0].patrol);
     expect(later.cameras[0].phase).not.toBe(open.cameras[0].phase);
   });
 
-  it('goes away when Danilo walks off from the terminal', () => {
-    const away = stepEscape(PLAN, carded(), { x: atTerminal.x + 3, z: atTerminal.z }, DT);
-    expect(away.hackCard).toBeNull();
-  });
-
-  it('cameras off: every camera on the deck is hacked off, and the card goes', () => {
-    const escape = hack(PLAN, carded(), 'cameras');
+  it('stays up after a choice: every switch in one visit, each reading off', () => {
+    let escape: Escape = { ...atScreen(), highAlert: { left: 40 } };
+    expect(statuses(escape)).toEqual(['on', 'on', 'on']);
+    escape = hack(PLAN, escape, 'cameras');
+    expect(escape.screen).toBe(terminal.id);
+    escape = hack(PLAN, hack(PLAN, escape, 'door'), 'alarm');
+    expect(escape.screen).toBe(terminal.id);
+    expect(statuses(escape)).toEqual(['off', 'off', 'off']);
     expect(escape.cameras.map(({ state }) => state)).toEqual(['hacked', 'hacked']);
-    expect(escape.hackCard).toBeNull();
-  });
-
-  it('open a door: the side room’s locked door opens, for good', () => {
-    const escape = hack(PLAN, carded(), 'door');
     expect(escape.lockedDoorOpen).toBe(true);
-    expect(escape.hackCard).toBeNull();
-    const [locked] = findCells(PLAN.room.walls, 'L');
-    expect(deckRoom(PLAN, escape)).toBe(unlocked(PLAN.room));
-    expect(deckRoom(PLAN, startArmed(PLAN)).walls).toBe(PLAN.room.walls);
-    expect(locked).toBeDefined();
-  });
-
-  it('the alarm: high alert called off, and every alarm panel hacked', () => {
-    const alerted: Escape = { ...carded(), highAlert: { left: 40 } };
-    const escape = hack(PLAN, alerted, 'alarm');
     expect(escape.highAlert).toBeNull();
-    expect(escape.panelsHacked.every(Boolean)).toBe(true);
-    expect(escape.hackCard).toBeNull();
   });
 
-  it('does nothing with the card down', () => {
+  it('cameras: off, every camera on the deck hacked off for a while; on again by itself, or early from the screen', () => {
+    const off = hack(PLAN, atScreen(), 'cameras');
+    expect(choiceStatus(off, 'cameras')).toBe('off');
+    // Picked again: back on early, sweeping where they were.
+    const later = stepEscape(PLAN, off, atTerminal, 5);
+    const early = hack(PLAN, later, 'cameras');
+    expect(choiceStatus(early, 'cameras')).toBe('on');
+    expect(early.cameras).toEqual(later.cameras.map(({ phase }) => ({ state: 'sweeping', phase })));
+    let back = later;
+    for (let t = 0; t < 40 && back.cameras.some(({ state }) => state === 'hacked'); t += DT)
+      back = stepEscape(PLAN, back, atTerminal, DT);
+    expect(choiceStatus(back, 'cameras')).toBe('on');
+  });
+
+  it('cameras: shot dead stay dead; once every one is, they read off and there’s nothing to switch', () => {
+    const oneDead: Escape = { ...atScreen(), cameras: [{ state: 'dead', phase: 0 }, atScreen().cameras[1]] };
+    const off = hack(PLAN, oneDead, 'cameras');
+    expect(off.cameras.map(({ state }) => state)).toEqual(['dead', 'hacked']);
+    expect(hack(PLAN, off, 'cameras').cameras.map(({ state }) => state)).toEqual(['dead', 'sweeping']);
+    const allDead: Escape = {
+      ...atScreen(),
+      cameras: [
+        { state: 'dead', phase: 0 },
+        { state: 'dead', phase: 0 }
+      ]
+    };
+    expect(choiceStatus(allDead, 'cameras')).toBe('off');
+    expect(canPick(PLAN, allDead, 'cameras')).toBe(false);
+    expect(hack(PLAN, allDead, 'cameras')).toBe(allDead);
+  });
+
+  it('the side door: unlocked, the side room’s doorway opens; picked again, it locks', () => {
+    const [locked] = findCells(PLAN.room.walls, 'L');
+    expect(locked).toBeDefined();
+    expect(choiceStatus(atScreen(), 'door')).toBe('on');
+    const open = hack(PLAN, atScreen(), 'door');
+    expect(open.lockedDoorOpen).toBe(true);
+    expect(choiceStatus(open, 'door')).toBe('off');
+    expect(deckRoom(PLAN, open)).toBe(unlocked(PLAN.room));
+    const shut = hack(PLAN, open, 'door', atTerminal);
+    expect(shut.lockedDoorOpen).toBe(false);
+    expect(deckRoom(PLAN, shut).walls).toBe(PLAN.room.walls);
+  });
+
+  it('the side door won’t lock on anyone in its doorway: Danilo, or an alien', () => {
+    const [doorway] = findCells(PLAN.room.walls, 'L');
+    const open = hack(PLAN, atScreen(), 'door');
+    // Danilo half in it.
+    const halfIn = { x: doorway.x, z: doorway.z - 1.6 };
+    expect(canPick(PLAN, open, 'door', halfIn)).toBe(false);
+    expect(hack(PLAN, open, 'door', halfIn)).toBe(open);
+    // An alien in it.
+    const [researcher, officer] = open.guards;
+    const blocked: Escape = {
+      ...open,
+      guards: [{ ...researcher, patrol: { ...researcher.patrol, ...doorway } }, officer]
+    };
+    expect(canPick(PLAN, blocked, 'door', atTerminal)).toBe(false);
+    expect(canPick(PLAN, open, 'door', atTerminal)).toBe(true);
+  });
+
+  it('the alarm system: off, high alert called off and every panel hacked; on again, the panels live (no high alert)', () => {
+    const alerted: Escape = { ...atScreen(), highAlert: { left: 40 } };
+    const off = hack(PLAN, alerted, 'alarm');
+    expect(off.highAlert).toBeNull();
+    expect(off.panelsHacked.every(Boolean)).toBe(true);
+    expect(choiceStatus(off, 'alarm')).toBe('off');
+    const on = hack(PLAN, off, 'alarm');
+    expect(on.panelsHacked.some(Boolean)).toBe(false);
+    expect(on.highAlert).toBeNull();
+    expect(choiceStatus(on, 'alarm')).toBe('on');
+  });
+
+  it('steps back from the screen, walking off, or downed', () => {
+    expect(leaveScreen(atScreen()).screen).toBeNull();
+    const away = stepEscape(PLAN, atScreen(), { x: atTerminal.x + 3, z: atTerminal.z }, DT);
+    expect(away.screen).toBeNull();
+    const downed = stepEscape(PLAN, { ...atScreen(), hurt: { hits: 99, sinceHit: 0 } }, atTerminal, DT);
+    expect(downed.caught).toBe(true);
+    expect(downed.screen).toBeNull();
+  });
+
+  it('steps back caught, unarmed', () => {
+    const unarmed = operate(PLAN, startEscape(PLAN), `terminal:${terminal.id}`);
+    const [researcher, officer] = unarmed.guards;
+    const seen = { ...unarmed, guards: [{ ...researcher, state: 'caught' as const }, officer] };
+    const caught = stepEscape(PLAN, seen, atTerminal, DT);
+    expect(caught.caught).toBe(true);
+    expect(caught.screen).toBeNull();
+  });
+
+  it('does nothing with no screen up, or with a choice its screen doesn’t offer', () => {
     const escape = startArmed(PLAN);
     expect(hack(PLAN, escape, 'cameras')).toBe(escape);
+    const at = atScreen();
+    expect(hack(PLAN, at, 'break')).toBe(at);
   });
 });
 
