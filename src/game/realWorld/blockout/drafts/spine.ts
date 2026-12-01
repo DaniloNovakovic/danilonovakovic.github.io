@@ -1,0 +1,84 @@
+import { DECK_ESCAPE, SHIP_DECK } from '@/game/core/realWorld/shipDeck';
+import { LAB_ROOM } from '@/game/core/realWorld/labRoom';
+import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../blockout';
+
+/**
+ * Draft 1 for #207 (step 3): the spine, the service passage, and the freight
+ * lift's lobby. Only the walls change from the deck as built; the encounter
+ * (the cameras, the terminal and its three switches, the locked passage door,
+ * the way back out by the checkpoint) stays where it is.
+ */
+
+const walls = [...SHIP_DECK.walls];
+// The nook at the main corridor's south end becomes the lift lobby: the freight lift's doors in its east wall.
+walls[10] = '#..#..D  ';
+// Off the spine's north side, the crew quarters' landing: three cabin doors (shut, the off-shift crew asleep)…
+walls[14] = '#P#A###DDD##....#......W';
+// …and the landing itself, with the captain's door at its east end, nearest the bridge.
+walls[15] = '#.#####...D#....#......W';
+
+const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
+const asBuilt = blockoutOf(DECK_ESCAPE, NAMES);
+
+const notes: Mark[] = [
+  { kind: 'note', label: 'freight lift (up to the lab floor)', x: 19.5, z: 31.5 },
+  { kind: 'note', label: 'crew call panel, hand height', x: 15.4, z: 30.6 },
+  { kind: 'note', label: 'cabins: off-shift crew asleep', x: 25.5, z: 43.5 },
+  { kind: 'note', label: "captain's door, nameplate", x: 31.5, z: 46.5 },
+  { kind: 'note', label: 'blown strip: spare tubes are in the storeroom', x: 4.5, z: 50.5 },
+  { kind: 'note', label: 'bulkhead frame: no strip in it', x: 31.5, z: 50.5 },
+  { kind: 'note', label: 'motion lights: off with nobody working', x: 14, z: 55.6 }
+];
+
+export const SPINE_DRAFT: BlockoutPlan = {
+  room: {
+    ...SHIP_DECK,
+    walls,
+    furniture: [...SHIP_DECK.furniture, { kind: 'hamper', x: 28.6, z: 45.6, facing: 'south' }]
+  },
+  props: [
+    // The lift lobby: a drone parks on the pad and the lift reads its tag, the way the storeroom door does.
+    { label: 'drone pad', x: 16.5, z: 31.6, width: 1.6, depth: 1.6, facing: 'east' },
+    // Where the spine starts: a deck directory, for the crew who don't come forward often.
+    { label: 'deck directory', x: 3.1, z: 46.5, width: 1.4, depth: 0.08, facing: 'east' },
+    // The landing: a bench to sit and pull boots on; the hamper (laundry put out for the cleaners) by the end door.
+    { label: 'boot bench', x: 21.4, z: 46.5, width: 2, depth: 0.5, facing: 'east' },
+    // Halfway down the spine, on the south wall: what every ship corridor has.
+    { label: 'emergency locker', x: 18, z: 50.75, width: 1.2, depth: 0.4, facing: 'north' },
+    // The drones' own way into the service passage: a low flap, too small for Danilo.
+    { label: 'drone flap', x: 10.5, z: 51.05, width: 0.8, depth: 0.1, facing: 'north' },
+    // The service passage: a pipe run the whole way along its south wall.
+    { label: 'pipe run', x: 18, z: 56.55, width: 22, depth: 0.7, facing: 'north' },
+    { label: 'drone charger', x: 10.5, z: 54.7, width: 1, depth: 0.9, facing: 'south' },
+    // Someone's repair, unfinished: the breaker panel open, a stepladder under it, a toolbox, a mug on the box.
+    { label: 'breaker panel (open)', x: 17.5, z: 54.1, width: 1.6, depth: 0.2, facing: 'south' },
+    { label: 'ladder + toolbox', x: 19.6, z: 54.6, width: 1.3, depth: 0.8, facing: 'south' },
+    { label: 'cable spools', x: 7.2, z: 55.8, width: 1.2, depth: 1, facing: 'east' }
+  ],
+  actors: asBuilt.actors,
+  marks: [...(asBuilt.marks ?? []), ...notes],
+  focus: { x0: 0, z0: 27, x1: 39, z1: 60 }
+};
+
+export const SPINE_NOTES = [
+  'Who: everyone going forward to the bridge at shift change, the runner guard, crew to and from their cabins. The drones come through their flap into the service passage.',
+  'The spine is the ship’s main way forward. Two cameras: one on the way in from the security post, one on the quarters landing and the walk to the bridge.',
+  'Crew quarters off the spine: three cabins (shut, the off-shift crew asleep), a boot bench, a hamper of laundry put out for the cleaners. The captain’s door at the end nearest the bridge.',
+  'The terminal (as built, same switches) is the service-access console beside the service passage’s door: engineers unlock the passage from it, and its maintenance mode pauses the cameras.',
+  'The west end is dark because its strip is blown (the spare tubes are in the storeroom). The east end is dark because the bulkhead frame before the checkpoint has no strip in it.',
+  'The service passage: a pipe run, a breaker panel left open mid-repair with a ladder and toolbox, a drone charger by the drones’ flap. No strips: its lights only come on for someone working.',
+  'The lift lobby: the nook at the main corridor’s south end, beside the storeroom. The freight lift’s doors in its east wall, a drone pad, a crew call panel.'
+];
+
+/** Upstairs: the lab as built, and where the freight lift comes up (its landing is #208's to design). */
+const UPSTAIRS: BlockoutPlan = {
+  room: LAB_ROOM,
+  marks: [{ kind: 'note', label: 'freight lift comes up here (landing: #208)', x: 41.5, z: 24 }]
+};
+
+export const SPINE_MAP: ShipMap = {
+  floors: [
+    { name: 'Lower deck', plan: SPINE_DRAFT },
+    { name: 'Upper deck (the lab)', plan: UPSTAIRS }
+  ]
+};

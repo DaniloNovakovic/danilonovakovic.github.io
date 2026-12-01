@@ -1,5 +1,5 @@
 import type { EscapePlan } from '@/game/core/realWorld/escape';
-import type { Area, Facing, RealWorldRoom } from '@/game/core/realWorld/labRoom';
+import { REAL_WORLD_CELL, type Area, type Facing, type RealWorldRoom } from '@/game/core/realWorld/labRoom';
 import type { Post } from '@/game/core/realWorld/patrol';
 
 /**
@@ -18,10 +18,22 @@ export interface BlockoutPlan {
   actors?: readonly Actor[];
   /** The encounter's points and anything else worth pinning: cameras, consoles, pods, notes. */
   marks?: readonly Mark[];
-  /** Rooms on another floor, drawn faint over this one, placed by their `offset` relative to this room's. */
-  ghosts?: readonly Ghost[];
-  /** Crop to this part of the plan; the whole plan (and its ghosts) without it. */
-  view?: Area;
+  /** The part of the plan this draft is about, in room coordinates: what "focus" zooms to. */
+  focus?: Area;
+}
+
+/**
+ * A ship's floors, drawn on one frame (the world's coordinates, each room
+ * placed by its `offset`), so switching floors keeps everything lined up, like
+ * a game's map.
+ */
+export interface ShipMap {
+  floors: readonly Floor[];
+}
+
+export interface Floor {
+  name: string;
+  plan: BlockoutPlan;
 }
 
 export interface DraftProp {
@@ -51,10 +63,37 @@ export interface Mark {
   look?: number;
 }
 
-export interface Ghost {
-  room: RealWorldRoom;
-  label: string;
+/** Where a room's plan sits in the world (its north-west corner). */
+export const offsetOf = (room: RealWorldRoom) => ({ x: room.offset?.x ?? 0, z: room.offset?.z ?? 0 });
+
+export const shifted = (area: Area, by: { x: number; z: number }): Area => ({
+  x0: area.x0 + by.x,
+  z0: area.z0 + by.z,
+  x1: area.x1 + by.x,
+  z1: area.z1 + by.z
+});
+
+/** What a plan covers, in the world's coordinates. */
+function extentOf(plan: BlockoutPlan): Area {
+  const cols = Math.max(...plan.room.walls.map((row) => row.length));
+  const size = { x0: 0, z0: 0, x1: cols * REAL_WORLD_CELL, z1: plan.room.walls.length * REAL_WORLD_CELL };
+  return shifted(size, offsetOf(plan.room));
 }
+
+/** The frame every floor of `map` is drawn in: all of them, with a cell's margin. */
+export function frameOf(map: ShipMap): Area {
+  const extents = map.floors.map(({ plan }) => extentOf(plan));
+  return {
+    x0: Math.min(...extents.map((area) => area.x0)) - REAL_WORLD_CELL,
+    z0: Math.min(...extents.map((area) => area.z0)) - REAL_WORLD_CELL,
+    x1: Math.max(...extents.map((area) => area.x1)) + REAL_WORLD_CELL,
+    z1: Math.max(...extents.map((area) => area.z1)) + REAL_WORLD_CELL
+  };
+}
+
+/** A plan's `focus`, in the world's coordinates. */
+export const focusOf = (plan: BlockoutPlan): Area | null =>
+  plan.focus ? shifted(plan.focus, offsetOf(plan.room)) : null;
 
 /**
  * The encounter in an `EscapePlan` as a blockout: the aliens' rounds, the

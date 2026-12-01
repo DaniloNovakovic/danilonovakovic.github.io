@@ -8,7 +8,16 @@ import {
   type WallFinish
 } from '@/game/core/realWorld/labRoom';
 import { lightAt, STEALTH } from '@/game/core/realWorld/stealth';
-import type { Actor, BlockoutPlan, DraftProp, Mark, MarkKind } from './blockout';
+import {
+  offsetOf,
+  shifted,
+  type Actor,
+  type BlockoutPlan,
+  type DraftProp,
+  type Floor,
+  type Mark,
+  type MarkKind
+} from './blockout';
 
 /**
  * A blockout drawn top-down (#207): walls and doors by cell, the furniture's
@@ -21,8 +30,6 @@ const CELL = REAL_WORLD_CELL;
 const INK = '#1a1a1a';
 const PAPER = '#fbfbf9';
 const ROUND = '#d63384';
-/** How many screen pixels a metre takes. */
-const DEFAULT_SCALE = 14;
 /** Light is sampled on this grid, in metres. */
 const LIGHT_STEP = 0.5;
 
@@ -71,28 +78,6 @@ const FACING_STEP: Readonly<Record<Facing, { dx: number; dz: number }>> = {
   west: { dx: -1, dz: 0 }
 };
 
-const shiftOf = (room: RealWorldRoom, base: RealWorldRoom) => ({
-  x: (room.offset?.x ?? 0) - (base.offset?.x ?? 0),
-  z: (room.offset?.z ?? 0) - (base.offset?.z ?? 0)
-});
-
-function boundsOf(plan: BlockoutPlan): Area {
-  if (plan.view) return plan.view;
-  const rooms = [{ room: plan.room, shift: { x: 0, z: 0 } }];
-  for (const ghost of plan.ghosts ?? []) rooms.push({ room: ghost.room, shift: shiftOf(ghost.room, plan.room) });
-  let area: Area = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
-  for (const { room, shift } of rooms) {
-    const cols = Math.max(...room.walls.map((row) => row.length));
-    area = {
-      x0: Math.min(area.x0, shift.x),
-      z0: Math.min(area.z0, shift.z),
-      x1: Math.max(area.x1, shift.x + cols * CELL),
-      z1: Math.max(area.z1, shift.z + room.walls.length * CELL)
-    };
-  }
-  return area;
-}
-
 function Walls({ room, faint = false }: { room: RealWorldRoom; faint?: boolean }) {
   const cells: ReactNode[] = [];
   room.walls.forEach((row, rowIndex) => {
@@ -140,7 +125,7 @@ function Walls({ room, faint = false }: { room: RealWorldRoom; faint?: boolean }
   return <g>{cells}</g>;
 }
 
-function Floor({ room }: { room: RealWorldRoom }) {
+function FloorCells({ room }: { room: RealWorldRoom }) {
   const cells: ReactNode[] = [];
   room.walls.forEach((row, rowIndex) => {
     [...row].forEach((char, colIndex) => {
@@ -452,47 +437,61 @@ function Grid({ area }: { area: Area }) {
 
 export interface RoomPlanProps {
   plan: BlockoutPlan;
-  /** Screen pixels per metre. */
-  scale?: number;
+  /** The part of the world to show, in world coordinates: `frameOf` the map, or a `focusOf`. */
+  frame: Area;
+  /** Other floors, drawn faint over this one, each placed by its room's `offset`. */
+  others?: readonly Floor[];
+  /** How wide to draw it: 1 fits the container's width, 2 is twice that (scroll to see the rest). */
+  zoom?: number;
   /** Draw the light the strips throw. */
   showLight?: boolean;
   /** Draw the aliens' rounds. */
   showRounds?: boolean;
 }
 
-export function RoomPlan({ plan, scale = DEFAULT_SCALE, showLight = true, showRounds = true }: RoomPlanProps) {
-  const area = boundsOf(plan);
-  const width = area.x1 - area.x0;
-  const height = area.z1 - area.z0;
+export function RoomPlan({ plan, frame, others = [], zoom = 1, showLight = true, showRounds = true }: RoomPlanProps) {
+  const width = frame.x1 - frame.x0;
+  const height = frame.z1 - frame.z0;
+  const at = offsetOf(plan.room);
+  // The grid is labelled in this floor's own coordinates: the ones its plan is written in.
+  const local = shifted(frame, { x: -at.x, z: -at.z });
   return (
     <svg
       role="img"
       aria-label="Room blockout, seen from above"
-      width={width * scale}
-      height={height * scale}
-      viewBox={`${area.x0} ${area.z0} ${width} ${height}`}
-      style={{ background: '#f4f1ea', fontFamily: 'ui-monospace, monospace', display: 'block' }}
+      viewBox={`${frame.x0} ${frame.z0} ${width} ${height}`}
+      style={{
+        width: `${zoom * 100}%`,
+        height: 'auto',
+        background: '#f4f1ea',
+        fontFamily: 'ui-monospace, monospace',
+        display: 'block'
+      }}
     >
-      <Floor room={plan.room} />
-      {showLight && <Light room={plan.room} />}
-      <Grid area={area} />
-      <Walls room={plan.room} />
-      <Furniture room={plan.room} />
-      <Props props={plan.props ?? []} />
-      {(plan.ghosts ?? []).map(({ room, label }) => {
-        const shift = shiftOf(room, plan.room);
+      <g transform={`translate(${at.x} ${at.z})`}>
+        <FloorCells room={plan.room} />
+        {showLight && <Light room={plan.room} />}
+        <Grid area={local} />
+        <Walls room={plan.room} />
+        <Furniture room={plan.room} />
+        <Props props={plan.props ?? []} />
+      </g>
+      {others.map(({ name, plan: other }) => {
+        const shift = offsetOf(other.room);
         return (
-          <g key={label} transform={`translate(${shift.x} ${shift.z})`} pointerEvents="none">
-            <Walls room={room} faint />
-            <Furniture room={room} faint />
+          <g key={name} transform={`translate(${shift.x} ${shift.z})`} pointerEvents="none">
+            <Walls room={other.room} faint />
+            <Furniture room={other.room} faint />
             <text x={CELL * 1.2} y={CELL * 1.6} fontSize={1} fontWeight={700} fill="#3b6fb6">
-              {label}
+              {name}
             </text>
           </g>
         );
       })}
-      {showRounds && <Rounds actors={plan.actors ?? []} />}
-      <Marks marks={plan.marks ?? []} />
+      <g transform={`translate(${at.x} ${at.z})`}>
+        {showRounds && <Rounds actors={plan.actors ?? []} />}
+        <Marks marks={plan.marks ?? []} />
+      </g>
     </svg>
   );
 }
