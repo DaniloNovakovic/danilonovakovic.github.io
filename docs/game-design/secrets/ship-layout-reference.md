@@ -292,3 +292,8 @@ floors.
   the deck had nowhere to wash, the security officer can't leave the desk for
   long, and the researcher's round already ends there. The nook stays dark
   and stays the checkpoint.
+  The cameras guard what matters to the crew (Danilo): the west one the
+  service passage's door, the east one the sleeping crew on the landing.
+- **Draft 2: the bridge checkpoint and the bridge.** In review. Both shrink to
+  the crew who work in them; the terminal becomes the damage-control panel by
+  the bulkhead door; the pods stay the bridge crew's own, in an alcove.

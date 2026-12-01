@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LAB_ROOM } from '@/game/core/realWorld/labRoom';
 import { DECK_ESCAPE } from '@/game/core/realWorld/shipDeck';
 import { blockoutOf, type ShipMap } from './blockout';
+import { BRIDGE_MAP, BRIDGE_NOTES } from './drafts/bridge';
 import { SPINE_MAP, SPINE_NOTES } from './drafts/spine';
 import { ShipMapView } from './ShipMapView';
 
@@ -38,6 +39,16 @@ export const DraftSpine: Story = {
     title: 'Draft 1: the spine, the service passage and the lift lobby',
     notes: SPINE_NOTES,
     map: SPINE_MAP
+  }
+};
+
+export const DraftBridge: Story = {
+  name: 'Draft 2 / The bridge checkpoint and the bridge',
+  args: {
+    title: 'Draft 2: the bridge checkpoint and the bridge',
+    notes: BRIDGE_NOTES,
+    map: BRIDGE_MAP,
+    focused: true
   }
 };
 

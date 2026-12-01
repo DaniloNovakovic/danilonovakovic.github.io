@@ -1,3 +1,4 @@
+import type { EscapePlan } from '@/game/core/realWorld/escape';
 import { DECK_ESCAPE, SHIP_DECK } from '@/game/core/realWorld/shipDeck';
 import { LAB_ROOM } from '@/game/core/realWorld/labRoom';
 import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../blockout';
@@ -22,9 +23,18 @@ walls[10] = '#..#..P..#';
 walls[11] = '#P##.#####';
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
-const asBuilt = blockoutOf(DECK_ESCAPE, NAMES);
+/**
+ * The cameras guard what matters to the crew (Danilo, step 3): the west one the
+ * service passage's door, the locked way into the bridge's systems; the east
+ * one the sleeping crew, from the spine's south wall across into the landing.
+ */
+export const SPINE_CAMERAS: EscapePlan['hack']['cameras'] = [
+  { id: 'west', lens: { x: 10.5, y: 2.6, z: 48.4 }, look: Math.atan2(3, -4.1), sweep: 0.7, period: 10, start: 0 },
+  { id: 'east', lens: { x: 25.5, y: 2.6, z: 50.6 }, look: 0, sweep: 0.9, period: 10, start: 5 }
+];
+const asBuilt = blockoutOf({ ...DECK_ESCAPE, hack: { ...DECK_ESCAPE.hack, cameras: SPINE_CAMERAS } }, NAMES);
 
-const notes: Mark[] = [
+export const SPINE_NOTE_MARKS: Mark[] = [
   { kind: 'note', label: 'freight lift (up to the lab floor)', x: 19.5, z: 13.5 },
   { kind: 'note', label: 'crew call panel, hand height', x: 15.4, z: 12.6 },
   { kind: 'note', label: 'cabins: off-shift crew asleep', x: 25.5, z: 43.5 },
@@ -69,7 +79,7 @@ export const SPINE_DRAFT: BlockoutPlan = {
     { label: 'wet floor', x: 23.4, z: 32.3, width: 0.5, depth: 0.4, facing: 'west' }
   ],
   actors: asBuilt.actors,
-  marks: [...(asBuilt.marks ?? []), ...notes],
+  marks: [...(asBuilt.marks ?? []), ...SPINE_NOTE_MARKS],
   focus: { x0: 0, z0: 9, x1: 39, z1: 60 }
 };
 
