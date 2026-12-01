@@ -34,7 +34,9 @@ import type { BuiltRoom } from './buildRoom';
 import { paPanel, terminal, type PaWords, type TerminalWords } from './deckProps';
 import {
   drawScreen,
+  firstStop,
   isInside,
+  nextStop,
   SCREEN_H,
   SCREEN_W,
   screenLayout,
@@ -160,6 +162,10 @@ export interface DeckScreens {
   pointAt(clientX: number, clientY: number): boolean;
   /** Pick what's under (`clientX`, `clientY`); false if that's off the screen. */
   pickAt(clientX: number, clientY: number): boolean;
+  /** The arrow keys: move the highlight `by` one stop (the choices, then BACK), over done and locked choices. */
+  moveSelection(by: 1 | -1): void;
+  /** `Enter` or `Space`: pick the highlighted stop (BACK steps back). */
+  pickSelected(): void;
   /** A number key: the choice by that number on the screen he's at, if it has one; true if taken. */
   choose(number: number): boolean;
   /** Dev only: where `choice` (or its back button, `'back'`) is on the page, on the screen he's at (for a browser check's mouse). */
@@ -216,9 +222,17 @@ export function createDeckScreens(
   let zoom = 0;
   /** The pointer, in the screen's pixels (desktop); null until it's over the screen. */
   let pointer: { x: number; y: number } | null = null;
+  /** The highlight (desktop): a stop, the choices then BACK (`nextStop`); moved by the arrow keys or the pointer. */
+  let selected = -1;
   let escapeNow: Escape | null = null;
 
   const statusOf = (choice: HackChoice): ChoiceStatus => (escapeNow ? choiceStatus(escapeNow, choice) : 'ready');
+  const statusesOf = (view: ScreenView) => view.screen.choices.map(statusOf);
+  /** The stop under the screen pixel `at` (a choice, or BACK at `choices.length`); -1 for none. */
+  const stopAt = (view: ScreenView, at: { x: number; y: number }) =>
+    isInside(view.layout.back, at.x, at.y)
+      ? view.screen.choices.length
+      : view.layout.buttons.findIndex((rect) => isInside(rect, at.x, at.y));
 
   // ---- what's on a screen (rule 14: as the core has it) ----
   const asideOf = (choice: HackChoice, status: ChoiceStatus, escape: Escape) => {
@@ -236,15 +250,15 @@ export function createDeckScreens(
     const at = pointer && { x: Math.round(pointer.x), y: Math.round(pointer.y) };
     const choices = view.screen.choices.map((choice, i): ChoicePicture => {
       const status = choiceStatus(escape, choice);
-      const hovered = !!at && isInside(view.layout.buttons[i], at.x, at.y);
-      return { label: text.screen[choice].toUpperCase(), status, aside: asideOf(choice, status, escape), hovered };
+      const label = text.screen[choice].toUpperCase();
+      return { label, status, aside: asideOf(choice, status, escape), selected: selected === i };
     });
     const feeds = view.layout.feeds.map((_, i) => {
       const camera = escape.cameras[i];
       return { state: camera.state, label: feedLabel(i, camera), word: text.screen.feeds[camera.state] };
     });
     const title = text.screen.titles[view.screen.id] ?? view.screen.id.toUpperCase();
-    const back = { label: text.screen.back, hovered: !!at && isInside(view.layout.back, at.x, at.y) };
+    const back = { label: text.screen.back, selected: selected === view.screen.choices.length };
     return { title, back, feeds, choices, hint: isTouch ? text.screen.hintTouch : text.screen.hintKeys, pointer: at };
   };
   const draw = (view: ScreenView, escape: Escape) => {
@@ -262,6 +276,7 @@ export function createDeckScreens(
   const follow = (at: ScreenView | null) => {
     if (at === open) return;
     pointer = at && !isTouch ? { x: SCREEN_W / 2, y: SCREEN_H / 2 } : null;
+    selected = at && !isTouch ? firstStop(statusesOf(at)) : -1;
     open = at;
     if (at) shown = at;
   };
@@ -379,20 +394,29 @@ export function createDeckScreens(
     },
     pointAt(clientX, clientY) {
       const at = pixelAt(clientX, clientY);
-      if (at) pointer = at;
-      return !!at;
+      if (!at || !open) return false;
+      pointer = at;
+      const stop = stopAt(open, at);
+      if (stop >= 0) selected = stop;
+      return true;
     },
     pickAt(clientX, clientY) {
       const at = pixelAt(clientX, clientY);
       if (!open || !at) return false;
       pointer = isTouch ? null : at;
-      if (isInside(open.layout.back, at.x, at.y)) {
-        hooks.onBack();
-        return true;
-      }
-      const index = open.layout.buttons.findIndex((rect) => isInside(rect, at.x, at.y));
-      if (index >= 0) pick(open, index);
+      const stop = stopAt(open, at);
+      if (stop === open.screen.choices.length) hooks.onBack();
+      else if (stop >= 0) pick(open, stop);
       return true;
+    },
+    moveSelection(by) {
+      if (!open || isTouch) return;
+      selected = nextStop(statusesOf(open), selected, by);
+    },
+    pickSelected() {
+      if (!open || selected < 0) return;
+      if (selected === open.screen.choices.length) hooks.onBack();
+      else pick(open, selected);
     },
     choose(number) {
       if (!open?.screen.choices[number - 1]) return false;

@@ -281,6 +281,8 @@ export function bootRealWorld(
       atScreen,
       pointAt: (x, y) => screens.pointAt(x, y),
       pickAt: (x, y) => screens.pickAt(x, y),
+      moveSelection: (by) => screens.moveSelection(by),
+      pickSelected: () => screens.pickSelected(),
       stepBack
     }
   );

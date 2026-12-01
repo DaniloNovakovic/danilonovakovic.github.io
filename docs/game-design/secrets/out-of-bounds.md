@@ -588,7 +588,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      touch only.
    - **Hacking, second step.** Holding on a terminal (or the PA panel) steps
      you up to its screen (#202): the view moves onto the glass, an in-screen
-     pointer on desktop (a tap on touch), 2–3 big choices (cameras off / open
+     pointer on desktop, or `↑`/`↓` and `Enter` (a tap on touch), 2–3 big choices (cameras off / open
      a door / alarm; break time on the PA), `1`–`3` too. It stays up for as
      many choices as you like, each shown done; the corridor terminal shows
      each camera's live feed. Walking away steps back (on every device; `E`

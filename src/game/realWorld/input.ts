@@ -30,7 +30,22 @@ export interface InputHooks {
   pickAt(x: number, y: number): boolean;
   /** At a screen: `Esc`, or a click off it, steps back. */
   stepBack(): void;
+  /** At a screen: `↑`/`↓` move its highlight. */
+  moveSelection(by: 1 | -1): void;
+  /** At a screen: `Enter`/`Space` pick what's highlighted. */
+  pickSelected(): void;
 }
+
+/** At a screen, these keys work its highlight instead of walking (WASD still walks, and steps back). */
+const SCREEN_KEYS: Readonly<Record<string, 1 | -1 | 'pick' | 'none'>> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+  ArrowLeft: 'none',
+  ArrowRight: 'none',
+  Enter: 'pick',
+  NumpadEnter: 'pick',
+  Space: 'pick'
+};
 
 /** The number keys, top row or keypad: their number. */
 const NUMBER_KEY = /^(?:Digit|Numpad)([1-9])$/;
@@ -102,9 +117,20 @@ export function createInput(
     if (hooks.atScreen() && !blocked()) hooks.stepBack();
     else if (isTouch) hooks.pause();
   };
+  /** A key that works the screen's highlight: true if it was one. */
+  const onScreenKey = (event: KeyboardEvent) => {
+    const does = SCREEN_KEYS[event.code];
+    if (!does) return false;
+    event.preventDefault();
+    if (does === 'pick') {
+      if (!event.repeat) hooks.pickSelected();
+    } else if (does !== 'none') hooks.moveSelection(does);
+    return true;
+  };
   on<KeyboardEvent>(window, 'keydown', (event) => {
     if (event.key === 'Escape') return onEscape();
     if (blocked()) return;
+    if (hooks.atScreen() && onScreenKey(event)) return;
     keys.add(event.code);
     if (event.code === 'KeyE' && !event.repeat) hooks.press(true);
     const number = NUMBER_KEY.exec(event.code);

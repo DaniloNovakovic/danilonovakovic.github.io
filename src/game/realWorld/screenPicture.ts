@@ -37,6 +37,22 @@ export function screenLayout(feeds: number, choices: number) {
   return { back, feeds: feedRects, buttons };
 }
 
+/**
+ * The keys' highlight (#202): a screen's stops are its choices, then BACK
+ * (index `statuses.length`). From stop `from`, one `by` along, wrapping round,
+ * passing over choices that are done or locked; BACK is always a stop.
+ */
+export function nextStop(statuses: readonly ChoiceStatus[], from: number, by: 1 | -1): number {
+  const stops = statuses.length + 1;
+  let at = from;
+  do at = (at + by + stops) % stops;
+  while (at < statuses.length && statuses[at] !== 'ready');
+  return at;
+}
+
+/** Where the highlight starts on stepping up: the first choice there to pick, else BACK. */
+export const firstStop = (statuses: readonly ChoiceStatus[]) => nextStop(statuses, statuses.length, 1);
+
 export interface FeedPicture {
   state: Camera['state'];
   /** Under the feed: the camera's name and state (and how long it's off for). */
@@ -50,13 +66,14 @@ export interface ChoicePicture {
   status: ChoiceStatus;
   /** Down its right side: what a done one says (with any countdown), or why it's locked; '' while ready. */
   aside: string;
-  hovered: boolean;
+  /** Highlighted: under the pointer, or picked out with the arrow keys. */
+  selected: boolean;
 }
 
 export interface ScreenPicture {
   title: string;
   /** The back button in the title bar's corner: its word, and whether the pointer is over it. */
-  back: { label: string; hovered: boolean };
+  back: { label: string; selected: boolean };
   feeds: FeedPicture[];
   choices: ChoicePicture[];
   hint: string;
@@ -66,17 +83,17 @@ export interface ScreenPicture {
 
 const INK = { bg: '#0b1a17', text: '#9fe8c8', dim: '#4f7d6d', pink: '#ff9fbf', alert: '#ff5a6e', dark: '#05100d' };
 
-function drawTitle(g: CanvasRenderingContext2D, title: string, back: Rect, { label, hovered }: ScreenPicture['back']) {
+function drawTitle(g: CanvasRenderingContext2D, title: string, back: Rect, { label, selected }: ScreenPicture['back']) {
   g.fillStyle = INK.text;
   g.fillRect(0, 0, SCREEN_W, 44);
   g.fillStyle = INK.bg;
   g.font = 'bold 22px monospace';
   g.textAlign = 'left';
   g.fillText(title, 24, 23);
-  // Back: a dark tab in the corner, pink under the pointer.
-  g.fillStyle = hovered ? INK.pink : INK.bg;
+  // Back: a dark tab in the corner, pink while highlighted.
+  g.fillStyle = selected ? INK.pink : INK.bg;
   g.fillRect(back.x, back.y, back.w, back.h);
-  g.fillStyle = hovered ? INK.bg : INK.text;
+  g.fillStyle = selected ? INK.bg : INK.text;
   g.textAlign = 'center';
   g.fillText(label, back.x + back.w / 2, back.y + back.h / 2 + 1);
 }
@@ -107,10 +124,10 @@ function drawFeed(g: CanvasRenderingContext2D, rect: Rect, feed: FeedPicture) {
   g.fillText(feed.label, rect.x, rect.y + rect.h + 18);
 }
 
-/** A choice: its number key and label, lit while it's there to pick (pink under the pointer); done or locked, dimmed with its aside. */
+/** A choice: its number key and label, lit while it's there to pick (pink while highlighted); done or locked, dimmed with its aside. */
 function drawChoice(g: CanvasRenderingContext2D, rect: Rect, number: number, choice: ChoicePicture) {
   const ready = choice.status === 'ready';
-  const lit = choice.hovered ? INK.pink : INK.text;
+  const lit = choice.selected ? INK.pink : INK.text;
   g.fillStyle = ready ? lit : INK.dark;
   g.fillRect(rect.x, rect.y, rect.w, rect.h);
   g.strokeStyle = choice.status === 'locked' ? INK.alert : INK.dim;

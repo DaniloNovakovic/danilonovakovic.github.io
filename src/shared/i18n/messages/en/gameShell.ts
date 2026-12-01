@@ -90,7 +90,7 @@ export const gameShellMessages = {
       done: { cameras: 'OFF', door: 'OPEN', alarm: 'CALM', break: 'ON BREAK' },
       locked: 'HIGH ALERT',
       feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
-      hintKeys: 'Click a choice or press its number · E or walk away to step back',
+      hintKeys: '↑↓ Enter or click to pick · E or walk away to step back',
       hintTouch: 'Tap a choice · tap BACK or walk away to step back',
       back: '‹ BACK'
     },

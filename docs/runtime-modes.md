@@ -156,7 +156,9 @@ The camera corridor (#188) from `?armed=1&at=4.5,47,3.14`: `teleport(4.3, 49.5,
 `state().screen.id` is `corridor`, the view on its glass (`step(0.5)` for the
 move), the crosshair hidden (the real-world host carries `data-at-screen`). A
 mouse click or a tap at `screenPoint('cameras')` (or `door`, `alarm`) picks it,
-and so do `Digit1`–`Digit3`; the screen stays up, and each choice's `status`
+and so do `Digit1`–`Digit3`, or `ArrowUp`/`ArrowDown` to move the highlight (from
+the first ready choice, past done ones, to BACK) and `Enter`/`Space` to pick it;
+the screen stays up, and each choice's `status`
 goes `done`. The screen's top row shows each camera's live feed. Walking
 (`KeyS` held through a `step`), `KeyE` again, a click or tap at
 `screenPoint('back')`, a click off the screen, or `Escape` steps back (`screen`
