@@ -1,4 +1,4 @@
-import type { Camera, ChoiceStatus } from '@/game/core/realWorld';
+import type { Camera } from '@/game/core/realWorld';
 
 /**
  * What a screen shows (#202), as plain data, and drawing it on its canvas:
@@ -39,19 +39,19 @@ export function screenLayout(feeds: number, choices: number) {
 
 /**
  * The keys' highlight (#202): a screen's stops are its choices, then BACK
- * (index `statuses.length`). From stop `from`, one `by` along, wrapping round,
- * passing over choices that are done or locked; BACK is always a stop.
+ * (index `pickable.length`). From stop `from`, one `by` along, wrapping round,
+ * passing over choices there's nothing to pick on; BACK is always a stop.
  */
-export function nextStop(statuses: readonly ChoiceStatus[], from: number, by: 1 | -1): number {
-  const stops = statuses.length + 1;
+export function nextStop(pickable: readonly boolean[], from: number, by: 1 | -1): number {
+  const stops = pickable.length + 1;
   let at = from;
   do at = (at + by + stops) % stops;
-  while (at < statuses.length && statuses[at] !== 'ready');
+  while (at < pickable.length && !pickable[at]);
   return at;
 }
 
 /** Where the highlight starts on stepping up: the first choice there to pick, else BACK. */
-export const firstStop = (statuses: readonly ChoiceStatus[]) => nextStop(statuses, statuses.length, 1);
+export const firstStop = (pickable: readonly boolean[]) => nextStop(pickable, pickable.length, 1);
 
 export interface FeedPicture {
   state: Camera['state'];
@@ -62,10 +62,14 @@ export interface FeedPicture {
 }
 
 export interface ChoicePicture {
+  /** The thing it switches ("SIDE DOOR"). */
   label: string;
-  status: ChoiceStatus;
-  /** Down its right side: what a done one says (with any countdown), or why it's locked; '' while ready. */
-  aside: string;
+  /** Down its right side: how it stands ("LOCKED", "OFF 27s"), or why it can't be picked ("HIGH ALERT"). */
+  reading: string;
+  /** Picking it does something now; otherwise it's dimmed. */
+  pickable: boolean;
+  /** The reading is a warning (break time on high alert): red. */
+  alert: boolean;
   /** Highlighted: under the pointer, or picked out with the arrow keys. */
   selected: boolean;
 }
@@ -124,13 +128,13 @@ function drawFeed(g: CanvasRenderingContext2D, rect: Rect, feed: FeedPicture) {
   g.fillText(feed.label, rect.x, rect.y + rect.h + 18);
 }
 
-/** A choice: its number key and label, lit while it's there to pick (pink while highlighted); done or locked, dimmed with its aside. */
+/** A switch: its number key and label, lit while there's something to pick (pink while highlighted), else dimmed; its reading in a dark plate down the right. */
 function drawChoice(g: CanvasRenderingContext2D, rect: Rect, number: number, choice: ChoicePicture) {
-  const ready = choice.status === 'ready';
+  const ready = choice.pickable;
   const lit = choice.selected ? INK.pink : INK.text;
   g.fillStyle = ready ? lit : INK.dark;
   g.fillRect(rect.x, rect.y, rect.w, rect.h);
-  g.strokeStyle = choice.status === 'locked' ? INK.alert : INK.dim;
+  g.strokeStyle = choice.alert ? INK.alert : INK.dim;
   g.lineWidth = 3;
   g.strokeRect(rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3);
   g.fillStyle = ready ? INK.bg : INK.dim;
@@ -143,9 +147,12 @@ function drawChoice(g: CanvasRenderingContext2D, rect: Rect, number: number, cho
   g.fillStyle = ready ? INK.bg : INK.dim;
   g.font = 'bold 24px monospace';
   g.fillText(choice.label, rect.x + 62, rect.y + 30);
-  g.textAlign = 'right';
-  g.fillStyle = choice.status === 'locked' ? INK.alert : INK.text;
-  g.fillText(choice.aside, rect.x + rect.w - 16, rect.y + 30);
+  const plate = { x: rect.x + rect.w - 190, y: rect.y + 9, w: 178, h: rect.h - 18 };
+  g.fillStyle = INK.bg;
+  g.fillRect(plate.x, plate.y, plate.w, plate.h);
+  g.textAlign = 'center';
+  g.fillStyle = choice.alert ? INK.alert : INK.text;
+  g.fillText(choice.reading, plate.x + plate.w / 2, rect.y + 30);
 }
 
 /** The pointer: an arrow, ink-edged. */

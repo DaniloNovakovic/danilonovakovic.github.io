@@ -19,6 +19,7 @@ export * from './labRoom';
 export {
   aimedDock,
   aimedSwitch,
+  canPick,
   choiceStatus,
   deckRoom,
   hack,

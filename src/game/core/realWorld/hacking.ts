@@ -8,13 +8,17 @@ import type { CameraPlan } from './cameras';
  */
 
 /**
- * What a screen can do: turn the cameras off for a while, open a locked door,
- * turn off the alarm system (a terminal's); call break time (the PA panel's).
+ * What a screen switches (#202): the cameras (off for a while), the side
+ * room's locked door, the alarm system (a terminal's); break time (the PA
+ * panel's, called but never called off).
  */
 export type HackChoice = 'cameras' | 'door' | 'alarm' | 'break';
 
-/** A choice on a screen as the deck stands: there to pick, done already, or locked (break time, on high alert). */
-export type ChoiceStatus = 'ready' | 'done' | 'locked';
+/**
+ * A screen's switch as the deck stands: `on` (cameras watching, the side door
+ * locked, the alarm system live, break time called) or `off`.
+ */
+export type ChoiceStatus = 'on' | 'off';
 
 /** A terminal on a wall: its screen (what you aim at to use it), and the choices on it, in order. */
 export interface Terminal {

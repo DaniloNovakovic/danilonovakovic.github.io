@@ -152,8 +152,8 @@ export interface Fixtures {
   step(dt: number): void;
   /** The service door opened (a drone went through it). */
   openDoor(): void;
-  /** The locked door opened (from a terminal). */
-  unlockDoor(): void;
+  /** The locked door unlocked from a terminal (`open`), or locked again (#202). */
+  setDoorUnlocked(open: boolean): void;
   /** How far the PA panel's hijacking has got, 0..1. */
   readonly hacking: number;
   /** The alarm panel being hacked and how far it's got (0..1), if any. */
@@ -353,8 +353,8 @@ export function createFixtures(
     openDoor() {
       opened.serviceDoor = true;
     },
-    unlockDoor() {
-      opened.lockedDoor = true;
+    setDoorUnlocked(open) {
+      opened.lockedDoor = open;
     },
     get hacking() {
       return holds.pa.progress;

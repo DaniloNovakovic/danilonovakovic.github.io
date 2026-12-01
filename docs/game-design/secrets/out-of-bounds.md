@@ -562,7 +562,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **Opening the cage.** Two ways: lob a can to draw the officer off its
      desk and hold the **release button** on the desk; or **hack the PA
      panel** in the break room's galley, by the sink (hold to step up to its
-     screen, #202, and pick "Call break time"). It announces **break time**: both aliens walk to
+     screen, #202, and switch "Break time" on). It announces **break time**: both aliens walk to
      the break room for ~35 s, then a chime sends them back. You slip out
      through the laundry's sliding door as they come in, and take the long
      way round to the empty security post. Whoever comes back to an open
@@ -588,9 +588,11 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      touch only.
    - **Hacking, second step.** Holding on a terminal (or the PA panel) steps
      you up to its screen (#202): the view moves onto the glass, an in-screen
-     pointer on desktop, or `↑`/`↓` and `Enter` (a tap on touch), 2–3 big choices (cameras off / open
-     a door / alarm; break time on the PA), `1`–`3` too. It stays up for as
-     many choices as you like, each shown done; the corridor terminal shows
+     pointer on desktop, or `↑`/`↓` and `Enter` (a tap on touch), 2–3 big switches, each reading how it
+     stands (cameras ON/OFF / side door LOCKED/OPEN / alarm system ON/OFF;
+     break time on the PA), `1`–`3` too. They switch back as well, like a
+     Deus Ex security console (the side door won't lock on anyone in it;
+     break time can't be called off). It stays up for as many as you like; the corridor terminal shows
      each camera's live feed. Walking away steps back (on every device; `E`
      again, or **‹ BACK** on the screen, too; `Esc` works but isn't on the
      hint, since the browser keeps it for leaving fullscreen). The world doesn't pause: that's the

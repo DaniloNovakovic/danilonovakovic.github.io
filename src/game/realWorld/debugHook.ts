@@ -1,4 +1,5 @@
 import {
+  canPick,
   cameraYaw,
   choiceStatus,
   DECK_ESCAPE,
@@ -12,6 +13,7 @@ import {
   taskProgress,
   volley,
   type Camera,
+  type CellCenter,
   type ChoiceStatus,
   type Escape,
   type EscapePlan,
@@ -117,9 +119,13 @@ export interface RealWorldDebugState {
   panels: { id: string; hacked: boolean }[];
   /** The cameras, in the plan's order (#188). */
   cameras: RealWorldDebugCamera[];
-  /** The screen Danilo is at (#202): a terminal's plan id or `pa`, and each choice on it as the deck stands. */
-  screen: { id: string; choices: { choice: HackChoice; status: ChoiceStatus }[] } | null;
-  /** The side room's locked door, opened from a terminal. */
+  /**
+   * The screen Danilo is at (#202): a terminal's plan id or `pa`, and each
+   * switch on it as the deck stands: `on`/`off`, and whether picking it does
+   * anything now.
+   */
+  screen: { id: string; choices: { choice: HackChoice; status: ChoiceStatus; pickable: boolean }[] } | null;
+  /** The side room's locked door, unlocked from a terminal (and locked again). */
   lockedDoorOpen: boolean;
   caught: boolean;
   storyStop: StoryStopId | null;
@@ -171,10 +177,15 @@ export interface RealWorldDebugHook {
 }
 
 /** The screen Danilo is at, and each choice on it as the deck stands (rule 14: as its screen shows them). */
-function screenState(plan: EscapePlan, escape: Escape): RealWorldDebugState['screen'] {
+function screenState(plan: EscapePlan, escape: Escape, player: CellCenter): RealWorldDebugState['screen'] {
   const screen = screenOf(plan, escape.screen);
   if (!screen) return null;
-  return { id: screen.id, choices: screen.choices.map((choice) => ({ choice, status: choiceStatus(escape, choice) })) };
+  const choices = screen.choices.map((choice) => ({
+    choice,
+    status: choiceStatus(escape, choice),
+    pickable: canPick(plan, escape, choice, player)
+  }));
+  return { id: screen.id, choices };
 }
 
 /** `escape` with `stage` applied: only what's given changes. */
@@ -284,7 +295,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           meter: meterOf(camera),
           hackLeft: camera.state === 'hacked' ? camera.left : null
         })),
-        screen: screenState(plan, escape),
+        screen: screenState(plan, escape, walker),
         lockedDoorOpen: escape.lockedDoorOpen,
         caught: escape.caught,
         storyStop: escape.storyStop,

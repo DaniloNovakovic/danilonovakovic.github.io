@@ -12,10 +12,27 @@ import {
   type HighAlert
 } from './alarm';
 import { aimedGuard, hit, pullTrigger, startCharge, stepCharge, type Charge } from './blaster';
-import { aimedCamera, hackCamera, isWatching, shootCamera, startCamera, stepCamera, type Camera } from './cameras';
+import {
+  aimedCamera,
+  hackCamera,
+  isWatching,
+  shootCamera,
+  startCamera,
+  stepCamera,
+  switchOnCamera,
+  type Camera
+} from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
 import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
-import { isInside, unlocked, type Area, type CellCenter, type RealWorldRoom } from './labRoom';
+import {
+  cellAt,
+  isInside,
+  REAL_WORLD_PLAYER_RADIUS,
+  unlocked,
+  type Area,
+  type CellCenter,
+  type RealWorldRoom
+} from './labRoom';
 import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
 import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './shootBack';
 import {
@@ -271,41 +288,80 @@ export function screenOf(plan: EscapePlan, id: string | null): Terminal | undefi
   return plan.hack.terminals.find((terminal) => terminal.id === id);
 }
 
-/**
- * `choice` as the deck stands: done while it holds (every camera off or dead,
- * the side door open, the ship calm with every panel hacked, break time on),
- * break time locked on high alert, otherwise there to pick.
- */
+/** How a switch on a screen reads (#202): `on` while the security it works is (break time: while it's called). */
 export function choiceStatus(escape: Escape, choice: HackChoice): ChoiceStatus {
   switch (choice) {
     case 'cameras':
-      return escape.cameras.some(isWatching) ? 'ready' : 'done';
+      return escape.cameras.some(isWatching) ? 'on' : 'off';
     case 'door':
-      return escape.lockedDoorOpen ? 'done' : 'ready';
+      return escape.lockedDoorOpen ? 'off' : 'on';
     case 'alarm':
-      return !escape.highAlert && escape.panelsHacked.every(Boolean) ? 'done' : 'ready';
+      return !escape.highAlert && escape.panelsHacked.every(Boolean) ? 'off' : 'on';
     case 'break':
-      return escape.highAlert ? 'locked' : escape.breakTime ? 'done' : 'ready';
+      return escape.breakTime ? 'on' : 'off';
+  }
+}
+
+/** Whether `at` (Danilo, or an alien) is in a locked doorway (`L`), even a little: locking it would shut him in the wall. */
+function inLockedDoorway(room: RealWorldRoom, { x, z }: CellCenter): boolean {
+  const r = REAL_WORLD_PLAYER_RADIUS;
+  return [
+    [0, 0],
+    [-r, -r],
+    [r, -r],
+    [-r, r],
+    [r, r]
+  ].some(([dx, dz]) => cellAt(room.walls, x + dx, z + dz) === 'L');
+}
+
+/**
+ * Whether picking `choice` does anything now: the cameras while any isn't shot
+ * dead; the side door, but not locking it on anyone in its doorway (`player`,
+ * where Danilo stands, or an alien); the alarm system always; break time
+ * while it isn't on, and never on high alert.
+ */
+export function canPick(
+  plan: EscapePlan,
+  escape: Escape,
+  choice: HackChoice,
+  player: CellCenter | null = null
+): boolean {
+  switch (choice) {
+    case 'cameras':
+      return escape.cameras.some(({ state }) => state !== 'dead');
+    case 'door': {
+      if (!escape.lockedDoorOpen) return true;
+      const inTheWay = [...(player ? [player] : []), ...escape.guards.map(({ patrol }) => patrol)];
+      return !inTheWay.some((at) => inLockedDoorway(plan.room, at));
+    }
+    case 'alarm':
+      return true;
+    case 'break':
+      return !escape.breakTime && !escape.highAlert;
   }
 }
 
 /**
- * Pick `choice` on the screen Danilo is at: the cameras go off for a while,
- * the side room's locked door opens, the alarm calms down (high alert called
- * off, every alarm panel hacked), or break time is called. He stays at the
- * screen. Nothing happens away from a screen, with a choice it doesn't offer,
- * or one that isn't there to pick (done already, or locked).
+ * Pick `choice` on the screen Danilo is at (`player`, where he stands): it
+ * switches. The cameras go off for a while (or back on early); the side room's
+ * door unlocks (or locks again); the alarm system goes off (high alert called
+ * off, every alarm panel hacked) or back on (the panels live again); break
+ * time is called. He stays at the screen. Nothing happens away from a screen,
+ * with a choice it doesn't offer, or one there's nothing to pick (`canPick`).
  */
-export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice): Escape {
+export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, player: CellCenter | null = null): Escape {
   if (!screenOf(plan, escape.screen)?.choices.includes(choice)) return escape;
-  if (choiceStatus(escape, choice) !== 'ready') return escape;
+  if (!canPick(plan, escape, choice, player)) return escape;
+  const on = choiceStatus(escape, choice) === 'on';
   switch (choice) {
     case 'cameras':
-      return { ...escape, cameras: escape.cameras.map(hackCamera) };
+      return { ...escape, cameras: escape.cameras.map(on ? hackCamera : switchOnCamera) };
     case 'door':
-      return { ...escape, lockedDoorOpen: true };
+      return { ...escape, lockedDoorOpen: on };
     case 'alarm':
-      return { ...escape, highAlert: null, panelsHacked: plan.alarm.panels.map(() => true) };
+      return on
+        ? { ...escape, highAlert: null, panelsHacked: plan.alarm.panels.map(() => true) }
+        : { ...escape, panelsHacked: plan.alarm.panels.map(() => false) };
     case 'break':
       return { ...escape, ...callBreak(plan.room, plan.guards, escape.guards, plan.breakTime, escape.doorOpen) };
   }

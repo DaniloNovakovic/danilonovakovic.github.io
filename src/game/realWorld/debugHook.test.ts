@@ -160,9 +160,9 @@ describe('real-world debug hook', () => {
     expect(state.screen).toEqual({
       id: 'corridor',
       choices: [
-        { choice: 'cameras', status: 'ready' },
-        { choice: 'door', status: 'done' },
-        { choice: 'alarm', status: 'ready' }
+        { choice: 'cameras', status: 'on', pickable: true },
+        { choice: 'door', status: 'off', pickable: true },
+        { choice: 'alarm', status: 'on', pickable: true }
       ]
     });
     expect(state.lockedDoorOpen).toBe(true);

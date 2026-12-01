@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { View } from './aim';
-import { aimedSwitch, choiceStatus, hack, operate, shoot, startEscape, stepEscape, type Escape } from './escape';
+import {
+  aimedSwitch,
+  canPick,
+  choiceStatus,
+  hack,
+  operate,
+  shoot,
+  startEscape,
+  stepEscape,
+  type Escape
+} from './escape';
 import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
 import { yawTowards } from './patrol';
 import type { Guard } from './stealth';
@@ -107,7 +117,8 @@ describe('high alert', () => {
     // Its screen still comes up: it says why.
     expect(aimedSwitch(PLAN, onHighAlert, atSink)).toBe('pa');
     const atScreen = operate(PLAN, onHighAlert, 'pa');
-    expect(choiceStatus(atScreen, 'break')).toBe('locked');
+    expect(choiceStatus(atScreen, 'break')).toBe('off');
+    expect(canPick(PLAN, atScreen, 'break')).toBe(false);
     expect(hack(PLAN, atScreen, 'break')).toBe(atScreen);
   });
 

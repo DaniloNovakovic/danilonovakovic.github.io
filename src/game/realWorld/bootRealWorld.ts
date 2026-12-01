@@ -167,7 +167,7 @@ export function bootRealWorld(
   held.setShown(escape.armed);
   /** A choice on the screen Danilo's at (#188, #202): picked as the world goes on, it doesn't pause for it. */
   const choose = (choice: HackChoice) => {
-    if (!stopped && !paused) escape = hack(DECK_ESCAPE, escape, choice);
+    if (!stopped && !paused) escape = hack(DECK_ESCAPE, escape, choice, explorer.walker);
   };
   /** Step back from the screen (`E` or Use again, its back button, a click off it, `Esc`). */
   const stepBack = () => {
@@ -339,7 +339,7 @@ export function bootRealWorld(
     if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
     cameras.show(escape, explorer.walker, dt);
-    screens.show(escape, screenLogin());
+    screens.show(escape, screenLogin(), explorer.walker);
     armoury.show(escape, dt);
     highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
@@ -377,10 +377,10 @@ export function bootRealWorld(
     for (const noise of noises) actors.showNoise(noise);
     noises = [];
     if (escape.doorOpen && !fixtures.opened.serviceDoor) fixtures.openDoor();
-    // Opened from a terminal: a doorway now, for walking too.
-    if (escape.lockedDoorOpen && !fixtures.opened.lockedDoor) {
-      fixtures.unlockDoor();
-      deck.sideDoor?.setOpen(true);
+    // Unlocked from a terminal: a doorway now, for walking too; locked again, a wall.
+    if (escape.lockedDoorOpen !== fixtures.opened.lockedDoor) {
+      fixtures.setDoorUnlocked(escape.lockedDoorOpen);
+      deck.sideDoor?.setOpen(escape.lockedDoorOpen);
     }
     followScreen();
     if (escape.caught) stop('caught');

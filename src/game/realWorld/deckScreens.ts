@@ -16,6 +16,7 @@ import {
 } from 'three';
 import {
   cameraEye,
+  canPick,
   choiceStatus,
   isSolidAt,
   isWatching,
@@ -24,6 +25,7 @@ import {
   screenOf,
   SIGHT,
   type Camera,
+  type CellCenter,
   type ChoiceStatus,
   type Escape,
   type EscapePlan,
@@ -52,7 +54,7 @@ export interface ScreenText {
   screen: Readonly<
     Record<HackChoice | 'locked' | 'hintKeys' | 'hintTouch' | 'back', string> & {
       titles: Readonly<Record<string, string>>;
-      done: Readonly<Record<HackChoice, string>>;
+      states: Readonly<Record<HackChoice, Readonly<Record<ChoiceStatus, string>>>>;
       feeds: Readonly<Record<Camera['state'], string>>;
     }
   >;
@@ -149,7 +151,7 @@ export interface DeckScreens {
    * escape has them; `login` is the screen (its id) being logged into and how
    * far it's got.
    */
-  show(escape: Escape, login: { screen: string; progress: number } | null): void;
+  show(escape: Escape, login: { screen: string; progress: number } | null, player: CellCenter | null): void;
   /**
    * Move the view onto the screen Danilo's at, or back to his eyes, `dt`
    * seconds on. Call after the view's own look is set; true while it's off
@@ -225,9 +227,11 @@ export function createDeckScreens(
   /** The highlight (desktop): a stop, the choices then BACK (`nextStop`); moved by the arrow keys or the pointer. */
   let selected = -1;
   let escapeNow: Escape | null = null;
+  /** Where Danilo stands, as of the last `show`: the side door won't lock on him. */
+  let playerNow: CellCenter | null = null;
 
-  const statusOf = (choice: HackChoice): ChoiceStatus => (escapeNow ? choiceStatus(escapeNow, choice) : 'ready');
-  const statusesOf = (view: ScreenView) => view.screen.choices.map(statusOf);
+  const pickableOf = (choice: HackChoice) => !!escapeNow && canPick(plan, escapeNow, choice, playerNow);
+  const pickablesOf = (view: ScreenView) => view.screen.choices.map(pickableOf);
   /** The stop under the screen pixel `at` (a choice, or BACK at `choices.length`); -1 for none. */
   const stopAt = (view: ScreenView, at: { x: number; y: number }) =>
     isInside(view.layout.back, at.x, at.y)
@@ -235,12 +239,16 @@ export function createDeckScreens(
       : view.layout.buttons.findIndex((rect) => isInside(rect, at.x, at.y));
 
   // ---- what's on a screen (rule 14: as the core has it) ----
-  const asideOf = (choice: HackChoice, status: ChoiceStatus, escape: Escape) => {
-    if (status === 'ready') return '';
-    if (status === 'locked') return text.screen.locked;
-    const timer = choice === 'cameras' ? offFor(escape) : choice === 'break' ? breakFor(escape) : 0;
-    const word = text.screen.done[choice];
-    return timer ? `${word} ${timer}s` : `✓ ${word}`;
+  /** How a switch stands ("LOCKED", "OFF 27s": cameras off and break time on count down). */
+  const readingOf = (choice: HackChoice, status: ChoiceStatus, escape: Escape) => {
+    const timer =
+      choice === 'cameras' && status === 'off'
+        ? offFor(escape)
+        : choice === 'break' && status === 'on'
+          ? breakFor(escape)
+          : 0;
+    const word = text.screen.states[choice][status];
+    return timer ? `${word} ${timer}s` : word;
   };
   const feedLabel = (i: number, camera: Camera) => {
     const off = camera.state === 'hacked' ? ` ${Math.ceil(camera.left)}s` : '';
@@ -250,8 +258,15 @@ export function createDeckScreens(
     const at = pointer && { x: Math.round(pointer.x), y: Math.round(pointer.y) };
     const choices = view.screen.choices.map((choice, i): ChoicePicture => {
       const status = choiceStatus(escape, choice);
-      const label = text.screen[choice].toUpperCase();
-      return { label, status, aside: asideOf(choice, status, escape), selected: selected === i };
+      // Break time can't be called on high alert: the screen says why.
+      const alert = choice === 'break' && status === 'off' && !!escape.highAlert;
+      return {
+        label: text.screen[choice].toUpperCase(),
+        reading: alert ? text.screen.locked : readingOf(choice, status, escape),
+        pickable: canPick(plan, escape, choice, playerNow),
+        alert,
+        selected: selected === i
+      };
     });
     const feeds = view.layout.feeds.map((_, i) => {
       const camera = escape.cameras[i];
@@ -276,7 +291,7 @@ export function createDeckScreens(
   const follow = (at: ScreenView | null) => {
     if (at === open) return;
     pointer = at && !isTouch ? { x: SCREEN_W / 2, y: SCREEN_H / 2 } : null;
-    selected = at && !isTouch ? firstStop(statusesOf(at)) : -1;
+    selected = at && !isTouch ? firstStop(pickablesOf(at)) : -1;
     open = at;
     if (at) shown = at;
   };
@@ -345,7 +360,7 @@ export function createDeckScreens(
   };
   const pick = (view: ScreenView, index: number) => {
     const choice = view.screen.choices[index];
-    if (choice && statusOf(choice) === 'ready') hooks.onChoose(choice);
+    if (choice && pickableOf(choice)) hooks.onChoose(choice);
   };
 
   // ---- the feeds ----
@@ -361,8 +376,9 @@ export function createDeckScreens(
   };
 
   return {
-    show(escape, login) {
+    show(escape, login, player) {
       escapeNow = escape;
+      playerNow = player;
       follow(escape.screen ? (views.get(escape.screen) ?? null) : null);
       showProps(escape, login);
       for (const view of views.values()) view.glass.visible = view === shown && zoom > 0;
@@ -411,7 +427,7 @@ export function createDeckScreens(
     },
     moveSelection(by) {
       if (!open || isTouch) return;
-      selected = nextStop(statusesOf(open), selected, by);
+      selected = nextStop(pickablesOf(open), selected, by);
     },
     pickSelected() {
       if (!open || selected < 0) return;

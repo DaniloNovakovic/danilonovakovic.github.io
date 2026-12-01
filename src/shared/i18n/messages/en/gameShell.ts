@@ -78,20 +78,25 @@ export const gameShellMessages = {
     terminalScreen: { idle: 'TERMINAL', login: 'LOGIN…', open: 'SELECT' },
     /**
      * A terminal's or the PA panel's screen, stepped up to (#202): its title (by
-     * screen id), each choice, what a done one says, a locked one, each camera
+     * screen id), each switch, how each reads on and off, break time on high alert, each camera
      * feed's state, the hint along the bottom, and the back button in its title bar.
      */
     screen: {
       titles: { corridor: 'CORRIDOR SECURITY', pa: 'PA · BREAK ROOM' },
-      cameras: 'Cameras off',
-      door: 'Open the side door',
-      alarm: 'Turn off alarm system',
-      break: 'Call break time',
-      done: { cameras: 'OFF', door: 'OPEN', alarm: 'OFF', break: 'ON BREAK' },
+      cameras: 'Cameras',
+      door: 'Side door',
+      alarm: 'Alarm system',
+      break: 'Break time',
+      states: {
+        cameras: { on: 'ON', off: 'OFF' },
+        door: { on: 'LOCKED', off: 'OPEN' },
+        alarm: { on: 'ON', off: 'OFF' },
+        break: { on: 'ON', off: 'OFF' }
+      },
       locked: 'HIGH ALERT',
       feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
-      hintKeys: '↑↓ Enter or click to pick · E or walk away to step back',
-      hintTouch: 'Tap a choice · tap BACK or walk away to step back',
+      hintKeys: '↑↓ Enter or click to switch · E or walk away to step back',
+      hintTouch: 'Tap to switch · tap BACK or walk away to step back',
       back: '‹ BACK'
     },
     /** What the PA says when an alarm goes off, and when high alert dies down. */
