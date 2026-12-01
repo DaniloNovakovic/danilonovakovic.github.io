@@ -41,6 +41,10 @@ export interface PromptText {
   promptTerminal: string;
   promptTerminalTouch: string;
   promptTake: string;
+  /** Under the crosshair, on the pilot seat (#189): a stunned one in it to tip out (desktop, then touch), or free to sit in. */
+  promptTip: string;
+  promptTipTouch: string;
+  promptSit: string;
   /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury cage. */
   promptLocked: string;
   promptBolted: string;
@@ -55,6 +59,8 @@ export interface PromptText {
   hack: string;
   use: string;
   take: string;
+  tip: string;
+  sit: string;
   /** With the blaster in hand, whenever there's nothing else to do. */
   fire: string;
 }
@@ -71,6 +77,8 @@ export type Prompt =
   | 'hackAlarm'
   | 'terminal'
   | 'take'
+  | 'tip'
+  | 'sit'
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
@@ -79,10 +87,11 @@ export type Prompt =
 
 /**
  * Things worked by holding the action: the grates, waking a drone, the cage's
- * release button, the PA panel, an alarm panel, a terminal.
+ * release button, the PA panel, an alarm panel, a terminal, tipping a stunned
+ * pilot out of its seat.
  */
-type Hold = Pryable | 'wake' | 'release' | 'pa' | 'alarm' | 'terminal';
-const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa', 'alarm', 'terminal'];
+type Hold = Pryable | 'wake' | 'release' | 'pa' | 'alarm' | 'terminal' | 'tip';
+const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa', 'alarm', 'terminal', 'tip'];
 
 /** Whether the prompt is worked by holding the action (pry a grate, wake a drone, press, hack, use a terminal). */
 export const isHoldPrompt = (prompt: Prompt) =>
@@ -91,7 +100,8 @@ export const isHoldPrompt = (prompt: Prompt) =>
   prompt === 'release' ||
   prompt === 'hack' ||
   prompt === 'hackAlarm' ||
-  prompt === 'terminal';
+  prompt === 'terminal' ||
+  prompt === 'tip';
 
 const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   grate: 'pry',
@@ -104,23 +114,29 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
 
 /**
  * How long holding takes, past the grates' own: waking a drone, pressing the
- * release, hijacking the PA, hacking an alarm panel, logging in at a terminal.
+ * release, hijacking the PA, hacking an alarm panel, logging in at a terminal,
+ * heaving a stunned pilot out of its seat.
  */
-const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 1, alarm: 2, terminal: 1 };
+const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 1, alarm: 2, terminal: 1, tip: 1 };
 /** What each deck switch's prompt is. */
 const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch>, Prompt>> = {
   release: 'release',
   pa: 'hack',
-  blaster: 'take'
+  blaster: 'take',
+  tip: 'tip',
+  seat: 'sit'
 };
 const switchPrompt = (what: DeckSwitch): Prompt =>
   isAlarmSwitch(what) ? 'hackAlarm' : isTerminalSwitch(what) ? 'terminal' : SWITCH_PROMPT[what];
-/** The hold that works `what`, if it's worked by holding (not the blaster: that's taken with a click). */
+/** The hold that works `what`, if it's worked by holding (not the blaster, or the seat: those are a click). */
 const switchHold = (what: DeckSwitch | null): Hold | null => {
   if (isAlarmSwitch(what)) return 'alarm';
   if (isTerminalSwitch(what)) return 'terminal';
-  return what === 'release' || what === 'pa' ? what : null;
+  return what === 'release' || what === 'pa' || what === 'tip' ? what : null;
 };
+
+/** The switches worked with a click (the touch button's tap), by their prompt. */
+const CLICKS: Partial<Record<Exclude<Prompt, null>, DeckSwitch>> = { take: 'blaster', sit: 'seat' };
 
 /** What's under the crosshair this frame. */
 export interface Aim {
@@ -231,6 +247,8 @@ export function createFixtures(
       textOnTouch: true
     },
     take: { text: text.promptTake, button: text.take, textOnTouch: false },
+    tip: { text: isTouch ? text.promptTipTouch : text.promptTip, button: text.tip, textOnTouch: true },
+    sit: { text: text.promptSit, button: text.sit, textOnTouch: false },
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
@@ -244,7 +262,8 @@ export function createFixtures(
     release: { progress: 0, open: false },
     pa: { progress: 0, open: false },
     alarm: { progress: 0, open: false },
-    terminal: { progress: 0, open: false }
+    terminal: { progress: 0, open: false },
+    tip: { progress: 0, open: false }
   };
   const opened = { grate: false, dropGrate: false, serviceDoor: false, lockedDoor: false };
   let shown: Prompt = null;
@@ -278,7 +297,7 @@ export function createFixtures(
   /** A switch worked: ready to work again whenever the deck has a use for it (the PA, after the break; the next panel). */
   const switched = (hold: Exclude<Hold, Pryable | 'wake'>) => {
     holds[hold] = { progress: 0, open: false };
-    let what: DeckSwitch | null = hold === 'release' || hold === 'pa' ? hold : null;
+    let what: DeckSwitch | null = hold === 'release' || hold === 'pa' || hold === 'tip' ? hold : null;
     if (hold === 'alarm') [what, holdingAlarm] = [holdingAlarm, null];
     if (hold === 'terminal') [what, holdingTerminal] = [holdingTerminal, null];
     if (what) hooks.onSwitch(what);
@@ -323,8 +342,9 @@ export function createFixtures(
       show(choose(next, pry), next.armed);
     },
     press() {
-      if (shown === 'take') {
-        hooks.onSwitch('blaster');
+      const click = shown && CLICKS[shown];
+      if (click) {
+        hooks.onSwitch(click);
         return true;
       }
       if (!isHoldPrompt(shown)) return false;

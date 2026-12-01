@@ -1,6 +1,8 @@
-import { Color, Fog, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, Fog, Group, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import {
   aimedDock,
+  angleBetween,
+  BRIDGE_AREA,
   aimedFixture,
   aimedGuard,
   aimedSwitch,
@@ -10,6 +12,7 @@ import {
   DECK_ESCAPE,
   DECK_THROWABLES,
   eyeOf,
+  isInside,
   LAB_ROOM,
   LAB_THROWABLES,
   leaveScreen,
@@ -37,11 +40,12 @@ import {
   type View
 } from '@/game/core/realWorld';
 import { createArmoury, type ArmouryText } from './armoury';
-import { buildRoom } from './buildRoom';
+import { buildRoom, type BuiltRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
 import { createDeckScreens, type ScreenText } from './deckScreens';
+import { createEscapePods } from './escapePods';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
 import { createHighAlert, type HighAlertText } from './highAlert';
@@ -95,6 +99,11 @@ const STORY_BEAT_MS = 1500;
 const AIM_ASSIST = 0.4;
 /** Dev only (`?armed=1`): in front of the armoury cage, facing it. */
 const ARMED_AT = { x: ARMOURY_CAGE.x, z: 40.8, yaw: Math.PI } as const;
+/** Anyone this close to a door between the deck and the bridge, and both show: through it as it slides. */
+const SEE_THROUGH = 4.5;
+/** Sitting down in the pilot seat (#189): how long the view takes to settle in it, and the eye's height there. */
+const SIT_SECONDS = 1.2;
+const SEATED_EYE = 1.2;
 
 /**
  * The real world (ADR-0007): renders the lab and the ship deck under its vent
@@ -141,18 +150,34 @@ export function bootRealWorld(
   pitch.add(camera);
   scene.add(yaw);
   const lab = buildRoom(LAB_ROOM, reducedMotion);
-  const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false });
-  scene.add(lab.root, lab.always, deck.root, deck.always);
-  // Loose things stay in their room: you need both hands to crawl.
+  // The deck in two parts, each shown on its own (#189): the antechamber and the control room, and the rest.
+  const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: false } });
+  const bridge = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: true } });
+  scene.add(lab.root, lab.always, deck.root, deck.always, bridge.root, bridge.always);
+  /** The whole deck, for what's on it: each thing in whichever part it's in, every sliding door in both. */
+  const ship: BuiltRoom = {
+    ...deck,
+    autoDoors: [...deck.autoDoors, ...bridge.autoDoors],
+    rootAt: (x, z) => (isInside(BRIDGE_AREA, x, z) ? bridge.root : deck.root)
+  };
+  /** The doors between the two parts. */
+  const bridgeDoors = bridge.autoDoors
+    .filter(({ door }) => !isInside(BRIDGE_AREA, door.x, door.z))
+    .map(({ door }) => door);
+  // Loose things stay in their room: you need both hands to crawl. The deck's can be carried
+  // into the bridge: they show with either part (a few small things, no lights).
   const toon = makeToon();
   const labThings = createThrowing(lab.root, LAB_ROOM, toon, LAB_THROWABLES);
-  const deckThings = createThrowing(deck.root, SHIP_DECK, toon, DECK_THROWABLES);
+  const loose = new Group();
+  deck.always.add(loose);
+  const deckThings = createThrowing(loose, SHIP_DECK, toon, DECK_THROWABLES);
   /** What landed with a clatter last frame, on the deck: the aliens hear it this one. */
   let noises: Noise[] = [];
-  const actors = createDeckActors(deck, DECK_ESCAPE, host);
-  const cameras = createDeckCameras(deck, DECK_ESCAPE, host);
-  const armoury = createArmoury(deck, DECK_ESCAPE, host, text);
-  const highAlert = createHighAlert(deck, DECK_ESCAPE, host, text);
+  const actors = createDeckActors(ship, DECK_ESCAPE, host);
+  const cameras = createDeckCameras(ship, DECK_ESCAPE, host);
+  const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
+  const highAlert = createHighAlert(ship, DECK_ESCAPE, host, text);
+  const pods = createEscapePods(ship, DECK_ESCAPE);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -174,7 +199,7 @@ export function bootRealWorld(
   const stepBack = () => {
     if (!stopped && !paused) escape = leaveScreen(escape);
   };
-  const screens = createDeckScreens(deck, DECK_ESCAPE, host, text, isTouch, { onChoose: choose, onBack: stepBack });
+  const screens = createDeckScreens(ship, DECK_ESCAPE, host, text, isTouch, { onChoose: choose, onBack: stepBack });
   /** At a screen on the deck: the mouse is for its pointer, the keys for its choices. */
   const atScreen = () => onDeck() && !!escape.screen;
   const fixtures = createFixtures(host, text, isTouch, lab.vent, {
@@ -342,6 +367,7 @@ export function bootRealWorld(
     cameras.show(escape, explorer.walker, dt);
     screens.show(escape, screenLogin(), explorer.walker);
     armoury.show(escape, dt);
+    pods.show(escape, dt, seconds);
     highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
@@ -394,14 +420,30 @@ export function bootRealWorld(
     if (onDeck() && !stopped) noises.push(...landed);
   };
 
+  /** Someone's at a door between the deck and the bridge: it's open, or about to be, or still sliding shut. */
+  const atBridgeDoor = () => {
+    const near = [
+      explorer.walker,
+      ...escape.guards.filter(({ state }) => state !== 'gone').map(({ patrol }) => patrol)
+    ];
+    return bridgeDoors.some((door) => near.some(({ x, z }) => Math.hypot(x - door.x, z - door.z) < SEE_THROUGH));
+  };
+
   /**
    * Only the room Danilo's in is drawn, and only its lights light anything:
    * the deck from when the vent's open (its glimpses through the duct's
-   * grates), the lab until he's landed below. Each room is about half the scene.
+   * grates), the lab until he's landed below. On the deck, the antechamber
+   * and the control room show only while he's in them, or while someone's at
+   * the door between, so he can see through it.
    */
   const showRooms = () => {
+    const { walker } = explorer;
+    const inBridge = onDeck() && !explorer.fall && isInside(BRIDGE_AREA, walker.x, walker.z);
+    const throughDoor = onDeck() && atBridgeDoor();
     lab.setShown(!onDeck() || !!explorer.fall);
-    deck.setShown(onDeck() || fixtures.opened.grate);
+    deck.setShown(onDeck() ? !inBridge || throughDoor : fixtures.opened.grate);
+    bridge.setShown(inBridge || throughDoor);
+    loose.visible = deck.root.visible || bridge.root.visible;
   };
 
   /** The dark closing in down in the duct; on the deck, the strips do the lighting, the dark between them is dark. */
@@ -413,14 +455,18 @@ export function bootRealWorld(
   };
 
   // A room shown or hidden changes how many lights the shaders loop over: build
-  // each set's shaders now, in the background, so the vent or the drop doesn't stutter.
-  for (const [labShown, deckShown] of [
-    [true, false],
-    [true, true],
-    [false, true]
+  // each set's shaders now, in the background, so the vent, the drop or the
+  // bridge's door doesn't stutter.
+  for (const [labShown, deckShown, bridgeShown] of [
+    [true, false, false],
+    [true, true, false],
+    [false, true, false],
+    [false, true, true],
+    [false, false, true]
   ] as const) {
     lab.setShown(labShown);
     deck.setShown(deckShown);
+    bridge.setShown(bridgeShown);
     renderer.compileAsync(scene, camera).catch(() => {});
   }
   showRooms();
@@ -438,6 +484,24 @@ export function bootRealWorld(
     const slow = atScreen() ? 0 : assisting === null ? 1 : AIM_ASSIST;
     yaw.rotation.y -= look.dx * slow;
     pitch.rotation.x = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch.rotation.x - look.dy * slow));
+  };
+  /** Sat in the pilot seat: how far the view has settled into it (0..1), and where it set off from. */
+  let seated = 0;
+  let sitFrom: { x: number; y: number; z: number; yaw: number; pitch: number } | null = null;
+  /** Sitting down (#189): the view eases into the seat, turned to the window, the stars ahead. */
+  const sitDown = (dt: number) => {
+    const { seat } = DECK_ESCAPE.bridge;
+    const offset = SHIP_DECK.offset ?? { x: 0, y: 0, z: 0 };
+    sitFrom ??= { ...yaw.position, yaw: yaw.rotation.y, pitch: pitch.rotation.x };
+    seated = reducedMotion ? 1 : Math.min(1, seated + dt / SIT_SECONDS);
+    const ease = 1 - (1 - seated) ** 3;
+    yaw.position.set(
+      sitFrom.x + (offset.x + seat.x - sitFrom.x) * ease,
+      sitFrom.y + (offset.y + SEATED_EYE - sitFrom.y) * ease,
+      sitFrom.z + (offset.z + seat.z - sitFrom.z) * ease
+    );
+    yaw.rotation.y = sitFrom.yaw + angleBetween(sitFrom.yaw, seat.look ?? sitFrom.yaw) * ease;
+    pitch.rotation.x = sitFrom.pitch * (1 - ease);
   };
   /** Walk (once up), `dt` seconds on: walking off steps back from a screen. */
   const walk = (dt: number, awake: number) => {
@@ -464,8 +528,10 @@ export function bootRealWorld(
     // A stun bolt jolts the view (never under reduced motion: the jolt is 0).
     // All three set each frame: the view on a screen's glass turned the camera itself, and none of that may linger once he steps back.
     camera.rotation.set(-(1 - ease) * 0.9 + held.kick, 0, haze.jolt);
-    // Stepped up to a screen, the view is on its glass, the blaster lowered out of it.
-    held.setShown(escape.armed && !screens.frame(camera, dt));
+    if (escape.storyStop === 'pilotSeat') sitDown(dt);
+    // Stepped up to a screen, the view is on its glass, the blaster lowered out of it; sat down, it's put by.
+    const onGlass = screens.frame(camera, dt);
+    held.setShown(escape.armed && !onGlass && !escape.storyStop);
     setAtmosphere(crawl, dt);
     showRooms();
     // Both hands to crawl: whatever was held is set down at the vent's mouth.
@@ -474,6 +540,7 @@ export function bootRealWorld(
     stepDeck(dt, clock);
     lab.update(clock);
     deck.update(clock);
+    bridge.update(clock);
     scene.updateMatrixWorld();
     stepLoose(dt);
     aim();
@@ -546,6 +613,8 @@ export function bootRealWorld(
       input.dispose();
       lab.dispose();
       deck.dispose();
+      bridge.dispose();
+      pods.dispose();
       actors.dispose();
       cameras.dispose();
       screens.dispose();

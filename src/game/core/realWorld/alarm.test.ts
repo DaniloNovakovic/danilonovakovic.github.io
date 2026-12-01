@@ -48,7 +48,7 @@ describe('a shot', () => {
     const { noise, escape } = shoot(PLAN, armed(), looking(upTheCorridor, NORTH));
     expect(noise).toMatchObject({ x: upTheCorridor.x, z: upTheCorridor.z });
     expect(noise!.reach).toBeGreaterThanOrEqual(10);
-    expect(escape.guards.map(({ state }) => state)).toEqual(['patrol', 'patrol']);
+    expect(escape.guards.slice(0, 2).map(({ state }) => state)).toEqual(['patrol', 'patrol']);
     const heard = stepEscape(PLAN, escape, null, DT, [noise!]);
     expect(officer(heard).state).toBe('investigating');
   });

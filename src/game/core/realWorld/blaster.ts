@@ -6,7 +6,7 @@ import { hasLineOfSight, isOutOfIt, type Guard, type GuardKind } from './stealth
  * The stun blaster (#185): stun only. A researcher goes down in one hit, an
  * officer in two; a stunned alien stays down.
  */
-export const HITS_TO_STUN: Readonly<Record<GuardKind, number>> = { researcher: 1, officer: 2 };
+const HITS_TO_STUN: Readonly<Record<GuardKind, number>> = { researcher: 1, officer: 2 };
 
 export const BLASTER = {
   /** How far a shot carries. */
@@ -64,7 +64,7 @@ export const heatPips = (charge: Charge) =>
 /**
  * The alien under the crosshair, in `guards` order (the nearest if several),
  * that a shot from `view` would hit: in range, nothing in between, not
- * already stunned. Null if none. The touch aim assist asks the same.
+ * already stunned (or gone). Null if none. The touch aim assist asks the same.
  */
 export function aimedGuard(
   room: RealWorldRoom,
@@ -75,7 +75,7 @@ export function aimedGuard(
   let best: number | null = null;
   let nearest = Infinity;
   guards.forEach((guard, i) => {
-    if (guard.state === 'stunned') return;
+    if (guard.state === 'stunned' || guard.state === 'gone') return;
     const { x, z } = guard.patrol;
     const aim = aimMissUpright(view, x, z, BLASTER.feet, BLASTER.head, BLASTER.range);
     if (!aim || aim.miss > BLASTER.slack || aim.along >= nearest) return;

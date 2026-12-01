@@ -10,6 +10,8 @@ export interface ArmouryText {
   /** The PA, as a caption (#187): an alarm raised, and high alert dying down. */
   announceHighAlert: string;
   announceStandDown: string;
+  /** The PA, as a caption (#189): the hull breach faked from the antechamber's terminal. */
+  announceBreach: string;
 }
 
 /** How long a PA caption stays up. */
@@ -31,8 +33,8 @@ export interface Armoury {
 /**
  * The two ways into the armoury cage (#184), drawn: the cage door swinging
  * open and the blaster gone from it, the release button on the officer's
- * desk, and the PA's announcements as captions (break time, and high alert
- * going on and off). The PA panel itself is a screen (`deckScreens`, #202).
+ * desk, and the PA's announcements as captions (break time, high alert
+ * going on and off, a hull breach). The PA panel itself is a screen (`deckScreens`, #202).
  * Rendered from the core's `Escape`; no rules here.
  */
 export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement, text: ArmouryText): Armoury {
@@ -75,6 +77,9 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
     wasOnAlert = on;
   };
 
+  /** Whether a hull breach was sounding last frame: its going off is announced. */
+  let wasBreached = false;
+
   return {
     show(escape, dt) {
       deck.cage?.setOpen(escape.cageOpen);
@@ -83,6 +88,8 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
       const phase = breakPhase(escape);
       announce(phase);
       announceAlert(!!escape.highAlert);
+      if (escape.breach && !wasBreached) say(text.announceBreach);
+      wasBreached = !!escape.breach;
       fadeCaption(dt);
     },
     dispose() {

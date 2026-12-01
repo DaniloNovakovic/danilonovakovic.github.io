@@ -23,6 +23,7 @@ import {
   finishSpan,
   footprintsOf,
   furnitureOf,
+  isInside,
   isSolidAt,
   NEIGHBOURS,
   REAL_WORLD_CELL as CELL,
@@ -33,6 +34,7 @@ import {
   STRIP,
   stripLight,
   VENT_CELL,
+  type Area,
   type AutoDoor,
   type Facing,
   type Footprint,
@@ -42,6 +44,7 @@ import {
   type VentDuct,
   type WallFinish
 } from '@/game/core/realWorld';
+import { helm, navConsole, pilotSeat, starField, windowGlass } from './bridgeProps';
 import { buildVent, type LabVent } from './buildVent';
 import {
   armouryCage,
@@ -64,6 +67,7 @@ import {
   jarShelf,
   lifeSupport,
   lockedDoor,
+  mesh,
   monitor,
   operatingTable,
   paperBin,
@@ -208,6 +212,63 @@ function addCageWallCell(root: Group, map: RealWorldMap, cell: Cell, material: M
   frame.add(cage.root);
   root.add(frame);
   return cage;
+}
+
+/** A window (`W`): how high its opening runs, its mullions, and how thick the hull is round it. */
+const WINDOW = { sill: 0.8, top: 2.85, mullion: 0.12, depth: 0.4 };
+
+/**
+ * A wall cell that's a window onto space: a thin hull at the room's face,
+ * solid below the sill and above the opening, the glass in it; past it,
+ * nothing but space. Its neighbours carry the opening on, so a row of them is
+ * one long window.
+ */
+function addWindowCell(root: Group, map: RealWorldMap, cell: Cell, material: Material) {
+  const side = openSide(map, cell.cx, cell.cz);
+  if (!side) return;
+  const frame = new Group();
+  frame.position.set(cell.cx, 0, cell.cz);
+  frame.rotation.y = Math.atan2(side[0], side[1]);
+  const opening = WINDOW.top - WINDOW.sill;
+  // [x, y, width, height] in the frame, +z towards the room; each block the hull's depth, at the room's face.
+  const blocks: Array<[number, number, number, number]> = [
+    [0, WINDOW.sill / 2, CELL, WINDOW.sill],
+    [0, (H + WINDOW.top) / 2, CELL, H - WINDOW.top],
+    [-(CELL - WINDOW.mullion) / 2, WINDOW.sill + opening / 2, WINDOW.mullion, opening],
+    [(CELL - WINDOW.mullion) / 2, WINDOW.sill + opening / 2, WINDOW.mullion, opening]
+  ];
+  const face = CELL / 2 - WINDOW.depth / 2;
+  for (const [x, y, width, height] of blocks)
+    frame.add(mesh(new BoxGeometry(width, height, WINDOW.depth), material, x, y, face));
+  frame.add(
+    windowGlass(CELL, opening)
+      .translateY(WINDOW.sill + opening / 2)
+      .translateZ(face)
+  );
+  root.add(frame);
+}
+
+/** How far past a window's glass the stars hang, and how big a sky they fill. */
+const SKY = { distance: 5, width: 90, height: 50 };
+
+/** The stars past a room's windows (if it has any): one sky, facing in through them all. */
+function addSky(root: Group, map: RealWorldMap, windows: readonly { cx: number; cz: number }[]) {
+  if (!windows.length) return;
+  const side = openSide(map, windows[0].cx, windows[0].cz);
+  if (!side) return;
+  const [dx, dz] = side;
+  const middle = windows.reduce(
+    (sum, { cx, cz }) => ({ x: sum.x + cx / windows.length, z: sum.z + cz / windows.length }),
+    {
+      x: 0,
+      z: 0
+    }
+  );
+  const sky = starField(SKY.width, SKY.height);
+  const out = CELL / 2 + SKY.distance;
+  sky.position.set(middle.x - dx * out, H / 2, middle.z - dz * out);
+  sky.rotation.y = Math.atan2(dx, dz);
+  root.add(sky);
 }
 
 function addWallCell(root: Group, map: RealWorldMap, cell: Cell, materials: CellMaterials, fixture: Object3D | null) {
@@ -369,7 +430,9 @@ const FINISH: Readonly<
   // Security: cold grey, a red band at eye height, hazard chevrons at the foot.
   security: { lower: '#4b557a', rail: '#b3443f', upper: '#47507a', band: 0.42, draw: 'chevrons' },
   // The storeroom: bare service paint, a yellow stripe.
-  service: { lower: '#4a5b92', rail: '#c9a24a', upper: '#4a5b92', band: 0.45 }
+  service: { lower: '#4a5b92', rail: '#c9a24a', upper: '#4a5b92', band: 0.45 },
+  // The control room: deep blue panels, a glowing teal line at desk height.
+  bridge: { lower: '#33406e', rail: '#7fe0c8', upper: '#2a355e', band: 0.34, draw: 'boards' }
 };
 
 /** A finish's pattern on its lower band, from `railY` down. */
@@ -588,7 +651,10 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   foldingTable: (kit) => foldingTable(kit),
   hamper: (kit) => hamper(kit),
   linenLine: (kit, nth) => linenLine(kit, nth),
-  noticeBoard: (kit, nth) => noticeBoard(kit, nth)
+  noticeBoard: (kit, nth) => noticeBoard(kit, nth),
+  pilotSeat: (kit) => pilotSeat(kit),
+  helm: (kit) => helm(kit),
+  navConsole: (kit, nth) => navConsole(kit, nth)
 };
 
 function addFurniture(root: Group, room: RealWorldRoom, kit: PropKit) {
@@ -654,6 +720,11 @@ export interface BuiltRoom {
   autoDoors: ReadonlyArray<{ door: AutoDoor; view: ServiceDoorView }>;
   /** For adding moving things to the room: they share its materials and its clock. */
   kit: PropKit;
+  /**
+   * Where something at (x, z) belongs, to show and hide with it: `root`, for
+   * a room built whole. A room built in parts answers with the part's root.
+   */
+  rootAt(x: number, z: number): Group;
   /** Advance the room's small motions (bubbles, screens, the flicker, the door) to `seconds`. */
   update(seconds: number): void;
   /**
@@ -700,19 +771,36 @@ function ceilingOver(material: Material, x0: number, z0: number, holes: readonly
     .map(([ax, bx, az, bz]) => ceilingPanel(material, ax, bx, az, bz));
 }
 
-/** The floor tiles, and the ceiling over every open cell, with holes for hatches and skylights. */
-function floorAndCeiling(kit: PropKit, room: RealWorldRoom) {
+/** The cells `keep` builds, as a box of cells: its first and last column and row. */
+function cellBounds(map: RealWorldMap, keep: (cx: number, cz: number, char: string) => boolean) {
+  const bounds = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+  map.forEach((row, zi) => {
+    [...row].forEach((char, xi) => {
+      if (!keep((xi + 0.5) * CELL, (zi + 0.5) * CELL, char)) return;
+      bounds.x0 = Math.min(bounds.x0, xi);
+      bounds.z0 = Math.min(bounds.z0, zi);
+      bounds.x1 = Math.max(bounds.x1, xi + 1);
+      bounds.z1 = Math.max(bounds.z1, zi + 1);
+    });
+  });
+  return bounds;
+}
+
+/** The floor tiles under the cells `keep` builds, and the ceiling over the open ones, with holes for hatches and skylights. */
+function floorAndCeiling(kit: PropKit, room: RealWorldRoom, keep: (cx: number, cz: number, char: string) => boolean) {
   const map = room.walls;
-  const width = widthOf(map) * CELL;
-  const depth = map.length * CELL;
-  const floor = new Mesh(new PlaneGeometry(width, depth), kit.toon(0xffffff, { map: floorTexture(map) }));
+  const { x0, z0, x1, z1 } = cellBounds(map, keep);
+  const texture = floorTexture(map);
+  texture.repeat.set(x1 - x0, z1 - z0);
+  const floor = new Mesh(new PlaneGeometry((x1 - x0) * CELL, (z1 - z0) * CELL), kit.toon(0xffffff, { map: texture }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(width / 2, 0, depth / 2);
+  floor.position.set(((x0 + x1) / 2) * CELL, 0, ((z0 + z1) / 2) * CELL);
   const material = kit.toon(NIGHT_LAB.ceiling);
   const holes = [...(room.hatch ? [room.hatch] : []), ...(room.skylights ?? [])];
   const ceiling: Mesh[] = [];
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
+      if (!keep((xi + 0.5) * CELL, (zi + 0.5) * CELL, char)) return;
       if (char === '.' || char === 'S' || char === 'L' || char === 'P')
         ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
     });
@@ -723,6 +811,37 @@ function floorAndCeiling(kit: PropKit, room: RealWorldRoom) {
 export interface BuildOptions {
   /** The scene's shared lights; only one room in a scene should bring them. */
   lights: boolean;
+  /**
+   * Build only part of the room: the cells inside `area` (or, not `inside`,
+   * the rest), so each part can be shown on its own. The walls and doors
+   * between the parts are built in both: each needs them, seen from its side.
+   */
+  part?: { area: Area; inside: boolean };
+}
+
+/**
+ * Whether the cell at (cx, cz) belongs in the part being built: inside it,
+ * or a wall or door with the part's open floor on one side.
+ */
+function partKeeper(map: RealWorldMap, part: BuildOptions['part']) {
+  if (!part) return () => true;
+  const inPart = (x: number, z: number) => isInside(part.area, x, z) === part.inside;
+  return (cx: number, cz: number, char: string) => {
+    if (inPart(cx, cz)) return true;
+    if (!isSolidAt(map, cx, cz) && char !== 'P') return false;
+    return NEIGHBOURS.some(([dx, dz]) => {
+      const x = cx + dx * CELL;
+      const z = cz + dz * CELL;
+      return inPart(x, z) && !isSolidAt(map, x, z);
+    });
+  };
+}
+
+/** `room` with only what stands, and hangs, in the part being built: its furniture and its strips. */
+function partOf(room: RealWorldRoom, part: BuildOptions['part']): RealWorldRoom {
+  if (!part) return room;
+  const inPart = ({ x, z }: { x: number; z: number }) => isInside(part.area, x, z) === part.inside;
+  return { ...room, furniture: room.furniture.filter(inPart), strips: room.strips?.filter(inPart) };
 }
 
 /**
@@ -765,15 +884,17 @@ function dispose(root: Group) {
 
 /**
  * Build a room from its plan in `@/game/core/realWorld`: the lab, or the ship
- * deck, placed in the world at its `offset`. A room with its own strips gets
- * them where it says, with pools of light under them; otherwise every other
- * floor cell has one.
+ * deck (or part of it), placed in the world at its `offset`. A room with its
+ * own strips gets them where it says, with pools of light under them;
+ * otherwise every other floor cell has one.
  */
 export function buildRoom(
-  room: RealWorldRoom,
+  whole: RealWorldRoom,
   reducedMotion: boolean,
   options: BuildOptions = { lights: true }
 ): BuiltRoom {
+  const room = partOf(whole, options.part);
+  const keep = partKeeper(whole.walls, options.part);
   const updates: Array<(seconds: number) => void> = [];
   const kit: PropKit = { toon: makeToon(), animate: (update) => updates.push(update), reducedMotion };
   const root = new Group();
@@ -784,7 +905,7 @@ export function buildRoom(
   }
   const map = room.walls;
   const setDark = options.lights ? lights(always) : () => {};
-  root.add(...floorAndCeiling(kit, room));
+  root.add(...floorAndCeiling(kit, room, keep));
 
   const materials: CellMaterials = {
     wall: kit.toon(NIGHT_LAB.wall),
@@ -800,9 +921,14 @@ export function buildRoom(
   let cage: ArmouryCageView | null = null;
   const duct = room.vent;
   /** Cells with something built into them; the rest are plain wall or floor. */
+  const windows: Cell[] = [];
   const special: Partial<Record<string, (cell: Cell) => void>> = {
     // Solid ship between rooms: nothing to draw.
     ' ': () => {},
+    W: (cell) => {
+      addWindowCell(root, map, cell, materials.wall);
+      windows.push(cell);
+    },
     V: (cell) =>
       duct ? addVentWallCell(root, cell, duct, materials.wall) : addWallCell(root, map, cell, materials, null),
     A: (cell) => {
@@ -847,6 +973,7 @@ export function buildRoom(
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
       const cell = { char, cx: (xi + 0.5) * CELL, cz: (zi + 0.5) * CELL, ribbed: (xi + zi) % 3 === 0 };
+      if (!keep(cell.cx, cell.cz, char)) return;
       const build = special[char];
       if (build) return build(cell);
       if (isSolidAt(map, cell.cx, cell.cz))
@@ -860,12 +987,15 @@ export function buildRoom(
     addPools(root, room.strips);
   }
   addFurniture(root, room, kit);
+  addSky(root, map, windows);
   const vent = room.vent ? buildVent(kit, room.vent) : null;
   // Seen from the deck through its skylight and hatch: drawn whichever room he's in.
   if (vent) always.add(vent.root);
   const serviceDoorView = doors[0] ?? null;
   const sideDoorView = sideDoors[0] ?? null;
-  const autoDoors = autoDoorsOf(map).map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
+  const autoDoors = autoDoorsOf(map)
+    .filter((door) => keep(door.x, door.z, 'P'))
+    .map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
 
   return {
     root,
@@ -876,6 +1006,7 @@ export function buildRoom(
     cage,
     autoDoors,
     kit,
+    rootAt: () => root,
     setDark,
     setShown(shown) {
       root.visible = shown;

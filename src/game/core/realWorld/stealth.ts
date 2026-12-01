@@ -213,7 +213,8 @@ export interface GuardPlan {
  * (#186), a full "!" doesn't catch him: it's drawing on him (the alert-red
  * tell), then firing at him (`shootBack`). Saw him shoot (#187): running to
  * an alarm panel to raise high alert. Found a stunned one: kneeling to shake
- * it awake (`alarm`).
+ * it awake (`alarm`). A hull breach (#189): fleeing for its escape pod, then
+ * gone in it.
  */
 export type GuardState =
   | 'patrol'
@@ -225,7 +226,9 @@ export type GuardState =
   | 'drawing'
   | 'firing'
   | 'raising'
-  | 'reviving';
+  | 'reviving'
+  | 'fleeing'
+  | 'gone';
 
 /**
  * What a `raising` or `reviving` alien is doing (#187): the way still to walk,
@@ -276,8 +279,9 @@ export const startGuard = (plan: GuardPlan): Guard => ({
   task: null
 });
 
-/** Caught you, or stunned: either way it does nothing more until the deck starts again. */
-export const isOutOfIt = (guard: Guard) => guard.state === 'caught' || guard.state === 'stunned';
+/** Caught you, stunned, or gone in an escape pod: it does nothing more (until the deck starts again, if caught). */
+export const isOutOfIt = (guard: Guard) =>
+  guard.state === 'caught' || guard.state === 'stunned' || guard.state === 'gone';
 
 /** Drawing on Danilo or firing at him: `shootBack` steps it, not its round. */
 export const isFighting = (guard: Guard) => guard.state === 'drawing' || guard.state === 'firing';

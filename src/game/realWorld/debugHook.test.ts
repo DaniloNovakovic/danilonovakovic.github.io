@@ -126,7 +126,22 @@ describe('real-world debug hook', () => {
           fight: null,
           raising: null,
           reviving: null
-        }
+        },
+        // Up on the bridge (#189): the antechamber's two officers, the pilot, the navigator.
+        ...DECK_ESCAPE.guards.slice(2).map(({ kind, route: { posts } }) => ({
+          kind,
+          x: posts[0].x,
+          z: posts[0].z,
+          yaw: expect.any(Number),
+          alert: 0,
+          state: 'patrol',
+          onBreak: null,
+          hits: 0,
+          stunned: false,
+          fight: null,
+          raising: null,
+          reviving: null
+        }))
       ],
       doorOpen: false,
       cageOpen: false,
@@ -139,7 +154,8 @@ describe('real-world debug hook', () => {
       highAlert: null,
       panels: [
         { id: 'post', hacked: false },
-        { id: 'breakRoom', hacked: false }
+        { id: 'breakRoom', hacked: false },
+        { id: 'bridge', hacked: false }
       ],
       cameras: [
         { id: 'west', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null },
@@ -226,7 +242,8 @@ describe('real-world debug hook', () => {
     expect(state.highAlert).toEqual({ left: 42 });
     expect(state.panels).toEqual([
       { id: 'post', hacked: false },
-      { id: 'breakRoom', hacked: true }
+      { id: 'breakRoom', hacked: true },
+      { id: 'bridge', hacked: false }
     ]);
     expect(state.guards[1]).toMatchObject({ state: 'reviving', raising: null, reviving: { body: 0, progress: 0.5 } });
 
@@ -270,7 +287,7 @@ describe('real-world debug hook', () => {
     const { breakTime, guards } = createRealWorldDebugHook(world.target).state();
 
     expect(breakTime).toEqual({ left: 35 });
-    expect(guards.map((guard) => guard.onBreak)).toEqual(['going', 'going']);
+    expect(guards.map((guard) => guard.onBreak)).toEqual(['going', 'going', null, null, null, null]);
   });
 
   it('teleports Danilo, standing still, keeping his facing unless given one', () => {
@@ -316,14 +333,13 @@ describe('real-world debug hook', () => {
 
     const during = hook.step(10);
     expect(during.breakTime?.left).toBeCloseTo(25);
-    expect(during.guards.map((guard) => guard.onBreak)).toEqual(['going', 'going']);
+    expect(during.guards.map((guard) => guard.onBreak)).toEqual(['going', 'going', null, null, null, null]);
 
     const after = hook.step(60);
     expect(after.breakTime).toBeNull();
-    expect(after.guards.map((guard) => [guard.state, guard.onBreak])).toEqual([
-      ['patrol', null],
-      ['patrol', null]
-    ]);
+    expect(after.guards.map((guard) => [guard.state, guard.onBreak])).toEqual(
+      DECK_ESCAPE.guards.map(() => ['patrol', null])
+    );
   });
 
   it('stages the ship: high alert on (or off), panels hacked, the break called off', () => {
@@ -339,7 +355,8 @@ describe('real-world debug hook', () => {
     expect(staged.highAlert).toEqual({ left: 30 });
     expect(staged.panels).toEqual([
       { id: 'post', hacked: false },
-      { id: 'breakRoom', hacked: true }
+      { id: 'breakRoom', hacked: true },
+      { id: 'bridge', hacked: false }
     ]);
     expect(staged.breakTime).toBeNull();
     // Back where each left its round for the break, not stranded halfway there.

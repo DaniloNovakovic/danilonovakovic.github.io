@@ -74,7 +74,7 @@ describe('RealWorldTakeover', () => {
     render(<RealWorldTakeover onGiveUp={vi.fn()} />);
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
-    act(() => (end === 'caught' ? realWorld.callbacks().onCaught() : realWorld.callbacks().onStoryStop('antechamber')));
+    act(() => (end === 'caught' ? realWorld.callbacks().onCaught() : realWorld.callbacks().onStoryStop('pilotSeat')));
     expect(screen.getByRole('button', { name: button })).toBeTruthy();
   });
 
@@ -83,8 +83,8 @@ describe('RealWorldTakeover', () => {
     render(<RealWorldTakeover onGiveUp={vi.fn()} />);
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
-    act(() => realWorld.callbacks().onStoryStop('antechamber'));
-    expect(screen.getByRole('alert').textContent).toMatch(/antechamber door.*to be continued/i);
+    act(() => realWorld.callbacks().onStoryStop('pilotSeat'));
+    expect(screen.getByRole('alert').textContent).toMatch(/pilot seat.*to be continued/i);
   });
 
   it('without WebGL, says so and offers the only way back', async () => {

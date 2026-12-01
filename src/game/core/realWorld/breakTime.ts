@@ -38,20 +38,24 @@ const HURRY = 1.3;
 /** Back where it left off, the time it takes to turn the way it was facing. */
 const SETTLE_SECONDS = 2.5;
 
-/** A walk from where `guard` stands to `to`, round the walls, ending stood there `wait` long, looking `look`. */
-function errand(
+/**
+ * A walk from where `guard` stands to `to`, round the walls, ending stood
+ * there `wait` long, looking `look`; `hurry` times quicker than its round.
+ */
+export function errand(
   room: RealWorldRoom,
   plan: GuardPlan,
   from: Patrol,
   to: Post,
-  doorsOpen: boolean
+  doorsOpen: boolean,
+  hurry: number = HURRY
 ): { plan: GuardPlan; patrol: Patrol } {
   const way = wayTo(room, from, to, doorsOpen) ?? [to];
   const posts: Post[] = [{ x: from.x, z: from.z }, ...way.slice(0, -1), to];
   const route = {
     mode: 'once' as const,
-    speed: plan.route.speed * HURRY,
-    turnSpeed: plan.route.turnSpeed * HURRY,
+    speed: plan.route.speed * hurry,
+    turnSpeed: plan.route.turnSpeed * hurry,
     posts
   };
   // Set off facing the way it was facing: no snapping round.

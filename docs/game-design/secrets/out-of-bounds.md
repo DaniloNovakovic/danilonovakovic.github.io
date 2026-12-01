@@ -606,12 +606,32 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      control-room antechamber: two officers. Its terminal can fake a **hull
      breach**: the crew file into the escape pods and launch, and the
      control room is empty. Or stun the crew and tip the pilot off the seat.
+     The corridor's terminal offers cameras off (~30 s), opening the locked
+     side room that runs alongside it (out of the cameras' sight), and calming
+     the alarm (high alert off, every panel hacked).
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
-   - **For now** (#188, until the antechamber ships): the "To be continued"
-     card comes up at the antechamber's door, armed or not, at the end of the camera
-     corridor. The corridor's terminal offers cameras off (~30 s), opening the
-     locked side room that runs alongside it (out of the cameras' sight), and
-     calming the alarm (high alert off, every panel hacked).
+
+   **As built (#189): the antechamber and the control room.** OB4 is built
+   end to end; the player manual has the details.
+   - Past the camera corridor, a sliding door into the **antechamber**
+     (checkpoint on entering, in the dark corner): one officer at a desk
+     watching the way in, one pacing between the control room's door and the
+     **terminal** in the dark corner by the way in. Its screen ("BRIDGE
+     SECURITY") has the **hull breach alarm** and the alarm system.
+   - The **control room** past it: the **pilot** in the pilot seat before a
+     long window of stars, a **navigator** at the consoles, four **escape
+     pods** along the north wall, and a third alarm panel.
+   - **The hull breach**: the PA wails, and the four of them scurry for the
+     pods in a goofy panic (claws up, a yellow "!"), minding nobody; each pod
+     launches with a thunk as its alien gets in and drifts off past the
+     window. A stunned one stays where it fell. It works on high alert.
+     Across a Try again, the ones gone stay gone and the rest keep running.
+   - **The stun way**: stunned in the seat, the pilot slumps; hold on the
+     seat to tip it out onto the floor. Nobody sits on an awake pilot.
+   - **Sitting** (a click on the empty seat): the view settles into it, turned
+     to the window, and the "To be continued." card comes up.
+   - The antechamber and the control room are drawn as a room of their own,
+     shown only while Danilo's in them or someone's at the door between.
    - **Quietly counted.** The session keeps a silent count of stuns; OB4
      never shows it (a later act or #141 decides where it surfaces).
    - **Later, not OB4.** A hacking minigame of our own (Deus Ex as a feeling
@@ -757,7 +777,7 @@ GitHub issues (vertical slices) when it's ready to build.
 | **OB1** | Walk Off the Page | Hobbies left void (Act 1), right-edge bug fixed, Debugging Tools pickup + hidden Backpack slot, point of no return                                                                | Alert; the way back is shut |
 | **OB2** | Breakout          | Through the ransacked Basement up its ladder to the street, evil chick + pigeons with the hammer, screen cracks, layered screen destroyer (Act 3)                                 | Falling into black          |
 | **OB3** | Unplugged         | "Wake up" + fullscreen, pod wake-up, the 3D foundation (lazy Three.js chunk, renderer, controls, pause), no-weapon lab escape through vents and shadows (Act 4, steps 1–2)        | The blaster, out of reach   |
-| **OB4** | Armed             | Stun blaster, first-person fight through the ship to the control room (Act 4, steps 3–4)                                                                                          | Sitting in the pilot seat   |
+| **OB4** | Armed             | Stun blaster, first-person fight through the ship to the control room (Act 4, steps 3–4). **Built** (#184–#189).                                                                  | Sitting in the pilot seat   |
 | **OB5** | Flight Home       | Invaders-style shooter in low-poly 3D, waves, power-ups, mothership boss (Act 5)                                                                                                  | Earth in view               |
 | **OB6** | Homecoming        | Ending scene, credits, true-ending flag (Act 6)                                                                                                                                   | — the end                   |
 | —       | Street hint       | Negative-x space left of the `START` sign, first hint                                                                                                                             | "The edges aren't finished" |

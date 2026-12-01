@@ -17,7 +17,7 @@ import {
   REAL_WORLD_WALL_HEIGHT,
   VENT_CELL
 } from './labRoom';
-import { ARMOURY_CAGE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
+import { ARMOURY_CAGE, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 import { hears } from './hearing';
 import { hasLineOfSight } from './stealth';
 import { floorGrateCentre } from './vent';
@@ -200,9 +200,9 @@ describe('the ship deck under the vent', () => {
 
 describe('the camera corridor past the security post (#188)', () => {
   const [locked] = findCells(SHIP_DECK.walls, 'L');
-  const [antechamber] = findCells(SHIP_DECK.walls, 'D');
+  const antechamber = findCells(SHIP_DECK.walls, 'P').find(({ x, z }) => x === 34.5 && z === 49.5)!;
 
-  it('runs from a sliding door in the post’s corner, past the cameras, to the antechamber’s door', () => {
+  it('runs from a sliding door in the post’s corner, past the cameras, through the antechamber to the pilot seat (#189)', () => {
     const walker = walkRoute([
       [17, 22.5],
       [13.5, 22.5],
@@ -210,11 +210,26 @@ describe('the camera corridor past the security post (#188)', () => {
       [4.8, 40.8],
       [4.5, 46.5],
       [4.5, 49.5],
-      [antechamber.x - 2, antechamber.z]
+      [antechamber.x - 2, antechamber.z],
+      // Through its sliding door, and the control room's.
+      [antechamber.x + 4, antechamber.z],
+      [52.5, 49.5],
+      [63.3, 49.5]
     ]);
-    // Up against the antechamber's door: it stays shut.
-    const stopped = walkTo(walker, antechamber.x + 2, antechamber.z, OPEN);
-    expect(stopped.x).toBeLessThan(antechamber.x - REAL_WORLD_CELL / 2);
+    // Up against the pilot seat, before the window.
+    const stopped = walkTo(walker, 70, 49.5, OPEN);
+    expect(stopped.x).toBeLessThan(64);
+    expect(cellAt(SHIP_DECK.walls, 70.5, 49.5)).toBe('W');
+  });
+
+  it('puts the escape pods’ hatches along the control room’s north wall, one in front of each pod (#189)', () => {
+    const hatches = findCells(SHIP_DECK.walls, 'E');
+    expect(hatches.map(({ x }) => x)).toEqual(DECK_ESCAPE.bridge.pods.map(({ x }) => x));
+    for (const [i, hatch] of hatches.entries()) {
+      const pod = DECK_ESCAPE.bridge.pods[i];
+      expect(pod.z - hatch.z).toBeLessThan(REAL_WORLD_CELL);
+      expect(isSolidAt(SHIP_DECK.walls, pod.x, pod.z)).toBe(false);
+    }
   });
 
   it('has a side room behind a locked door that only opens from the terminal: it stops sight, hearing and walking', () => {

@@ -24,6 +24,7 @@ import {
 } from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
 import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
+import { callBreach, inSeat, stepFlee, wayOf, type BridgePlan, type HullBreach } from './hullBreach';
 import {
   cellAt,
   isInside,
@@ -48,8 +49,8 @@ import {
 import type { Noise } from './throwables';
 
 /**
- * The run across the ship deck (#145), from the storeroom to the story stop
- * (for now, the blaster in its cage): the cleaning drone that opens the storeroom's door, the aliens on
+ * The run across the ship deck (#145), from the storeroom to the pilot seat
+ * (#189): the cleaning drone that opens the storeroom's door, the aliens on
  * their rounds, the checkpoints, getting caught, and getting there.
  */
 
@@ -71,18 +72,8 @@ export interface DronePlan {
   beat: Route;
 }
 
-/** The cliffhanger cards: which one ends this stretch picks its text. */
-export type StoryStopId = 'antechamber';
-
-/**
- * Where this stretch of the story ends for now: walk into `area` (with the
- * blaster in hand, if it's `armed`) and the card `id` comes up.
- */
-export interface StoryStop {
-  id: StoryStopId;
-  area: Area;
-  armed?: boolean;
-}
+/** The cliffhanger cards: which one ends this stretch picks its text. OB4 ends sitting in the pilot seat (#189). */
+export type StoryStopId = 'pilotSeat';
 
 /** The armoury cage in the security post: the release button on the desk, the blaster inside. */
 export interface CagePlan {
@@ -104,9 +95,10 @@ export type TerminalSwitch = `terminal:${string}`;
 
 /**
  * Something on the deck worked by hand: the cage's release button, the
- * blaster in it, the PA panel, an alarm panel, a terminal.
+ * blaster in it, the PA panel, an alarm panel, a terminal; tipping a stunned
+ * pilot out of the pilot seat, sitting in it (#189).
  */
-export type DeckSwitch = 'release' | 'blaster' | 'pa' | AlarmSwitch | TerminalSwitch;
+export type DeckSwitch = 'release' | 'blaster' | 'pa' | 'tip' | 'seat' | AlarmSwitch | TerminalSwitch;
 
 /** Whether `what` is an alarm panel. */
 export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !!what?.startsWith('alarm:');
@@ -122,12 +114,12 @@ export interface EscapePlan {
   guards: readonly GuardPlan[];
   checkpoints: readonly Checkpoint[];
   drones: DronePlan;
-  /** The end of this stretch. Each slice of the story moves it on. */
-  storyStop: StoryStop;
   cage: CagePlan;
   breakTime: BreakTimePlan;
   alarm: AlarmPlan;
   hack: HackPlan;
+  /** The control room: the pilot seat, the escape pods, who flees to them (#189). */
+  bridge: BridgePlan;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -167,10 +159,12 @@ export interface Escape {
   screen: string | null;
   /** The side room's locked door (`L`), opened from a terminal: it stays open. */
   lockedDoorOpen: boolean;
+  /** A hull breach faked from the antechamber's terminal (#189): the crew fleeing to the pods; null until then. */
+  breach: HullBreach | null;
   checkpoint: number;
   /** Caught unarmed, or downed armed: everything holds still behind the sting card until `retry`. */
   caught: boolean;
-  /** Reached the plan's story stop: the end of this stretch, for now. */
+  /** Sat in the pilot seat: the end of this stretch. */
   storyStop: StoryStopId | null;
 }
 
@@ -196,6 +190,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   cameras: plan.hack.cameras.map(startCamera),
   screen: null,
   lockedDoorOpen: false,
+  breach: null,
   checkpoint: 0,
   caught: false,
   storyStop: null
@@ -268,6 +263,12 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
   };
   if (!escape.cageOpen && at(plan.cage.button)) return 'release';
   if (escape.cageOpen && !escape.armed && at(plan.cage.blaster)) return 'blaster';
+  // The pilot seat: free, sit in it; a stunned one in it, tip it out; anyone awake in it, nothing.
+  if (at(seatBack(plan))) {
+    const sitter = inSeat(plan.bridge, escape.guards);
+    if (sitter === null) return 'seat';
+    if (escape.guards[sitter].state === 'stunned') return 'tip';
+  }
   // The PA panel and the terminals, unless Danilo's at that screen already.
   if (escape.screen !== PA_SCREEN && at(plan.breakTime.panel)) return 'pa';
   const panel = plan.alarm.panels.findIndex(({ face }, i) => !escape.panelsHacked[i] && at(face));
@@ -275,6 +276,9 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
   const terminal = plan.hack.terminals.find(({ id, face }) => escape.screen !== id && at(face));
   return terminal ? `terminal:${terminal.id}` : null;
 }
+
+/** The pilot seat's back, what you aim at to sit in it or tip someone out of it. */
+const seatBack = ({ bridge: { seat } }: EscapePlan): Point3 => ({ x: seat.x, y: 1, z: seat.z });
 
 /** Walk further than this from a screen and Danilo has stepped back from it. */
 const SCREEN_REACH = 2.6;
@@ -297,6 +301,8 @@ export function choiceStatus(escape: Escape, choice: HackChoice): ChoiceStatus {
       return escape.lockedDoorOpen ? 'off' : 'on';
     case 'alarm':
       return !escape.highAlert && escape.panelsHacked.every(Boolean) ? 'off' : 'on';
+    case 'breach':
+      return escape.breach ? 'on' : 'off';
     case 'break':
       return escape.breakTime ? 'on' : 'off';
   }
@@ -317,8 +323,9 @@ function inLockedDoorway(room: RealWorldRoom, { x, z }: CellCenter): boolean {
 /**
  * Whether picking `choice` does anything now: the cameras while any isn't shot
  * dead; the side door, but not locking it on anyone in its doorway (`player`,
- * where Danilo stands, or an alien); the alarm system always; break time
- * while it isn't on, and never on high alert.
+ * where Danilo stands, or an alien); the alarm system always; a hull breach
+ * once, high alert or not; break time while it isn't on, and never on high
+ * alert.
  */
 export function canPick(
   plan: EscapePlan,
@@ -336,6 +343,8 @@ export function canPick(
     }
     case 'alarm':
       return true;
+    case 'breach':
+      return !escape.breach;
     case 'break':
       return !escape.breakTime && !escape.highAlert;
   }
@@ -345,8 +354,9 @@ export function canPick(
  * Pick `choice` on the screen Danilo is at (`player`, where he stands): it
  * switches. The cameras go off for a while (or back on early); the side room's
  * door unlocks (or locks again); the alarm system goes off (high alert called
- * off, every alarm panel hacked) or back on (the panels live again); break
- * time is called. He stays at the screen. Nothing happens away from a screen,
+ * off, every alarm panel hacked) or back on (the panels live again); a hull
+ * breach sends the crew to the escape pods; break time is called. He stays at
+ * the screen. Nothing happens away from a screen,
  * with a choice it doesn't offer, or one there's nothing to pick (`canPick`).
  */
 export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, player: CellCenter | null = null): Escape {
@@ -362,6 +372,10 @@ export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, playe
       return on
         ? { ...escape, highAlert: null, panelsHacked: plan.alarm.panels.map(() => true) }
         : { ...escape, panelsHacked: plan.alarm.panels.map(() => false) };
+    case 'breach': {
+      const room = deckRoom(plan, escape);
+      return { ...escape, ...callBreach(room, plan.guards, escape.guards, plan.bridge, escape.doorOpen) };
+    }
     case 'break':
       return { ...escape, ...callBreak(plan.room, plan.guards, escape.guards, plan.breakTime, escape.doorOpen) };
   }
@@ -385,7 +399,9 @@ export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => sta
 /**
  * Work `what`: the release button swings the cage open; taking the blaster
  * puts it in hand and sets the checkpoint after it; an alarm panel is hacked;
- * at the PA panel or a terminal, Danilo steps up to its screen.
+ * at the PA panel or a terminal, Danilo steps up to its screen. A stunned one
+ * in the pilot seat is tipped out onto the floor beside it; with the seat
+ * free, Danilo sits in it, and the stretch ends.
  */
 export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
   if (isTerminalSwitch(what)) return { ...escape, screen: switchId(what) };
@@ -405,7 +421,21 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
     }
     case 'pa':
       return { ...escape, screen: PA_SCREEN };
+    case 'tip':
+      return tipOut(plan, escape);
+    case 'seat':
+      return inSeat(plan.bridge, escape.guards) === null ? { ...escape, storyStop: 'pilotSeat' } : escape;
   }
+}
+
+/** A stunned one in the pilot seat, tipped out: it lies on the floor beside it, still stunned. */
+function tipOut(plan: EscapePlan, escape: Escape): Escape {
+  const sitter = inSeat(plan.bridge, escape.guards);
+  if (sitter === null || escape.guards[sitter].state !== 'stunned') return escape;
+  const guards = escape.guards.slice();
+  const { patrol } = guards[sitter];
+  guards[sitter] = { ...guards[sitter], patrol: { ...patrol, ...plan.bridge.tipped, moving: false } };
+  return { ...escape, guards };
 }
 
 /** What a shot did: `hit`, the alien it hit (in `guards` order), or `camera`, the camera it killed; null for neither. */
@@ -441,11 +471,12 @@ export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
   const guards = escape.guards.slice();
   if (target !== null) {
     const struck = hit(plan.guards[target].kind, guards[target]);
-    // Hit and still standing: it turns on Danilo (a fight already on carries on).
-    guards[target] = struck.state === 'stunned' || isFighting(struck) ? struck : draw(struck, view);
+    // Hit and still standing: it turns on Danilo (a fight already on carries on; fleeing, it keeps running).
+    const carriesOn = struck.state === 'stunned' || struck.state === 'fleeing' || isFighting(struck);
+    guards[target] = carriesOn ? struck : draw(struck, view);
   }
   guards.forEach((guard, i) => {
-    if (i === target || isOutOfIt(guard) || isFighting(guard) || guard.task) return;
+    if (i === target || !isFree(guard)) return;
     if (!noticeRate(plan.room, escape.doorOpen, plan.guards[i].kind, guard.patrol, view, sightOf(escape))) return;
     guards[i] = startRaise(plan.room, plan.alarm, guard, view, escape.doorOpen);
   });
@@ -454,6 +485,9 @@ export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
   const highAlert = escape.highAlert && raiseHighAlert();
   return { escape: { ...escape, charge, guards, cameras, stuns, highAlert }, fired: true, hit: target, camera, noise };
 }
+
+/** Free to notice what Danilo's up to: not out of it, fighting, fleeing, or on a task. */
+const isFree = (guard: Guard) => !isOutOfIt(guard) && !isFighting(guard) && !guard.task && guard.state !== 'fleeing';
 
 /** How much further than usual the aliens see: further on high alert. */
 export const sightOf = (escape: Escape) => (escape.highAlert ? ALARM.sight : 1);
@@ -475,9 +509,9 @@ export function checkpointAt(plan: EscapePlan, current: number, player: CellCent
 /**
  * One frame on the deck: the drone rolls (and opens the door), the aliens look
  * for `player` (null: not on the deck yet) and listen for `noises` (things
- * Danilo threw clattering down), checkpoints are passed, and either
- * one of them has caught you or you've reached the story stop. Then it all
- * holds still (until `retry`, if caught).
+ * Danilo threw clattering down), checkpoints are passed, and maybe one of
+ * them has caught you. Then it all holds still until `retry`; sat in the
+ * pilot seat, it holds still for good.
  */
 export function stepEscape(
   given: EscapePlan,
@@ -514,8 +548,6 @@ export function stepEscape(
   const hurt = stepHurt(escape.hurt, shots, dt);
   const caught = isDowned(hurt) || guards.some((guard) => guard.state === 'caught');
   const checkpoint = player && !caught ? checkpointAt(plan, escape.checkpoint, player) : escape.checkpoint;
-  const { storyStop: stop } = plan;
-  const reached = !caught && !!player && (!stop.armed || escape.armed) && isInside(stop.area, player.x, player.z);
   return {
     ...escape,
     guards,
@@ -529,10 +561,12 @@ export function stepEscape(
     hurt,
     highAlert: raised ? raiseHighAlert() : stepHighAlert(escape.highAlert, dt),
     checkpoint,
-    caught,
-    storyStop: reached ? stop.id : null
+    caught
   };
 }
+
+/** Across a Try again: a stunned one stays down; one fleeing or gone on a hull breach stays fleeing or gone. */
+const stays = ({ state }: Guard) => state === 'stunned' || state === 'fleeing' || state === 'gone';
 
 /** One frame of each camera; `raised`: one of them made Danilo out and set the alarm off itself. */
 function stepCameras(plan: EscapePlan, escape: Escape, player: CellCenter | null, doorsOpen: boolean, dt: number) {
@@ -557,9 +591,10 @@ function stillAtScreen(plan: EscapePlan, escape: Escape, player: CellCenter | nu
 const drawIfArmed = (escape: Escape, guard: Guard) => (escape.armed && guard.state === 'caught' ? draw(guard) : guard);
 
 /**
- * One frame of alien `i`: on its round (or its errand, on a break), on a task
- * (raising the alarm, reviving a body), or, once it's drawn on Danilo, the
- * fight. `fired`: a shot that hits him; `raised`: it pressed an alarm panel that works.
+ * One frame of alien `i`: fleeing for its pod on a hull breach, on its round
+ * (or its errand, on a break), on a task (raising the alarm, reviving a body),
+ * or, once it's drawn on Danilo, the fight. `fired`: a shot that hits him;
+ * `raised`: it pressed an alarm panel that works.
  */
 function stepAlien(
   plan: EscapePlan,
@@ -571,6 +606,8 @@ function stepAlien(
   noises: readonly Noise[]
 ): { guard: Guard; fired: boolean; raised: boolean } {
   const guard = escape.guards[i];
+  const way = guard.state === 'fleeing' && escape.breach ? wayOf(plan.bridge, escape.breach, i) : null;
+  if (way) return { guard: stepFlee(way, guard, dt), fired: false, raised: false };
   const sight = sightOf(escape);
   if (isFighting(guard))
     return { ...stepFight(plan.room, plan.guards[i].kind, guard, player, doorsOpen, dt, sight), raised: false };
@@ -613,7 +650,7 @@ function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[
   let now = seen;
   guards.forEach((guard, i) => {
     // Busy raising the alarm or seeing to a body, it doesn't stop for the cage (it may notice it after).
-    if (seen[i] || isOutOfIt(guard) || isFighting(guard) || guard.task) return;
+    if (seen[i] || !isFree(guard)) return;
     if (!noticeRate(plan.room, doorsOpen, plan.guards[i].kind, guard.patrol, front, sight)) return;
     guards[i] = startSearch(plan.room, guard, front, doorsOpen);
     if (now === seen) now = [...seen];
@@ -624,7 +661,8 @@ function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[
 
 /**
  * Start again after being caught or downed: the aliens back on their rounds (any break
- * called off; a stunned one stays down where it lay, still counted), the cameras back on
+ * called off; a stunned one stays down where it lay, still counted; on a hull breach,
+ * the crew gone in the pods stay gone, and the rest keep fleeing), the cameras back on
  * (a shot one stays dead), the cage locked again
  * (unless the blaster's taken), the charge cool, the hit meter full, you at the latest checkpoint.
  */
@@ -632,9 +670,7 @@ export function retry(plan: EscapePlan, escape: Escape): { escape: Escape; spawn
   return {
     escape: {
       ...escape,
-      guards: plan.guards.map((guard, i) =>
-        escape.guards[i].state === 'stunned' ? escape.guards[i] : startGuard(guard)
-      ),
+      guards: plan.guards.map((guard, i) => (stays(escape.guards[i]) ? escape.guards[i] : startGuard(guard))),
       breakTime: null,
       charge: startCharge(),
       cageOpen: escape.armed,
