@@ -141,7 +141,7 @@ export function bootRealWorld(
   scene.add(yaw);
   const lab = buildRoom(LAB_ROOM, reducedMotion);
   const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false });
-  scene.add(lab.root, deck.root);
+  scene.add(lab.root, lab.always, deck.root, deck.always);
   // Loose things stay in their room: you need both hands to crawl.
   const toon = makeToon();
   const labThings = createThrowing(lab.root, LAB_ROOM, toon, LAB_THROWABLES);

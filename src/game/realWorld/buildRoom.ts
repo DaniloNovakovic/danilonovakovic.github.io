@@ -545,12 +545,9 @@ function lights(root: Group) {
   const sun = new DirectionalLight(0xffffff, AMBIENT.sun);
   sun.position.set(0.5, 1, 0.3);
   root.add(sky, sun);
-  return {
-    shared: [sky, sun],
-    setDark(dark: number) {
-      sky.intensity = AMBIENT.sky + (AMBIENT.darkSky - AMBIENT.sky) * dark;
-      sun.intensity = AMBIENT.sun + (AMBIENT.darkSun - AMBIENT.sun) * dark;
-    }
+  return (dark: number) => {
+    sky.intensity = AMBIENT.sky + (AMBIENT.darkSky - AMBIENT.sky) * dark;
+    sun.intensity = AMBIENT.sun + (AMBIENT.darkSun - AMBIENT.sun) * dark;
   };
 }
 
@@ -638,7 +635,13 @@ function addFurniture(root: Group, room: RealWorldRoom, kit: PropKit) {
 }
 
 export interface BuiltRoom {
+  /** The room, placed in the world: add whatever belongs in it here, so it shows and hides with it. */
   root: Group;
+  /**
+   * In the same place, drawn whichever room Danilo is in: the vent (seen
+   * from the deck through its skylight and hatch) and the scene's shared lights.
+   */
+  always: Group;
   /** The vent behind the `V` grate, if the room has one. */
   vent: LabVent | null;
   /** The service door (`S`), if the room has one. */
@@ -659,10 +662,10 @@ export interface BuiltRoom {
    */
   setDark(dark: number): void;
   /**
-   * Show or hide what only this room needs: its walls, furniture and strip
-   * lights. The vent and the scene's shared lights stay, as does anything
-   * added to `root` from outside. Hidden, none of it is drawn or lights
-   * anything: no cost while Danilo is in the other room.
+   * Show or hide `root`: the room and everything in it, built here or added
+   * later (loose things, aliens, cameras, screens). `always` stays. Hidden,
+   * none of it is drawn or lights anything: no cost while Danilo is in the
+   * other room.
    */
   setShown(shown: boolean): void;
   dispose(): void;
@@ -774,9 +777,13 @@ export function buildRoom(
   const updates: Array<(seconds: number) => void> = [];
   const kit: PropKit = { toon: makeToon(), animate: (update) => updates.push(update), reducedMotion };
   const root = new Group();
-  if (room.offset) root.position.set(room.offset.x, room.offset.y, room.offset.z);
+  const always = new Group();
+  if (room.offset) {
+    root.position.set(room.offset.x, room.offset.y, room.offset.z);
+    always.position.copy(root.position);
+  }
   const map = room.walls;
-  const { shared, setDark } = options.lights ? lights(root) : { shared: [], setDark: () => {} };
+  const setDark = options.lights ? lights(always) : () => {};
   root.add(...floorAndCeiling(kit, room));
 
   const materials: CellMaterials = {
@@ -854,20 +861,15 @@ export function buildRoom(
   }
   addFurniture(root, room, kit);
   const vent = room.vent ? buildVent(kit, room.vent) : null;
-  if (vent) root.add(vent.root);
+  // Seen from the deck through its skylight and hatch: drawn whichever room he's in.
+  if (vent) always.add(vent.root);
   const serviceDoorView = doors[0] ?? null;
   const sideDoorView = sideDoors[0] ?? null;
   const autoDoors = autoDoorsOf(map).map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
 
-  // Everything only this room needs, apart from the vent (seen from the deck
-  // through its skylight and hatch) and the scene's shared lights.
-  const keep = new Set<Object3D>([...shared, ...(vent ? [vent.root] : [])]);
-  const own = new Group();
-  own.add(...root.children.filter((child) => !keep.has(child)));
-  root.add(own);
-
   return {
     root,
+    always,
     vent,
     serviceDoor: serviceDoorView,
     sideDoor: sideDoorView,
@@ -876,7 +878,7 @@ export function buildRoom(
     kit,
     setDark,
     setShown(shown) {
-      own.visible = shown;
+      root.visible = shown;
     },
     update(seconds) {
       for (const update of updates) update(seconds);
@@ -885,6 +887,9 @@ export function buildRoom(
       sideDoorView?.update(seconds);
       for (const { view } of autoDoors) view.update(seconds);
     },
-    dispose: () => dispose(root)
+    dispose() {
+      dispose(root);
+      dispose(always);
+    }
   };
 }
