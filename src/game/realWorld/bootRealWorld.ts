@@ -434,9 +434,9 @@ export function bootRealWorld(
     const ease = 1 - (1 - awake) ** 3;
     yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
     // A shot kicks the view up a touch (never under reduced motion: the kick is 0).
-    camera.rotation.x = -(1 - ease) * 0.9 + held.kick;
     // A stun bolt jolts the view (never under reduced motion: the jolt is 0).
-    camera.rotation.z = haze.jolt;
+    // All three set each frame: the view on a screen's glass turned the camera itself, and none of that may linger once he steps back.
+    camera.rotation.set(-(1 - ease) * 0.9 + held.kick, 0, haze.jolt);
     // Stepped up to a screen, the view is on its glass, the blaster lowered out of it.
     held.setShown(escape.armed && !screens.frame(camera, dt));
     setAtmosphere(crawl, dt);
