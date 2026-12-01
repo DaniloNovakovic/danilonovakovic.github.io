@@ -319,11 +319,16 @@ floors.
   bridge watches its pods, and on a breach the crew run past it. Lit side
   sees its reflection, dark side sees in, so the corridor stays the side way
   round. Needs one new rule: a glass wall stops feet, not sight.
-- **Draft 3: the upper deck, the research floor (#208).** In review. The lab
-  and vent as built, the rest wrapped round the vent's duct: the lift landing
-  (rota, ward list, a delivery), a corridor along the lab's south wall with a
-  viewing window, the records room (a monitor per subject, harm and kindness
-  tallies, a live log of this escape), the collection (Earth, shelved and
-  labelled), and the lead researcher's office (the one room about the aliens
-  themselves). Night shift: nobody up there but the drone, and two basic
-  cameras in the corridor, each on one door (Danilo).
+- **Draft 3: the upper deck, the research floor (#208).** In review. Secret,
+  but every room a workplace first (Danilo): who works in it by day, what
+  they need, where they sit (back to a wall, the door in view, never in line
+  with it). The lab and vent as built, the rest wrapped round the vent's
+  duct: the lift landing (rota, ward list, a delivery for the gowning room);
+  a gowning room between the corridor and the lab (clean coats, a sink); the
+  corridor with a viewing window into the lab; the analysis room (workstations
+  facing a monitor per subject, the lead's desk keeping the door, the logger
+  printing this escape); the reference store (what came with each subject,
+  scanned on a bench to build their simulations); and the lead researcher's
+  office (the one room about the aliens themselves). Empty by night: the night
+  watch is the researcher downstairs getting a drink. Two basic cameras in the
+  corridor, each on one door (Danilo).
