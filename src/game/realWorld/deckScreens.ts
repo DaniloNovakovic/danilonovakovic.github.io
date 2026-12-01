@@ -22,6 +22,7 @@ import {
   NEIGHBOURS,
   PA_SCREEN,
   screenOf,
+  SIGHT,
   type Camera,
   type ChoiceStatus,
   type Escape,
@@ -66,7 +67,12 @@ const ZOOM_MARGIN = 1.1;
 /** A feed's picture, in pixels, and how it looks: the cameras' lenses tip down at the corridor like their housings. */
 const FEED_PX = { w: 284, h: 150 } as const;
 const FEED_TILT = -0.35;
-const FEED_FOV = 62;
+/**
+ * Side to side, a feed sees exactly the camera's sight cone (`SIGHT.camera`,
+ * the core's rule, 14): nothing it shows is out of the camera's sight. As the
+ * vertical field of view `PerspectiveCamera` takes, in degrees.
+ */
+const FEED_FOV = (2 * Math.atan(Math.tan(SIGHT.camera.halfAngle) / (FEED_PX.w / FEED_PX.h)) * 180) / Math.PI;
 /** Clear of the camera's own housing round its lens. */
 const FEED_NEAR = 0.4;
 const FEED_FAR = 30;
