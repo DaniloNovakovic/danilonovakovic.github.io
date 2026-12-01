@@ -49,6 +49,7 @@ import { createHitHaze } from './hitHaze';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
 import { createThrowing } from './throwing';
+import { measureRender } from './renderStats';
 import { makeToon, NIGHT_LAB } from './toon';
 
 export interface RealWorldCallbacks {
@@ -489,6 +490,9 @@ export function bootRealWorld(
       const look = input.takeLook();
       if (!paused) advance(dt, look);
     }
+    draw();
+  };
+  const draw = () => {
     screens.renderFeeds(renderer, scene);
     ink.render(scene, camera);
   };
@@ -515,7 +519,8 @@ export function bootRealWorld(
           frozen = next;
         },
         advance: (dt) => advance(dt, input.takeLook()),
-        screenPoint: (choice) => screens.whereIs(choice)
+        screenPoint: (choice) => screens.whereIs(choice),
+        renderStats: (frames) => measureRender(renderer, scene, draw, frames)
       })
     : undefined;
 

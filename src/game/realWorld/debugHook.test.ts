@@ -19,6 +19,19 @@ import {
   REAL_WORLD_DEBUG_GLOBAL,
   type RealWorldDebugTarget
 } from './debugHook';
+import type { RenderStats } from './renderStats';
+
+const NO_STATS: RenderStats = {
+  msPerFrame: 0,
+  calls: 0,
+  triangles: 0,
+  meshes: 0,
+  visibleMeshes: 0,
+  geometries: 0,
+  materials: 0,
+  lights: {},
+  programs: 0
+};
 
 /** A stand-in for the booted real world: Danilo on the deck at the start, the aliens on their rounds. */
 function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape = startEscape(DECK_ESCAPE)) {
@@ -58,6 +71,7 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
           : choice === 'back'
             ? { x: 600, y: 20 }
             : null,
+    renderStats: (frames) => ({ ...NO_STATS, msPerFrame: frames }),
     // One frame of the deck, Danilo out of the aliens' way (as if falling).
     advance(dt) {
       world.advanced.push(dt);
@@ -353,6 +367,13 @@ describe('real-world debug hook', () => {
     const hook = createRealWorldDebugHook(fakeWorld(undefined, escape).target);
 
     expect(() => hook.stage({ stunned: { 0: { x: 13.5, z: 37 } } })).toThrow(/caught/);
+  });
+
+  it('measures 30 frames unless told otherwise', () => {
+    const hook = createRealWorldDebugHook(fakeWorld().target);
+
+    expect(hook.renderStats().msPerFrame).toBe(30);
+    expect(hook.renderStats(5).msPerFrame).toBe(5);
   });
 
   it('removes only its own hook on uninstall, and lets the clock run again', () => {
