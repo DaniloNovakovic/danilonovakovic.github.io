@@ -545,9 +545,12 @@ function lights(root: Group) {
   const sun = new DirectionalLight(0xffffff, AMBIENT.sun);
   sun.position.set(0.5, 1, 0.3);
   root.add(sky, sun);
-  return (dark: number) => {
-    sky.intensity = AMBIENT.sky + (AMBIENT.darkSky - AMBIENT.sky) * dark;
-    sun.intensity = AMBIENT.sun + (AMBIENT.darkSun - AMBIENT.sun) * dark;
+  return {
+    shared: [sky, sun],
+    setDark(dark: number) {
+      sky.intensity = AMBIENT.sky + (AMBIENT.darkSky - AMBIENT.sky) * dark;
+      sun.intensity = AMBIENT.sun + (AMBIENT.darkSun - AMBIENT.sun) * dark;
+    }
   };
 }
 
@@ -655,6 +658,13 @@ export interface BuiltRoom {
    * down on the deck, the strips do the lighting.
    */
   setDark(dark: number): void;
+  /**
+   * Show or hide what only this room needs: its walls, furniture and strip
+   * lights. The vent and the scene's shared lights stay, as does anything
+   * added to `root` from outside. Hidden, none of it is drawn or lights
+   * anything: no cost while Danilo is in the other room.
+   */
+  setShown(shown: boolean): void;
   dispose(): void;
 }
 
@@ -766,7 +776,7 @@ export function buildRoom(
   const root = new Group();
   if (room.offset) root.position.set(room.offset.x, room.offset.y, room.offset.z);
   const map = room.walls;
-  const setDark = options.lights ? lights(root) : () => {};
+  const { shared, setDark } = options.lights ? lights(root) : { shared: [], setDark: () => {} };
   root.add(...floorAndCeiling(kit, room));
 
   const materials: CellMaterials = {
@@ -849,6 +859,13 @@ export function buildRoom(
   const sideDoorView = sideDoors[0] ?? null;
   const autoDoors = autoDoorsOf(map).map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
 
+  // Everything only this room needs, apart from the vent (seen from the deck
+  // through its skylight and hatch) and the scene's shared lights.
+  const keep = new Set<Object3D>([...shared, ...(vent ? [vent.root] : [])]);
+  const own = new Group();
+  own.add(...root.children.filter((child) => !keep.has(child)));
+  root.add(own);
+
   return {
     root,
     vent,
@@ -858,6 +875,9 @@ export function buildRoom(
     autoDoors,
     kit,
     setDark,
+    setShown(shown) {
+      own.visible = shown;
+    },
     update(seconds) {
       for (const update of updates) update(seconds);
       vent?.update(seconds);
