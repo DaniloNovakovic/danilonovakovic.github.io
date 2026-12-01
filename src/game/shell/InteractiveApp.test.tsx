@@ -845,7 +845,7 @@ describe('InteractiveApp', () => {
       await userEvent.click(screen.getByRole('button', { name: /wake up/i }));
       await waitFor(() => expect(realWorld.boot).toHaveBeenCalledTimes(1));
       const [, events] = realWorld.boot.mock.calls[0] as unknown as [unknown, { onStoryStop: (stop: string) => void }];
-      act(() => events.onStoryStop('antechamber'));
+      act(() => events.onStoryStop('pilotSeat'));
 
       await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
 

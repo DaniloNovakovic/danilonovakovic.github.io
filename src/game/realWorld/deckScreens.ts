@@ -198,7 +198,7 @@ export function createDeckScreens(
     const [dx, dz] = outOfWall(plan, face.x, face.z);
     view.root.position.set(face.x - dx * TERMINAL_DEPTH, face.y, face.z - dz * TERMINAL_DEPTH);
     view.root.rotation.y = Math.atan2(dx, dz);
-    deck.root.add(view.root);
+    deck.rootAt(face.x, face.z).add(view.root);
     return view;
   });
   const pa = paPanel(kit, text.paScreen);

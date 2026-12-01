@@ -40,7 +40,7 @@ export function createHighAlert(
     const panel = alarmPanel(deck.kit, text.alarmScreen);
     // On a north wall, facing into the room (+z).
     panel.root.position.set(face.x, face.y, face.z - PANEL_DEPTH);
-    deck.root.add(panel.root);
+    deck.rootAt(face.x, face.z).add(panel.root);
     return panel;
   });
 

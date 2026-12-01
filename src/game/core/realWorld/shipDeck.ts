@@ -1,5 +1,5 @@
 import type { EscapePlan } from './escape';
-import { LAB_VENT, type RealWorldRoom } from './labRoom';
+import { LAB_VENT, type Area, type RealWorldRoom } from './labRoom';
 
 /** How far below the duct floor the ship deck is. */
 export const SHIP_DECK_DROP = 3.6;
@@ -7,6 +7,7 @@ export const SHIP_DECK_DROP = 3.6;
 const NORTH = 0;
 const WEST = Math.PI / 2;
 const SOUTH = Math.PI;
+const EAST = -Math.PI / 2;
 /** From the officer's post at the desk, the way to the corridor door. */
 const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
 
@@ -32,10 +33,16 @@ const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
  *   (`A`) in the south wall, out of reach. A sliding door in its far corner,
  *   by the lockers, leads on.
  * - **the camera corridor** (#188, further south): east from the post to the
- *   control-room antechamber's door (`D`), watched by two cameras over their
+ *   control-room antechamber's sliding door, watched by two cameras over their
  *   pools of light, a terminal in the dark at its west end. Alongside it, a
  *   dark side room behind a locked door (`L`) that only the terminal opens,
  *   coming back out by a sliding door next to the antechamber's.
+ * - **the antechamber** (#189, east): two officers, one at a desk watching
+ *   the way in, one pacing between the control room's door and the terminal
+ *   in the dark corner by the way in, which can fake a hull breach.
+ * - **the control room** (#189, further east): the pilot in the pilot seat
+ *   before a long window of stars (`W`), a navigator at the consoles behind,
+ *   and four escape pods' hatches (`E`) along the north wall.
  *
  * Plan in local coordinates (same symbols and cell size as the lab), placed in
  * the world by `offset`.
@@ -54,14 +61,15 @@ export const SHIP_DECK: RealWorldRoom = {
     '#..#.####',
     '#..#..#  ',
     '#P##.##  ',
-    '#.....#  ',
-    '#.....#  ',
-    '#P#A###  ',
-    '#.##########',
-    '#..........D',
-    '##L######P##',
-    ' #........# ',
-    ' ########## '
+    '#.....#         ##EEEE##',
+    '#.....#    ######......#',
+    '#P#A###    #....#......W',
+    '#.##########....#......W',
+    '#..........P....P......W',
+    '##L######P##....#......W',
+    ' #........##....#......W',
+    ' ################......#',
+    '                ########'
   ],
   furniture: [
     // The storeroom. Racks down the back wall: spare light tubes and bulbs, then supplies.
@@ -104,7 +112,15 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'securityDesk', x: 16.5, z: 41.3, facing: 'north' },
     { kind: 'lockers', x: 3.4, z: 39, facing: 'east' },
     { kind: 'crates', x: 7.4, z: 37, facing: 'south' },
-    { kind: 'noticeBoard', x: 10.5, z: 36.05, facing: 'south' }
+    { kind: 'noticeBoard', x: 10.5, z: 36.05, facing: 'south' },
+    // The antechamber: the officer's desk by the south wall, facing the way in; lockers across from it.
+    { kind: 'securityDesk', x: 44.5, z: 56.3, facing: 'north' },
+    { kind: 'lockers', x: 44, z: 42.4, facing: 'south' },
+    // The control room: the pilot seat before the helm and its window; the navigator's consoles behind.
+    { kind: 'pilotSeat', x: 64.6, z: 49.5, facing: 'east' },
+    { kind: 'helm', x: 67.9, z: 49.5, facing: 'west' },
+    { kind: 'navConsole', x: 56.5, z: 59.5, facing: 'north' },
+    { kind: 'navConsole', x: 61.5, z: 59.5, facing: 'north' }
   ],
   // Landing under the hatch. Dropping in keeps the way Danilo was crawling; the yaw is for starting here.
   wake: { x: 20.75, z: 22.5, yaw: WEST },
@@ -117,7 +133,9 @@ export const SHIP_DECK: RealWorldRoom = {
     { area: { x0: 3, z0: 3, x1: 24, z1: 9 }, finish: 'panelling' },
     { area: { x0: 3, z0: 9, x1: 9, z1: 33 }, finish: 'tiles' },
     { area: { x0: 18, z0: 18, x1: 24, z1: 27 }, finish: 'service' },
-    { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' }
+    { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' },
+    { area: { x0: 36, z0: 42, x1: 48, z1: 57 }, finish: 'security' },
+    { area: { x0: 51, z0: 39, x1: 69, z1: 60 }, finish: 'bridge' }
   ],
   strips: [
     // The break room: over the galley's sink (and the PA panel by it), over the table, by the drinks machine.
@@ -138,9 +156,22 @@ export const SHIP_DECK: RealWorldRoom = {
     { x: 10.5, z: 40.5 },
     // The camera corridor: a pool under each camera; the way in, the terminal and the far end are dark.
     { x: 13.5, z: 49.5 },
-    { x: 22.5, z: 49.5 }
+    { x: 22.5, z: 49.5 },
+    // The antechamber: over its middle; the way in, the terminal's corner and the far corners are dark.
+    { x: 42, z: 49.5 },
+    // The control room: over the pod hatches, and over the pilot seat.
+    { x: 60, z: 42 },
+    { x: 63.5, z: 49.5 }
   ]
 };
+
+/** The antechamber and the control room past it (#189): drawn as a room of their own. */
+export const BRIDGE_AREA: Area = { x0: 36, z0: 36, x1: 72, z1: 63 };
+
+/** The pilot seat in the control room, facing the window. */
+const PILOT_SEAT = { x: 64.6, z: 49.5, look: EAST } as const;
+/** From the antechamber's desk, the way in. */
+const WAY_IN = Math.atan2(44.5 - 34.5, 54.9 - 49.5);
 
 /** In front of the armoury cage in the security post, where the stun blaster hangs. */
 export const ARMOURY_CAGE = { x: 10.5, z: 41.2 } as const;
@@ -183,6 +214,50 @@ export const DECK_ESCAPE: EscapePlan = {
           { x: 16, z: 39.6, wait: 6, look: SOUTH }
         ]
       }
+    },
+    {
+      // The antechamber's desk officer: watches the way in, then the room.
+      kind: 'officer',
+      route: {
+        mode: 'pingPong',
+        speed: 1,
+        turnSpeed: 1.2,
+        posts: [
+          { x: 44.5, z: 54.9, wait: 5, look: WAY_IN },
+          { x: 44.5, z: 54.9, wait: 4, look: NORTH }
+        ]
+      }
+    },
+    {
+      // The other: stands at the control room's door, then walks over to check on the terminal.
+      kind: 'officer',
+      route: {
+        mode: 'pingPong',
+        speed: 1,
+        turnSpeed: 1.6,
+        posts: [
+          { x: 46.6, z: 51.5, wait: 6, look: WEST },
+          { x: 40, z: 45.2, wait: 3, look: WEST }
+        ]
+      }
+    },
+    {
+      // The pilot, in the pilot seat, eyes on the window.
+      kind: 'officer',
+      route: { mode: 'pingPong', speed: 1, turnSpeed: 1, posts: [{ ...PILOT_SEAT, wait: 1 }] }
+    },
+    {
+      // The navigator: at its consoles, then over to the pilot's shoulder.
+      kind: 'researcher',
+      route: {
+        mode: 'pingPong',
+        speed: 1,
+        turnSpeed: 2,
+        posts: [
+          { x: 59, z: 58, wait: 5, look: SOUTH },
+          { x: 62.2, z: 51.6, wait: 3, look: EAST }
+        ]
+      }
     }
   ],
   checkpoints: [
@@ -192,7 +267,9 @@ export const DECK_ESCAPE: EscapePlan = {
     // Taking the blaster: in the shadow by the lockers, out of the cage's light.
     { id: 'armoury', rank: 2, spawn: { x: 7, z: 41 } },
     // Into the camera corridor, through the sliding door in the post's corner: in the dark, out of the cameras' sight.
-    { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } }
+    { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } },
+    // Into the antechamber: in the dark corner just inside, out of the desk's look.
+    { id: 'antechamber', rank: 4, area: { x0: 36, z0: 42, x1: 48, z1: 57 }, spawn: { x: 37.4, z: 55.6 } }
   ],
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
@@ -216,8 +293,6 @@ export const DECK_ESCAPE: EscapePlan = {
       ]
     }
   },
-  // For now, OB4 ends at the control-room antechamber's door, past the camera corridor (#188).
-  storyStop: { id: 'antechamber', area: { x0: 30, z0: 48, x1: 33, z1: 51 } },
   cage: {
     front: ARMOURY_CAGE,
     // On the desk top in front of the officer's chair, by the keyboard.
@@ -240,7 +315,9 @@ export const DECK_ESCAPE: EscapePlan = {
   hack: {
     terminals: [
       // In the dark at the corridor's west end, just in from the post: cameras, the side room's door, the alarm.
-      { id: 'corridor', face: { x: 3.08, y: 1.3, z: 49.5 }, choices: ['cameras', 'door', 'alarm'] }
+      { id: 'corridor', face: { x: 3.08, y: 1.3, z: 49.5 }, choices: ['cameras', 'door', 'alarm'] },
+      // In the antechamber's dark corner by the way in: the hull-breach alarm, and the alarm system.
+      { id: 'antechamber', face: { x: 36.08, y: 1.3, z: 43.6 }, choices: ['breach', 'alarm'] }
     ],
     cameras: [
       // High on the corridor's north wall over each pool, sweeping from down the corridor one way to the other.
@@ -253,7 +330,18 @@ export const DECK_ESCAPE: EscapePlan = {
       // In the security post, on the north wall by the corridor door: across the room from the officer's desk.
       { id: 'post', face: { x: 11.6, y: 1.4, z: 36.08 }, stand: { x: 11.6, z: 36.8 } },
       // In the break room, on the north wall past the drinks machine.
-      { id: 'breakRoom', face: { x: 19.5, y: 1.4, z: 3.08 }, stand: { x: 19.5, z: 3.8 } }
+      { id: 'breakRoom', face: { x: 19.5, y: 1.4, z: 3.08 }, stand: { x: 19.5, z: 3.8 } },
+      // In the control room, on the north wall by the door in.
+      { id: 'bridge', face: { x: 52.5, y: 1.4, z: 39.08 }, stand: { x: 52.5, z: 39.8 } }
     ]
+  },
+  bridge: {
+    seat: PILOT_SEAT,
+    // Tipped out, it lies on the floor beside the seat.
+    tipped: { x: 64.2, z: 51.4 },
+    // In front of each pod's hatch in the north wall, facing it.
+    pods: [55.5, 58.5, 61.5, 64.5].map((x) => ({ x, z: 40, look: NORTH })),
+    // The antechamber's officers, the pilot, the navigator: the two from the door take the near pods.
+    crew: [2, 3, 4, 5]
   }
 };

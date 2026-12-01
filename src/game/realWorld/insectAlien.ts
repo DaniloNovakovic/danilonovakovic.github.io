@@ -117,10 +117,20 @@ function head(kit: PropKit) {
   return group;
 }
 
+/**
+ * How an alien holds itself: on its feet; sitting (the pilot, #189); slumped
+ * in its seat, stunned there; or in a panic, claws up and waving, head
+ * whipping round (fleeing a hull breach).
+ */
+export type AlienPose = 'standing' | 'seated' | 'slumped' | 'panic';
+
 export interface Alien {
   root: Object3D;
-  /** Walk cycle phase in radians (0 = standing still), how alert the antennae are (0..1), and the time. */
-  pose(stride: number, twitch: number, seconds: number): void;
+  /**
+   * Walk cycle phase in radians (0 = standing still), how alert the antennae
+   * are (0..1), the time, and how it holds itself.
+   */
+  pose(stride: number, twitch: number, seconds: number, how?: AlienPose): void;
 }
 
 interface InsectBody {
@@ -131,6 +141,8 @@ interface InsectBody {
   torso: Group;
   face: Group;
   legs: Array<{ hip: Group; knee: Group }>;
+  /** The big arms (the clothes put them on): thrown up in a panic. */
+  arms: Array<{ hip: Group; knee: Group; side: number }>;
 }
 
 /** The insect under the clothes: legs, gaster, neck, the small folded arms, the head. */
@@ -174,24 +186,44 @@ function insectBody(kit: PropKit): InsectBody {
   face.position.set(0, 1.18, 0.2);
   face.rotation.x = 0.3;
   torso.add(face);
-  return { root, body, torso, face, legs };
+  return { root, body, torso, face, legs, arms: [] };
 }
 
-/** Walking, the head's slow look around and sudden jerks, the antennae. */
-function poser({ body, face, legs }: InsectBody): Alien['pose'] {
+/** Sitting: thighs out level, shins down; the seat takes the rest. */
+const SIT = { thigh: -1.45, shin: 1.35 };
+/** Slumped in the seat: the upper body and the head fallen forward. */
+const SLUMP = { torso: 0.55, head: 0.5 };
+
+/** Walking (or sitting, or slumped, or panicking), the head's slow look around and sudden jerks, the antennae. */
+function poser({ body, torso, face, legs, arms }: InsectBody): Alien['pose'] {
   const antennae = face.children.filter((child) => child.name === 'antenna');
-  return (stride, twitch, seconds) => {
+  const rest = {
+    torso: torso.rotation.x,
+    face: face.rotation.x,
+    arms: arms.map(({ hip, knee }) => ({ hip: hip.rotation.x, knee: knee.rotation.x }))
+  };
+  return (stride, twitch, seconds, how = 'standing') => {
+    const sitting = how === 'seated' || how === 'slumped';
     const swing = Math.sin(stride) * 0.45;
     legs.forEach((leg, i) => {
       const s = i === 0 ? swing : -swing;
       // Digitigrade: the thigh swings forward, the shin always bends back.
-      leg.hip.rotation.x = -0.35 + s;
-      leg.knee.rotation.x = 0.7 + Math.max(0, s) * 0.5;
+      leg.hip.rotation.x = sitting ? SIT.thigh : -0.35 + s;
+      leg.knee.rotation.x = sitting ? SIT.shin : 0.7 + Math.max(0, s) * 0.5;
     });
-    body.position.y = Math.abs(Math.cos(stride)) * 0.03;
-    face.rotation.y = Math.sin(seconds * 0.7) * 0.2;
+    const panic = how === 'panic';
+    // A panic: claws thrown up over the head, waving, out of step with each other.
+    arms.forEach(({ hip, knee, side }, i) => {
+      hip.rotation.x = panic ? -2.7 + Math.sin(seconds * 14 + side * 1.7) * 0.35 : rest.arms[i].hip;
+      knee.rotation.x = panic ? -0.4 + Math.sin(seconds * 17 + side) * 0.3 : rest.arms[i].knee;
+    });
+    torso.rotation.x = rest.torso + (how === 'slumped' ? SLUMP.torso : 0);
+    body.position.y = sitting ? 0 : Math.abs(Math.cos(stride)) * (panic ? 0.08 : 0.03);
+    face.rotation.x = rest.face + (how === 'slumped' ? SLUMP.head : 0);
+    // Panicking, the head whips about; otherwise a slow look round.
+    face.rotation.y = how === 'slumped' ? 0.3 : panic ? Math.sin(seconds * 9) * 0.6 : Math.sin(seconds * 0.7) * 0.2;
     // A small jerk of the head now and then: insect, not human.
-    face.rotation.z = Math.sin(seconds * 0.9) > 0.97 ? 0.15 : 0;
+    face.rotation.z = how === 'standing' && Math.sin(seconds * 0.9) > 0.97 ? 0.15 : 0;
     for (const antenna of antennae) {
       const side = antenna.userData.side as number;
       const tip = antenna.userData.tip as Object3D;
@@ -199,6 +231,28 @@ function poser({ body, face, legs }: InsectBody): Alien['pose'] {
       tip.rotation.x = 1.2 + Math.sin(seconds * 13 + side * 2) * 0.3 * twitch;
     }
   };
+}
+
+/**
+ * One of the big arms on `side`: a sleeve (`sleeve`) to the elbow, then a bare
+ * chitin forearm and claws; hung at the shoulder (`x`), swung forward or back,
+ * spread out, bent at the elbow.
+ */
+function addArm(
+  kit: PropKit,
+  insect: InsectBody,
+  sleeve: Material,
+  radius: number,
+  side: number,
+  hang: { x: number; swing: number; spread: number; elbow: number }
+) {
+  const arm = limb(sleeve, kit.toon(CHITIN), 0.4, 0.42, radius);
+  arm.hip.position.set(hang.x, 0.72, 0);
+  arm.hip.rotation.set(hang.swing, 0, side * hang.spread);
+  arm.knee.rotation.x = hang.elbow;
+  arm.knee.add(claws(kit.toon(CHITIN_DARK), 0.12).translateY(-0.42));
+  insect.torso.add(arm.hip);
+  insect.arms.push({ ...arm, side });
 }
 
 /** A researcher: lab coat, clipboard in the big claws. About 2.1 tall, hunched. */
@@ -210,15 +264,9 @@ export function insectResearcher(kit: PropKit): Alien {
   torso.add(part(new CylinderGeometry(0.22, 0.4, 0.95, 10, 1, true), coat, 0, 0.2));
   torso.add(part(new CylinderGeometry(0.16, 0.22, 0.2, 10), coat, 0, 0.75));
   // Big arms: sleeves to the elbow, then bare chitin forearms and claws, holding a clipboard.
-  for (const side of [-1, 1]) {
-    const arm = limb(coat, kit.toon(CHITIN), 0.4, 0.42, 0.065);
-    arm.hip.position.set(side * 0.25, 0.72, 0);
-    // Negative x swings a limb forward: the upper arm hangs a little forward, the forearm reaches out.
-    arm.hip.rotation.set(-0.2, 0, side * 0.12);
-    arm.knee.rotation.x = -1.35;
-    arm.knee.add(claws(kit.toon(CHITIN_DARK), 0.12).translateY(-0.42));
-    torso.add(arm.hip);
-  }
+  // Negative x swings a limb forward: the upper arm hangs a little forward, the forearm reaches out.
+  for (const side of [-1, 1])
+    addArm(kit, insect, coat, 0.065, side, { x: side * 0.25, swing: -0.2, spread: 0.12, elbow: -1.35 });
   const board = part(new BoxGeometry(0.32, 0.02, 0.42), kit.toon(NIGHT_LAB.paper), 0, 0.3, 0.42);
   board.rotation.x = 0.6;
   torso.add(board);
@@ -250,14 +298,13 @@ export function insectOfficer(kit: PropKit): Alien {
   for (let i = 0; i < 3; i++) torso.add(part(new SphereGeometry(0.018, 5, 4), badge, 0, 0.62 - i * 0.18, 0.29));
   for (const side of [-1, 1]) torso.add(part(new BoxGeometry(0.16, 0.04, 0.12), badge, side * 0.24, 0.8, 0));
   // Arms: sleeves to the elbow; the right claw rests on the holster, the left hangs.
-  for (const side of [-1, 1]) {
-    const arm = limb(uniform, kit.toon(CHITIN), 0.4, 0.42, 0.07);
-    arm.hip.position.set(side * 0.3, 0.72, 0);
-    arm.hip.rotation.set(side > 0 ? 0.05 : -0.15, 0, side * 0.18);
-    arm.knee.rotation.x = side > 0 ? -0.45 : -0.6;
-    arm.knee.add(claws(kit.toon(CHITIN_DARK), 0.12).translateY(-0.42));
-    torso.add(arm.hip);
-  }
+  for (const side of [-1, 1])
+    addArm(kit, insect, uniform, 0.07, side, {
+      x: side * 0.3,
+      swing: side > 0 ? 0.05 : -0.15,
+      spread: 0.18,
+      elbow: side > 0 ? -0.45 : -0.6
+    });
   // The cap: a crown, a peak, a badge; perched behind the antennae.
   const cap = new Group();
   cap.position.set(0, 0.2, -0.04);

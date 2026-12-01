@@ -9,14 +9,15 @@ import type { CameraPlan } from './cameras';
 
 /**
  * What a screen switches (#202): the cameras (off for a while), the side
- * room's locked door, the alarm system (a terminal's); break time (the PA
- * panel's, called but never called off).
+ * room's locked door, the alarm system (a terminal's); a hull breach (the
+ * antechamber terminal's, #189); break time (the PA panel's). Break time and
+ * the breach are called but never called off.
  */
-export type HackChoice = 'cameras' | 'door' | 'alarm' | 'break';
+export type HackChoice = 'cameras' | 'door' | 'alarm' | 'breach' | 'break';
 
 /**
  * A screen's switch as the deck stands: `on` (cameras watching, the side door
- * locked, the alarm system live, break time called) or `off`.
+ * locked, the alarm system live, a hull breach or break time called) or `off`.
  */
 export type ChoiceStatus = 'on' | 'off';
 

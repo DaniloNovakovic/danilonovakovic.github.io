@@ -58,6 +58,9 @@ export const gameShellMessages = {
     promptTerminal: 'Hold click or E to use the terminal',
     promptTerminalTouch: 'Hold to use',
     promptTake: 'Click or E to take the blaster',
+    promptTip: 'Hold click or E to tip the pilot out',
+    promptTipTouch: 'Hold to tip out',
+    promptSit: 'Click or E to sit in the pilot seat',
     grab: 'Grab',
     throw: 'Throw',
     pry: 'Pry',
@@ -66,6 +69,8 @@ export const gameShellMessages = {
     hack: 'Hack',
     use: 'Use',
     take: 'Take',
+    tip: 'Tip',
+    sit: 'Sit',
     fire: 'Fire',
     /** The PA panel's little screen by the galley sink. */
     paScreen: { idle: 'PA', hijacking: 'HIJACKING…', break: 'BREAK TIME' },
@@ -82,15 +87,17 @@ export const gameShellMessages = {
      * feed's state, the hint along the bottom, and the back button in its title bar.
      */
     screen: {
-      titles: { corridor: 'CORRIDOR SECURITY', pa: 'PA · BREAK ROOM' },
+      titles: { corridor: 'CORRIDOR SECURITY', antechamber: 'BRIDGE SECURITY', pa: 'PA · BREAK ROOM' },
       cameras: 'Cameras',
       door: 'Side door',
       alarm: 'Alarm system',
+      breach: 'Hull breach alarm',
       break: 'Break time',
       states: {
         cameras: { on: 'ON', off: 'OFF' },
         door: { on: 'LOCKED', off: 'OPEN' },
         alarm: { on: 'ON', off: 'OFF' },
+        breach: { on: 'SOUNDING', off: 'OFF' },
         break: { on: 'ON', off: 'OFF' }
       },
       locked: 'HIGH ALERT',
@@ -102,12 +109,12 @@ export const gameShellMessages = {
     /** What the PA says when an alarm goes off, and when high alert dies down. */
     announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',
     announceStandDown: '“Stand down. Back to normal rounds.”',
+    announceBreach: '*whoop whoop* “Hull breach. Bridge crew, to the escape pods. Calmly. CALMLY.”',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',
     tryAgain: 'Try again',
     /** The cliffhanger card for each story stop: wherever this stretch of the real world ends for now. */
     storyStops: {
-      antechamber:
-        'The antechamber door. Voices behind it, two of them, and past them the control room. To be continued.'
+      pilotSeat: 'The pilot seat. It’s still warm. Through the window, stars, as far as you can see. To be continued.'
     }
   }
 } as const;

@@ -135,8 +135,8 @@ export function stepHighAlert(highAlert: HighAlert | null, dt: number): HighAler
   return left > 0 ? { left } : null;
 }
 
-/** Free to notice a body: on its round or looking about, not out of it, fighting, or on a task. */
-const isFree = (guard: Guard) => !isOutOfIt(guard) && !isFighting(guard) && !guard.task;
+/** Free to notice a body: on its round or looking about, not out of it, fighting, fleeing, or on a task. */
+const isFree = (guard: Guard) => !isOutOfIt(guard) && !isFighting(guard) && !guard.task && guard.state !== 'fleeing';
 
 /**
  * A free alien that sees a stunned one nobody's seeing to goes over to it

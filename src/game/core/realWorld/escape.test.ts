@@ -18,7 +18,8 @@ import {
   type DeckSwitch,
   type Escape
 } from './escape';
-import { findCells, REAL_WORLD_EYE_HEIGHT, unlocked } from './labRoom';
+import { hit } from './blaster';
+import { autoDoorsOf, findCells, REAL_WORLD_EYE_HEIGHT, unlocked } from './labRoom';
 import { angleBetween } from './patrol';
 import { ARMOURY_CAGE, DECK_ESCAPE as PLAN } from './shipDeck';
 import { lightAt } from './stealth';
@@ -28,6 +29,19 @@ import { stepWalker, type Walker } from './walker';
 
 const DT = 1 / 30;
 const SOUTH = Math.PI;
+
+/** Danilo's eye standing at `at`, looking at `point`. */
+function viewFrom(at: { x: number; z: number }, point: { x: number; y: number; z: number }) {
+  const eye = { x: at.x, y: REAL_WORLD_EYE_HEIGHT, z: at.z };
+  const dx = point.x - eye.x;
+  const dz = point.z - eye.z;
+  return { ...eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(point.y - eye.y, Math.hypot(dx, dz)) };
+}
+
+/** The antechamber's sliding door, at the camera corridor's east end. */
+const ANTECHAMBER_DOOR = autoDoorsOf(PLAN.room.walls).find(({ x, z }) => x === 34.5 && z === 49.5)!;
+/** Just inside the antechamber, in the dark. */
+const JUST_INSIDE = [37.5, 52] as const;
 
 /** A player bot: walks to points and waits for moments, stepping the deck all the while. */
 function sneak(
@@ -101,14 +115,14 @@ function sneak(
     },
     /** Pull the trigger, aiming at `point` from where he stands; its bang is heard next frame. */
     shootAt(point: { x: number; y: number; z: number }) {
-      const eye = { x: walker.x, y: REAL_WORLD_EYE_HEIGHT, z: walker.z };
-      const dx = point.x - eye.x;
-      const dz = point.z - eye.z;
-      const view = { ...eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(point.y - eye.y, Math.hypot(dx, dz)) };
-      const shot = shoot(PLAN, escape, view);
+      const shot = shoot(PLAN, escape, viewFrom(walker, point));
       escape = shot.escape;
       if (shot.noise) bangs.push(shot.noise);
       return shot;
+    },
+    /** What the crosshair offers, looking at `point` from where he stands. */
+    aimAt(point: { x: number; y: number; z: number }) {
+      return aimedSwitch(PLAN, escape, viewFrom(walker, point));
     },
     waitUntil(moment: (escape: Escape) => boolean, seconds = 120) {
       for (let t = 0; t < seconds && !moment(escape) && !escape.caught; t += DT) tick();
@@ -200,31 +214,6 @@ describe('trying again before the blaster', () => {
     expect(escape.armed).toBe(true);
     expect(escape.cageOpen).toBe(true);
     expect(spawn).toEqual(PLAN.checkpoints.find(({ id }) => id === 'armoury')!.spawn);
-  });
-});
-
-describe('the story stop', () => {
-  it('ends the stretch wherever the plan puts it, and then everything holds still', () => {
-    const stop = { id: 'antechamber', area: { x0: 19, z0: 19, x1: 22, z1: 21 } } as const;
-    const plan = { ...PLAN, storyStop: stop };
-    const inside = { x: 20.75, z: 20.5 };
-    const escape = stepEscape(plan, startEscape(plan), inside, DT);
-    expect(escape.storyStop).toBe('antechamber');
-    expect(stepEscape(plan, escape, inside, 1)).toBe(escape);
-    expect(stepEscape(plan, startEscape(plan), { x: 20.75, z: 22 }, DT).storyStop).toBeNull();
-  });
-
-  it('ends OB4, for now, at the antechamber’s door past the camera corridor: not out of the security post', () => {
-    const armed = startArmed(PLAN);
-    expect(stepEscape(PLAN, armed, { x: 13.5, z: 32 }, DT).storyStop).toBeNull();
-    expect(stepEscape(PLAN, armed, { x: 4.5, z: 49.5 }, DT).storyStop).toBeNull();
-    const [door] = findCells(PLAN.room.walls, 'D');
-    expect(stepEscape(PLAN, armed, { x: door.x - 2, z: door.z }, DT).storyStop).toBe('antechamber');
-  });
-
-  it('doesn’t ask for the blaster: sneaking past the cage gets there too', () => {
-    const [door] = findCells(PLAN.room.walls, 'D');
-    expect(stepEscape(PLAN, startEscape(PLAN), { x: door.x - 2, z: door.z }, DT).storyStop).toBe('antechamber');
   });
 });
 
@@ -419,14 +408,14 @@ describe('break time', () => {
     expect(canPick(PLAN, bot.escape, 'break')).toBe(false);
     expect(hack(PLAN, bot.escape, 'break')).toBe(bot.escape);
     bot.set(leaveScreen(bot.escape));
-    bot.waitUntil(({ guards }) => guards.every(inBreakRoom), PLAN.breakTime.seconds);
+    bot.waitUntil(({ guards }) => guards.slice(0, 2).every(inBreakRoom), PLAN.breakTime.seconds);
     expect(bot.escape.breakTime).not.toBeNull();
     // The chime: back to their rounds, the officer back at its desk.
     bot.waitUntil((escape) => escape.breakTime === null, 90);
     const [, officer] = bot.escape.guards;
     const desk = PLAN.guards[1].route.posts[0];
     expect(Math.hypot(officer.patrol.x - desk.x, officer.patrol.z - desk.z)).toBeLessThan(0.1);
-    expect(bot.escape.guards.every(({ state }) => state === 'patrol')).toBe(true);
+    expect(bot.escape.guards.slice(0, 2).every(({ state }) => state === 'patrol')).toBe(true);
     expect(choiceStatus(bot.escape, 'break')).toBe('off');
   });
 
@@ -719,7 +708,7 @@ describe('a terminal’s screen (#202)', () => {
 describe('through the camera corridor (#188): from its checkpoint to the antechamber’s door', () => {
   const [west, east] = PLAN.hack.cameras;
   const [terminal] = PLAN.hack.terminals;
-  const [door] = findCells(PLAN.room.walls, 'D');
+  const door = ANTECHAMBER_DOOR;
   /** Just short of the antechamber's door, along the corridor's south side. */
   const theDoor = [door.x - 2, 50.3] as const;
   const atTheDoor = [door.x - 1, door.z] as const;
@@ -736,9 +725,11 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
     const bot = sneak({ escape: highAlert ? { ...escape, highAlert: { left: Infinity } } : escape, at });
     return bot.walk([4.8, 41], [4.5, 44], [4.5, 47], [4.5, 50.3]);
   };
+  /** On through the antechamber's sliding door, into the dark just inside: its checkpoint. */
   const reached = (bot: ReturnType<typeof sneak>) => {
+    bot.walk(JUST_INSIDE);
     expect(bot.caughtEver).toBe(false);
-    expect(bot.escape.storyStop).toBe('antechamber');
+    expect(PLAN.checkpoints[bot.escape.checkpoint].id).toBe('antechamber');
   };
 
   it('keeps the corridor’s checkpoint if he goes back for the blaster after', () => {
@@ -806,5 +797,162 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
     bot.walk(theDoor, atTheDoor);
     reached(bot);
     expect(bot.escape.cameras.map(({ state }) => state)).toEqual(['dead', 'dead']);
+  });
+});
+
+describe('the antechamber and the control room (#189)', () => {
+  const { bridge } = PLAN;
+  const antechamber = PLAN.checkpoints.findIndex(({ id }) => id === 'antechamber');
+  const terminal = PLAN.hack.terminals.find(({ id }) => id === 'antechamber')!;
+  const [DESK_OFFICER, DOOR_OFFICER, PILOT, NAVIGATOR] = bridge.crew;
+  /** The pilot seat, at the height of its back: what you aim at to tip someone out of it, or sit. */
+  const seat = { x: bridge.seat.x, y: 1, z: bridge.seat.z };
+  /** Right behind the pilot seat. */
+  const behindTheSeat = [63.3, 49.5] as const;
+  /** By the terminal in the antechamber's dark corner. */
+  const atTerminal = [37.3, 44.6] as const;
+  const crewOf = (escape: Escape) => bridge.crew.map((i) => escape.guards[i]);
+  const chestOf = (escape: Escape, i: number) => ({ ...escape.guards[i].patrol, y: 1.2 });
+  /** Aliens `who` (in `guards` order) laid out stunned where they stand. */
+  const stunned = (escape: Escape, ...who: number[]): Escape => ({
+    ...escape,
+    guards: escape.guards.map((guard, i) => {
+      if (!who.includes(i)) return guard;
+      let down = guard;
+      while (down.state !== 'stunned') down = hit(PLAN.guards[i].kind, down);
+      return down;
+    })
+  });
+  /** At the antechamber's checkpoint: just in through its door, in the dark corner. */
+  const inAntechamber = (escape: Escape = startEscape(PLAN)) =>
+    sneak({ escape: { ...escape, checkpoint: antechamber }, at: PLAN.checkpoints[antechamber].spawn });
+  /** The officer pacing the antechamber has just come back to the control room's door. */
+  const doorOfficerBack = ({ guards }: Escape) =>
+    guards[DOOR_OFFICER].patrol.target === 0 &&
+    guards[DOOR_OFFICER].patrol.waited > 0 &&
+    guards[DOOR_OFFICER].patrol.waited < 0.5;
+  /** Sneaked to the terminal while the pacing officer is back at the door, and stepped up to its screen. */
+  const atTheScreen = (escape?: Escape) => {
+    const bot = inAntechamber(escape).waitUntil(doorOfficerBack).walk(atTerminal);
+    expect(bot.aimAt(terminal.face)).toBe(`terminal:${terminal.id}`);
+    return bot.use(`terminal:${terminal.id}`, 1);
+  };
+
+  it('opens off the camera corridor through a sliding door: a checkpoint on entering, in the dark', () => {
+    const corridor = PLAN.checkpoints.findIndex(({ id }) => id === 'corridor');
+    const bot = sneak({ escape: { ...startEscape(PLAN), checkpoint: corridor }, at: { x: 31, z: 49.5 } }).walk(
+      [ANTECHAMBER_DOOR.x, ANTECHAMBER_DOOR.z],
+      JUST_INSIDE
+    );
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.escape.checkpoint).toBe(antechamber);
+    const { spawn } = retry(PLAN, { ...bot.escape, caught: true });
+    expect(spawn).toEqual(PLAN.checkpoints[antechamber].spawn);
+    expect(lightAt(PLAN.room, spawn.x, spawn.z)).toBeLessThan(0.3);
+  });
+
+  it('has two officers in the antechamber, and the pilot in the pilot seat', () => {
+    const escape = startEscape(PLAN);
+    expect([DESK_OFFICER, DOOR_OFFICER].map((i) => PLAN.guards[i].kind)).toEqual(['officer', 'officer']);
+    const { x, z } = escape.guards[PILOT].patrol;
+    expect(Math.hypot(x - seat.x, z - seat.z)).toBeLessThan(0.1);
+    expect(terminal.choices).toContain('breach');
+  });
+
+  it('the hack way: sneak to the terminal, fake a hull breach; the crew file into the escape pods, and the control room is left empty', () => {
+    const bot = atTheScreen();
+    expect(choiceStatus(bot.escape, 'breach')).toBe('off');
+    bot.hack('breach');
+    expect(choiceStatus(bot.escape, 'breach')).toBe('on');
+    expect(canPick(PLAN, bot.escape, 'breach')).toBe(false);
+    // In their panic they pay him no mind: he can stand in the light as they file past.
+    bot.walk([42, 49.5]);
+    expect(crewOf(bot.escape).map(({ state }) => state)).toEqual(['fleeing', 'fleeing', 'fleeing', 'fleeing']);
+    bot.waitUntil((escape) => crewOf(escape).every(({ state }) => state === 'gone'), 60);
+    expect(bot.caughtEver).toBe(false);
+    // Only the crew up here: the researcher and the security officer stay on their rounds.
+    expect(bot.escape.guards.slice(0, 2).map(({ state }) => state)).toEqual(['patrol', 'patrol']);
+    bot.walk([47, 49.5], [52, 49.5], behindTheSeat);
+    expect(bot.aimAt(seat)).toBe('seat');
+    bot.use('seat');
+    expect(bot.escape.storyStop).toBe('pilotSeat');
+    expect(bot.caughtEver).toBe(false);
+  });
+
+  it('launches the pods one by one, as each of the crew gets in', () => {
+    const bot = atTheScreen().hack('breach');
+    bot.waitUntil((escape) => crewOf(escape).some(({ state }) => state === 'gone'), 60);
+    expect(crewOf(bot.escape).filter(({ state }) => state === 'gone').length).toBeLessThan(4);
+  });
+
+  it('works on high alert, too', () => {
+    const bot = atTheScreen({ ...startEscape(PLAN), highAlert: { left: Infinity } });
+    expect(canPick(PLAN, bot.escape, 'breach')).toBe(true);
+    bot.hack('breach').waitUntil((escape) => crewOf(escape).every(({ state }) => state === 'gone'), 60);
+    expect(bot.caughtEver).toBe(false);
+  });
+
+  it('leaves a stunned one where it fell: down before the breach, or shot down on the way', () => {
+    const bot = atTheScreen(stunned(startArmed(PLAN), DESK_OFFICER));
+    bot.hack('breach');
+    // Shot once on the way, an officer keeps running for its pod: it doesn't turn on him.
+    bot.shootAt(chestOf(bot.escape, DOOR_OFFICER));
+    expect(bot.escape.guards[DOOR_OFFICER].state).toBe('fleeing');
+    bot.idle(0.5).shootAt(chestOf(bot.escape, DOOR_OFFICER));
+    expect(bot.escape.guards[DOOR_OFFICER].state).toBe('stunned');
+    bot.waitUntil((escape) => escape.guards[PILOT].state === 'gone' && escape.guards[NAVIGATOR].state === 'gone', 60);
+    expect(bot.escape.guards[DESK_OFFICER].state).toBe('stunned');
+    expect(bot.escape.guards[DOOR_OFFICER].state).toBe('stunned');
+  });
+
+  it('keeps the crew that got away gone across a Try again, and the rest still on their way', () => {
+    const bot = atTheScreen().hack('breach');
+    bot.waitUntil((escape) => crewOf(escape).some(({ state }) => state === 'gone'), 60);
+    const { escape } = retry(PLAN, { ...bot.escape, caught: true });
+    expect(crewOf(escape).map(({ state }) => state)).toEqual(crewOf(bot.escape).map(({ state }) => state));
+    expect(choiceStatus(escape, 'breach')).toBe('on');
+  });
+
+  it('won’t tip out an awake pilot, or let him sit on one', () => {
+    const escape = stunned(startArmed(PLAN), DESK_OFFICER, DOOR_OFFICER, NAVIGATOR);
+    const bot = sneak({ escape, at: { x: behindTheSeat[0], z: behindTheSeat[1] } });
+    expect(bot.aimAt(seat)).toBeNull();
+    expect(operate(PLAN, bot.escape, 'seat').storyStop).toBeNull();
+    expect(operate(PLAN, bot.escape, 'tip')).toBe(bot.escape);
+  });
+
+  it('tips a stunned pilot off the seat; then he can sit, and the stretch ends: everything holds still', () => {
+    const escape = stunned(startArmed(PLAN), DESK_OFFICER, DOOR_OFFICER, NAVIGATOR);
+    const bot = sneak({ escape, at: { x: 60, z: 49.5 } });
+    bot.shootAt(chestOf(bot.escape, PILOT));
+    bot.shootAt(chestOf(bot.escape, PILOT));
+    expect(bot.escape.guards[PILOT].state).toBe('stunned');
+    bot.walk(behindTheSeat);
+    expect(bot.aimAt(seat)).toBe('tip');
+    expect(operate(PLAN, bot.escape, 'seat').storyStop).toBeNull();
+    bot.use('tip', 1);
+    const { x, z } = bot.escape.guards[PILOT].patrol;
+    expect(Math.hypot(x - bridge.tipped.x, z - bridge.tipped.z)).toBeLessThan(0.1);
+    expect(bot.escape.guards[PILOT].state).toBe('stunned');
+    expect(bot.aimAt(seat)).toBe('seat');
+    bot.use('seat');
+    expect(bot.escape.storyStop).toBe('pilotSeat');
+    expect(stepEscape(PLAN, bot.escape, bot.walker, 1)).toBe(bot.escape);
+  });
+
+  it('the stun way: both officers from the dark corner, then the navigator and the pilot from the door; tip the pilot out and sit', () => {
+    const bot = inAntechamber(startArmed(PLAN));
+    for (const officer of [DESK_OFFICER, DESK_OFFICER, DOOR_OFFICER, DOOR_OFFICER])
+      expect(bot.shootAt(chestOf(bot.escape, officer)).hit).toBe(officer);
+    expect([DESK_OFFICER, DOOR_OFFICER].map((i) => bot.escape.guards[i].state)).toEqual(['stunned', 'stunned']);
+    bot.idle(3).walk([42, 53], [47, 49.5], [52.5, 49.5]);
+    expect(bot.shootAt(chestOf(bot.escape, NAVIGATOR)).hit).toBe(NAVIGATOR);
+    expect(bot.shootAt(chestOf(bot.escape, PILOT)).hit).toBe(PILOT);
+    expect(bot.shootAt(chestOf(bot.escape, PILOT)).hit).toBe(PILOT);
+    expect([NAVIGATOR, PILOT].map((i) => bot.escape.guards[i].state)).toEqual(['stunned', 'stunned']);
+    bot.walk(behindTheSeat).use('tip', 1).use('seat');
+    expect(bot.caughtEver).toBe(false);
+    expect(bot.escape.storyStop).toBe('pilotSeat');
+    expect(bot.escape.stuns).toBe(4);
   });
 });

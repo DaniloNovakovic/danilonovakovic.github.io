@@ -17,6 +17,7 @@ import {
   BLASTER,
   deckRoom,
   GLIMPSE,
+  inSeat,
   isFighting,
   lightAt,
   SIGHT,
@@ -34,7 +35,8 @@ import {
   type Noise
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
-import { insectOfficer, insectResearcher, type Alien } from './insectAlien';
+import { SEAT_HEIGHT } from './bridgeProps';
+import { insectOfficer, insectResearcher, type Alien, type AlienPose } from './insectAlien';
 import { droneBody, type DroneBody } from './storeProps';
 import { NIGHT_LAB } from './toon';
 
@@ -60,8 +62,11 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
   // Saw Danilo shoot (#187): off to raise the alarm; found a stunned one: over to shake it awake.
   raising: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   reviving: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
-  // Never shown: a stunned alien has no cone or marker.
-  stunned: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' }
+  // A hull breach (#189): fleeing for the pods, a yellow "!" of panic, minding nobody.
+  fleeing: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '!' },
+  // Never shown: a stunned alien has no cone or marker, and one gone in a pod isn't there.
+  stunned: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
+  gone: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' }
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
 export const meterStage = (alert: number): GuardState =>
@@ -98,6 +103,23 @@ const DANILO_CHEST = 1.2;
  * rocking it (no rocking under reduced motion).
  */
 const KNEEL = { drop: 0.55, lean: 0.35, rock: 0.08, rockRate: 9 } as const;
+/**
+ * Where an alien's body goes for how it holds itself at (x, z): sitting,
+ * down on the cushion and forward on it (the gaster clear of the seat's
+ * back); panicking, wobbling side to side as it scurries (seconds 0: still).
+ */
+function bodyAt(x: number, z: number, yaw: number, how: AlienPose, seconds: number) {
+  const sitting = how === 'seated' || how === 'slumped';
+  const forward = sitting ? SEAT_FORWARD : 0;
+  const roll = how === 'panic' ? Math.sin(seconds * PANIC_WOBBLE.rate) * PANIC_WOBBLE.size : 0;
+  return { x: x - Math.sin(yaw) * forward, y: sitting ? SEAT_DROP : 0, z: z - Math.cos(yaw) * forward, roll };
+}
+
+/** In the pilot seat, the body sits this far down: its hips on the cushion. */
+const SEAT_DROP = SEAT_HEIGHT + 0.07 - 1.12;
+const SEAT_FORWARD = 0.25;
+/** Fleeing, it wobbles side to side as it scurries. */
+const PANIC_WOBBLE = { rate: 12, size: 0.12 } as const;
 /** Drawing on Danilo, its "!" blinks this many times a second (steady under reduced motion). */
 const TELL_BLINK = 6;
 const TELL_SCALE = '1.6';
@@ -367,7 +389,7 @@ export interface DeckActors {
  * you see who's inside it. Under reduced motion it doesn't spread, it shows
  * at full size and fades.
  */
-function noiseRings(parent: Group, reducedMotion: boolean) {
+function noiseRings(rootAt: (x: number, z: number) => Group, reducedMotion: boolean) {
   const geometry = new RingGeometry(0.94, 1, 48);
   const rings: Array<{ mesh: Mesh; material: MeshBasicMaterial; age: number; reach: number }> = [];
   return {
@@ -377,7 +399,7 @@ function noiseRings(parent: Group, reducedMotion: boolean) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(noise.x, 0.05, noise.z);
       mesh.userData.noInk = true;
-      parent.add(mesh);
+      rootAt(noise.x, noise.z).add(mesh);
       rings.push({ mesh, material, age: 0, reach: noise.reach });
     },
     step(dt: number) {
@@ -388,7 +410,7 @@ function noiseRings(parent: Group, reducedMotion: boolean) {
         const fade = Math.max(0, ring.age - NOISE_SECONDS) / NOISE_HOLD_SECONDS;
         ring.material.opacity = 0.55 * (1 - Math.min(1, fade));
         if (fade < 1) continue;
-        parent.remove(ring.mesh);
+        ring.mesh.removeFromParent();
         ring.material.dispose();
         rings.splice(rings.indexOf(ring), 1);
       }
@@ -409,7 +431,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
   const { kit } = deck;
   const buzzMaterial = new LineBasicMaterial({ color: NIGHT_LAB.fluid });
   const boltMaterial = new LineBasicMaterial({ color: NIGHT_LAB.alert });
-  const guards: GuardView[] = plan.guards.map(({ kind }) => {
+  const guards: GuardView[] = plan.guards.map(({ kind, route: { posts } }) => {
     const alien = kind === 'officer' ? insectOfficer(kit) : insectResearcher(kit);
     // Yaw first, then any tip over in its own frame: so it falls on its back whichever way it faced.
     alien.root.rotation.order = 'YXZ';
@@ -418,7 +440,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     const { cone, sees, fan } = sightCone();
     cone.visible = false;
     const bolt = boltLine(boltMaterial);
-    deck.root.add(alien.root, cone, bolt);
+    deck.rootAt(posts[0].x, posts[0].z).add(alien.root, cone, bolt);
     return {
       kind,
       alien,
@@ -446,22 +468,50 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     return drone;
   });
   const gem = lightGem(overlay);
-  const rings = noiseRings(deck.root, kit.reducedMotion);
+  const rings = noiseRings(deck.rootAt, kit.reducedMotion);
   const heads = guards.map(() => new Vector3());
   const tint = new Color();
 
-  /** Stand an alien at (x, z) facing `yaw`, walking if it moved. */
-  const place = (view: GuardView, x: number, z: number, yaw: number, twitch: number, seconds: number) => {
+  /** Into whichever part of the deck (x, z) is in, to show and hide with it. */
+  const moveIn = (view: GuardView, x: number, z: number) => {
+    const home = deck.rootAt(x, z);
+    if (view.alien.root.parent !== home) home.add(view.alien.root, view.cone, view.bolt);
+  };
+
+  /**
+   * Stand an alien at (x, z) facing `yaw`, walking if it moved; or sit it (in
+   * the pilot seat), or set it scurrying in a panic. Moved into whichever part
+   * of the deck it's in, to show and hide with it.
+   */
+  const place = (
+    view: GuardView,
+    x: number,
+    z: number,
+    yaw: number,
+    twitch: number,
+    seconds: number,
+    how: AlienPose = 'standing'
+  ) => {
     const moved = view.last ? Math.hypot(x - view.last.x, z - view.last.z) : 0;
     view.last = { x, z };
     view.stride = moved > 1e-4 ? view.stride + moved * STRIDE_PER_UNIT : 0;
-    view.alien.root.position.set(x, 0, z);
-    view.alien.root.rotation.set(0, turnFor(yaw), 0);
-    view.alien.pose(
-      kit.reducedMotion ? 0 : view.stride,
-      kit.reducedMotion ? 0 : twitch,
-      kit.reducedMotion ? 0 : seconds
-    );
+    moveIn(view, x, z);
+    const still = kit.reducedMotion;
+    const body = bodyAt(x, z, yaw, how, still ? 0 : seconds);
+    view.alien.root.position.set(body.x, body.y, body.z);
+    view.alien.root.rotation.set(0, turnFor(yaw), body.roll);
+    if (still) view.alien.pose(0, 0, 0, how === 'panic' ? 'standing' : how);
+    else view.alien.pose(view.stride, twitch, seconds, how);
+  };
+
+  /** Stunned in the pilot seat: slumped forward in it, out of it, until it's tipped out onto the floor. */
+  const slump = (view: GuardView, guard: Guard, seconds: number) => {
+    // Already down: tipped out, it lies there rather than spinning down again.
+    view.down = FLOP_END;
+    view.cone.visible = false;
+    view.marker.style.display = 'none';
+    const { x, z, yaw } = guard.patrol;
+    place(view, x, z, yaw, 0, seconds, 'slumped');
   };
 
   /** A hit buzzes it; a hit that stuns it starts the flop. */
@@ -524,6 +574,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.marker.style.display = 'none';
     const { x, z, yaw } = guard.patrol;
     const root = view.alien.root;
+    moveIn(view, x, z);
     if (kit.reducedMotion) {
       root.position.set(x, FLOP.lie, z);
       root.rotation.set(-Math.PI / 2, turnFor(yaw), 0);
@@ -567,15 +618,24 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       const light = lightAt(plan.room, player.x, player.z);
       // The deck as it stands: the side room's door open once it's been hacked, for the cones as for the look.
       const room = deckRoom(plan, escape);
+      const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
-        view.alien.root.visible = true;
+        // Gone in its pod: nothing left of it here.
+        view.alien.root.visible = guard.state !== 'gone';
+        if (guard.state === 'gone') {
+          view.cone.visible = false;
+          view.marker.style.display = 'none';
+          return;
+        }
         buzz(view, guard, seconds, dt);
         fireBolts(view, guard, player, dt);
-        if (guard.state === 'stunned') return flop(view, guard, seconds, dt);
+        if (guard.state === 'stunned')
+          return sitter === i ? slump(view, guard, seconds) : flop(view, guard, seconds, dt);
         view.down = -1;
         const { x, z, yaw } = guard.patrol;
-        place(view, x, z, yaw, twitchFor(guard), seconds);
+        const how = guard.state === 'fleeing' ? 'panic' : sitter === i ? 'seated' : 'standing';
+        place(view, x, z, yaw, guard.state === 'fleeing' ? 1 : twitchFor(guard), seconds, how);
         if (kneeling(guard)) kneel(view, seconds);
         // Buzzing from a hit that didn't stun it: a jolt.
         if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;

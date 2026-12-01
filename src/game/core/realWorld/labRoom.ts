@@ -28,7 +28,8 @@ export type RealWorldMap = readonly string[];
  * `S` a service door (shut until something with access opens it), `L` a
  * locked door that only a terminal opens (`unlocked`), `P` a
  * passage with a sliding door across it that opens for whoever walks up, `A` the
- * armoury cage set into the wall, a space for solid ship with nothing to
+ * armoury cage set into the wall, `W` a window onto space, `E` an escape
+ * pod's hatch, a space for solid ship with nothing to
  * draw (between rooms), `.` floor.
  */
 const LAB_WALLS: RealWorldMap = [
@@ -79,7 +80,10 @@ export type FurnitureKind =
   | 'foldingTable'
   | 'hamper'
   | 'linenLine'
-  | 'noticeBoard';
+  | 'noticeBoard'
+  | 'pilotSeat'
+  | 'helm'
+  | 'navConsole';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -129,7 +133,11 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   // Sheets hung out to dry: you can't walk through them, and nobody sees through them.
   linenLine: { width: 3.6, depth: 0.2, top: 2.1 },
   // Pinned flat to a wall: a notice board, nothing to bump into.
-  noticeBoard: { width: 1.4, depth: 0.05, top: 2.1 }
+  noticeBoard: { width: 1.4, depth: 0.05, top: 2.1 },
+  // Low enough to see over: the pilot's head shows over its back.
+  pilotSeat: { radius: 0.6, top: 1.3 },
+  helm: { width: 4, depth: 1, top: 1.05 },
+  navConsole: { width: 2.4, depth: 0.9, top: 1.15 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -194,7 +202,7 @@ export interface Area {
 }
 
 /** Tiled for the wet rooms, warm panelling where the crew eat, a red band where security sits. */
-export type WallFinish = 'tiles' | 'panelling' | 'security' | 'service';
+export type WallFinish = 'tiles' | 'panelling' | 'security' | 'service' | 'bridge';
 
 /** Whether (x, z) is inside `area`. */
 export const isInside = (area: Area, x: number, z: number) =>
@@ -274,7 +282,7 @@ export function cellAt(map: RealWorldMap, x: number, z: number): string {
   return map[Math.floor(z / REAL_WORLD_CELL)]?.[Math.floor(x / REAL_WORLD_CELL)] ?? '#';
 }
 
-const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', ' ']);
+const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'W', 'E', ' ']);
 
 /**
  * Off the map counts as wall, so nothing walks out of the world. A service

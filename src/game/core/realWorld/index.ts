@@ -16,6 +16,7 @@ export {
   type Pryable
 } from './interactions';
 export * from './labRoom';
+export { angleBetween } from './patrol';
 export {
   aimedDock,
   aimedSwitch,
@@ -41,12 +42,12 @@ export {
   type DeckSwitch,
   type Escape,
   type EscapePlan,
-  type StoryStop,
   type StoryStopId,
   type TerminalSwitch
 } from './escape';
 export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
-export { ARMOURY_CAGE, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
+export { inSeat, type BridgePlan } from './hullBreach';
+export { ARMOURY_CAGE, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export {
   isFighting,
   lightAt,
