@@ -6,29 +6,32 @@ import { SPINE_CAMERAS, SPINE_DRAFT, SPINE_NOTE_MARKS } from './spine';
 
 /**
  * Draft 2 for #207 (step 3): the bridge checkpoint (the antechamber as built)
- * and the bridge (the control room as built), on top of draft 1. Both shrink
- * to the crew who work in them. The encounter keeps its pieces: the two
- * guards, the terminal and its hull-breach alarm, the pilot, the navigator,
- * the four pods, the bridge's alarm panel, the seat.
+ * and the bridge (the control room as built), on top of draft 1. The bridge
+ * splits in two: the ops room, and the cockpit forward of it behind its own
+ * bulkhead, the way ships build them. A pod corridor runs along the north of
+ * both, from the checkpoint to the cockpit: the crew's way to the pods, and
+ * the side way round. The encounter keeps its pieces: the two guards, the
+ * terminal and its hull-breach alarm, the pilot, the navigator, the four pods,
+ * the bridge's alarm panel, the seat.
  */
 
 const NORTH = 0;
-const WEST = Math.PI / 2;
-const SOUTH = Math.PI;
 const EAST = -Math.PI / 2;
 /** A yaw from (x, z) towards (tx, tz): 0 north, π/2 west. */
 const towards = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
 
 const walls = [...SPINE_DRAFT.room.walls];
-// The bridge's pod alcove: four hatches in its north wall.
-walls[12] = '#.....#';
-walls[13] = '#.....#         #EEEE#';
-walls[14] = '#P#A###DDD#######....#';
-// The checkpoint (9 × 9 m) between its bulkhead door (west) and the bridge door (east); the bridge past it, the window east.
-walls[15] = '#.#####...D#...#.....W';
-walls[16] = '#..........P...P.....W';
-walls[17] = '##L######P##...#.....W';
-walls[18] = ' #........############';
+// The pod corridor: four pod hatches in its north wall; the muster station's alarm panel at the cockpit end.
+walls[12] = '#.....#       ##EEEE###';
+walls[13] = '#.....#      #........#';
+// Into it: from the checkpoint's north-east corner, and from the cockpit.
+walls[14] = '#P#A###DDD####P######P#';
+// The checkpoint (9 × 9 m) between its bulkhead door (west) and the bridge door (east);
+// the ops room past it; the cockpit forward of that, behind its own bulkhead and door; the window east.
+walls[15] = '#.#####...D#...#...#..W';
+walls[16] = '#..........P...P...P..W';
+walls[17] = '##L######P##...#...#..W';
+walls[18] = ' #........#############';
 walls[19] = ' ###########';
 walls[20] = '';
 
@@ -36,7 +39,10 @@ walls[20] = '';
 const pastTheSpine = ({ x, z }: { x: number; z: number }) => x >= 36 && z >= 36;
 
 const DESK_GUARD = { x: 43.9, z: 52.4 };
-const PILOT_SEAT = { x: 60, z: 49.5, look: EAST };
+const PILOT_SEAT = { x: 63.4, z: 49.5, look: EAST };
+/** The cockpit door, and the bridge door: where rounds pass through. */
+const COCKPIT_DOOR = { x: 58.5, z: 49.5 };
+const BRIDGE_DOOR = { x: 46.5, z: 49.5 };
 
 const plan: EscapePlan = {
   ...DECK_ESCAPE,
@@ -47,70 +53,75 @@ const plan: EscapePlan = {
       ...SPINE_DRAFT.room.furniture.filter((piece) => !pastTheSpine(piece)),
       // The checkpoint: the sign-in desk beside the bridge door, the guard behind it facing the way in.
       { kind: 'securityDesk', x: 42.3, z: 52.4, facing: 'east' },
-      // The bridge: the pilot seat and helm at the window, the navigator's console behind.
+      // The ops room: the navigator's console on the north wall, its back to the room while it works.
+      { kind: 'navConsole', x: 52.5, z: 45.7, facing: 'south' },
+      // The cockpit: the pilot seat and helm at the window, the cockpit door behind, as in any cockpit.
       { kind: 'pilotSeat', x: PILOT_SEAT.x, z: PILOT_SEAT.z, facing: 'east' },
-      { kind: 'helm', x: 62.3, z: 49.5, facing: 'west' },
-      { kind: 'navConsole', x: 58.5, z: 53.4, facing: 'north' }
+      { kind: 'helm', x: 65.3, z: 49.5, facing: 'west' }
     ],
     finishes: [
       ...(SPINE_DRAFT.room.finishes ?? []).filter(({ area }) => !pastTheSpine({ x: area.x0, z: area.z0 })),
       { area: { x0: 36, z0: 45, x1: 45, z1: 54 }, finish: 'security' },
-      { area: { x0: 48, z0: 42, x1: 63, z1: 54 }, finish: 'bridge' }
+      { area: { x0: 48, z0: 45, x1: 57, z1: 54 }, finish: 'bridge' },
+      { area: { x0: 60, z0: 45, x1: 66, z1: 54 }, finish: 'bridge' }
     ],
     strips: [
       ...(SPINE_DRAFT.room.strips ?? []).filter((strip) => !pastTheSpine(strip)),
       // The checkpoint: over the desk, where the guard works. The bulkhead end stays dark.
       { x: 43.5, z: 52.5 },
-      // The bridge: low, so the window reads. Over the navigator's console, and the helm's instruments.
-      { x: 58.5, z: 52.5 },
-      { x: 61.5, z: 49.5 }
+      // The ops room: over the navigator's console and the comms console, where the work is.
+      { x: 52.5, z: 46.5 },
+      { x: 50.5, z: 52.5 },
+      // The cockpit: only the helm's instruments, so the window reads. The pod corridor: none (emergency floor lights).
+      { x: 64.5, z: 49.5 }
     ]
   },
   guards: [
     DECK_ESCAPE.guards[0]!,
     DECK_ESCAPE.guards[1]!,
     {
-      // The desk guard: signs people in, watches the way in, then the room.
+      // The desk guard: late in a long shift, dozing at the desk, chin on its chest, facing the way in.
+      // Asleep it sees nothing; a noise wakes it (new rule: a dozing post), and then it watches the way in.
       kind: 'officer',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 1.2,
-        posts: [
-          { ...DESK_GUARD, wait: 5, look: towards(DESK_GUARD.x, DESK_GUARD.z, 34.5, 49.5) },
-          { ...DESK_GUARD, wait: 4, look: NORTH }
-        ]
+        posts: [{ ...DESK_GUARD, wait: 1, look: towards(DESK_GUARD.x, DESK_GUARD.z, 34.5, 49.5) }]
       }
     },
     {
-      // The runner: reads the damage-control panel, pours a coffee, and waits at the bridge door to take it in.
+      // The runner: makes the bridge's coffee (back to the room, the machine loud), carries it through
+      // the ops room to the pilot, and comes back for the next one.
       kind: 'officer',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 1.6,
         posts: [
-          { x: 37.4, z: 47, wait: 3, look: WEST },
-          { x: 44, z: 46.8, wait: 3, look: NORTH },
-          { x: 44, z: 49.5, wait: 6, look: EAST }
+          { x: 41.2, z: 46.6, wait: 8, look: NORTH },
+          { ...BRIDGE_DOOR, wait: 0 },
+          { ...COCKPIT_DOOR, wait: 0 },
+          { x: 62, z: 47.8, wait: 4, look: EAST }
         ]
       }
     },
     {
-      // The pilot, in the pilot seat, eyes on the window.
+      // The pilot, in the pilot seat, eyes on the window; the cockpit door behind it.
       kind: 'officer',
       route: { mode: 'pingPong', speed: 1, turnSpeed: 1, posts: [{ ...PILOT_SEAT, wait: 1 }] }
     },
     {
-      // The navigator: at its console, then over to the pilot's shoulder with the course.
+      // The navigator: at its console, facing the wall; then through to the pilot's shoulder with the course.
       kind: 'researcher',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 2,
         posts: [
-          { x: 58.5, z: 52.2, wait: 5, look: SOUTH },
-          { x: 59.6, z: 51.2, wait: 3, look: EAST }
+          { x: 52.5, z: 47.2, wait: 6, look: NORTH },
+          { ...COCKPIT_DOOR, wait: 0 },
+          { x: 62, z: 51.3, wait: 3, look: EAST }
         ]
       }
     }
@@ -132,15 +143,15 @@ const plan: EscapePlan = {
   alarm: {
     panels: [
       ...DECK_ESCAPE.alarm.panels.filter(({ id }) => id !== 'bridge'),
-      // On the bridge, on the wall by the door in.
-      { id: 'bridge', face: { x: 48.08, y: 1.4, z: 52.5 }, stand: { x: 48.8, z: 52.5 } }
+      // The muster station: the general alarm by the pods, at the cockpit end of the pod corridor.
+      { id: 'bridge', face: { x: 61.5, y: 1.4, z: 39.08 }, stand: { x: 61.5, z: 39.8 } }
     ]
   },
   bridge: {
     seat: PILOT_SEAT,
-    tipped: { x: 59.8, z: 51.6 },
-    // In the pod alcove, in front of each hatch, facing it.
-    pods: [52.5, 55.5, 58.5, 61.5].map((x) => ({ x, z: 43.4, look: NORTH })),
+    tipped: { x: 61.6, z: 52 },
+    // In the pod corridor, in front of each hatch, facing it.
+    pods: [49.5, 52.5, 55.5, 58.5].map((x) => ({ x, z: 40.4, look: NORTH })),
     crew: [2, 3, 4, 5]
   }
 };
@@ -151,40 +162,45 @@ const encounter = blockoutOf(plan, NAMES);
 const notes: Mark[] = [
   ...SPINE_NOTE_MARKS.filter((mark) => !pastTheSpine(mark)),
   { kind: 'note', label: 'sign-in log: one never signed out', x: 36.6, z: 55.3 },
+  { kind: 'note', label: 'dozing: snores; a noise wakes it', x: 40.2, z: 50.6 },
+  { kind: 'note', label: 'coffee machine: loud while it runs', x: 37.2, z: 48.2 },
   { kind: 'note', label: 'comms to the bridge', x: 44.6, z: 53.6 },
-  { kind: 'note', label: "captain's chair: a mug, a photo, a commendation", x: 53.4, z: 47.6 },
-  { kind: 'note', label: 'a message waiting for the captain', x: 53.5, z: 52 },
-  { kind: 'note', label: 'lights low, so the window reads', x: 56, z: 45.9 },
-  { kind: 'note', label: "pod alcove: the bridge crew's own", x: 52, z: 42.6 }
+  { kind: 'note', label: 'pod corridor: emergency floor lights only', x: 45.6, z: 41.2 },
+  { kind: 'note', label: 'muster station: general alarm by the pods', x: 60.5, z: 41.3 },
+  { kind: 'note', label: "captain's chair: back to the wall, eyes on the door", x: 54.2, z: 50.7 },
+  { kind: 'note', label: 'a message waiting for the captain', x: 49.6, z: 51 },
+  { kind: 'note', label: 'cockpit: lights low, so the window reads', x: 60.6, z: 53.4 }
 ];
 
 export const BRIDGE_DRAFT: BlockoutPlan = {
   room: plan.room,
   props: [
     ...(SPINE_DRAFT.props ?? []).filter((prop) => !pastTheSpine(prop)),
-    // The checkpoint: the guards' own kit on the north wall, a coffee station in the corner by the bridge door.
-    { label: 'weapon rack', x: 40.5, z: 45.3, width: 2, depth: 0.5, facing: 'south' },
-    { label: 'coffee station', x: 44.1, z: 45.4, width: 1.6, depth: 0.7, facing: 'south' },
+    // The checkpoint: the guards' own kit and a coffee station on the north wall.
+    { label: 'weapon rack', x: 38, z: 45.3, width: 2, depth: 0.5, facing: 'south' },
+    { label: 'coffee station', x: 41.2, z: 45.4, width: 1.6, depth: 0.7, facing: 'south' },
     // Waiting to be signed in: a bench by the bulkhead door.
     { label: 'visitors’ bench', x: 39.2, z: 53.6, width: 2.2, depth: 0.6, facing: 'north' },
-    // The bridge: the captain's chair behind everyone, centred on the window; comms on the south wall.
-    { label: 'captain’s chair', x: 53.4, z: 49.5, width: 1.3, depth: 1.3, facing: 'east' },
-    { label: 'comms console', x: 53.5, z: 53.5, width: 2, depth: 0.8, facing: 'north' },
-    // By the door in, for the bridge crew: emergency suits for the pods.
-    { label: 'emergency suits', x: 48.35, z: 46.2, width: 2, depth: 0.5, facing: 'east' }
+    // The ops room: the captain's chair against the cockpit bulkhead, facing the door in; comms on the south wall.
+    { label: 'captain’s chair', x: 55.8, z: 52.3, width: 1.3, depth: 1.3, facing: 'west' },
+    { label: 'comms console', x: 50.5, z: 53.5, width: 2, depth: 0.8, facing: 'north' },
+    // The pod corridor: emergency suits by the pods.
+    { label: 'emergency suits', x: 44.5, z: 39.35, width: 2, depth: 0.5, facing: 'south' }
   ],
   actors: encounter.actors,
   marks: [...(encounter.marks ?? []), ...notes],
-  focus: { x0: 30, z0: 36, x1: 69, z1: 57 }
+  focus: { x0: 30, z0: 33, x1: 72, z1: 57 }
 };
 
 export const BRIDGE_NOTES = [
-  'Builds on draft 1 (the spine, the lift lobby, the washroom). Past the spine, both rooms shrink to the crew who work in them.',
+  'Builds on draft 1 (the spine, the lift lobby, the washroom). Past the spine: the bridge checkpoint, the ops room, the cockpit forward of it, and a pod corridor along the north of all three.',
   'The bridge checkpoint (9 × 9 m): visitors come in by the bulkhead door and walk past the sign-in desk to the bridge door. The desk sits beside the bridge door, facing the way in: that’s the desk guard’s job.',
+  'How you get past it: the desk guard is dozing late in a long shift (it snores, so you can hear it’s safe), and sees nothing until a noise wakes it. The runner makes the bridge’s coffee with its back to the room, the machine loud enough to cover footsteps, then carries it through to the pilot. Your windows: while the machine runs, and while the runner is up front. The danger: the runner walking back, facing the way in, and anything loud enough to wake the desk.',
   'The terminal is the damage-control panel by the bulkhead door, where ships keep them, which is why it can sound a hull breach. It’s dark because the bulkhead frame has no strip.',
-  'The runner guard reads the damage-control panel, pours a coffee, and waits at the bridge door to take it in. The guards’ weapon rack on the north wall, a visitors’ bench, a comms panel to the bridge, a sign-in log with one name never signed out.',
-  'The bridge (15 × 9 m, plus the pod alcove): the pilot seat and helm at the window; the navigator’s console behind, its round ending at the pilot’s shoulder; the captain’s chair, empty, centred on the window; a comms console with a message waiting for the captain. Lights low so the window reads.',
-  'The pods stay the bridge crew’s own, in an alcove off the bridge with emergency suits by the door. On a hull breach the four of them (both guards, the pilot, the navigator) still run for them.'
+  'The ops room (9 × 9 m): the navigator’s console on the north wall, the navigator facing it while it works; comms on the south wall with a message waiting for the captain; the captain’s chair, empty, against the cockpit bulkhead with its back to the wall and its eyes on the door in.',
+  'The cockpit (6 × 9 m), forward behind its own bulkhead and door: the pilot seat and helm at the window, lights low so the window reads. The pilot’s back is to the cockpit door, as in any cockpit, and the door is the only thing behind it. The runner brings the coffee to its left shoulder, the navigator the course to its right.',
+  'The pod corridor: the crew’s way to the pods, from the checkpoint’s north-east corner and from the cockpit, lit only by emergency floor lights because nobody works there. The general alarm is the muster station’s, by the pods at the cockpit end: an alien that saw you shoot runs there. The side way round: past the checkpoint, along the dark corridor, hack the alarm, into the cockpit from the side. The loop (checkpoint, ops room, cockpit, corridor) also gives a fight somewhere to go.',
+  'On a hull breach the four of them (both guards, the pilot, the navigator) still run for the pods, now through the corridor.'
 ];
 
 export const BRIDGE_MAP: ShipMap = {

@@ -296,4 +296,16 @@ floors.
   service passage's door, the east one the sleeping crew on the landing.
 - **Draft 2: the bridge checkpoint and the bridge.** In review. Both shrink to
   the crew who work in them; the terminal becomes the damage-control panel by
-  the bulkhead door; the pods stay the bridge crew's own, in an alcove.
+  the bulkhead door.
+  How you get past the checkpoint (Danilo): the desk guard dozes late in a
+  long shift (snoring, so you hear it's safe) and wakes at a noise; the runner
+  makes the bridge's coffee, back to the room and the machine loud, then
+  carries it through to the pilot. Needs one new rule: a dozing post.
+  The bridge splits (Danilo: the pilot's back was to everyone): an ops room
+  (navigator, comms, the captain's empty chair with its back to the wall) and
+  a cockpit forward of it behind its own bulkhead and door. A pod corridor
+  runs along the north from the checkpoint to the cockpit, lit only by
+  emergency floor lights: the crew's way to the pods, the muster station's
+  general alarm, and the side way round for stealth (dark because nobody
+  works there, not a convenient shadow by a door). Checkpoint, ops room,
+  cockpit and corridor make a loop, for stealth and for a fight.
