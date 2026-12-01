@@ -11,8 +11,9 @@ Three steps (Level Designer + Visual Direction Artist pass):
 1. **This reference** (done): the lab and the deck, read for why they work.
 2. **The ship plan** (done): who lives and works aboard, their routines, and
    the order of the rooms that follows from them.
-3. **Room by room** (next): the camera corridor, the antechamber and the
-   control room, each one approved by Danilo before any build issue.
+3. **Room by room** (done, 2026-12-01): three drafts in the Storybook
+   blockout, each approved by Danilo, split into build issues #209–#214
+   (and #208 for the upper deck).
 
 ## The rule
 
@@ -287,7 +288,7 @@ drawn from the game's own room data in `src/game/realWorld/blockout/`: a
 game-style map with a floor picker, so the lift and the lab line up across
 floors.
 
-- **Draft 1: the spine, the service passage and the lift lobby.** In review.
+- **Draft 1: the spine, the service passage and the lift lobby.** Approved; built in #211 (the armoury in #212).
   Also turns the south nook into the way into a **washroom** (Danilo, step 3):
   the deck had nowhere to wash, the security officer can't leave the desk for
   long, and the researcher's round already ends there. The nook stays dark
@@ -300,7 +301,7 @@ floors.
   charging pegs, the rest in a sealed crate, uncharged. Its camera is out of
   order with a work order to fix it tomorrow, so the officer watches the door
   itself tonight. One cabin gives way to it.
-- **Draft 2: the bridge checkpoint and the bridge.** In review. Both shrink to
+- **Draft 2: the bridge checkpoint and the bridge.** Approved; built in #213 and #214, on two new rules: #209 (a dozing post) and #210 (interior glass). Both shrink to
   the crew who work in them; the terminal becomes the damage-control panel by
   the bulkhead door.
   How you get past the checkpoint (Danilo): the desk guard dozes late in a
@@ -319,7 +320,7 @@ floors.
   bridge watches its pods, and on a breach the crew run past it. Lit side
   sees its reflection, dark side sees in, so the corridor stays the side way
   round. Needs one new rule: a glass wall stops feet, not sight.
-- **Draft 3: the upper deck, the research floor (#208).** In review. Secret,
+- **Draft 3: the upper deck, the research floor (#208).** Approved; #208 builds it with the lift ride. Secret,
   but every room a workplace first (Danilo): who works in it by day, what
   they need, where they sit (back to a wall, the door in view, never in line
   with it). The lab and vent as built, the rest wrapped round the vent's
