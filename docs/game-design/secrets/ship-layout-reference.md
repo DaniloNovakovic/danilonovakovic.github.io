@@ -1,0 +1,279 @@
+# The Ship: Layout Reference
+
+Status: **active design reference** for #207 (redesign of the ship past the
+deck). Owner: Danilo. It sits beside [`out-of-bounds.md`](out-of-bounds.md),
+which stays the source of truth for the arc and the encounter rules. This doc
+covers the _spaces_: why the rooms that work, work, and the bar the rest of
+the ship has to meet.
+
+Three steps (Level Designer + Visual Direction Artist pass):
+
+1. **This reference** (done): the lab and the deck, read for why they work.
+2. **The ship plan** (done): who lives and works aboard, their routines, and
+   the order of the rooms that follows from them.
+3. **Room by room** (next): the camera corridor, the antechamber and the
+   control room, each one approved by Danilo before any build issue.
+
+## The rule
+
+> Start from the people and the machines, not from the encounter.
+
+For every room, before placing anything:
+
+- **Who uses it?** Crew and non-crew (the cleaning drones count).
+- **What do they do there?** Their job, their shift, their round, their needs
+  (sit, eat, store, wash, charge, sleep).
+- **What does that need?** The furniture and equipment that follow from it.
+- **Where does the room sit, and why?** Next to whatever it serves, on the
+  route of whoever uses it.
+
+The layout follows from those answers, and the encounter positions follow from
+the routines. Small constraints can decide everything: a wheeled drone can't
+climb stairs, so a floor reached only by stairs needs its own drone and dock,
+or the ship needs a lift.
+
+## What the lab and the deck get right
+
+Each principle below is already in the built rooms. The examples are the
+evidence; the redesigned rooms should be able to point at their own.
+
+### 1. Zones in the order they're used
+
+A room reads as a workplace when its furniture follows the work.
+
+- **The laundry**, north to south: wash (washers, dryer stack), fold (the
+  folding table under the one light), dry (sheets across the middle), put
+  away (racks of clean coats, a linen shelf, a full hamper).
+- **The lab**: the ward (pods), the watch desk (monitors, chair, drink), the
+  procedure bay (table, cart, jar shelves), the way out (door, deliveries).
+  Each zone is one task, and you can name it.
+
+### 2. Every piece of furniture has a user
+
+Nothing is there only to fill space or to be cover.
+
+- The drinks machine is the researcher's first stop; the mess table is where
+  it sips, looking down the room.
+- The security desk's screens are what the officer watches, which is the
+  window to slip past.
+- The drones' docks are where the drones sleep, and the service door is
+  theirs.
+
+### 3. Adjacency has a reason
+
+Each room sits next to what it serves.
+
+- The laundry's sliding door off the break room "keeps the damp off the food".
+- The storeroom opens straight onto the corridor because the drones and
+  cleaners work it.
+- The security post is where both routes meet, and the armoury is in the
+  security post.
+
+### 4. Heavy things against walls, the middle clear
+
+Racks, washers, lockers, shelves and pods stand against walls. The working
+floor is open, and the path from each working spot to the door stays clear
+(the lab's pod-to-door and pod-to-vent lines). The room looks used, not
+crowded.
+
+### 5. Traces of someone's day
+
+Lived-in detail is unfinished business, not decoration:
+
+- the cleaners' cart left out mid-round, "someone's round isn't finished";
+- a delivery not yet put away (storeroom, security post, lab);
+- plates drying in the galley, a drink on the watch desk, a bin of crumpled
+  sketches;
+- an officer's jacket among the clean coats;
+- the crew's mascot on the break-room notice board.
+
+### 6. Light where work happens, dark where nobody works
+
+The strips hang over the working spots: the galley sink, the mess table, the
+folding table, the security post's door and cage. The drying lines, the racks
+and the storeroom's door side are dark because nobody works there. **The
+stealth falls out of the function**: you hide where nobody needs light. The
+later rooms reverse this (light placed for the cameras, the terminal put in a
+dark corner because the player needs one).
+
+### 7. Each room is its own place
+
+Each room has its own finish: warm panelling in the break room, tiles in the
+laundry, a service finish in the storeroom, a red band and chevrons at
+security. Its own smells and sounds are implied by its furniture (damp,
+coffee, solvent). You can tell where you are without a sign.
+
+### 8. The story is in the props
+
+The lab's monitor shows the drawn street with its cracks; the sketchbook page
+is under study on the desk; the security screen shows Danilo's pod empty. The
+props tell you what the aliens are doing without a line of text.
+
+### 9. The first look
+
+You walk or wake into a room facing what matters. You wake in the lab facing
+the procedure bay and the watch desk, with the pods behind you. You land in
+the storeroom next to the sleeping drones and the door. In the deck, the first
+look down through the grate finds the researcher (the round is cued for it).
+
+## The deck as built
+
+Cells are 3 m, north at the top. `S` service door, `P` sliding door, `A`
+armoury cage, `L` locked side-room door, `E` escape pods, `W` window.
+
+```
+########
+#......#        break room (panelling): mess table, galley, drinks machine,
+#......#        lockers, notice board
+#P##.###
+#..#.#
+#..#.####
+#..#.#..#       storeroom: racks, mop, drums, two drone docks, cart
+#..#.S..#   <-- drones' service door onto the corridor
+#..#.#..#
+#..#.####
+#..#..#         laundry (west, tiles) | corridor (middle) under the vent grates
+#P##.##
+#.....#         ##EEEE##
+#.....#    ######......#    security post | control room (pods along the north)
+#P#A###    #....#......W
+#.##########....#......W
+#..........P....P......W    camera corridor -> antechamber -> control room
+##L######P##....#......W
+ #........##....#......W    side room (empty, dark)
+ ################......#
+                ########
+```
+
+The lab is **upstairs and to the west**: its locked door (south wall) is over
+open space west of the laundry, which isn't built on this deck. The vent runs
+east and down into the storeroom.
+
+## Where the ship falls short of the rule
+
+### The three later rooms (#207)
+
+- **The camera corridor** is a 30 m tube, 3 m wide, with a featureless side
+  room running alongside it. There's nothing in either one: no reason for
+  them to be there except to hold the cameras and give the terminal a door to
+  open. The terminal sits in the dark "out of the cameras' sight", which is a
+  player need, not a crew one. Nobody works there, so nothing tells a story.
+- **The antechamber** is a 12 m × 15 m room with one desk and one bank of
+  lockers. Two officers guard a door, but what do they do on shift: log who
+  passes, eat, check kit, take the bridge's calls? None of that is there. The
+  terminal's dark corner is placed for the player again.
+- **The control room** is an 18 m × 21 m hall: the pilot seat and helm at the
+  window, two navigation consoles at the back, and four pod hatches along an
+  otherwise bare north wall. There's no comms, no captain's place, no charts,
+  nowhere to put a cup down, and the pods have no reason to be in the bridge
+  rather than off a corridor. It's big because it's an arena, not because a
+  crew of two needs it.
+
+### Gaps in the ship as a whole
+
+These are for step 2 (the ship plan); none of them is a bug in the deck.
+
+- **How does anyone reach the lab?** The researchers work upstairs, but the
+  only way between the floors is the vent. The storeroom stocks pod fluid and
+  spare lab coats, and the lab has deliveries by its door, so supplies already
+  go up. That implies a **freight lift or service route** between the floors,
+  the strongest case for the lab link Danilo would like.
+- **Who cleans upstairs?** The drones' docks are on the deck. A lift that the
+  drones ride answers both questions. Stairs alone mean a second dock up in
+  the lab's floor.
+- **Where does the crew sleep and wash?** The break room has lockers, but no
+  bunks or washroom are on the deck. They needn't be built, but the plan
+  should know where they are (a door that's never opened is enough).
+- **Why are the pods in the bridge?** Escape pods usually line a corridor
+  everyone can reach. If they stay in the control room, the plan needs a
+  reason (the bridge crew's own pods, say). Otherwise move them, and the
+  hull-breach encounter plays the same with the crew running past you to
+  them.
+- **The drones' routes.** Today one drone patrols the corridor. Its round
+  should touch every room it cleans, and its doors (the service door, the
+  sliding doors) should open for it.
+
+## Step 2: the ship plan
+
+Decided with Danilo, 2026-12-01.
+
+### Who is aboard, and what their day needs
+
+| Who                                  | Where                    | Their day                                                                                             | What the space must give them                                                                         |
+| ------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| The researcher (as built)            | The deck                 | A drink at the machine, down the corridor, a sniff under the grate, a look towards security           | As built                                                                                              |
+| Researchers upstairs (implied)       | The lab floor            | Work the lab; their coats and supplies come up the lift                                               | Nothing on this deck but the traces: lab coats in the laundry and stores, crates by the lift          |
+| The security-post officer (as built) | The security post        | The desk, the camera screens, the armoury                                                             | As built                                                                                              |
+| The desk guard                       | The bridge checkpoint    | Signs people in to the bridge, watches the way in, takes the bridge's calls                           | A sign-in desk facing the way in, a comms panel to the bridge, the security console in easy reach     |
+| The runner guard                     | Checkpoint ↔ bridge door | Walks messages and coffee to the bridge, checks the console                                           | Something to carry and somewhere to take it: the checkpoint's coffee, a clear walk to the bridge door |
+| The pilot                            | The bridge               | Flies: eyes on the window, hands on the helm, a long shift in one seat                                | The seat and helm at the window, a cup holder, a snack within reach                                   |
+| The navigator                        | The bridge               | Plots the course and walks it over to the pilot's shoulder                                            | A chart table or consoles behind the pilot, a clear line to the seat                                  |
+| The captain (absent)                 | Off shift or away        | Not met. Their place on the bridge and their quarters tell a small story                              | An empty captain's chair (a mug, a photo, a commendation); quarters near the bridge end               |
+| Off-shift crew (implied)             | Quarters off the spine   | Asleep                                                                                                | Shut cabin doors along the spine, a snore through one                                                 |
+| Two cleaning drones                  | Storeroom docks          | One on the deck round (as built). The other cleans the lab floor, riding the freight lift (see below) | Doors and a lift that read their tag; a route from the dock to everything they clean                  |
+
+### The order of the rooms
+
+Aft (the lab and the deck) to fore (the bridge):
+
+1. **Upstairs: the lab floor.** The lab, and the research rooms around it
+   (implied for now).
+2. **The freight lift**, beside the storeroom. That's where the stores going
+   up are: pod fluid, lab coats, crates. Researchers ride it too. The nook at
+   the corridor's south end, beside the storeroom, is a natural spot for its
+   doors (to be checked in step 3).
+3. **The deck, as built**: break room, laundry, storeroom, the main corridor,
+   the security post where both ways meet.
+4. **The spine** (today's camera corridor): the ship's main way forward to the
+   bridge. Everything passes through it, so it's watched by cameras. Doors off
+   it: crew quarters (shut, the off-shift crew asleep), the captain's quarters
+   near the bridge end.
+5. **The service passage** (today's empty side room): the maintenance run
+   alongside the spine, used by the drones and engineers: pipes, cable trays,
+   a drone charger. It's out of the cameras' sight because nobody watches the
+   service ways, and locked because it reaches the bridge's systems without
+   passing the checkpoint, which is why security controls its door. The
+   encounter is unchanged; now it has a reason.
+6. **The bridge checkpoint** (today's antechamber): security for the bridge
+   door, laid out for the desk guard's and the runner's shift. The terminal
+   becomes the bridge security console, by the desk where the guard uses it,
+   not in a dark corner.
+7. **The bridge** (today's control room): the pilot seat and helm at the
+   window, the navigator's place behind, the captain's empty chair. **The
+   escape pods stay here as the bridge crew's own**: a pod alcove with hatches,
+   suits and emergency lockers. The room shrinks to fit the crew that works
+   in it.
+
+### The freight lift and the drones
+
+The drones can't press buttons. The lift reads a drone's tag, the same way
+the storeroom's service door already "opens for cleaning drones". Crew use a
+button panel at hand height.
+
+**Why the second drone goes up:** Danilo's smashed pod left glass and a
+puddle on the lab floor, so a drone is due upstairs to clean it.
+
+**Danilo's idea (its own issue, not #207):** once the storeroom door is open,
+wake the second drone and send it upstairs. Follow it: its tag opens the lift,
+and Danilo rides up with it, back to the lab floor. A secret area, and the
+link to the lab Danilo wanted. For #207, the plan only needs to leave room for
+the lift beside the storeroom.
+
+### Ship-plan checks
+
+- **The drones** reach every room they clean: the deck by its doors, the lab
+  floor by the lift, the bridge's systems by the service passage.
+- **The researchers and the supplies** reach the lab by the lift.
+- **The crew** sleep off the spine and work at the checkpoint and on the
+  bridge; the captain's place shows they exist even off shift.
+- **The four encounters** stay as built: the cameras and the terminal hack
+  (the spine and the service passage), the hull breach and the pods (the
+  bridge crew's alcove), stunning and tipping out the pilot, and sitting in
+  the pilot seat.
+
+## For step 3: room by room
+
+For each room (the spine with the service passage, the bridge checkpoint, the
+bridge): its occupants' routines → their furniture → the layout → where the
+encounter sits. Also: the light (over where people work), the first look in,
+the finish, and the traces of someone's day.

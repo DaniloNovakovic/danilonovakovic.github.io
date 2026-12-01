@@ -612,7 +612,9 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room.** OB4 is built
-   end to end; the player manual has the details.
+   end to end; the player manual has the details. The spaces past the deck
+   are being redesigned (#207); the layout rules and the reference reading of
+   the lab and deck are in [`ship-layout-reference.md`](ship-layout-reference.md).
    - Past the camera corridor, a sliding door into the **antechamber**
      (checkpoint on entering, in the dark corner): one officer at a desk
      watching the way in, one pacing between the control room's door and the
