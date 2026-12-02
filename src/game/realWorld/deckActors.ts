@@ -18,6 +18,7 @@ import {
   deckRoom,
   GLIMPSE,
   inSeat,
+  isDozing,
   isFighting,
   lightAt,
   SIGHT,
@@ -48,10 +49,12 @@ const STRIDE_PER_UNIT = 5.5;
  * Each stage's colour, on the cone, the "?" and its meter: calm pink (like the
  * aliens, so a cone never reads as a pool of light), yellow when something's
  * up, orange when it's gone looking for you, red once it has you. Running
- * to an alarm panel, a red "!"; found a body, an orange "!" (#187).
+ * to an alarm panel, a red "!"; found a body, an orange "!" (#187). Dozing
+ * at its post (#209), a calm "z" and no cone: it sees nothing.
  */
-export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' }>> = {
+export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' | 'z' }>> = {
   patrol: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
+  dozing: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: 'z' },
   investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
@@ -73,8 +76,8 @@ export const meterStage = (alert: number): GuardState =>
   alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
 /** At the body it found, shaking it awake: there, not still walking over. */
 const kneeling = ({ task }: Guard) => task?.kind === 'revive' && task.way.length === 0;
-/** How much it twitches: calm on its round, steady while it aims at Danilo, jittery otherwise. */
-const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) ? 0 : 1);
+/** How much it twitches: calm on its round, still while it dozes or aims at Danilo, jittery otherwise. */
+const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) || isDozing(guard) ? 0 : 1);
 /** How quickly the cone's colour follows the stage. */
 export const CONE_TINT = 5;
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
@@ -639,6 +642,11 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         if (kneeling(guard)) kneel(view, seconds);
         // Buzzing from a hit that didn't stun it: a jolt.
         if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;
+        // Dozing: it sees nothing, so it shows no cone.
+        if (isDozing(guard)) {
+          view.cone.visible = false;
+          return showMarker(view, guard, seconds);
+        }
         const sight = sightOf(escape);
         const sees = sightRange(view.kind, light, sight);
         view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);

@@ -38,11 +38,12 @@ import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
 import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './shootBack';
 import {
   isFighting,
-  isOutOfIt,
+  isFree,
   noticeRate,
   startGuard,
   startSearch,
   stepGuard,
+  wake,
   type Guard,
   type GuardPlan
 } from './stealth';
@@ -486,9 +487,6 @@ export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
   return { escape: { ...escape, charge, guards, cameras, stuns, highAlert }, fired: true, hit: target, camera, noise };
 }
 
-/** Free to notice what Danilo's up to: not out of it, fighting, fleeing, or on a task. */
-const isFree = (guard: Guard) => !isOutOfIt(guard) && !isFighting(guard) && !guard.task && guard.state !== 'fleeing';
-
 /** How much further than usual the aliens see: further on high alert. */
 export const sightOf = (escape: Escape) => (escape.highAlert ? ALARM.sight : 1);
 
@@ -605,7 +603,8 @@ function stepAlien(
   dt: number,
   noises: readonly Noise[]
 ): { guard: Guard; fired: boolean; raised: boolean } {
-  const guard = escape.guards[i];
+  // High alert wakes anyone dozing at its post (#209).
+  const guard = escape.highAlert ? wake(escape.guards[i]) : escape.guards[i];
   const way = guard.state === 'fleeing' && escape.breach ? wayOf(plan.bridge, escape.breach, i) : null;
   if (way) return { guard: stepFlee(way, guard, dt), fired: false, raised: false };
   const sight = sightOf(escape);

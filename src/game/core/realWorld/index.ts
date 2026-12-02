@@ -49,6 +49,7 @@ export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { inSeat, type BridgePlan } from './hullBreach';
 export { ARMOURY_CAGE, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export {
+  isDozing,
   isFighting,
   lightAt,
   SIGHT,
