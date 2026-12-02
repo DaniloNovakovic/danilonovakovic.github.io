@@ -12,6 +12,8 @@ This is the high-level, tool-agnostic entrypoint for agents working on this gami
 
 For Ridge design or planning, treat the project as **pre-production for the game rework**: start with [`docs/game-design/ridge/README.md`](docs/game-design/ridge/README.md), then follow its source matrix to the active route, area, open-question, or implementation doc. The existing Phaser Ridge is a legacy prototype/reference unless the task explicitly targets current runtime behavior. Do not start from `legacy/`, `reference/`, research, or old map plans unless an active doc explicitly sends you there.
 
+For the **real world** (the out-of-bounds arc: the 3D lab and ship), start with [`docs/game-design/secrets/out-of-bounds.md`](docs/game-design/secrets/out-of-bounds.md); for designing or changing its rooms, [`ship-layout-reference.md`](docs/game-design/secrets/ship-layout-reference.md) beside it, where rooms are planned as Storybook blockout drafts before they are built.
+
 If another AI tool needs its own entry file, keep it as a thin pointer back to this file and [`.agents/rules/`](.agents/rules/). Do not duplicate the scoped rules into tool-specific files.
 
 ## Agent skills

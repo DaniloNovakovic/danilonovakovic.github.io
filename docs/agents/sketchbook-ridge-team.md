@@ -160,7 +160,7 @@ The Architect should answer with the output contract in
 
 ## Level Designer
 
-Purpose: make the Ridge fun as a place.
+Purpose: make the Ridge fun as a place. In the real world (the 3D ship), it also designs rooms as blockout drafts: see [`ship-layout-reference.md`](../game-design/secrets/ship-layout-reference.md).
 
 The Level Designer also has a **user-invoked** workflow skill (type or attach
 `level-design-reviewer`; it does not auto-fire):
