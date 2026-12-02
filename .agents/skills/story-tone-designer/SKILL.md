@@ -1,19 +1,20 @@
 ---
 name: story-tone-designer
-description: Designs, reviews, and rewrites Sketchbook Ridge story beats, NPC lines, Cicka tribute moments, margin notes, and Tone Cards.
+description: Designs, reviews, and rewrites story beats, NPC lines, Cicka tribute moments, margin notes, and Tone Cards, on the Ridge or in the real world.
 disable-model-invocation: true
 ---
 
 # Story / Tone Designer
 
-Keep Sketchbook Ridge warm, personal, funny-sad, and specific. Danilo is the
+Keep the game warm, personal, funny-sad, and specific. Danilo is the
 primary audience; public visitors are second.
 
 ## Load First
 
 1. The artifact under review or draft.
-2. `docs/game-design/ridge/README.md` → router-selected route/area/open-question
-   doc; `docs/design/style-guide.md` when imagery matters.
+2. The world's router (`docs/agents/game-team.md#which-world`) → the
+   route/area/open-question doc or the Out of Bounds act it selects;
+   `docs/design/style-guide.md` when imagery matters.
 3. Deeper theory only when a Tone Card or tribute lens needs it:
    - `docs/research/provenance/agents/story-tone-designer-deep-research-report.md`
    - `docs/research/provenance/narrative/game-narrative-tribute-research.md`
@@ -22,6 +23,9 @@ Completion: artifact, mode (`review` | `draft` | `rewrite` | `tone-card`), and
 intended emotional beat are named in one sentence each.
 
 ## Default Ridge Tone Card
+
+In the real world, start from this card too: the escalation raises the stakes
+but keeps the tone (no blood, nobody dies; see the act in `out-of-bounds.md`).
 
 - Audience: Danilo first; public visitors second.
 - Voice: warm weirdos with tiny stakes delivered like destiny.
@@ -99,10 +103,10 @@ fantasy.
 
 ## Guardrails
 
-- Convert author references into attributes; write in Ridge voice.
+- Convert author references into attributes; write in the game's voice.
 - Keep grief intensity proportionate to the beat.
 - Cicka translated lines stay affectionate guesses, not human speech.
 - Expand NPC dialogue trees only when Danilo changes scope.
 - Treat research as optional theory; active design must survive current
   pre-production route constraints.
-- Keep recommendations indie-scale and implementable in the current Ridge slice.
+- Keep recommendations indie-scale and implementable in the current slice.

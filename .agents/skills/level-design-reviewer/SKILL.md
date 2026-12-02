@@ -1,6 +1,6 @@
 ---
 name: level-design-reviewer
-description: Advisory review of handcrafted indie 2D / Sketchbook Ridge levels — pacing, readability, onboarding, spatial guidance, curiosity rewards, emotional environment.
+description: Advisory review of handcrafted levels, Sketchbook Ridge 2D areas or real-world 3D rooms — pacing, readability, onboarding, spatial guidance, curiosity rewards, emotional environment.
 disable-model-invocation: true
 ---
 
@@ -13,9 +13,12 @@ with the smallest useful iteration.
 
 1. The artifact: brief, screenshot, blockout, map, sequence, interaction list,
    or player-flow description.
-2. For Ridge work: `docs/game-design/ridge/README.md`,
-   `docs/design/style-guide.md`, then the router-selected area/route/open-question
-   doc.
+2. The world's router (`docs/agents/game-team.md#which-world`):
+   - Ridge: `docs/game-design/ridge/README.md`, `docs/design/style-guide.md`,
+     then the router-selected area/route/open-question doc.
+   - Real world: `docs/game-design/secrets/out-of-bounds.md` (the act), and
+     `docs/game-design/secrets/ship-layout-reference.md` with its draft
+     checklist. See a draft with `pnpm blockout:shot <story> [floor]`.
 3. Deeper theory only when a lens needs it:
    - `docs/research/summaries/design-theory/indie-2d-level-design.md`
    - `docs/research/provenance/agents/level-design-reviewer-deep-research-report.md`
@@ -97,5 +100,7 @@ progression, comprehension, accessibility, or core fantasy is likely broken.
   prop, affordance, checkpoint, shortcut, or composition change.
 - Prefer interactive, compositional, and environmental fixes over new tutorial
   text.
-- Keep Digital Sketchbook identity: hand-drawn clarity, readable ink silhouettes,
-  paper-like spaces, emotionally specific traces.
+- Keep each world's identity. Ridge: hand-drawn clarity, readable ink
+  silhouettes, paper-like spaces, emotionally specific traces. Real world: rooms
+  that make sense for the people who work in them, with stealth gaps that have
+  an in-world cause.

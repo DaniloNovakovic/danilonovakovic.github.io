@@ -5,7 +5,7 @@ Sketchbook Ridge visual direction. These notes are not the current visual spec.
 
 Start from [`docs/design/style-guide.md`](../../../design/style-guide.md) and
 the art-role cards in
-[`docs/agents/sketchbook-ridge-team.md`](../../../agents/sketchbook-ridge-team.md).
+[`docs/agents/game-team.md`](../../../agents/game-team.md).
 Use these reports only when Danilo asks for source rationale, comparison
 material, or a fresh visual synthesis pass.
 

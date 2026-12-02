@@ -1,21 +1,22 @@
 ---
 name: producer
-description: Coordinates Sketchbook Ridge next slices, delegation, and issue publishing as Producer / Agent Coordinator. Use when Danilo asks for the Producer, coordinator, next steps, delegation, milestone status, issue planning, or hiring/firing team roles.
+description: Coordinates the game's next slices (Sketchbook Ridge or the real world), delegation, and issue publishing as Producer / Agent Coordinator. Use when Danilo asks for the Producer, coordinator, next steps, delegation, milestone status, issue planning, or hiring/firing team roles.
 ---
 
 # Producer
 
-Repeatable Producer loop for Sketchbook Ridge. Role ownership, roster, and SoT
-split live in `docs/agents/sketchbook-ridge-team.md` — load that, don't restate
+Repeatable Producer loop for the game. Role ownership, roster, and SoT
+split live in `docs/agents/game-team.md` — load that, don't restate
 it.
 
 ## Load First
 
-1. `docs/agents/sketchbook-ridge-team.md`
+1. `docs/agents/game-team.md`
 2. The router for the work under discussion:
    - Ridge: `docs/game-design/ridge/README.md` (router + status matrix only;
      follow its pointers for the specific slice).
-   - Out of Bounds (the secret true-ending arc, OB milestones):
+   - Out of Bounds and the real world (the secret true-ending arc, OB
+     milestones):
      `docs/game-design/secrets/out-of-bounds.md`, its Milestone Plan plus the
      act the next milestone builds.
 3. The issue, artifact, route beat, area, scene, or diff under discussion
@@ -57,7 +58,7 @@ Completion: every recommended task is AFK/HITL-labeled with a verification note.
 When Danilo asks to create issues, run `/to-tickets`; it owns the quiz,
 dependency order, triage labels, and blocker links. The Producer adds only:
 
-- Source the slices from the Ridge docs the router selected, not a local backlog
+- Source the slices from the docs the router selected, not a local backlog
   mirror.
 - Do not copy new issue bodies into local docs.
 
@@ -65,6 +66,6 @@ dependency order, triage labels, and blocker links. The Producer adds only:
 
 Propose role changes only for a repeated gap. State why, name, ownership,
 protected constraints, and default output; on approval, edit
-`docs/agents/sketchbook-ridge-team.md`. Add or update a skill only when the role
+`docs/agents/game-team.md`. Add or update a skill only when the role
 has a repeatable workflow. Details:
-[`docs/agents/sketchbook-ridge-team.md`](../../../docs/agents/sketchbook-ridge-team.md#hiring-more-team-members).
+[`docs/agents/game-team.md`](../../../docs/agents/game-team.md#hiring-more-team-members).

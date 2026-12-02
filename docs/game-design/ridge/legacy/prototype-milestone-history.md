@@ -122,7 +122,7 @@ current shipped/prototype capability changes.
 ## Production Crew
 
 Role contracts and activation phrases live in
-[`docs/agents/sketchbook-ridge-team.md`](../../../agents/sketchbook-ridge-team.md).
+[`docs/agents/game-team.md`](../../../agents/game-team.md).
 
 - **Level Designer**: level design and milestone shape.
 - **Story / Tone Designer**: emotional/story tone.

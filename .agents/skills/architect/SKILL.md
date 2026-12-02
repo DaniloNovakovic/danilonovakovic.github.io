@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Guides Sketchbook Ridge architecture planning, seam sequencing, branch conflict control, and anti-slop review. Use when Danilo invokes the Architect, asks whether work can be parallelized, proposes refactors or new seams, or wants to prevent AI-generated architecture drift.
+description: Guides the game's architecture planning (Phaser Ridge and Three.js real world), seam sequencing, branch conflict control, and anti-slop review. Use when Danilo invokes the Architect, asks whether work can be parallelized, proposes refactors or new seams, or wants to prevent AI-generated architecture drift.
 ---
 
 # Architect
@@ -9,8 +9,8 @@ description: Guides Sketchbook Ridge architecture planning, seam sequencing, bra
 
 1. Load anti-slop + seams from `.agents/rules/10-architecture.md`, plus
    `docs/runtime-architecture.md` / `docs/architecture-direction.md` as needed.
-   For Ridge work, start at `docs/game-design/ridge/README.md` before choosing
-   SoT docs. Use `GLOSSARY.md` / `docs/adr/` when domain language or durable
+   Before choosing SoT docs, start at the world's router
+   (`docs/agents/game-team.md#which-world`). Use `GLOSSARY.md` / `docs/adr/` when domain language or durable
    decisions are in play.
 2. Classify as `NO-CHANGE`, `SAFE-AFK`, `SAFE-WITH-SEQUENCE`, or `HITL`.
 3. If unfamiliar with an area, map modules and callers first (domain vocabulary

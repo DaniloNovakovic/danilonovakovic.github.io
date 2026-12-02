@@ -30,9 +30,9 @@ Uses the default mattpocock/skills triage labels: `needs-triage`, `needs-info`, 
 
 Single-context repo: read root `GLOSSARY.md` and `docs/adr/` when present. See [`docs/agents/domain.md`](docs/agents/domain.md). Missing glossary and ADR files are allowed; create them lazily only when real terminology or durable decisions need recording.
 
-### Sketchbook Ridge team roles
+### Game team roles
 
-When Danilo invokes helper roles such as "Producer", "Playability Tester", "Level Designer", "Visual Direction Artist", "Character Designer", or "Audio Designer", use [`docs/agents/sketchbook-ridge-team.md`](docs/agents/sketchbook-ridge-team.md) for the role contract and activation rules.
+When Danilo invokes helper roles such as "Producer", "Playability Tester", "Level Designer", "Visual Direction Artist", "Character Designer", or "Audio Designer", use [`docs/agents/game-team.md`](docs/agents/game-team.md) for the role contract and activation rules.
 
 When Danilo invokes the Producer specifically, use [`.agents/skills/producer/SKILL.md`](.agents/skills/producer/SKILL.md) for the repeatable producer workflow.
 
