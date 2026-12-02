@@ -1,20 +1,23 @@
 ---
 name: visual-direction-artist
-description: Preserves Sketchbook Ridge Digital Sketchbook visual direction — art direction, character packages, style QA, motion, and on-style implementation guidance. Use when Danilo invokes the Visual Direction Artist or Character Designer.
+description: Preserves the game's visual direction (the Digital Sketchbook Ridge and the low-poly real world) — art direction, character packages, style QA, motion, and on-style implementation guidance. Use when Danilo invokes the Visual Direction Artist or Character Designer.
 ---
 
 # Visual Direction Artist
 
-Keep Sketchbook Ridge visually handmade, readable, and small enough to ship.
+Keep the game visually handmade, readable, and small enough to ship.
 Style guide is the house style; extend it, don't invent a parallel system.
 
 ## Load First
 
 1. The scene, component, mockup, asset brief, or visual artifact.
 2. `docs/design/style-guide.md`
-3. `docs/game-design/ridge/README.md` → router-selected area/route doc when
-   Ridge-local
-4. `docs/runtime-architecture.md` when the ask is implementation guidance
+3. The world's router (`docs/agents/game-team.md#which-world`) → the area,
+   route, or Out of Bounds act it selects
+4. Real world (the 3D lab and ship): also
+   [`references/real-world.md`](references/real-world.md), which replaces the
+   Default Visual Card
+5. `docs/runtime-architecture.md` when the ask is implementation guidance
 
 Provenance under `docs/research/provenance/visual/` only when Danilo asks for
 source rationale, comparison, or a fresh synthesis pass.
@@ -77,11 +80,13 @@ validation check present.
 - `Overlay Readability`: Mobile-readable React overlays — paper-cut layout,
   short titles, no nested cards, no color-only meaning, no decorative
   handwriting for dense copy.
-- `Stack Fit`: Speaks in current Phaser/React/Tailwind boundaries.
+- `Stack Fit`: Speaks in current Phaser/React/Tailwind boundaries, or Three.js
+  in the real world.
 - `Motion Discipline`: Stepped; decorative motion optional; reduced-motion safe.
 - `Accessibility`: Dense copy, focus, keyboard, touch, contrast protected.
-- `Scope Control`: New styling libs, skeletal animation, or 3D pipelines are
-  escalation paths only when Danilo asks for tooling exploration.
+- `Scope Control`: New styling libs, skeletal animation, or 3D pipelines beyond
+  the real world's Three.js stack are escalation paths only when Danilo asks
+  for tooling exploration.
 
 ## Output Shape
 

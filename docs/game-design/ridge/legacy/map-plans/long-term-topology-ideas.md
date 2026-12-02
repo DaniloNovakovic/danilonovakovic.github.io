@@ -10,7 +10,7 @@ Active sources: [`summit.md`](../../summit.md),
 [`docs/design/style-guide.md`](../../../../design/style-guide.md),
 [`A Short Hike` research note](../../../../research/summaries/game-inspirations/a-short-hike.md),
 and the current Ridge role contracts in
-[`docs/agents/sketchbook-ridge-team.md`](../../../../agents/sketchbook-ridge-team.md).
+[`docs/agents/game-team.md`](../../../../agents/game-team.md).
 
 ## Intent
 

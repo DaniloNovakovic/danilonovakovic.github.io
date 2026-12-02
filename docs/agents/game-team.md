@@ -1,11 +1,14 @@
-# Sketchbook Ridge Agent Team
+# Game Agent Team
 
-This document defines lightweight role cards for the Sketchbook Ridge
-pre-production and implementation team.
+This document defines lightweight role cards for the team that designs and
+builds the game. The game has two worlds, and every role works in both:
 
-Current Ridge work is pre-production for the desired game rework. The existing
-Phaser Ridge is a legacy prototype/reference unless a task explicitly targets
-current runtime behavior.
+- **Sketchbook Ridge** is the 2D Phaser world in the Digital Sketchbook style.
+  Current Ridge work is pre-production for the game rework. The existing Phaser
+  Ridge is a legacy prototype/reference unless a task explicitly targets current
+  runtime behavior.
+- **The real world** is the 3D Three.js world at the end of the Out of Bounds
+  secret arc: the lab and the alien ship (Acts 4–5).
 
 Use these roles when Danilo invokes a helper by responsibility, for example:
 
@@ -19,18 +22,23 @@ These are not separate code owners in git. They are conversational operating
 modes that help agents load the right context, protect the right constraints,
 and delegate work cleanly.
 
-## Current Source Of Truth
+## Which World?
 
-Before acting in any team role, read or reference:
+Before acting in any team role, name the world the work is in and start at its
+router:
 
-- [`AGENTS.md`](../../AGENTS.md)
-- [`docs/game-design/ridge/README.md`](../game-design/ridge/README.md)
-- the specific issue, artifact, route beat, area, scene, or diff being worked on
-- [`.agents/rules/`](../../.agents/rules/)
+| World            | Start at                                                                               | Then                                                                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sketchbook Ridge | [`docs/game-design/ridge/README.md`](../game-design/ridge/README.md)                   | its source matrix picks the story bible, area doc, open question, snapshot, milestone plan, reference pack, or legacy prototype doc             |
+| Real world       | [`docs/game-design/secrets/out-of-bounds.md`](../game-design/secrets/out-of-bounds.md) | the act being built; for rooms, [`ship-layout-reference.md`](../game-design/secrets/ship-layout-reference.md) and its Storybook blockout drafts |
 
-Use the Ridge router source matrix to decide whether to read the story bible,
-area docs, open questions, snapshot, milestone plan, reference packs, or legacy
-prototype docs. Do not hard-code a larger document list inside role skills.
+Acts 1–3 of Out of Bounds are hand-drawn and run in Phaser: they follow the
+Ridge's style and runtime, with the real-world router for story.
+
+Every role also reads [`AGENTS.md`](../../AGENTS.md),
+[`.agents/rules/`](../../.agents/rules/), and the specific issue, artifact,
+route beat, room, scene, or diff being worked on. Role skills point at these
+routers rather than hard-coding a larger document list.
 
 For implementation or shipped-behavior work, also read the relevant runtime
 docs from [`AGENTS.md`](../../AGENTS.md), especially
@@ -88,7 +96,7 @@ The Producer also has a repeatable workflow skill:
 The Producer owns:
 
 - current milestone status
-- current Ridge snapshot reality
+- current Ridge snapshot and real-world milestone reality
 - next issue selection
 - delegation plan
 - branch and conflict awareness
@@ -98,8 +106,9 @@ The Producer owns:
 
 The Producer must protect:
 
-- `ridge/README.md` as the Ridge source-of-truth router and status matrix
-- the source-of-truth ownership described by the Ridge router
+- the two routers: `ridge/README.md` (the Ridge status matrix) and
+  `secrets/out-of-bounds.md` (the real world's milestone plan), and the
+  source-of-truth ownership each describes
 - GitHub Issues as the live PRD, backlog, triage, and agent-brief source
 - the Architect's rule: parallelize scene internals, serialize shared seams
 - Danilo's time and taste
@@ -160,7 +169,7 @@ The Architect should answer with the output contract in
 
 ## Level Designer
 
-Purpose: make the Ridge fun as a place. In the real world (the 3D ship), it also designs rooms as blockout drafts: see [`ship-layout-reference.md`](../game-design/secrets/ship-layout-reference.md).
+Purpose: make each world fun as a place.
 
 The Level Designer also has a **user-invoked** workflow skill (type or attach
 `level-design-reviewer`; it does not auto-fire):
@@ -175,17 +184,21 @@ The Level Designer owns:
 - optional mini-game entrance placement
 - first-minute experience
 - return-to-Ridge feel
+- real-world rooms, designed as Storybook blockout drafts before they are built
 
 The Level Designer must protect:
 
-- Relay Spire visible early
-- compact one-ridge scope
-- no precision platforming on the main path
-- rewards that make backtracking faster or more interesting
+- on the Ridge: Relay Spire visible early, compact one-ridge scope, no precision
+  platforming on the main path, and rewards that make backtracking faster or
+  more interesting
+- in the real world: rooms laid out around their occupants' day, checked
+  against the draft checklist in
+  [`ship-layout-reference.md`](../game-design/secrets/ship-layout-reference.md)
+  before Danilo reviews them
 
 ## Playability Tester / QA Playtest Lead
 
-Purpose: prove that Ridge can be played through reliably.
+Purpose: prove that the game can be played through reliably.
 
 The Playability Tester also has a repeatable workflow skill:
 
@@ -193,8 +206,8 @@ The Playability Tester also has a repeatable workflow skill:
 
 The Playability Tester owns:
 
-- critical journey confidence across Ridge, optional mini-games, overlays, and
-  returns
+- critical journey confidence across Ridge, optional mini-games, overlays,
+  returns, and the real-world escape
 - route reachability, softlock, mobile input, and scene lifecycle evidence
 - recommending the smallest useful regression, harness, or manual charter
 
@@ -210,7 +223,8 @@ Default response shape: use the structured format defined in
 
 ## Story / Tone Designer
 
-Purpose: keep the game warm, personal, and weird in the right way.
+Purpose: keep the game warm, personal, and weird in the right way, in both
+worlds.
 
 The Story / Tone Designer also has a **user-invoked** workflow skill (type or
 attach `story-tone-designer`; it does not auto-fire):
@@ -230,7 +244,8 @@ The Story / Tone Designer owns:
 The Story / Tone Designer must protect:
 
 - Danilo as the primary audience
-- the Ridge's warm, personal, funny-sad voice
+- the warm, personal, funny-sad voice, which the real world keeps under its
+  escalation (no blood, nobody dies)
 - existing meaning and tribute intent unless Danilo explicitly asks to change it
 
 Default response shape: use the structured format defined in
@@ -285,7 +300,9 @@ The Visual Direction Artist owns:
 
 The Visual Direction Artist must protect:
 
-- rough but readable ink silhouettes
+- rough but readable ink silhouettes; in the real world, chunky low-poly 3D
+  with toon shading and thick ink outlines, stylised rather than realistic
+  (Out of Bounds pillar 3)
 - Cicka feels like a real resident, not a pasted-on mascot
 - no NPC schedules, dialogue trees, or full animation sets before static
   characters feel alive
@@ -294,14 +311,15 @@ The Visual Direction Artist must protect:
 - project style guide and current implementation before external references
 - legible dense copy, visible focus, touch readability, and reduced-motion paths
 - no new art pipeline, styling library, skeletal animation system, or 3D render
-  workflow without a proven production need
+  workflow beyond the real world's Three.js stack without a proven production
+  need
 
 Default response shape: use the structured format defined in
 [`.agents/skills/visual-direction-artist/SKILL.md`](../../.agents/skills/visual-direction-artist/SKILL.md).
 
 ## Audio Designer
 
-Purpose: make the Ridge emotionally sticky and optional mini-games audibly
+Purpose: make the game emotionally sticky and its interactions audibly
 legible.
 
 The Audio Designer also has a repeatable workflow skill:
@@ -310,7 +328,7 @@ The Audio Designer also has a repeatable workflow skill:
 
 The Audio Designer owns:
 
-- Ridge audio palette
+- each world's audio palette
 - Cicka SFX language
 - optional mini-game cue palettes
 - current prototype audio surfaces when a task explicitly touches them

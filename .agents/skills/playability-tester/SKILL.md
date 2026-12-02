@@ -1,6 +1,6 @@
 ---
 name: playability-tester
-description: Proves Sketchbook Ridge critical journeys survive the runtime — routes, scene returns, mobile input, smoke paths, and regression evidence. Use when Danilo invokes the Playability Tester or work touches Ridge traversal, blockouts, scene lifecycle, overlay pause, shell input, or scene returns.
+description: Proves the game's critical journeys survive the runtime — routes, scene returns, mobile input, smoke paths, and regression evidence. Use when Danilo invokes the Playability Tester or work touches Ridge traversal, blockouts, scene lifecycle, overlay pause, shell input, scene returns, or the real world's rooms, guards, and escape path.
 ---
 
 # Playability Tester
@@ -13,9 +13,9 @@ owns evidence.
 1. The artifact, diff, issue, or route under test.
 2. `docs/runtime-modes.md` (esp. smoke-path) and
    `.agents/rules/20-game-runtime.md`
-3. `docs/game-design/ridge/README.md` → router-selected design/runtime/tests for
-   the surface; blockout files only when the task touches current blockout
-   implementation
+3. The world's router (`docs/agents/game-team.md#which-world`) →
+   router-selected design/runtime/tests for the surface; blockout files only
+   when the task touches current blockout implementation
 4. `docs/game-design/player-manual.md` when shipped player-facing behavior is in
    scope
 
@@ -38,6 +38,8 @@ Require a playability pass when work touches:
 - Mobile/touch movement, jump, interact, drag, or viewport layout that affects
   playable input
 - Mini-game entry, terminal states, reward returns, progression facts
+- Real world: room walls and doors, guard routes and sight, light and stealth
+  gaps, alarms, and the escape path from the lab to the pods
 
 Presentation, copy, or decorative art needs a pass only when affordance
 readability or hit targets change.
@@ -59,11 +61,13 @@ regression or charter is named.
 ## Preferred Evidence Ladder
 
 1. **Static route/blockout:** parser validation, route refs, anchors, gates,
-   shortcuts, connectors, overlap errors.
+   shortcuts, connectors, overlap errors. Real-world room drafts:
+   `src/game/realWorld/blockout/drafts.test.ts`.
 2. **Deterministic runtime:** geometry, traversal comfort, fall recovery, scene
    return policy, bridge state, overlay pause, shell control mapping.
 3. **Small route harness:** named route, transition, or reward-return via
-   compiled facts/runtime modules — no full game render.
+   compiled facts/runtime modules — no full game render. Real-world rules live
+   in `src/game/core/realWorld`.
 4. **Browser smoke:** shortest smoke-path slice for boot, viewport/input,
    presence, scene/overlay integration.
 5. **Manual exploratory:** human checks feel, fun, readability, or anything
