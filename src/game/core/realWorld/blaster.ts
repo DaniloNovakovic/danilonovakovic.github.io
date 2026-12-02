@@ -1,6 +1,6 @@
 import { aimMissUpright, type View } from './aim';
 import type { RealWorldRoom } from './labRoom';
-import { hasLineOfSight, isOutOfIt, type Guard, type GuardKind } from './stealth';
+import { hasLineOfFire, isOutOfIt, type Guard, type GuardKind } from './stealth';
 
 /**
  * The stun blaster (#185): stun only. A researcher goes down in one hit, an
@@ -79,7 +79,7 @@ export function aimedGuard(
     const { x, z } = guard.patrol;
     const aim = aimMissUpright(view, x, z, BLASTER.feet, BLASTER.head, BLASTER.range);
     if (!aim || aim.miss > BLASTER.slack || aim.along >= nearest) return;
-    if (!hasLineOfSight(room, doorsOpen, view, guard.patrol)) return;
+    if (!hasLineOfFire(room, doorsOpen, view, guard.patrol)) return;
     best = i;
     nearest = aim.along;
   });

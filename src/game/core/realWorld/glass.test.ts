@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { aimedGuard } from './blaster';
+import { aimedCamera, startCamera, type CameraPlan } from './cameras';
+import { hears } from './hearing';
+import { isSolidAt, type RealWorldRoom } from './labRoom';
+import { hasLineOfSight, noticeRate, sightFan, sightRange, startGuard, type Guard, type GuardPlan } from './stealth';
+import { draw, stepFight } from './shootBack';
+import { stepThrowable, type Throwable } from './throwables';
+import { stepWalker } from './walker';
+
+/**
+ * Interior glass (#210): the ops room's wall onto the pod corridor. It stops
+ * feet, thrown things and shots, not sight. How far a guard sees through it is
+ * the light where Danilo stands, as anywhere.
+ */
+
+const DT = 1 / 60;
+const NORTH = 0;
+const SOUTH = Math.PI;
+
+/** Two rooms, one above the other, split by a row of `between` (z 9 to 12). */
+function rooms(between: string, lit: boolean): RealWorldRoom {
+  return {
+    walls: ['#######', '#.....#', '#.....#', `#${between.repeat(5)}#`, '#.....#', '#.....#', '#######'],
+    furniture: [],
+    wake: { x: 10.5, z: 16.5, yaw: NORTH },
+    // The north room lit; the south one (the corridor) lit only if `lit`.
+    strips: [{ x: 10.5, z: 4.5 }, ...(lit ? [{ x: 10.5, z: 13.5 }] : [])]
+  };
+}
+const GLASS = rooms('G', true);
+const GLASS_DARK = rooms('G', false);
+const OPEN = rooms('.', true);
+const OPEN_DARK = rooms('.', false);
+const WALL = rooms('#', true);
+
+/** In the north room, by the glass, looking south through it. */
+const EYE = { x: 10.5, z: 7.5, yaw: SOUTH };
+/** In the corridor beyond the glass, 6 m off. */
+const BEYOND = { x: 10.5, z: 13.5 };
+
+describe('interior glass', () => {
+  it('stops feet: Danilo walks into it and no further', () => {
+    expect(isSolidAt(GLASS.walls, 10.5, 10.5)).toBe(true);
+    let walker = { x: 10.5, z: 14, vx: 0, vz: 0 };
+    for (let t = 0; t < 3; t += DT) walker = stepWalker(GLASS, walker, { forward: 1, strafe: 0, yaw: NORTH }, DT);
+    expect(walker.z).toBeGreaterThan(12);
+  });
+
+  it('doesn’t stop sight, where a wall does', () => {
+    expect(hasLineOfSight(GLASS, false, EYE, BEYOND)).toBe(true);
+    expect(hasLineOfSight(WALL, false, EYE, BEYOND)).toBe(false);
+    const fan = sightFan(GLASS, false, 'researcher', EYE, [], 8);
+    expect(fan[4]).toBe(sightFan(OPEN, false, 'researcher', EYE, [], 8)[4]);
+    expect(fan[4]).toBeGreaterThan(5);
+  });
+
+  it('a guard sees Danilo through it at its usual range in full light, and only close up in the dark', () => {
+    for (const z of [12.6, 13.5, 15, 16.5]) {
+      const at = { x: 10.5, z };
+      expect(noticeRate(GLASS, false, 'officer', EYE, at)).toBe(noticeRate(OPEN, false, 'officer', EYE, at));
+      expect(noticeRate(GLASS_DARK, false, 'officer', EYE, at)).toBe(noticeRate(OPEN_DARK, false, 'officer', EYE, at));
+    }
+    expect(noticeRate(GLASS, false, 'officer', EYE, BEYOND)).toBeGreaterThan(0);
+    // In the dark it sees only a few steps: not 6 m off.
+    expect(sightRange('officer', 0.15)).toBeLessThan(6);
+    expect(noticeRate(GLASS_DARK, false, 'officer', EYE, BEYOND)).toBe(0);
+  });
+
+  it('a camera sees through it the same way', () => {
+    const lens = { ...EYE };
+    expect(noticeRate(GLASS, false, 'camera', lens, BEYOND)).toBeGreaterThan(0);
+    expect(noticeRate(GLASS, false, 'camera', lens, BEYOND)).toBe(noticeRate(OPEN, false, 'camera', lens, BEYOND));
+    expect(noticeRate(WALL, false, 'camera', lens, BEYOND)).toBe(0);
+  });
+
+  it('muffles a noise like a wall does', () => {
+    for (const z of [3.5, 6, 8]) {
+      const can = { x: 10.5, z, reach: 10 };
+      expect(hears(GLASS.walls, BEYOND, can, false)).toBe(hears(WALL.walls, BEYOND, can, false));
+    }
+    expect(hears(GLASS.walls, BEYOND, { x: 10.5, z: 3.5, reach: 12 }, false)).toBe(false);
+  });
+
+  it('stops a thrown can: it bounces back off the glass', () => {
+    let can: Throwable = { id: 'can', kind: 'can', x: 10.5, y: 1.4, z: 14, vx: 0, vy: 1, vz: -8 };
+    for (let t = 0; t < 2; t += DT) {
+      can = stepThrowable(GLASS, can, DT);
+      expect(can.z).toBeGreaterThan(12);
+    }
+  });
+
+  describe('a shot', () => {
+    /** Danilo in the corridor, aiming north through the glass at the chest of someone at `EYE`. */
+    const view = { x: 10.5, y: 1.6, z: 15, yaw: NORTH, pitch: Math.atan2(1.25 - 1.6, 15 - EYE.z) };
+    const plan: GuardPlan = {
+      kind: 'researcher',
+      route: { posts: [{ x: EYE.x, z: EYE.z, look: SOUTH }], speed: 1, turnSpeed: 1, mode: 'pingPong' }
+    };
+    const guards: Guard[] = [startGuard(plan)];
+
+    it('stops at it: no alien behind glass is hit', () => {
+      expect(aimedGuard(OPEN, false, guards, view)).toBe(0);
+      expect(aimedGuard(GLASS, false, guards, view)).toBeNull();
+    });
+
+    it('stops at it: no camera behind glass is hit', () => {
+      const camera: CameraPlan = {
+        id: 'ops',
+        lens: { x: 10.5, y: 2.6, z: 4 },
+        look: SOUTH,
+        sweep: 0,
+        period: 10,
+        start: 0
+      };
+      const aim = { ...view, pitch: Math.atan2(2.6 - 1.6, 15 - 4) };
+      expect(aimedCamera(OPEN, false, [camera], [startCamera(camera)], aim)?.camera).toBe(0);
+      expect(aimedCamera(GLASS, false, [camera], [startCamera(camera)], aim)).toBeNull();
+    });
+
+    it('stops an alien’s bolts: drawn on Danilo through it, it holds its fire', () => {
+      const fire = (room: RealWorldRoom) => {
+        let guard = draw(guards[0], BEYOND);
+        let shots = 0;
+        for (let t = 0; t < 3; t += DT) {
+          const step = stepFight(room, 'researcher', guard, BEYOND, false, DT);
+          guard = step.guard;
+          if (step.fired) shots++;
+        }
+        return { shots, state: guard.state };
+      };
+      expect(fire(OPEN).shots).toBeGreaterThan(0);
+      expect(fire(GLASS)).toEqual({ shots: 0, state: 'drawing' });
+    });
+  });
+});

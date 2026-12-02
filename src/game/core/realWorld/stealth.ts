@@ -1,5 +1,5 @@
 import type { AutoDoor, CellCenter, Footprint, RealWorldRoom } from './labRoom';
-import { autoDoorOpen, autoDoorsOf, distanceTo, footprintsOf, inAutoDoor, isSolidAt } from './labRoom';
+import { autoDoorOpen, autoDoorsOf, distanceTo, footprintsOf, inAutoDoor, isSolidAt, seesThrough } from './labRoom';
 import { clearAlong, hears, wayTo } from './hearing';
 import {
   angleBetween,
@@ -117,11 +117,14 @@ function tallFootprints(room: RealWorldRoom) {
   return tall;
 }
 
-/** What stops a look: a wall, a shut door (`shut`: the sliding doors shut to this look), anything tall. */
+/**
+ * What stops a look: a wall (not interior glass, which it sees straight
+ * through), a shut door (`shut`: the sliding doors shut to this look), anything tall.
+ */
 function sightBlocker(room: RealWorldRoom, doorsOpen: boolean, shut: readonly AutoDoor[]) {
   const tall = tallFootprints(room);
   return (x: number, z: number) =>
-    isSolidAt(room.walls, x, z, doorsOpen) ||
+    (isSolidAt(room.walls, x, z, doorsOpen) && !seesThrough(room.walls, x, z)) ||
     tall.some((footprint) => distanceTo(footprint, x, z) === 0) ||
     shut.some((door) => inAutoDoor(door, x, z));
 }
@@ -133,6 +136,17 @@ const shutTo = (room: RealWorldRoom, near: readonly CellCenter[]) =>
 /** Nothing in between: no wall, no shut door, nothing tall. A sliding door is open only while one of the two is up at it. */
 export function hasLineOfSight(room: RealWorldRoom, doorsOpen: boolean, from: CellCenter, to: CellCenter): boolean {
   return clearAlong(from, to, STEALTH.sightStep, sightBlocker(room, doorsOpen, shutTo(room, [from, to])));
+}
+
+/**
+ * A shot's way from one to the other: a line of sight that isn't through
+ * interior glass either (a bolt stops at the glass it's seen through).
+ */
+export function hasLineOfFire(room: RealWorldRoom, doorsOpen: boolean, from: CellCenter, to: CellCenter): boolean {
+  return (
+    hasLineOfSight(room, doorsOpen, from, to) &&
+    clearAlong(from, to, STEALTH.sightStep, (x, z) => seesThrough(room.walls, x, z))
+  );
 }
 
 /**

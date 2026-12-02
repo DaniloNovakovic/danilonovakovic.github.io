@@ -25,6 +25,8 @@ import {
   furnitureOf,
   isInside,
   isSolidAt,
+  GLASS,
+  lightAt,
   NEIGHBOURS,
   REAL_WORLD_CELL as CELL,
   REAL_WORLD_WALL_HEIGHT as H,
@@ -61,6 +63,7 @@ import {
 } from './deckProps';
 import {
   cableTray,
+  glass,
   crateStack,
   floorCable,
   instrumentCart,
@@ -68,6 +71,7 @@ import {
   lifeSupport,
   lockedDoor,
   mesh,
+  noInk,
   monitor,
   operatingTable,
   paperBin,
@@ -250,6 +254,73 @@ function addWindowCell(root: Group, map: RealWorldMap, cell: Cell, material: Mat
 
 /** How far past a window's glass the stars hang, and how big a sky they fill. */
 const SKY = { distance: 5, width: 90, height: 50 };
+
+/**
+ * Interior glass (`G`, #210): a waist-high base and a header, the wall's
+ * depth, with a pane on each room's face; a post only where a run of glass
+ * ends, so a row of them is one long pane. The pane facing the brighter room
+ * catches a little of its light: two faint streaks, the way lit glass shows
+ * the room back to itself.
+ */
+const PARTITION = {
+  sill: 0.9,
+  top: 2.85,
+  post: 0.12,
+  rail: 0.08,
+  inset: 0.06,
+  streak: { width: 0.1, height: 1.3, tilt: 0.55 }
+};
+
+function addGlassCell(
+  root: Group,
+  room: RealWorldRoom,
+  cell: Cell,
+  materials: CellMaterials,
+  { pane, sheen }: { pane: Material; sheen: Material }
+) {
+  const material = materials.wall;
+  const map = room.walls;
+  const opening = PARTITION.top - PARTITION.sill;
+  root.add(mesh(new BoxGeometry(CELL, PARTITION.sill, CELL), material, cell.cx, PARTITION.sill / 2, cell.cz));
+  root.add(mesh(new BoxGeometry(CELL, H - PARTITION.top, CELL), material, cell.cx, (H + PARTITION.top) / 2, cell.cz));
+  // The base's top in the trim colour: a ledge under the glass, not more floor.
+  root.add(mesh(new BoxGeometry(CELL, 0.03, CELL), materials.trim, cell.cx, PARTITION.sill + 0.015, cell.cz));
+  const sides = NEIGHBOURS.filter(([dx, dz]) => !isSolidAt(map, cell.cx + dx * CELL, cell.cz + dz * CELL));
+  const lightOf = ([dx, dz]: readonly [number, number]) => lightAt(room, cell.cx + dx * CELL, cell.cz + dz * CELL);
+  const lit = sides.length > 1 ? sides.reduce((best, side) => (lightOf(side) > lightOf(best) ? side : best)) : null;
+  for (const side of sides) {
+    const face = new Group();
+    face.position.set(cell.cx, 0, cell.cz);
+    face.rotation.y = Math.atan2(side[0], side[1]);
+    const out = CELL / 2 - PARTITION.inset;
+    face.add(
+      noInk(mesh(new PlaneGeometry(CELL, opening), pane))
+        .translateY(PARTITION.sill + opening / 2)
+        .translateZ(out)
+    );
+    // A rail along the pane's foot and head, so the pane reads as set in a frame.
+    for (const y of [PARTITION.sill, PARTITION.top])
+      face.add(mesh(new BoxGeometry(CELL, PARTITION.rail, PARTITION.rail), materials.trim, 0, y, out));
+    // Posts where the run of glass ends: along the face, at either end.
+    for (const end of [-1, 1] as const) {
+      const [ax, az] = [side[1] * end, -side[0] * end];
+      if (cellAt(map, cell.cx + ax * CELL, cell.cz + az * CELL) === GLASS) continue;
+      const post = new BoxGeometry(PARTITION.post, opening, PARTITION.post);
+      face.add(mesh(post, material, (end * (CELL - PARTITION.post)) / 2, PARTITION.sill + opening / 2, out));
+    }
+    if (side === lit) {
+      for (const along of [-0.3, -0.15]) {
+        const { width, height, tilt } = PARTITION.streak;
+        const streak = noInk(
+          mesh(new PlaneGeometry(width, height), sheen, along * CELL, PARTITION.sill + opening * 0.55, out + 0.01)
+        );
+        streak.rotation.z = tilt;
+        face.add(streak);
+      }
+    }
+    root.add(face);
+  }
+}
 
 /** The stars past a room's windows (if it has any): one sky, facing in through them all. */
 function addSky(root: Group, map: RealWorldMap, windows: readonly { cx: number; cz: number }[]) {
@@ -912,6 +983,10 @@ export function buildRoom(
     trim: kit.toon(NIGHT_LAB.ceiling),
     strip: new MeshBasicMaterial({ color: NIGHT_LAB.strip })
   };
+  const glassLook = {
+    pane: glass(NIGHT_LAB.glass, 0.22),
+    sheen: new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false })
+  };
   const flicker = flickeringStrip(kit);
   const table = furnitureOf(room, 'table');
   const flickerCell = table ? `${Math.floor(table.x / CELL)},${Math.floor(table.z / CELL)}` : '';
@@ -929,6 +1004,7 @@ export function buildRoom(
       addWindowCell(root, map, cell, materials.wall);
       windows.push(cell);
     },
+    [GLASS]: (cell) => addGlassCell(root, room, cell, materials, glassLook),
     V: (cell) =>
       duct ? addVentWallCell(root, cell, duct, materials.wall) : addWallCell(root, map, cell, materials, null),
     A: (cell) => {
