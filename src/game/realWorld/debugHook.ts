@@ -128,7 +128,7 @@ export interface RealWorldDebugState {
    * anything now.
    */
   screen: { id: string; choices: { choice: HackChoice; status: ChoiceStatus; pickable: boolean }[] } | null;
-  /** The side room's locked door, unlocked from a terminal (and locked again). */
+  /** The service passage's locked door, unlocked from a terminal (and locked again). */
   lockedDoorOpen: boolean;
   caught: boolean;
   storyStop: StoryStopId | null;

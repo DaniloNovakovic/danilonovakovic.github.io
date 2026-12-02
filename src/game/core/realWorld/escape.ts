@@ -157,7 +157,7 @@ export interface Escape {
   cameras: readonly Camera[];
   /** The screen Danilo is at (#202): a terminal's plan `id`, or `pa`, the PA panel's; null while he's at none. */
   screen: string | null;
-  /** The side room's locked door (`L`), opened from a terminal: it stays open. */
+  /** The service passage's locked door (`L`), opened from a terminal: it stays open. */
   lockedDoorOpen: boolean;
   /** A hull breach faked from the antechamber's terminal (#189): the crew fleeing to the pods; null until then. */
   breach: HullBreach | null;
@@ -352,7 +352,7 @@ export function canPick(
 
 /**
  * Pick `choice` on the screen Danilo is at (`player`, where he stands): it
- * switches. The cameras go off for a while (or back on early); the side room's
+ * switches. The cameras go off for a while (or back on early); the service passage's
  * door unlocks (or locks again); the alarm system goes off (high alert called
  * off, every alarm panel hacked) or back on (the panels live again); a hull
  * breach sends the crew to the escape pods; break time is called. He stays at
@@ -393,7 +393,7 @@ function standing(plan: EscapePlan, escape: Escape): EscapePlan {
   return open;
 }
 
-/** The deck as it stands, for walking, looking and hearing: the side room's door open once it's been hacked. */
+/** The deck as it stands, for walking, looking and hearing: the service passage's door open once it's been hacked. */
 export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => standing(plan, escape).room;
 
 /**

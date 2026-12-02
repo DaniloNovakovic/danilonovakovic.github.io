@@ -712,12 +712,28 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
   /** Just short of the antechamber's door, along the corridor's south side. */
   const theDoor = [door.x - 2, 50.3] as const;
   const atTheDoor = [door.x - 1, door.z] as const;
-  /** In the dark between the two cameras' pools. */
-  const between = [18, 50.3] as const;
   /** Camera `camera` (in the plan's order) is sweeping, this far into its sweep. */
   const sweptTo = (camera: number, phase: number) => (escape: Escape) =>
     escape.cameras[camera].state === 'sweeping' && Math.abs(escape.cameras[camera].phase - phase) < 0.05;
-
+  /**
+   * Past the west camera (on the spine's north wall, looking south-west at the lit passage door): down
+   * the middle as it turns away. Hugging the north wall would take him within its touch; it glimpses
+   * him (a "?"), but not for long enough.
+   */
+  const pastWest = [
+    [6.5, 49.5],
+    [12.5, 49.5]
+  ] as const;
+  /** Past the emergency locker, to the south wall short of the east camera, out of its widest look. */
+  const toEast = [
+    [17, 49.8],
+    [23, 50.4]
+  ] as const;
+  /** Quickly round the east camera (on the south wall, looking north at the landing), just out of its touch. */
+  const roundEast = [
+    [25.5, 49.5],
+    [26.8, 50.3]
+  ] as const;
   /** Armed (the hack way), out of the post by the sliding door in its corner and into the corridor. */
   const inCorridor = (highAlert = false) => {
     const escape = startArmed(PLAN);
@@ -747,7 +763,11 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
   });
 
   it('sneaks through: past each camera as it swings away, waiting in the dark between them', () => {
-    const bot = inCorridor().waitUntil(sweptTo(0, 5.5)).walk(between).waitUntil(sweptTo(1, 1)).walk(theDoor, atTheDoor);
+    const bot = inCorridor()
+      .waitUntil(sweptTo(0, 0.75))
+      .walk(...pastWest, ...toEast)
+      .waitUntil(sweptTo(1, 8))
+      .walk(...roundEast, theDoor, atTheDoor);
     reached(bot);
     expect(bot.alertEver).toBe(false);
     expect(bot.escape.cameras.map(({ state }) => state)).not.toContain('dead');
@@ -755,10 +775,10 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
 
   it('sneaks through on high alert, too', () => {
     const bot = inCorridor(true)
-      .waitUntil(sweptTo(0, 5.5))
-      .walk(between)
-      .waitUntil(sweptTo(1, 1))
-      .walk(theDoor, atTheDoor);
+      .waitUntil(sweptTo(0, 0.75))
+      .walk(...pastWest, ...toEast)
+      .waitUntil(sweptTo(1, 8))
+      .walk(...roundEast, theDoor, atTheDoor);
     reached(bot);
   });
 
@@ -777,13 +797,16 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
     expect(bot.alertEver).toBe(false);
   });
 
-  it('hacks round: the side room’s door opened from the terminal, through the dark room, out by the antechamber', () => {
+  it('hacks round: the service passage’s door opened from the terminal, through the passage, out by the antechamber', () => {
     const [locked] = findCells(PLAN.room.walls, 'L');
     const bot = inCorridor()
       .walk([terminal.face.x + 1.2, terminal.face.z])
       .use(`terminal:${terminal.id}`, 1)
       .hack('door')
-      .walk([locked.x, 50], [locked.x, 55.5], [28.5, 55.5], [28.5, 49.5], atTheDoor);
+      // In while the west camera looks away from the passage door, then through the passage:
+      .waitUntil(sweptTo(0, 1))
+      // south of the drone charger, past the ladder, north of the spools.
+      .walk([locked.x, 50], [locked.x, 55.7], [22, 55.7], [24.5, 54.8], [28.5, 54.8], [28.5, 49.5], atTheDoor);
     reached(bot);
     expect(bot.alertEver).toBe(false);
     expect(bot.escape.cameras.map(({ state }) => state)).toEqual(['sweeping', 'sweeping']);

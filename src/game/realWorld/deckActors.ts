@@ -616,7 +616,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     },
     show(escape, player, seconds, dt) {
       const light = lightAt(plan.room, player.x, player.z);
-      // The deck as it stands: the side room's door open once it's been hacked, for the cones as for the look.
+      // The deck as it stands: the service passage's door open once it's been hacked, for the cones as for the look.
       const room = deckRoom(plan, escape);
       const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
