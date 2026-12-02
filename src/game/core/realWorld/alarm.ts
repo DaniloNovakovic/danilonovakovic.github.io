@@ -2,7 +2,7 @@ import type { Point3 } from './aim';
 import { wayTo } from './hearing';
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { turnTowards, walkToward, yawTowards, type Route } from './patrol';
-import { isFighting, isOutOfIt, noticeRate, shortOf, startSearch, type Guard, type GuardPlan } from './stealth';
+import { isFree, noticeRate, shortOf, startSearch, type Guard, type GuardPlan } from './stealth';
 
 /**
  * Shots have consequences (#187). Every shot is a big noise. An alien that
@@ -134,9 +134,6 @@ export function stepHighAlert(highAlert: HighAlert | null, dt: number): HighAler
   const left = highAlert.left - dt;
   return left > 0 ? { left } : null;
 }
-
-/** Free to notice a body: on its round or looking about, not out of it, fighting, fleeing, or on a task. */
-const isFree = (guard: Guard) => !isOutOfIt(guard) && !isFighting(guard) && !guard.task && guard.state !== 'fleeing';
 
 /**
  * A free alien that sees a stunned one nobody's seeing to goes over to it

@@ -3,6 +3,7 @@ import { autoDoorOpen, autoDoorsOf, distanceTo, footprintsOf, inAutoDoor, isSoli
 import { clearAlong, hears, wayTo } from './hearing';
 import {
   angleBetween,
+  atDozingPost,
   startPatrol,
   stepPatrol,
   turnTowards,
@@ -214,10 +215,11 @@ export interface GuardPlan {
  * tell), then firing at him (`shootBack`). Saw him shoot (#187): running to
  * an alarm panel to raise high alert. Found a stunned one: kneeling to shake
  * it awake (`alarm`). A hull breach (#189): fleeing for its escape pod, then
- * gone in it.
+ * gone in it. Dozing at its post (#209): sees nothing until a noise wakes it.
  */
 export type GuardState =
   | 'patrol'
+  | 'dozing'
   | 'investigating'
   | 'suspicious'
   | 'searching'
@@ -266,18 +268,31 @@ export interface Guard {
   fight: number;
   /** Raising the alarm or reviving a body; null otherwise. */
   task: GuardTask | null;
+  /** Woken from dozing (#209): it won't doze off again until the next Try again. */
+  woken: boolean;
 }
 
-export const startGuard = (plan: GuardPlan): Guard => ({
-  patrol: startPatrol(plan.route),
-  alert: 0,
-  state: 'patrol',
-  lookAt: null,
-  investigation: null,
-  hits: 0,
-  fight: 0,
-  task: null
-});
+export function startGuard(plan: GuardPlan): Guard {
+  const patrol = startPatrol(plan.route);
+  return {
+    patrol,
+    alert: 0,
+    state: atDozingPost(plan.route, patrol) ? 'dozing' : 'patrol',
+    lookAt: null,
+    investigation: null,
+    hits: 0,
+    fight: 0,
+    task: null,
+    woken: false
+  };
+}
+
+/** Woken up for good (on high alert, #209): a dozing guard carries on its round, awake. */
+export const wake = (guard: Guard): Guard =>
+  guard.woken ? guard : { ...guard, woken: true, state: guard.state === 'dozing' ? 'patrol' : guard.state };
+
+/** Dozing at its post: it sees nothing (no Danilo, no body, no open cage) and shows no cone. */
+export const isDozing = (guard: Guard) => guard.state === 'dozing';
 
 /** Caught you, stunned, or gone in an escape pod: it does nothing more (until the deck starts again, if caught). */
 export const isOutOfIt = (guard: Guard) =>
@@ -285,6 +300,13 @@ export const isOutOfIt = (guard: Guard) =>
 
 /** Drawing on Danilo or firing at him: `shootBack` steps it, not its round. */
 export const isFighting = (guard: Guard) => guard.state === 'drawing' || guard.state === 'firing';
+
+/**
+ * Free to notice what Danilo's up to (him shooting, a body, the cage standing
+ * open): not out of it, fighting, fleeing, on a task, or dozing.
+ */
+export const isFree = (guard: Guard) =>
+  !isOutOfIt(guard) && !isFighting(guard) && !guard.task && guard.state !== 'fleeing' && !isDozing(guard);
 
 /**
  * Going to look at a noise, it hurries a little; it stops this short of it,
@@ -394,7 +416,8 @@ function investigate(
  * One frame: look for the player (null: not on this deck), fill or drain the
  * alert, listen for `noises`, and walk the round, go and look at a noise, or
  * stand and turn towards where it saw them. Caught stays caught. `sight`: how
- * much further than usual it sees.
+ * much further than usual it sees. At a dozing post it sees nothing, and the
+ * first noise it hears wakes it for good: it goes to look like any other.
  */
 export function stepGuard(
   room: RealWorldRoom,
@@ -407,23 +430,40 @@ export function stepGuard(
   sight = 1
 ): Guard {
   if (isOutOfIt(guard)) return guard;
-  const rate = player ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, player, sight) : 0;
+  const asleep =
+    !guard.woken && (guard.state === 'patrol' || isDozing(guard)) && atDozingPost(plan.route, guard.patrol);
+  const rate = player && !asleep ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, player, sight) : 0;
   const alert = rate ? Math.min(1, guard.alert + rate * dt) : Math.max(0, guard.alert - STEALTH.drain * dt);
   const lookAt = rate && player ? { x: player.x, z: player.z } : guard.lookAt;
   const heard = hearNoise(room, guard, noises, doorsOpen);
+  const woken = guard.woken || (asleep && !!heard);
   const state = nextState(guard, alert, !!heard);
   const { patrol } = guard;
   const { hits } = guard;
   const fight = 0;
   const task = null;
-  if (state === 'patrol')
-    return { patrol: stepPatrol(plan.route, patrol, dt), alert, state, lookAt, investigation: null, hits, fight, task };
+  if (state === 'patrol') {
+    const walked = stepPatrol(plan.route, patrol, dt);
+    // Back at (or still at) its dozing post and never woken: it nods off.
+    const dozes = !woken && atDozingPost(plan.route, walked);
+    return {
+      patrol: walked,
+      alert,
+      state: dozes ? 'dozing' : state,
+      lookAt,
+      investigation: null,
+      hits,
+      fight,
+      task,
+      woken
+    };
+  }
   // Searching and it's lost you: off to where it last saw you (it stands and stares while it can see you).
   const search = state === 'searching' && !rate ? searchFor(room, guard, lookAt, doorsOpen) : null;
   const going = state === 'investigating' ? heard : search;
   if (going) {
     const next = investigate(room, plan.route, patrol, going, doorsOpen, dt);
-    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits, fight, task };
+    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits, fight, task, woken };
   }
   const towards = lookAt ? yawTowards(patrol.x, patrol.z, lookAt.x, lookAt.z) : patrol.yaw;
   const turn = state === 'caught' ? Math.PI : plan.route.turnSpeed * dt;
@@ -435,6 +475,7 @@ export function stepGuard(
     investigation: heard,
     hits,
     fight,
-    task
+    task,
+    woken
   };
 }

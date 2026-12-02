@@ -11,6 +11,11 @@ export interface Post {
   z: number;
   wait?: number;
   look?: number;
+  /**
+   * Dozing here (#209): a guard stood at this post sees nothing until a noise
+   * wakes it (or high alert does); then it stays awake until the next Try again.
+   */
+  doze?: boolean;
 }
 
 export interface Route {
@@ -37,6 +42,12 @@ export interface Patrol {
   moving: boolean;
   /** A `once` route has reached its last post. */
   done: boolean;
+}
+
+/** Stood at a dozing post: at it, not walking to or from it. */
+export function atDozingPost(route: Route, patrol: Patrol): boolean {
+  const post = route.posts[patrol.target];
+  return !!post?.doze && Math.hypot(post.x - patrol.x, post.z - patrol.z) <= 1e-3;
 }
 
 /** The yaw that faces from (x, z) towards (tx, tz). */

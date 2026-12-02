@@ -510,6 +510,12 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      and walks back. Full is a red "!", caught. Under that, out of sight, it
      calms down and goes back to its round. The cone takes the stage's
      colour.
+   - **A dozing post** (#209). An alien can be posted dozing, late in a long
+     shift. While it dozes at that post it sees nothing: not Danilo stood in
+     the light in front of it, not a body, not the cage standing open. It
+     shows a calm "z" and no cone. Any noise it would hear wakes it, and it
+     goes to look like any alien that heard one; high alert wakes it too.
+     Woken, it stays awake until the next Try again.
    - **The eye.** At the bottom of the screen, an eye shows how visible you
      are where you stand: shut and dark in the shadows, wide open and glowing
      yellow in a pool of light. Hidden in the dark, the view says so too: its
