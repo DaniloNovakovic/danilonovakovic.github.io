@@ -77,7 +77,7 @@ export const SPINE_DRAFT: BlockoutPlan = {
     // Halfway down the spine, on the south wall: what every ship corridor has.
     { label: 'emergency locker', x: 18, z: 50.75, width: 1.2, depth: 0.4, facing: 'north' },
     // The drones' own way into the service passage: a low flap, too small for Danilo.
-    { label: 'drone flap', x: 10.5, z: 51.05, width: 0.8, depth: 0.1, facing: 'north' },
+    { label: 'drone flap', x: 10.5, z: 50.9, width: 0.8, depth: 0.1, facing: 'north' },
     // The service passage: a pipe run the whole way along its south wall.
     { label: 'pipe run', x: 18, z: 56.55, width: 22, depth: 0.7, facing: 'north' },
     { label: 'drone charger', x: 10.5, z: 54.7, width: 1, depth: 0.9, facing: 'south' },

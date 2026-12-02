@@ -30,6 +30,7 @@
     "game:console": "vite-node scripts/game-console.ts",
     "ridge:console": "vite-node scripts/game-console.ts --scene ridge",
     "rw:check": "node scripts/real-world-check.mjs",
+    "blockout:shot": "node scripts/blockout-shot.mjs",
     "prepare": "husky"
   },
   "dependencies": {

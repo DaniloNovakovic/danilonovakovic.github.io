@@ -288,6 +288,28 @@ drawn from the game's own room data in `src/game/realWorld/blockout/`: a
 game-style map with a floor picker, so the lift and the lab line up across
 floors.
 
+**Before showing Danilo a draft**, run it past this checklist (each line is a
+correction he made on #207, secret areas included):
+
+- **Who works here, and when?** Name the room's daily user and their job.
+  If it's empty or staffed now, say why in-world (night shift, a break, a
+  drink downstairs).
+- **Seats keep the door.** Whoever sits works with their back to a wall and
+  the door in view, never in line with it. A cockpit is the exception: the
+  pilot faces the window, behind a door of its own.
+- **Every gap has a cause.** Each dark spot, blind spot or distracted guard
+  comes from the room: a blown strip, a dozing guard, a loud machine, a dead
+  camera with a work order. A shadow placed for the player is the smell.
+- **Cameras guard something** the crew cares about: a door, the sleepers,
+  the armoury.
+- **Panels sit where ships keep them**: damage control by a bulkhead door,
+  the general alarm at the muster station by the pods.
+- **Machines use the space too**: the drones reach every floor they clean.
+
+To look at a draft, run `pnpm blockout:shot <story> [floor]` with Storybook
+running. `drafts.test.ts` beside the drafts checks every room plan for walls
+with gaps and for anything placed inside a wall; add each new draft to it.
+
 - **Draft 1: the spine, the service passage and the lift lobby.** Approved; built in #211 (the armoury in #212).
   Also turns the south nook into the way into a **washroom** (Danilo, step 3):
   the deck had nowhere to wash, the security officer can't leave the desk for
