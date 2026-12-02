@@ -416,9 +416,12 @@ function investigate(
 const isAsleep = (route: Route, guard: Guard) =>
   !guard.woken && (guard.state === 'patrol' || isDozing(guard)) && atDozingPost(route, guard.patrol);
 
-/** Woken for good: before, or asleep and it heard something just now. */
-const wokenBy = (route: Route, guard: Guard, heard: Investigation | null) =>
-  guard.woken || (!!heard && isAsleep(route, guard));
+/**
+ * Woken for good: before, or asleep and it heard something just now (even a
+ * noise it has no way to, which it can't go and look at).
+ */
+const wokenBy = (room: RealWorldRoom, route: Route, guard: Guard, noises: readonly Noise[], doorsOpen: boolean) =>
+  guard.woken || (isAsleep(route, guard) && noises.some((noise) => hears(room.walls, guard.patrol, noise, doorsOpen)));
 
 /** One frame of its round; back at (or still at) its dozing post and never woken, it nods off. */
 function walkRound(route: Route, patrol: Patrol, woken: boolean, dt: number) {
@@ -449,7 +452,7 @@ export function stepGuard(
   const alert = rate ? Math.min(1, guard.alert + rate * dt) : Math.max(0, guard.alert - STEALTH.drain * dt);
   const lookAt = rate && player ? { x: player.x, z: player.z } : guard.lookAt;
   const heard = hearNoise(room, guard, noises, doorsOpen);
-  const woken = wokenBy(plan.route, guard, heard);
+  const woken = wokenBy(room, plan.route, guard, noises, doorsOpen);
   const state = nextState(guard, alert, !!heard);
   const { patrol } = guard;
   const { hits } = guard;

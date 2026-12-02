@@ -68,6 +68,19 @@ describe('a dozing post', () => {
     expect(run(back, 1).alert).toBeGreaterThan(0);
   });
 
+  it('wakes at a noise it hears but can’t walk to, and stays at its post', () => {
+    // A sealed cupboard behind the desk's wall: heard through it, no way in.
+    const walls = ROOM.walls.map((row, z) => row + (z === 1 ? '.#' : '##'));
+    const room = { ...ROOM, walls };
+    const bang = { x: 22.5, z: 4.5, reach: 40 };
+    const guard = stepGuard(room, OFFICER, startGuard(OFFICER), IN_FRONT, false, DT, [bang]);
+    expect(guard.woken).toBe(true);
+    expect(guard.state).not.toBe('dozing');
+    expect(guard.patrol).toMatchObject({ x: DESK.x, z: DESK.z });
+    // Awake: Danilo in front of it fills its meter now.
+    expect(stepGuard(room, OFFICER, guard, IN_FRONT, false, 1).alert).toBeGreaterThan(0);
+  });
+
   it('sleeps through a noise out of its hearing', () => {
     const far = { x: 13.5, z: 16.5, reach: 3 };
     expect(run(startGuard(OFFICER), DT, { x: 3.5, z: 16.5 }, [far]).state).toBe('dozing');
