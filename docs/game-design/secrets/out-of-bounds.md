@@ -520,6 +520,13 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      to them, Danilo or an alien (their lamps are green: anyone may pass), and
      while one's shut nobody sees through it. The break room has a galley to
      wash up in: sink, cupboards, plates drying.
+   - **Interior glass** (#210, `G` on a room's plan). A glass wall between two
+     rooms stops feet, thrown things and shots, but not sight: aliens and
+     cameras see through it as through open air, so the light where Danilo
+     stands still sets how far they see him. An armed alien that sees him
+     through it holds its fire. Noise carries through it as through a wall.
+     It's built as a ledge and a header with a pane on each face; the pane
+     facing the brighter room catches a faint sheen.
    - **Picking up.** Whatever's under the crosshair and within reach glows a
      little, so you know what you'd pick up. Held, it turns with your view.
    - **Caught.** "It saw you. A sting in the neck, then nothing…" and **Try

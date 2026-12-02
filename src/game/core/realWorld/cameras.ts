@@ -1,7 +1,7 @@
 import { aimMiss, type Point3, type View } from './aim';
 import { BLASTER } from './blaster';
 import type { CellCenter, RealWorldRoom } from './labRoom';
-import { hasLineOfSight, noticeRate, STEALTH, type Eye } from './stealth';
+import { hasLineOfFire, noticeRate, STEALTH, type Eye } from './stealth';
 
 /**
  * Cameras (#188): high on a wall over a pool of light, sweeping slowly from
@@ -122,7 +122,7 @@ export function aimedCamera(
     const { lens } = plans[i];
     const aim = aimMiss(view, lens, BLASTER.range);
     if (!aim || aim.miss > LENS_SLACK || (best && aim.along >= best.along)) return;
-    if (!hasLineOfSight(room, doorsOpen, view, lens)) return;
+    if (!hasLineOfFire(room, doorsOpen, view, lens)) return;
     best = { camera: i, along: aim.along };
   });
   return best;

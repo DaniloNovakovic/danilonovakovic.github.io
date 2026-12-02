@@ -28,7 +28,9 @@ export type RealWorldMap = readonly string[];
  * `S` a service door (shut until something with access opens it), `L` a
  * locked door that only a terminal opens (`unlocked`), `P` a
  * passage with a sliding door across it that opens for whoever walks up, `A` the
- * armoury cage set into the wall, `W` a window onto space, `E` an escape
+ * armoury cage set into the wall, `W` a window onto space, `G` interior
+ * glass between two rooms (solid to walk, throw or shoot into, clear to see
+ * through: `seesThrough`), `E` an escape
  * pod's hatch, a space for solid ship with nothing to
  * draw (between rooms), `.` floor.
  */
@@ -282,7 +284,13 @@ export function cellAt(map: RealWorldMap, x: number, z: number): string {
   return map[Math.floor(z / REAL_WORLD_CELL)]?.[Math.floor(x / REAL_WORLD_CELL)] ?? '#';
 }
 
-const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'W', 'E', ' ']);
+const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'W', 'G', 'E', ' ']);
+
+/** Interior glass (#210): it stops feet, thrown things and shots, not sight. */
+export const GLASS = 'G';
+
+/** Whether (x, z) is in interior glass: solid, but a look goes straight through. */
+export const seesThrough = (map: RealWorldMap, x: number, z: number) => cellAt(map, x, z) === GLASS;
 
 /**
  * Off the map counts as wall, so nothing walks out of the world. A service

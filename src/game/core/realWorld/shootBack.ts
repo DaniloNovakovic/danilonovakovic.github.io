@@ -1,6 +1,6 @@
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { yawTowards } from './patrol';
-import { noticeRate, startSearch, type Guard, type GuardKind } from './stealth';
+import { hasLineOfFire, noticeRate, startSearch, type Guard, type GuardKind } from './stealth';
 
 /**
  * Armed aliens shoot back (#186). Once Danilo has the blaster, a full "!"
@@ -8,6 +8,8 @@ import { noticeRate, startSearch, type Guard, type GuardKind } from './stealth';
  * `tell` seconds (slow, readable: time to get out of its sight), then fires,
  * a stun bolt every `gap` seconds while it can still see him. A shot hits
  * whenever it fires and can see him. Lose its sight and it goes searching.
+ * Seeing him through interior glass (#210), it holds drawn: a bolt wouldn't
+ * get through, so it waits for a clear shot (and takes the tell again).
  */
 const SHOOT_BACK = {
   /** The alert-red tell: from drawing to its first shot. */
@@ -65,13 +67,16 @@ export function stepFight(
     const lost: Guard = { ...guard, state: 'searching', alert: 0, fight: 0 };
     return { guard: guard.lookAt ? startSearch(room, lost, guard.lookAt, doorsOpen) : lost, fired: false };
   }
+  const lookAt = { x: player.x, z: player.z };
+  if (!hasLineOfFire(room, doorsOpen, eye, player))
+    return { guard: { ...guard, patrol: eye, state: 'drawing', lookAt, fight: 0 }, fired: false };
   const fight = guard.fight + dt;
   return {
     guard: {
       ...guard,
       patrol: eye,
       state: fight < SHOOT_BACK.tell - EPSILON ? 'drawing' : 'firing',
-      lookAt: { x: player.x, z: player.z },
+      lookAt,
       fight
     },
     fired: volley(fight) > volley(guard.fight)
