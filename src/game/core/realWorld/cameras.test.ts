@@ -6,8 +6,8 @@ import { lightAt } from './stealth';
 
 const DT = 1 / 30;
 const [west] = DECK_ESCAPE.hack.cameras;
-/** Lit, right in front of the west camera, in the corridor under its strip. */
-const underIt = { x: west.lens.x, z: west.lens.z + 1.6 };
+/** Lit, in front of the service passage's door: straight down the west camera's look, under the door's strip. */
+const underIt = { x: west.lens.x - Math.sin(west.look) * 2.6, z: west.lens.z - Math.cos(west.look) * 2.6 };
 
 function run(camera: Camera, seconds: number, player: { x: number; z: number } | null = null) {
   let raised = 0;
@@ -43,7 +43,7 @@ describe('a camera (#188)', () => {
     let camera = startCamera(west);
     while (Math.abs(angleBetween(cameraYaw(west, camera), west.look)) > 0.05)
       camera = stepCamera(SHIP_DECK, true, west, camera, null, 1, DT).camera;
-    const seen = run(camera, 0.3, underIt).camera;
+    const seen = run(camera, 0.2, underIt).camera;
     expect(seen.state).toBe('noticing');
     expect(meterOf(seen)).toBeGreaterThan(0.1);
     expect(meterOf(seen)).toBeLessThan(1);

@@ -85,7 +85,23 @@ export type FurnitureKind =
   | 'noticeBoard'
   | 'pilotSeat'
   | 'helm'
-  | 'navConsole';
+  | 'navConsole'
+  // The spine and the rooms off it (#211).
+  | 'dronePad'
+  | 'callPanel'
+  | 'deckDirectory'
+  | 'bootBench'
+  | 'emergencyLocker'
+  | 'droneFlap'
+  | 'pipeRun'
+  | 'droneCharger'
+  | 'breakerPanel'
+  | 'ladderToolbox'
+  | 'cableSpools'
+  | 'sinkMirror'
+  | 'handDryer'
+  | 'stall'
+  | 'wetFloorSign';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -139,7 +155,30 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   // Low enough to see over: the pilot's head shows over its back.
   pilotSeat: { radius: 0.6, top: 1.3 },
   helm: { width: 4, depth: 1, top: 1.05 },
-  navConsole: { width: 2.4, depth: 0.9, top: 1.15 }
+  navConsole: { width: 2.4, depth: 0.9, top: 1.15 },
+  // The lift lobby's pad, flush with the floor: a drone parks on it for the lift to read its tag.
+  dronePad: { width: 1.6, depth: 1.6, top: 0.06 },
+  // On the wall at hand height, by the lift: nothing to bump into.
+  callPanel: { width: 0.4, depth: 0.06, top: 1.5 },
+  // Flat on a wall, like the notice boards.
+  deckDirectory: { width: 1.4, depth: 0.08, top: 2 },
+  bootBench: { width: 2, depth: 0.5, top: 0.45 },
+  emergencyLocker: { width: 1.2, depth: 0.4, top: 2 },
+  // A low flap in the wall, too small for Danilo: the drones' own way in.
+  droneFlap: { width: 0.8, depth: 0.1, top: 0.6 },
+  // The service passage's pipes, the whole way along its south wall, below eye height.
+  pipeRun: { width: 22, depth: 0.4, top: 1.2 },
+  droneCharger: { width: 1, depth: 0.9, top: 0.5 },
+  breakerPanel: { width: 1.6, depth: 0.2, top: 2 },
+  // A stepladder under the open panel, a toolbox by it: under eye height, seen past.
+  ladderToolbox: { width: 1.3, depth: 0.8, top: 1.4 },
+  cableSpools: { width: 1.2, depth: 1, top: 0.9 },
+  // Counter height; the mirror over it is on the wall.
+  sinkMirror: { width: 1.6, depth: 0.6, top: 0.9 },
+  handDryer: { width: 0.5, depth: 0.25, top: 1.3 },
+  // Nobody sees over a stall's walls.
+  stall: { width: 1.4, depth: 1.4, top: 2 },
+  wetFloorSign: { width: 0.5, depth: 0.4, top: 0.6 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */

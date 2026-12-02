@@ -141,7 +141,14 @@ const BOARD_W = 256;
 const BOARD_H = 160;
 
 /** Lines of alien writing: little hooked glyphs, in rows. */
-function glyphs(g: CanvasRenderingContext2D, x: number, y: number, width: number, rows: number, random: () => number) {
+export function glyphs(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  rows: number,
+  random: () => number
+) {
   g.strokeStyle = '#2a2f4a';
   g.lineWidth = 1.5;
   for (let row = 0; row < rows; row++) {

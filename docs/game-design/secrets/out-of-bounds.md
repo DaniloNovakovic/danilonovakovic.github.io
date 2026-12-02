@@ -620,8 +620,19 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      breach**: the crew file into the escape pods and launch, and the
      control room is empty. Or stun the crew and tip the pilot off the seat.
      The corridor's terminal offers cameras off (~30 s), opening the locked
-     side room that runs alongside it (out of the cameras' sight), and calming
-     the alarm (high alert off, every panel hacked).
+     service passage that runs alongside it, and calming the alarm (high
+     alert off, every panel hacked).
+   - **The spine** (#211, the camera corridor rebuilt from the #207 draft).
+     The ship's main way forward, with rooms off it: the **crew quarters**
+     (a landing, two shut cabins, the captain's door), the **service
+     passage** (pipes, a breaker panel left open, the drones' charger and
+     flap), and up the main corridor the **lift lobby** (the freight lift,
+     shut for now) and the **washroom** off the nook. The cameras guard what
+     matters to the crew: the west one the passage door, the east one the
+     landing, each under a light so it sees what it watches. Sneaking past
+     takes timing; each may glimpse you (a "?"), but not long enough if you
+     keep moving. The passage door is slipped into while the west camera
+     looks away.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room.** OB4 is built

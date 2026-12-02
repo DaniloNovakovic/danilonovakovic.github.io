@@ -20,6 +20,12 @@ const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
  * - **the corridor** (middle, north–south): the one Danilo looked down into
  *   through the bolted grate, lit in pools by its strips. The researcher's
  *   round runs along it.
+ * - **the lift lobby** (#211, off the corridor between the storeroom and the
+ *   break room): the freight lift's doors (`D`, shut for now) in its east
+ *   wall, a drone pad, a crew call panel.
+ * - **the washroom** (#211, off the nook at the corridor's south end, through
+ *   a sliding door): a sink and mirror, a hand dryer, two stalls, a wet-floor
+ *   sign. The nook stays dark, and stays a checkpoint.
  * - **the break room** (north): a mess table, a galley to wash up in, a
  *   drinks machine the researcher stops at, the crew's lockers.
  * - **the laundry** (west, alongside the corridor), through a sliding door
@@ -32,11 +38,19 @@ const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
  *   the room from the desk, and the stun blaster hangs in the armoury cage
  *   (`A`) in the south wall, out of reach. A sliding door in its far corner,
  *   by the lockers, leads on.
- * - **the camera corridor** (#188, further south): east from the post to the
- *   control-room antechamber's sliding door, watched by two cameras over their
- *   pools of light, a terminal in the dark at its west end. Alongside it, a
- *   dark side room behind a locked door (`L`) that only the terminal opens,
- *   coming back out by a sliding door next to the antechamber's.
+ * - **the spine** (the camera corridor, #188 and #211, further south): east
+ *   from the post to the control-room antechamber's sliding door, the ship's
+ *   main way forward. A deck directory where it starts, an emergency locker
+ *   halfway, a terminal (the service-access console) in the dark at its west
+ *   end. Two cameras guard what matters to the crew: the west one the service
+ *   passage's door, the east one the crew quarters.
+ * - **the crew quarters** (#211, off the spine's north side): a landing, two
+ *   shut cabin doors (the off-shift crew asleep), a boot bench, a hamper, and
+ *   the captain's door at the end nearest the bridge.
+ * - **the service passage** (#211, alongside the spine): behind a locked door
+ *   (`L`) that only the terminal opens, coming back out by a sliding door
+ *   next to the antechamber's. Pipes, a breaker panel left open mid-repair,
+ *   the drones' charger and their flap in from the spine. No strips.
  * - **the antechamber** (#189, east): two officers, one at a desk watching
  *   the way in, one pacing between the control room's door and the terminal
  *   in the dark corner by the way in, which can fake a hull breach.
@@ -53,18 +67,18 @@ export const SHIP_DECK: RealWorldRoom = {
     '#......# ',
     '#......# ',
     '#P##.### ',
-    '#..#.#   ',
+    '#..#..D  ',
     '#..#.####',
     '#..#.#..#',
     '#..#.S..#',
     '#..#.#..#',
-    '#..#.####',
-    '#..#..#  ',
-    '#P##.##  ',
+    '#..#.#####',
+    '#..#..P..#',
+    '#P##.#####',
     '#.....#         ##EEEE##',
     '#.....#    ######......#',
-    '#P#A###    #....#......W',
-    '#.##########....#......W',
+    '#P#A####DD##....#......W',
+    '#.#####...D#....#......W',
     '#..........P....P......W',
     '##L######P##....#......W',
     ' #........##....#......W',
@@ -120,7 +134,33 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'pilotSeat', x: 64.6, z: 49.5, facing: 'east' },
     { kind: 'helm', x: 67.9, z: 49.5, facing: 'west' },
     { kind: 'navConsole', x: 56.5, z: 59.5, facing: 'north' },
-    { kind: 'navConsole', x: 61.5, z: 59.5, facing: 'north' }
+    { kind: 'navConsole', x: 61.5, z: 59.5, facing: 'north' },
+    // The lift lobby (#211), off the corridor between the storeroom and the break room: the freight
+    // lift's doors in its east wall (shut: riding it is #208), the pad a drone parks on for the lift.
+    { kind: 'dronePad', x: 16.5, z: 13.7, facing: 'east' },
+    { kind: 'callPanel', x: 15.4, z: 12.03, facing: 'south' },
+    // The washroom, a step from the security post (the officer can't leave the desk for long):
+    // a sink and mirror, a hand dryer, two stalls, the cleaners' wet-floor sign still out.
+    { kind: 'sinkMirror', x: 22.6, z: 30.35, facing: 'south' },
+    { kind: 'handDryer', x: 24.3, z: 30.15, facing: 'south' },
+    { kind: 'stall', x: 26.3, z: 30.75, facing: 'west' },
+    { kind: 'stall', x: 26.3, z: 32.25, facing: 'west' },
+    { kind: 'wetFloorSign', x: 23.4, z: 32.3, facing: 'west' },
+    // The spine (the camera corridor): a deck directory where it starts, an emergency locker halfway.
+    { kind: 'deckDirectory', x: 3.1, z: 46.5, facing: 'east' },
+    { kind: 'emergencyLocker', x: 18, z: 50.75, facing: 'north' },
+    // The crew quarters' landing: a bench to pull boots on, laundry put out for the cleaners.
+    { kind: 'bootBench', x: 21.4, z: 46.5, facing: 'east' },
+    { kind: 'hamper', x: 28.6, z: 45.6, facing: 'south' },
+    // The service passage: the drones' flap in from the spine and their charger by it,
+    // a pipe run the whole way along, a breaker panel left open mid-repair with its ladder and toolbox.
+    { kind: 'droneFlap', x: 10.5, z: 50.9, facing: 'north' },
+    { kind: 'droneCharger', x: 10.5, z: 54.7, facing: 'south' },
+    { kind: 'pipeRun', x: 18, z: 56.8, facing: 'north' },
+    { kind: 'breakerPanel', x: 17.5, z: 54.1, facing: 'south' },
+    { kind: 'ladderToolbox', x: 19.6, z: 54.6, facing: 'south' },
+    // Spare cable on spools, against the pipes at the far end: out of the way in from the passage door.
+    { kind: 'cableSpools', x: 26, z: 56.1, facing: 'north' }
   ],
   // Landing under the hatch. Dropping in keeps the way Danilo was crawling; the yaw is for starting here.
   wake: { x: 20.75, z: 22.5, yaw: WEST },
@@ -133,6 +173,7 @@ export const SHIP_DECK: RealWorldRoom = {
     { area: { x0: 3, z0: 3, x1: 24, z1: 9 }, finish: 'panelling' },
     { area: { x0: 3, z0: 9, x1: 9, z1: 33 }, finish: 'tiles' },
     { area: { x0: 18, z0: 18, x1: 24, z1: 27 }, finish: 'service' },
+    { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' },
     { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' },
     { area: { x0: 36, z0: 42, x1: 48, z1: 57 }, finish: 'security' },
     { area: { x0: 51, z0: 39, x1: 69, z1: 60 }, finish: 'bridge' }
@@ -154,9 +195,13 @@ export const SHIP_DECK: RealWorldRoom = {
     // The security post: inside the corridor door (whoever comes in that way is lit), and over the cage.
     { x: 13.5, z: 37.6 },
     { x: 10.5, z: 40.5 },
-    // The camera corridor: a pool under each camera; the way in, the terminal and the far end are dark.
+    // The spine (the camera corridor): two pools along it; the way in, the terminal and the far end are dark.
     { x: 13.5, z: 49.5 },
     { x: 22.5, z: 49.5 },
+    // What the cameras watch (#211): the service passage's door, and the crew quarters' landing. The
+    // spine's west end, where you come in from the post, stays dark.
+    { x: 7.5, z: 50 },
+    { x: 25.5, z: 46.5 },
     // The antechamber: over its middle; the way in, the terminal's corner and the far corners are dark.
     { x: 42, z: 49.5 },
     // The control room: over the pod hatches, and over the pilot seat.
@@ -314,15 +359,17 @@ export const DECK_ESCAPE: EscapePlan = {
   },
   hack: {
     terminals: [
-      // In the dark at the corridor's west end, just in from the post: cameras, the side room's door, the alarm.
+      // In the dark at the corridor's west end, just in from the post: cameras, the service passage's door, the alarm.
       { id: 'corridor', face: { x: 3.08, y: 1.3, z: 49.5 }, choices: ['cameras', 'door', 'alarm'] },
       // In the antechamber's dark corner by the way in: the hull-breach alarm, and the alarm system.
       { id: 'antechamber', face: { x: 36.08, y: 1.3, z: 43.6 }, choices: ['breach', 'alarm'] }
     ],
     cameras: [
-      // High on the corridor's north wall over each pool, sweeping from down the corridor one way to the other.
-      { id: 'west', lens: { x: 13.5, y: 2.6, z: 48.4 }, look: SOUTH, sweep: 1.1, period: 10, start: 0 },
-      { id: 'east', lens: { x: 22.5, y: 2.6, z: 48.4 }, look: SOUTH, sweep: 1.1, period: 10, start: 5 }
+      // They guard what matters to the crew (#211): the west one, on the spine's north wall, the service
+      // passage's door (the locked way into the ship's systems); the east one, on the south wall, the
+      // sleeping crew, looking north across into the quarters' landing.
+      { id: 'west', lens: { x: 10.5, y: 2.6, z: 48.4 }, look: Math.atan2(3, -4.1), sweep: 0.7, period: 10, start: 0 },
+      { id: 'east', lens: { x: 25.5, y: 2.6, z: 50.6 }, look: NORTH, sweep: 0.9, period: 10, start: 5 }
     ]
   },
   alarm: {

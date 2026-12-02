@@ -49,6 +49,23 @@ import {
 import { helm, navConsole, pilotSeat, starField, windowGlass } from './bridgeProps';
 import { buildVent, type LabVent } from './buildVent';
 import {
+  bootBench,
+  breakerPanel,
+  cableSpools,
+  callPanel,
+  deckDirectory,
+  droneCharger,
+  droneFlap,
+  dronePad,
+  emergencyLocker,
+  handDryer,
+  ladderToolbox,
+  pipeRun,
+  sinkMirror,
+  stall,
+  wetFloorSign
+} from './spineProps';
+import {
   armouryCage,
   coatRack,
   lockers,
@@ -725,7 +742,22 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   noticeBoard: (kit, nth) => noticeBoard(kit, nth),
   pilotSeat: (kit) => pilotSeat(kit),
   helm: (kit) => helm(kit),
-  navConsole: (kit, nth) => navConsole(kit, nth)
+  navConsole: (kit, nth) => navConsole(kit, nth),
+  dronePad: (kit) => dronePad(kit),
+  callPanel: (kit) => callPanel(kit),
+  deckDirectory: (kit) => deckDirectory(kit),
+  bootBench: (kit) => bootBench(kit),
+  emergencyLocker: (kit) => emergencyLocker(kit),
+  droneFlap: (kit) => droneFlap(kit),
+  pipeRun: (kit) => pipeRun(kit),
+  droneCharger: (kit) => droneCharger(kit),
+  breakerPanel: (kit) => breakerPanel(kit),
+  ladderToolbox: (kit) => ladderToolbox(kit),
+  cableSpools: (kit) => cableSpools(kit),
+  sinkMirror: (kit) => sinkMirror(kit),
+  handDryer: (kit) => handDryer(kit),
+  stall: (kit) => stall(kit),
+  wetFloorSign: (kit) => wetFloorSign(kit)
 };
 
 function addFurniture(root: Group, room: RealWorldRoom, kit: PropKit) {
@@ -783,7 +815,7 @@ export interface BuiltRoom {
   vent: LabVent | null;
   /** The service door (`S`), if the room has one. */
   serviceDoor: ServiceDoorView | null;
-  /** The side room's door (`L`), locked until a terminal opens it, if the room has one. */
+  /** The service passage's door (`L`), locked until a terminal opens it, if the room has one. */
   sideDoor: ServiceDoorView | null;
   /** The armoury cage (`A`), if the room has one. */
   cage: ArmouryCageView | null;
