@@ -255,6 +255,37 @@ describe('the camera corridor past the security post (#188)', () => {
   });
 });
 
+describe('the spine’s shut doors (#211)', () => {
+  // Each door with the floor in front of it and which way it faces from there (dx, dz: a cell's step).
+  const doors = [
+    { name: 'the freight lift', door: { x: 19.5, z: 13.5 }, dx: 1, dz: 0 },
+    { name: 'the west cabin', door: { x: 25.5, z: 43.5 }, dx: 0, dz: -1 },
+    { name: 'the east cabin', door: { x: 28.5, z: 43.5 }, dx: 0, dz: -1 },
+    { name: 'the captain’s', door: { x: 31.5, z: 46.5 }, dx: 1, dz: 0 }
+  ];
+
+  it.each(doors)('shuts $name: it stops walking, sight and hearing, doors open or not', ({ door, dx, dz }) => {
+    const front = { x: door.x - dx * REAL_WORLD_CELL, z: door.z - dz * REAL_WORLD_CELL };
+    // Just behind it, in its own cell: what's past it is void or wall, which would stop everything anyway.
+    const beyond = { x: door.x + dx * 1.2, z: door.z + dz * 1.2 };
+    expect(cellAt(SHIP_DECK.walls, door.x, door.z)).toBe('D');
+    expect(isSolidAt(SHIP_DECK.walls, front.x, front.z)).toBe(false);
+    for (const doorsOpen of [false, true]) {
+      expect(hasLineOfSight(SHIP_DECK, doorsOpen, front, beyond)).toBe(false);
+      expect(hears(SHIP_DECK.walls, front, { ...beyond, reach: 8 }, doorsOpen)).toBe(false);
+    }
+    // Walked straight at it, Danilo stops at its face (the deck bare, so it's the door that stops him: the
+    // drone pad and the hamper stand in front of some).
+    const bare = { ...SHIP_DECK, furniture: [] };
+    let walker: Walker = { ...front, vx: 0, vz: 0 };
+    for (let t = 0; t < 3; t += DT)
+      walker = stepWalker(bare, walker, { forward: 1, strafe: 0, yaw: Math.atan2(-dx, -dz) }, DT, OPEN);
+    const along = (walker.x - door.x) * dx + (walker.z - door.z) * dz;
+    expect(along).toBeLessThanOrEqual(-REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS + 0.01);
+    expect(along).toBeGreaterThan(-REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS - 0.1);
+  });
+});
+
 describe('each room’s wall finish', () => {
   const WEST = [-1, 0] as const;
   const EAST = [1, 0] as const;
