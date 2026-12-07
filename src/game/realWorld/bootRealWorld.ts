@@ -45,6 +45,7 @@ import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
 import { createDeckScreens, type ScreenText } from './deckScreens';
 import { createEscapePods } from './escapePods';
+import { createCoffeeMachine } from './coffeeMachine';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
 import { createHighAlert, type HighAlertText } from './highAlert';
@@ -177,6 +178,7 @@ export function bootRealWorld(
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
   const highAlert = createHighAlert(ship, DECK_ESCAPE, host, text);
   const pods = createEscapePods(ship, DECK_ESCAPE);
+  const coffee = createCoffeeMachine(ship, DECK_ESCAPE);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -287,6 +289,7 @@ export function bootRealWorld(
   const setPaused = (next: boolean) => {
     if (paused === next || stopped) return;
     paused = next;
+    if (next) coffee.hush();
     releaseInput();
     callbacks.onPausedChange(next);
   };
@@ -359,6 +362,7 @@ export function bootRealWorld(
       glimpse = stepGlimpse(glimpse, explorer, dt);
       actors.showGlimpse(glimpse, seconds);
       haze.show(null, seconds);
+      coffee.hush();
       return;
     }
     if (!stopped) sneak(dt);
@@ -367,6 +371,8 @@ export function bootRealWorld(
     screens.show(escape, screenLogin(), explorer.walker);
     armoury.show(escape, dt);
     pods.show(escape, dt, seconds);
+    if (stopped) coffee.hush();
+    else coffee.show(escape, explorer.walker, dt);
     highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
@@ -616,6 +622,7 @@ export function bootRealWorld(
       deck.dispose();
       bridge.dispose();
       pods.dispose();
+      coffee.dispose();
       actors.dispose();
       cameras.dispose();
       screens.dispose();
