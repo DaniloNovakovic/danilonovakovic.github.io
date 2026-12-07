@@ -179,9 +179,9 @@ export function bootRealWorld(
   const cameras = createDeckCameras(ship, DECK_ESCAPE, host);
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
   const highAlert = createHighAlert(ship, DECK_ESCAPE, host, text);
-  const pods = createEscapePods(ship, DECK_ESCAPE);
-  // The real world's looping sounds share one AudioContext, started by the player's clicks and keys.
+  // The real world's sounds share one AudioContext, started by the player's clicks and keys.
   const audio = createRealWorldAudio();
+  const pods = createEscapePods(ship, DECK_ESCAPE, audio);
   const coffee = createCoffeeMachine(ship, DECK_ESCAPE, audio);
   const snores = createSnores(audio);
   const held = createHeldBlaster(deck.kit, camera);
@@ -635,7 +635,6 @@ export function bootRealWorld(
       lab.dispose();
       deck.dispose();
       bridge.dispose();
-      pods.dispose();
       coffee.dispose();
       snores.dispose();
       audio.dispose();

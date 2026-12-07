@@ -8,10 +8,11 @@ export interface RealWorldAudio {
 }
 
 /**
- * The real world's Web Audio (#224, #225): one AudioContext for its looping
- * sounds, started (or resumed) from an input gesture, as browsers that gate
- * audio on a user activation require (audio rule 2). Asked for from a frame
- * before any gesture, it's made there and the next click, tap or key resumes it.
+ * The real world's Web Audio (#224, #225, #230): one AudioContext for all its
+ * sounds, the loops and the one-shots alike, started (or resumed) from an
+ * input gesture, as browsers that gate audio on a user activation require
+ * (audio rule 2). Asked for from a frame before any gesture, it's made there
+ * and the next click, tap or key resumes it.
  */
 export function createRealWorldAudio(
   target: EventTarget = window,
