@@ -685,7 +685,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      call panel, a delivery cart, the rota and ward list, one line flagged),
      the **corridor** along the lab's south wall with the **viewing window**
      (interior glass) onto the pod, the **gowning room**, and the lab's door,
-     which opens for the drone only. The drone sweeps the pod's glass for
+     staff and drones only (it opens for the drone). The drone sweeps the pod's glass for
      ~25 s, rides back down and docks, wakeable again, so the ride is always
      there. The landing's panel calls the lift down any time; arriving in the
      lobby sets the **lobby checkpoint** (ranked below the armoury, so it

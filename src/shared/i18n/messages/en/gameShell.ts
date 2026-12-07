@@ -48,6 +48,7 @@ export const gameShellMessages = {
     promptWake: 'Hold click or E to wake the drone',
     promptWakeTouch: 'Hold to wake',
     promptDronesOnly: 'Locked · opens for cleaning drones',
+    promptStaffOnly: 'Locked · staff and drones only',
     promptArmoury: 'Armoury · locked · the release is on the desk',
     promptRelease: 'Hold click or E to open the armoury',
     promptReleaseTouch: 'Hold to press',

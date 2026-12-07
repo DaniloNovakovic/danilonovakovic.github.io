@@ -15,7 +15,7 @@
  *   the vent, half hidden behind crates in the corner.
  * The route from Danilo's pod to the door stays clear.
  *
- * The door stays locked from inside: it opens for the cleaning drones, from the
+ * The door stays locked from inside: staff and drones only, opened from the
  * gowning room beyond it. The only way out is the vent: pry the grate off and
  * crawl through a short, dark duct. Its first floor grate, bolted, looks down
  * into a ship corridor where a researcher walks past; the second pries open

@@ -18,7 +18,15 @@ import { floorGrateCentre, grateCentre } from './vent';
  * drones), the armoury's locked door (#212), and the lift's call panels
  * (#232: on the deck, it wants a crew tag).
  */
-export type Fixture = 'grate' | 'peekGrate' | 'dropGrate' | 'door' | 'serviceDoor' | 'armoury' | 'callPanel';
+export type Fixture =
+  | 'grate'
+  | 'peekGrate'
+  | 'dropGrate'
+  | 'door'
+  | 'serviceDoor'
+  | 'labDoor'
+  | 'armoury'
+  | 'callPanel';
 
 /** The fixtures that pry off. */
 export type Pryable = 'grate' | 'dropGrate';
@@ -61,7 +69,8 @@ function targetsOf(room: RealWorldRoom): Target[] {
   targets = [];
   const walled: ReadonlyArray<[string, Fixture, number]> = [
     ['D', 'door', 1.35],
-    ['S', 'serviceDoor', 1.35],
+    // Upstairs the S door is the lab's (#232): staff and drones only, not the storeroom's drones-only door.
+    ['S', room === LAB_ROOM ? 'labDoor' : 'serviceDoor', 1.35],
     [ARMOURY_DOOR, 'armoury', 1.35]
   ];
   for (const [char, fixture, y] of walled) {
@@ -88,9 +97,10 @@ export const PRYABLES = ['grate', 'dropGrate'] as const satisfies readonly Pryab
 export const isPryable = (fixture: Fixture | null): fixture is Pryable =>
   fixture === 'grate' || fixture === 'dropGrate';
 
-/** Whether `fixture` is open: nothing left there to aim at. The service door upstairs is the lab's. */
-function isOpen(room: RealWorldRoom, fixture: Fixture, opened: Opened): boolean {
-  if (fixture === 'serviceDoor') return room === LAB_ROOM ? !!opened.labDoor : opened.serviceDoor;
+/** Whether `fixture` is open: nothing left there to aim at. */
+function isOpen(fixture: Fixture, opened: Opened): boolean {
+  if (fixture === 'serviceDoor') return opened.serviceDoor;
+  if (fixture === 'labDoor') return !!opened.labDoor;
   if (isPryable(fixture)) return opened[fixture];
   return fixture === 'armoury' && !!opened.armoury;
 }
@@ -100,7 +110,7 @@ export function aimedFixture(room: RealWorldRoom, view: View, opened: Opened): F
   let best: Fixture | null = null;
   let bestMiss = Infinity;
   for (const target of targetsOf(room)) {
-    if (isOpen(room, target.fixture, opened)) continue;
+    if (isOpen(target.fixture, opened)) continue;
     const aim = aimMiss(view, target.centre, target.reach);
     if (aim && aim.miss < target.slack && aim.miss < bestMiss) {
       best = target.fixture;

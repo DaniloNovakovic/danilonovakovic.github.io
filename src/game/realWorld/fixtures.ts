@@ -53,6 +53,7 @@ export interface PromptText {
   promptLocked: string;
   promptBolted: string;
   promptDronesOnly: string;
+  promptStaffOnly: string;
   promptArmoury: string;
   /** Under the crosshair, on the lift lobby's call panel (#232): it wants a crew tag. */
   promptCrewOnly: string;
@@ -90,6 +91,7 @@ export type Prompt =
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
+  | 'staffOnly'
   | 'armoury'
   | 'crewOnly'
   | null;
@@ -119,6 +121,7 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   peekGrate: 'bolted',
   door: 'locked',
   serviceDoor: 'dronesOnly',
+  labDoor: 'staffOnly',
   armoury: 'armoury',
   callPanel: 'crewOnly'
 };
@@ -281,6 +284,7 @@ export function createFixtures(
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
+    staffOnly: { text: text.promptStaffOnly, button: '', textOnTouch: true },
     armoury: { text: text.promptArmoury, button: '', textOnTouch: true },
     crewOnly: { text: text.promptCrewOnly, button: '', textOnTouch: true }
   };
