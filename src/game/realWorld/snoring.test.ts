@@ -49,7 +49,7 @@ function fakeAudio() {
     resume: () => Promise.resolve(),
     close: () => Promise.resolve()
   };
-  return { make: () => context as unknown as AudioContext, playing };
+  return { audio: { context: () => context as unknown as AudioContext }, playing };
 }
 
 const escape = startEscape(DECK_ESCAPE);
@@ -72,32 +72,30 @@ describe('a dozing alien snores (#225)', () => {
   });
 
   it('snores beside you, and stops the moment it wakes', () => {
-    const audio = fakeAudio();
-    const snores = createSnores(audio.make);
+    const fake = fakeAudio();
+    const snores = createSnores(fake.audio);
     snores.show(escape, { x: at.x - 1.5, z: at.z });
-    expect(audio.playing.size).toBeGreaterThan(0);
+    expect(fake.playing.size).toBeGreaterThan(0);
     snores.show(woken(escape), { x: at.x - 1.5, z: at.z });
-    expect(audio.playing.size).toBe(0);
+    expect(fake.playing.size).toBe(0);
   });
 
   it("isn't heard from across the deck", () => {
-    const audio = fakeAudio();
-    createSnores(audio.make).show(escape, { x: at.x - 30, z: at.z });
-    expect(audio.playing.size).toBe(0);
+    const fake = fakeAudio();
+    createSnores(fake.audio).show(escape, { x: at.x - 30, z: at.z });
+    expect(fake.playing.size).toBe(0);
   });
 
   it('hushes when told (paused, caught, off the deck)', () => {
-    const audio = fakeAudio();
-    const snores = createSnores(audio.make);
+    const fake = fakeAudio();
+    const snores = createSnores(fake.audio);
     snores.show(escape, { x: at.x - 1.5, z: at.z });
     snores.hush();
-    expect(audio.playing.size).toBe(0);
+    expect(fake.playing.size).toBe(0);
   });
 
   it('stays silent, without throwing, where Web Audio won’t start', () => {
-    const snores = createSnores(() => {
-      throw new Error('no Web Audio');
-    });
+    const snores = createSnores({ context: () => null });
     expect(() => {
       snores.show(escape, { x: at.x - 1.5, z: at.z });
       snores.show(escape, { x: at.x - 1.5, z: at.z });

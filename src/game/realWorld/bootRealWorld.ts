@@ -45,6 +45,7 @@ import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
 import { createDeckScreens, type ScreenText } from './deckScreens';
 import { createEscapePods } from './escapePods';
+import { createRealWorldAudio } from './realWorldAudio';
 import { createSnores } from './snoring';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
@@ -178,7 +179,9 @@ export function bootRealWorld(
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
   const highAlert = createHighAlert(ship, DECK_ESCAPE, host, text);
   const pods = createEscapePods(ship, DECK_ESCAPE);
-  const snores = createSnores();
+  // The real world's looping sounds share one AudioContext, started by the player's clicks and keys.
+  const audio = createRealWorldAudio();
+  const snores = createSnores(audio);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -623,6 +626,7 @@ export function bootRealWorld(
       bridge.dispose();
       pods.dispose();
       snores.dispose();
+      audio.dispose();
       actors.dispose();
       cameras.dispose();
       screens.dispose();

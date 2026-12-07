@@ -1,4 +1,5 @@
 import { isDozing, type Escape } from '@/game/core/realWorld';
+import type { RealWorldAudio } from './realWorldAudio';
 
 /** Past this far (metres) a snore can't be heard, and no voice is kept for it. */
 const SNORE_RANGE = 9;
@@ -131,22 +132,23 @@ export interface Snores {
  * where it sits, louder the nearer you are, gone the moment it wakes. Made in
  * Web Audio, no assets; silent if Web Audio won't start (the "z" over it still
  * shows it dozing). Breaths are scheduled on the audio clock, a little ahead.
+ * It plays in the real world's `audio`, which an input gesture starts.
  * Rendered from the core's `Escape`; no rules here.
  */
-export function createSnores(makeContext: () => AudioContext = () => new AudioContext()): Snores {
+export function createSnores(audio: Pick<RealWorldAudio, 'context'>): Snores {
   let context: AudioContext | null = null;
   let air: AudioBuffer | null = null;
-  /** Web Audio wouldn't start: stay silent from here on. */
+  /** Web Audio wouldn't play a snore: stay silent from here on. */
   let unavailable = false;
   const voices = new Map<number, Voice>();
 
   const ready = () => {
-    if (unavailable) return null;
+    const now = unavailable ? null : audio.context();
+    if (!now) return null;
     try {
-      context ??= makeContext();
-      air ??= airOf(context);
-      if (context.state === 'suspended') void context.resume().catch(() => {});
-      return { context, air };
+      context = now;
+      air ??= airOf(now);
+      return { context: now, air };
     } catch {
       unavailable = true;
       return null;
@@ -174,15 +176,15 @@ export function createSnores(makeContext: () => AudioContext = () => new AudioCo
           ? snoreLoudness(Math.hypot(guard.patrol.x - listener.x, guard.patrol.z - listener.z))
           : 0;
         if (loudness <= 0) return stop(i);
-        const audio = ready();
-        if (!audio) return;
+        const sound = ready();
+        if (!sound) return;
         try {
           let voice = voices.get(i);
           if (!voice) {
-            voice = startVoice(audio.context, audio.air);
+            voice = startVoice(sound.context, sound.air);
             voices.set(i, voice);
           }
-          const now = audio.context.currentTime;
+          const now = sound.context.currentTime;
           voice.level.gain.setTargetAtTime(loudness, now, FOLLOW);
           while (voice.nextAt < now + LOOKAHEAD) breathe(voice, Math.max(voice.nextAt, now));
         } catch {
@@ -191,9 +193,6 @@ export function createSnores(makeContext: () => AudioContext = () => new AudioCo
       });
     },
     hush,
-    dispose() {
-      hush();
-      void context?.close().catch(() => {});
-    }
+    dispose: hush
   };
 }
