@@ -7,6 +7,7 @@ import {
   footprintsOf,
   furnitureOf,
   isSolidAt,
+  LAB_AREA,
   LAB_ROOM,
   REAL_WORLD_CELL,
   REAL_WORLD_PLAYER_RADIUS
@@ -27,19 +28,23 @@ const SOUTH_EAST = (-3 * Math.PI) / 4;
 const walls = LAB_ROOM.walls;
 
 describe('the lab room', () => {
-  it("has Danilo's pod, people still plugged in, a vent and a locked door", () => {
+  it("has Danilo's pod, people still plugged in, a vent and a door that opens only for the drones", () => {
     const kinds = LAB_ROOM.furniture.map((piece) => piece.kind);
     expect(kinds.filter((kind) => kind === 'myPod')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'sleeperPod').length).toBeGreaterThanOrEqual(2);
     expect(findCells(walls, 'V')).toHaveLength(1);
-    expect(findCells(walls, 'D')).toHaveLength(1);
+    const doors = findCells(walls, 'S');
+    expect(doors).toHaveLength(1);
+    // In the lab's own south wall: the lab is one room of the research floor (#232).
+    expect(doors[0].z).toBe(LAB_AREA.z1 - REAL_WORLD_CELL / 2);
   });
 
   it('treats walls, the vent, the door and anything off the map as solid', () => {
     const [vent] = findCells(walls, 'V');
-    const [door] = findCells(walls, 'D');
+    const [door] = findCells(walls, 'S');
     expect(isSolidAt(walls, vent.x, vent.z)).toBe(true);
     expect(isSolidAt(walls, door.x, door.z)).toBe(true);
+    expect(isSolidAt(walls, door.x, door.z, true)).toBe(false);
     expect(isSolidAt(walls, -1, -1)).toBe(true);
     expect(cellAt(walls, 999, 999)).toBe('#');
   });
@@ -112,7 +117,7 @@ describe('stepWalker', () => {
   it('slides along a wall when walking into it at an angle', () => {
     const walker = walk({ x: 12, z: 15, vx: 0, vz: 0 }, { forward: 1, strafe: 0, yaw: SOUTH_EAST }, 3);
     expect(walker.x).toBeGreaterThan(16);
-    expect(walker.z).toBeCloseTo(walls.length * REAL_WORLD_CELL - REAL_WORLD_CELL - REAL_WORLD_PLAYER_RADIUS, 1);
+    expect(walker.z).toBeCloseTo(LAB_AREA.z1 - REAL_WORLD_CELL - REAL_WORLD_PLAYER_RADIUS, 1);
   });
 
   it('never walks out of the room', () => {

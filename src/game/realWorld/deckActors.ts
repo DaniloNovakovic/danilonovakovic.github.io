@@ -382,6 +382,8 @@ export interface DeckActors {
   /** Put the markers over the aliens' heads, on screen. Call after the camera has moved. */
   project(camera: Camera, width: number, height: number): void;
   wakeDrone(dock: number): void;
+  /** A cleaning drone's body, by its dock: the second goes upstairs on its errand (#232), drawn there. */
+  droneBody(dock: number): DroneBody | undefined;
   /** Something clattered down: a ring on the floor out to how far it carries. */
   showNoise(noise: Noise): void;
   dispose(): void;
@@ -690,6 +692,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     wakeDrone(dock) {
       drones[dock]?.wake();
     },
+    droneBody: (dock) => drones[dock],
     showNoise(noise) {
       rings.add(noise);
     },

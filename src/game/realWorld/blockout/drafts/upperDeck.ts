@@ -1,4 +1,5 @@
-import { LAB_ROOM, REAL_WORLD_CELL, type RealWorldRoom } from '@/game/core/realWorld/labRoom';
+import { LAB_ROOM, type RealWorldRoom } from '@/game/core/realWorld/labRoom';
+import { DECK_ESCAPE } from '@/game/core/realWorld/shipDeck';
 import type { BlockoutPlan, Mark, ShipMap } from '../blockout';
 import { BRIDGE_DRAFT } from './bridge';
 
@@ -17,56 +18,18 @@ import { BRIDGE_DRAFT } from './bridge';
  */
 
 /**
- * The lab (rows 0–6, cols 0–8) as built, but for its south wall: a viewing
- * window onto the corridor. Its door now opens into a gowning room.
+ * Built in #232: the freight lift's car, the landing, the corridor with the
+ * viewing window, the gowning room and the lab's door are the game's own now
+ * (`LAB_ROOM`, the lab's plan being the whole floor's). Still drafts: the
+ * three rooms off the corridor, shut in the game for now (#233), and the
+ * corridor's cameras (#234). Here their doors are as drafted, and so are
+ * their lights (the analysis room glows from its monitors; the store is
+ * dark; a desk lamp left on in the office).
  */
-const walls = [
-  '#########',
-  // The freight lift's shaft (cols 14–15), over the one below.
-  '#.......#    ####',
-  '#.......#    #  #',
-  // The lift's doors open south up here, onto the landing.
-  'M.......#    ##D###',
-  // The service chase (cols 9–14): the vent's duct runs inside it.
-  'M.......#######...#',
-  '#.......V######...#',
-  // The lab's south wall: its door (into the gowning room) and the viewing window (onto the corridor).
-  '###D#WW########...#',
-  // The gowning room (cols 1–3), its door east onto the corridor; the corridor from the landing west.
-  '#...P.............#',
-  // Off the corridor, each door in a corner: the analysis room, the reference store, the lead researcher's office.
-  '#######P#P#######P#',
-  '#.......#....#....#',
-  '#.......#....#....#',
-  '#.......#....#....#',
-  '###################'
-];
-
-/** The lab's own strips, as built (over every other floor cell). */
-const labStrips = LAB_ROOM.walls.flatMap((row, zi) =>
-  [...row].flatMap((char, xi) =>
-    char === '.' && (xi + zi) % 2 === 0 ? [{ x: (xi + 0.5) * REAL_WORLD_CELL, z: (zi + 0.5) * REAL_WORLD_CELL }] : []
-  )
-);
-
 const room: RealWorldRoom = {
   ...LAB_ROOM,
-  walls,
-  finishes: [
-    { area: { x0: 45, z0: 12, x1: 54, z1: 21 }, finish: 'service' },
-    { area: { x0: 3, z0: 21, x1: 12, z1: 24 }, finish: 'tiles' },
-    { area: { x0: 3, z0: 27, x1: 24, z1: 36 }, finish: 'panelling' },
-    { area: { x0: 27, z0: 27, x1: 39, z1: 36 }, finish: 'service' },
-    { area: { x0: 42, z0: 27, x1: 54, z1: 36 }, finish: 'panelling' }
-  ],
-  strips: [
-    ...labStrips,
-    // Night: the landing's light, a night light in the corridor, the gowning room's light on a sensor (off).
-    // The analysis room glows from its wall of monitors; the reference store is dark; a desk lamp left on in the office.
-    { x: 49.5, z: 16.5 },
-    { x: 28.5, z: 22.5 },
-    { x: 46, z: 33 }
-  ]
+  walls: LAB_ROOM.walls.map((row, i) => (i === 8 ? row.replaceAll('D', 'P') : row)),
+  strips: [...(LAB_ROOM.strips ?? []), { x: 46, z: 33 }]
 };
 
 const toward = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
@@ -89,16 +52,6 @@ const notes: Mark[] = [
 export const UPPER_DRAFT: BlockoutPlan = {
   room,
   props: [
-    // The landing: the drone's pad by the lift, a delivery on its way to the gowning room, the rota.
-    { label: 'drone pad', x: 46.5, z: 13.8, width: 1.6, depth: 1.6, facing: 'south' },
-    { label: 'delivery cart: pod fluid, coats', x: 51.6, z: 19.6, width: 2, depth: 1, facing: 'west' },
-    { label: 'rota + ward list', x: 53.8, z: 16.5, width: 1.6, depth: 0.1, facing: 'west' },
-    // The gowning room: nobody goes into the lab in what they wore at breakfast.
-    { label: 'clean coats', x: 3.4, z: 22.5, width: 2.4, depth: 0.6, facing: 'east' },
-    { label: 'sink', x: 7.5, z: 21.35, width: 1.4, depth: 0.6, facing: 'south' },
-    { label: 'used coats bin', x: 7.5, z: 23.6, width: 1, depth: 0.7, facing: 'north' },
-    // The corridor: where the researchers stop to look in.
-    { label: 'bench', x: 18, z: 23.4, width: 2, depth: 0.6, facing: 'north' },
     // The analysis room: the day's researchers review what the subjects' simulations recorded. The monitor wall
     // they face; the lead's desk against the west wall, facing across to the door, the screens on its right; the logger.
     { label: 'monitor wall (a screen per subject)', x: 12, z: 35.6, width: 13, depth: 0.4, facing: 'north' },
@@ -122,19 +75,9 @@ export const UPPER_DRAFT: BlockoutPlan = {
     { label: 'plant', x: 53, z: 35, width: 0.8, depth: 0.8, facing: 'north' }
   ],
   actors: [
-    // The second drone, up with you: off the lift, down the corridor, through the gowning room into the lab
-    // to sweep up your pod's glass.
-    {
-      name: 'drone (the lab errand)',
-      posts: [
-        { x: 46.5, z: 13.8, wait: 2 },
-        { x: 46.5, z: 22.5, wait: 0 },
-        { x: 13.5, z: 22.5, wait: 0 },
-        { x: 10.5, z: 22.5, wait: 0 },
-        { x: 10.5, z: 16.5, wait: 0 },
-        { x: 13.5, z: 9, wait: 8 }
-      ]
-    }
+    // The second drone, up with you (built, #232): off the lift, down the corridor, through the gowning room
+    // into the lab to sweep up your pod's glass.
+    { name: 'drone (the lab errand)', posts: DECK_ESCAPE.drones.errand.toLab }
   ],
   marks: [
     // Two basic cameras (Danilo): each on one door, sweeping slowly; between them the corridor is dark.

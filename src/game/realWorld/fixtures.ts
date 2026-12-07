@@ -7,6 +7,7 @@ import {
   type AlarmSwitch,
   type DeckSwitch,
   type Fixture,
+  type Floor,
   type Opened,
   type Pry,
   type Pryable,
@@ -45,11 +46,17 @@ export interface PromptText {
   promptTip: string;
   promptTipTouch: string;
   promptSit: string;
+  /** Upstairs, under the crosshair, on the landing's call panel (#232; desktop, then touch). */
+  promptCallLift: string;
+  promptCallLiftTouch: string;
   /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury's door. */
   promptLocked: string;
   promptBolted: string;
   promptDronesOnly: string;
+  promptStaffOnly: string;
   promptArmoury: string;
+  /** Under the crosshair, on the lift lobby's call panel (#232): it wants a crew tag. */
+  promptCrewOnly: string;
   /** Touch button labels. */
   grab: string;
   throw: string;
@@ -61,6 +68,7 @@ export interface PromptText {
   take: string;
   tip: string;
   sit: string;
+  call: string;
   /** With the blaster in hand, whenever there's nothing else to do. */
   fire: string;
 }
@@ -79,19 +87,22 @@ export type Prompt =
   | 'take'
   | 'tip'
   | 'sit'
+  | 'callLift'
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
+  | 'staffOnly'
   | 'armoury'
+  | 'crewOnly'
   | null;
 
 /**
  * Things worked by holding the action: the grates, waking a drone, the armoury's
  * release button, the PA panel, an alarm panel, a terminal, tipping a stunned
- * pilot out of its seat.
+ * pilot out of its seat, calling the lift upstairs.
  */
-type Hold = Pryable | 'wake' | 'release' | 'pa' | 'alarm' | 'terminal' | 'tip';
-const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa', 'alarm', 'terminal', 'tip'];
+type Hold = Pryable | 'wake' | 'release' | 'pa' | 'alarm' | 'terminal' | 'tip' | 'call';
+const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa', 'alarm', 'terminal', 'tip', 'call'];
 
 /** Whether the prompt is worked by holding the action (pry a grate, wake a drone, press, hack, use a terminal). */
 export const isHoldPrompt = (prompt: Prompt) =>
@@ -101,7 +112,8 @@ export const isHoldPrompt = (prompt: Prompt) =>
   prompt === 'hack' ||
   prompt === 'hackAlarm' ||
   prompt === 'terminal' ||
-  prompt === 'tip';
+  prompt === 'tip' ||
+  prompt === 'callLift';
 
 const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   grate: 'pry',
@@ -109,7 +121,9 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   peekGrate: 'bolted',
   door: 'locked',
   serviceDoor: 'dronesOnly',
-  armoury: 'armoury'
+  labDoor: 'staffOnly',
+  armoury: 'armoury',
+  callPanel: 'crewOnly'
 };
 
 /**
@@ -117,14 +131,23 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
  * release, hijacking the PA, hacking an alarm panel, logging in at a terminal,
  * heaving a stunned pilot out of its seat.
  */
-const HOLD_SECONDS: Partial<Record<Hold, number>> = { wake: 0.6, release: 1, pa: 1, alarm: 2, terminal: 1, tip: 1 };
+const HOLD_SECONDS: Partial<Record<Hold, number>> = {
+  wake: 0.6,
+  release: 1,
+  pa: 1,
+  alarm: 2,
+  terminal: 1,
+  tip: 1,
+  call: 0.6
+};
 /** What each deck switch's prompt is. */
 const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch>, Prompt>> = {
   release: 'release',
   pa: 'hack',
   blaster: 'take',
   tip: 'tip',
-  seat: 'sit'
+  seat: 'sit',
+  call: 'callLift'
 };
 const switchPrompt = (what: DeckSwitch): Prompt =>
   isAlarmSwitch(what) ? 'hackAlarm' : isTerminalSwitch(what) ? 'terminal' : SWITCH_PROMPT[what];
@@ -132,7 +155,7 @@ const switchPrompt = (what: DeckSwitch): Prompt =>
 const switchHold = (what: DeckSwitch | null): Hold | null => {
   if (isAlarmSwitch(what)) return 'alarm';
   if (isTerminalSwitch(what)) return 'terminal';
-  return what === 'release' || what === 'pa' || what === 'tip' ? what : null;
+  return what === 'release' || what === 'pa' || what === 'tip' || what === 'call' ? what : null;
 };
 
 /** The switches worked with a click (the touch button's tap), by their prompt. */
@@ -172,6 +195,8 @@ export interface Fixtures {
   setDoorUnlocked(open: boolean): void;
   /** The armoury's door opened by its release button (`open`), or locked again on a Try again (#212). */
   setArmouryOpen(open: boolean): void;
+  /** Upstairs (#232): the lab's door opened by the drone, and the floor where the lift's doors stand open. */
+  setLift(labDoor: boolean, open: Floor | null): void;
   /** How far the PA panel's hijacking has got, 0..1. */
   readonly hacking: number;
   /** The alarm panel being hacked and how far it's got (0..1), if any. */
@@ -251,10 +276,17 @@ export function createFixtures(
     take: { text: text.promptTake, button: text.take, textOnTouch: false },
     tip: { text: isTouch ? text.promptTipTouch : text.promptTip, button: text.tip, textOnTouch: true },
     sit: { text: text.promptSit, button: text.sit, textOnTouch: false },
+    callLift: {
+      text: isTouch ? text.promptCallLiftTouch : text.promptCallLift,
+      button: text.call,
+      textOnTouch: true
+    },
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
-    armoury: { text: text.promptArmoury, button: '', textOnTouch: true }
+    staffOnly: { text: text.promptStaffOnly, button: '', textOnTouch: true },
+    armoury: { text: text.promptArmoury, button: '', textOnTouch: true },
+    crewOnly: { text: text.promptCrewOnly, button: '', textOnTouch: true }
   };
 
   const holds: Record<Hold, Pry> = {
@@ -265,9 +297,18 @@ export function createFixtures(
     pa: { progress: 0, open: false },
     alarm: { progress: 0, open: false },
     terminal: { progress: 0, open: false },
-    tip: { progress: 0, open: false }
+    tip: { progress: 0, open: false },
+    call: { progress: 0, open: false }
   };
-  const opened = { grate: false, dropGrate: false, serviceDoor: false, lockedDoor: false, armoury: false };
+  const opened: { -readonly [K in keyof Opened]-?: Opened[K] } = {
+    grate: false,
+    dropGrate: false,
+    serviceDoor: false,
+    lockedDoor: false,
+    armoury: false,
+    labDoor: false,
+    lift: null
+  };
   let shown: Prompt = null;
   let shownArmed = false;
   let aimed: Hold | null = null;
@@ -299,7 +340,8 @@ export function createFixtures(
   /** A switch worked: ready to work again whenever the deck has a use for it (the PA, after the break; the next panel). */
   const switched = (hold: Exclude<Hold, Pryable | 'wake'>) => {
     holds[hold] = { progress: 0, open: false };
-    let what: DeckSwitch | null = hold === 'release' || hold === 'pa' || hold === 'tip' ? hold : null;
+    let what: DeckSwitch | null =
+      hold === 'release' || hold === 'pa' || hold === 'tip' || hold === 'call' ? hold : null;
     if (hold === 'alarm') [what, holdingAlarm] = [holdingAlarm, null];
     if (hold === 'terminal') [what, holdingTerminal] = [holdingTerminal, null];
     if (what) hooks.onSwitch(what);
@@ -308,6 +350,8 @@ export function createFixtures(
   const done = (hold: Hold) => {
     holding = null;
     if (hold === 'wake') {
+      // Ready to wake the other drone (#232), once there's one to wake.
+      holds.wake = { progress: 0, open: false };
       if (holdingDock !== null) hooks.onWake(holdingDock);
       return;
     }
@@ -380,6 +424,10 @@ export function createFixtures(
     },
     setArmouryOpen(open) {
       opened.armoury = open;
+    },
+    setLift(labDoor, open) {
+      opened.labDoor = labDoor;
+      opened.lift = open;
     },
     get hacking() {
       return holds.pa.progress;

@@ -21,7 +21,7 @@ const AS_BUILT: ShipMap = {
       name: 'Lower deck',
       plan: { ...blockoutOf(DECK_ESCAPE, DECK_NAMES), focus: { x0: 0, z0: 33, x1: 72, z1: 63 } }
     },
-    { name: 'Upper deck (the lab)', plan: { room: LAB_ROOM } }
+    { name: 'Upper deck (the research floor)', plan: { room: LAB_ROOM } }
   ]
 };
 

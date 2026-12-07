@@ -68,10 +68,10 @@ export const SPINE_NOTES = [
   'The washroom: the south nook becomes its way in (still dark, still the checkpoint), through a sliding door the drones can use. A step from the security post, because the officer can’t leave the desk for long; the researcher’s round ends here, washing its hands. A sink and mirror, a hand dryer, two stalls, a wet-floor sign still out.'
 ];
 
-/** Upstairs: the lab as built, and where the freight lift comes up (its landing is #208's to design). */
+/** Upstairs: the research floor as built, the lab in it, where the freight lift comes up (#232). */
 const UPSTAIRS: BlockoutPlan = {
   room: LAB_ROOM,
-  marks: [{ kind: 'note', label: 'freight lift comes up here (landing: #208)', x: 41.5, z: 6 }]
+  marks: [{ kind: 'note', label: 'freight lift comes up here (#232)', x: 41.5, z: 4.4 }]
 };
 
 export const SPINE_MAP: ShipMap = {

@@ -1,5 +1,5 @@
 import type { EscapePlan } from './escape';
-import { ARMOURY_DOOR, LAB_VENT, type Area, type RealWorldRoom } from './labRoom';
+import { ARMOURY_DOOR, LAB_ROOM, LAB_VENT, type Area, type RealWorldRoom } from './labRoom';
 import { yawTowards } from './patrol';
 
 /** How far below the duct floor the ship deck is. */
@@ -18,6 +18,9 @@ const DESK_POST = { x: 16, z: 39.6 };
 const ARMOURY_DOOR_AT = { x: 19.5, z: 37.5 };
 const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOURY_DOOR_AT.z);
 
+/** The freight lift's car on the deck (#232): the same size as upstairs (`LAB_ROOM.liftCar`). */
+const DECK_CAR = { x0: 21, z0: 12, x1: 27, z1: 15 };
+
 /**
  * The ship deck under the lab (#145), where Danilo drops in through the vent.
  * Laid out like a working deck, rooms off a corridor:
@@ -28,8 +31,9 @@ const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOU
  *   through the bolted grate, lit in pools by its strips. The researcher's
  *   round runs along it.
  * - **the lift lobby** (#211, off the corridor between the storeroom and the
- *   break room): the freight lift's doors (`D`, shut for now) in its east
- *   wall, a drone pad, a crew call panel.
+ *   break room): the freight lift's doors (`F`) in its east wall, its car
+ *   behind them (#232), a drone pad, a crew call panel (it wants a crew tag:
+ *   going up, the lift opens for a drone's).
  * - **the washroom** (#211, off the nook at the corridor's south end, through
  *   a sliding door): a sink and mirror, a hand dryer, two stalls, a wet-floor
  *   sign. The nook stays dark, and stays a checkpoint.
@@ -92,9 +96,9 @@ export const SHIP_DECK: RealWorldRoom = {
     '######## ', //
     '#......# ',
     '#......# ',
-    '#P##.### ',
-    '#..#..D  ',
-    '#..#.####',
+    '#P##.#####',
+    '#..#..F..#',
+    '#..#.#####',
     '#..#.#..#',
     '#..#.S..#',
     '#..#.#..#',
@@ -178,7 +182,7 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'chargingPegs', x: 22.5, z: 41.8, facing: 'north' },
     { kind: 'blasterCrate', x: 21.65, z: 40, facing: 'east' },
     // The lift lobby (#211), off the corridor between the storeroom and the break room: the freight
-    // lift's doors in its east wall (shut: riding it is #208), the pad a drone parks on for the lift.
+    // lift's doors in its east wall (#232), the pad a drone parks on for the lift to read its tag.
     { kind: 'dronePad', x: 16.5, z: 13.7, facing: 'east' },
     { kind: 'callPanel', x: 15.4, z: 12.03, facing: 'south' },
     // The washroom, a step from the security post (the officer can't leave the desk for long):
@@ -208,6 +212,8 @@ export const SHIP_DECK: RealWorldRoom = {
   wake: { x: 20.75, z: 22.5, yaw: WEST },
   offset: { x: 22, y: LAB_VENT.floor - SHIP_DECK_DROP, z: -7.5 },
   hatch: { x: 20.75, z: 22.5 },
+  // The freight lift's car (#232), behind its doors in the lobby's east wall.
+  liftCar: DECK_CAR,
   // Over the corridor, under the bolted grate Danilo looked down through.
   skylights: [{ x: 13.25, z: 19.5 }],
   // Each room done up as its own place.
@@ -215,6 +221,7 @@ export const SHIP_DECK: RealWorldRoom = {
     { area: { x0: 3, z0: 3, x1: 24, z1: 9 }, finish: 'panelling' },
     { area: { x0: 3, z0: 9, x1: 9, z1: 33 }, finish: 'tiles' },
     { area: { x0: 18, z0: 18, x1: 24, z1: 27 }, finish: 'service' },
+    { area: DECK_CAR, finish: 'service' },
     { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' },
     { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' },
     { area: { x0: 21, z0: 36, x1: 24, z1: 42 }, finish: 'security' },
@@ -232,6 +239,8 @@ export const SHIP_DECK: RealWorldRoom = {
     { x: 13.5, z: 20.6 },
     { x: 13.5, z: 26.7 },
     { x: 13.5, z: 32.4 },
+    // The freight lift's car, always lit (#232).
+    { x: 24, z: 13.5 },
     // One at the back of the storeroom: the door side stays dark.
     { x: 22.5, z: 25.5 },
     // The laundry: over the folding table; the drying lines and the racks are dark.
@@ -390,8 +399,17 @@ export const DECK_ESCAPE: EscapePlan = {
     // Into the camera corridor, through the sliding door in the post's corner: in the dark, out of the cameras' sight.
     { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } },
     // Into the bridge checkpoint: in the dark corner just inside the bulkhead door, out of the desk's look.
-    { id: 'antechamber', rank: 4, area: { x0: 36, z0: 45, x1: 45, z1: 54 }, spawn: { x: 37.4, z: 52.6 } }
+    { id: 'antechamber', rank: 4, area: { x0: 36, z0: 45, x1: 45, z1: 54 }, spawn: { x: 37.4, z: 52.6 } },
+    // Riding the lift down to the lobby (#232): in its dark corner by the lift's doors.
+    { id: 'lobby', rank: 1, spawn: { x: 17.4, z: 12.7 } }
   ],
+  lift: {
+    deck: { car: DECK_CAR, doors: { x: 19.5, z: 13.5 }, pad: { x: 16.5, z: 13.7 }, park: { x: 24, z: 13.5 } },
+    upper: { car: LAB_ROOM.liftCar!, doors: { x: 46.5, z: 10.5 }, pad: { x: 46.5, z: 13.8 }, park: { x: 45, z: 7.5 } },
+    // On the landing's north wall, by the lift's doors, at hand height.
+    panel: { x: 49.2, y: 1.3, z: 12.08 },
+    checkpoint: 'lobby'
+  },
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
     docks: [
@@ -412,6 +430,31 @@ export const DECK_ESCAPE: EscapePlan = {
         { x: 13.5, z: 22.5 },
         { x: 13.5, z: 11, wait: 2 }
       ]
+    },
+    // The second drone (#232), once the first is out: due upstairs to sweep up the glass from Danilo's pod.
+    errand: {
+      // Up the corridor to the lift lobby's pad.
+      toLift: [
+        { x: 13.5, z: 13.5 },
+        { x: 16.5, z: 13.7 }
+      ],
+      // Upstairs (the research floor's own coordinates): a pause on the landing's pad, down the corridor,
+      // through the gowning room and the lab's door, to the smashed pod.
+      toLab: [
+        { x: 46.5, z: 13.8, wait: 2 },
+        { x: 46.5, z: 22.5 },
+        { x: 13.5, z: 22.5 },
+        { x: 10.5, z: 22.5 },
+        { x: 10.5, z: 19.5 },
+        { x: 10.5, z: 16.5 },
+        { x: 13.5, z: 8.6 }
+      ],
+      sweep: [
+        { x: 12, z: 7.6, wait: 1.5 },
+        { x: 15.2, z: 7.6, wait: 1.5 }
+      ],
+      sweepSeconds: 25,
+      labDoor: { x: 10.5, z: 19.5 }
     }
   },
   cage: {

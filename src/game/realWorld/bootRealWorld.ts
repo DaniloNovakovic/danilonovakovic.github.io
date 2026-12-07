@@ -1,5 +1,6 @@
 import { Color, Fog, Group, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import {
+  aimedCall,
   aimedDock,
   angleBetween,
   BRIDGE_AREA,
@@ -12,12 +13,15 @@ import {
   DECK_THROWABLES,
   eyeOf,
   isInside,
+  LAB_AREA,
   LAB_ROOM,
+  liftOpenAt,
   LAB_THROWABLES,
   leaveScreen,
   operate,
   PA_SCREEN,
   retry,
+  rideLift,
   SHIP_DECK,
   shoot,
   startArmed,
@@ -54,6 +58,7 @@ import { createHighAlert, type HighAlertText } from './highAlert';
 import { createHitHaze } from './hitHaze';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
+import { createLiftRide } from './liftRide';
 import { createThrowing } from './throwing';
 import { measureRender } from './renderStats';
 import { makeToon, NIGHT_LAB } from './toon';
@@ -184,6 +189,7 @@ export function bootRealWorld(
   const pods = createEscapePods(ship, DECK_ESCAPE, audio);
   const coffee = createCoffeeMachine(ship, DECK_ESCAPE, audio);
   const snores = createSnores(audio);
+  const lift = createLiftRide(ship, lab, DECK_ESCAPE, (dock) => actors.droneBody(dock), audio, reducedMotion);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -227,6 +233,8 @@ export function bootRealWorld(
   let wakeT = reducedMotion || options.automated ? WAKE_SECONDS : 0;
   /** How far the all-over light has dimmed for the deck, 0..1. */
   let shipDark = startRoom === SHIP_DECK ? 1 : 0;
+  /** Danilo has been down on the deck: from then on, the deck goes on while he's upstairs (#232). */
+  let reachedDeck = startRoom === SHIP_DECK;
   /** Caught or at a story stop: the game holds still behind a card until a click. */
   let stopped: 'caught' | StoryStopId | null = null;
   let storyBeat: ReturnType<typeof setTimeout> | undefined;
@@ -254,6 +262,8 @@ export function bootRealWorld(
     pitch: pitch.rotation.x + camera.rotation.x
   });
   const onDeck = () => explorer.room === SHIP_DECK;
+  /** Back up on the research floor, by the lift (#232): the deck still going on below. */
+  const upstairs = () => reachedDeck && explorer.room === LAB_ROOM;
   /** The eye, in the room's own coordinates. */
   const localView = () => toRoom(explorer.room, view());
   /** The loose things in the room you're in. */
@@ -345,6 +355,13 @@ export function bootRealWorld(
     const standing = !explorer.fall && !stopped && !atScreen();
     aimStanding(standing);
   };
+  /** The drones and switches under the crosshair: the deck's, or upstairs the landing's call panel. */
+  const deckAim = (onTheDeck: boolean, standing: boolean, local: View) => {
+    if (onTheDeck)
+      return { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) };
+    if (standing && upstairs()) return { dock: null, deckSwitch: aimedCall(DECK_ESCAPE, local) };
+    return NOTHING_ON_DECK;
+  };
   /** What the crosshair rests on, `standing` up and free to look round. */
   const aimStanding = (standing: boolean) => {
     const onTheDeck = standing && onDeck();
@@ -357,24 +374,31 @@ export function bootRealWorld(
       loose: handsFree() ? (prompt === 'throw' && onDeck() ? 'throwNoise' : prompt) : null,
       holdingLoose: holding,
       fixture: standing ? aimedFixture(explorer.room, local, fixtures.opened) : null,
-      ...(onTheDeck
-        ? { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) }
-        : NOTHING_ON_DECK),
+      ...deckAim(onTheDeck, standing, local),
       armed
     });
   };
 
-  /** The deck's aliens and drones: watching for Danilo once he's down there, or the glimpse from the duct. */
+  /**
+   * The deck's aliens and drones: watching for Danilo once he's down there, or
+   * the glimpse from the duct. Once he's been down, the deck and the lift go on
+   * while he's back upstairs (#232).
+   */
   const stepDeck = (dt: number, seconds: number) => {
-    if (!onDeck()) {
+    reachedDeck ||= onDeck();
+    if (!reachedDeck) {
       glimpse = stepGlimpse(glimpse, explorer, dt);
       actors.showGlimpse(glimpse, seconds);
+    }
+    if (reachedDeck && !stopped) sneak(dt);
+    if (reachedDeck) lift.show(escape, seconds, dt);
+    if (!onDeck()) {
+      held.show(escape.charge, dt, seconds);
       haze.show(null, seconds);
       coffee.hush();
       snores.hush();
       return;
     }
-    if (!stopped) sneak(dt);
     actors.show(escape, explorer.walker, seconds, dt);
     cameras.show(escape, explorer.walker, dt);
     screens.show(escape, screenLogin(), explorer.walker);
@@ -417,11 +441,9 @@ export function bootRealWorld(
     if (now) input.unlockPointer();
     else input.lockPointer();
   };
-  /** One frame of the escape across the deck: the door opening, being caught, reaching the story stop. */
-  const sneak = (dt: number) => {
-    escape = stepEscape(DECK_ESCAPE, escape, explorer.fall ? null : explorer.walker, dt, noises);
-    for (const noise of noises) actors.showNoise(noise);
-    noises = [];
+  /** The deck's doors as the escape has them, for aiming and walking. */
+  const syncDoors = () => {
+    fixtures.setLift(escape.labDoorOpen, liftOpenAt(escape.lift));
     if (escape.doorOpen && !fixtures.opened.serviceDoor) fixtures.openDoor();
     // Unlocked from a terminal: a doorway now, for walking too; locked again, a wall.
     if (escape.lockedDoorOpen !== fixtures.opened.lockedDoor) {
@@ -430,6 +452,18 @@ export function bootRealWorld(
     }
     // Opened by its release button: a doorway now; locked again on a Try again before the blaster's taken.
     if (escape.cageOpen !== fixtures.opened.armoury) fixtures.setArmouryOpen(escape.cageOpen);
+  };
+  /**
+   * One frame of the escape across the deck: the door opening, the lift (riding
+   * it, Danilo is on the other floor), being caught, reaching the story stop.
+   */
+  const sneak = (dt: number) => {
+    const at = explorer.fall ? null : explorer.walker;
+    escape = stepEscape(DECK_ESCAPE, escape, onDeck() ? at : null, dt, noises, onDeck() ? null : at);
+    explorer = rideLift(explorer, DECK_ESCAPE.lift, escape.lift);
+    for (const noise of noises) actors.showNoise(noise);
+    noises = [];
+    syncDoors();
     followScreen();
     if (escape.caught) stop('caught');
     else if (escape.storyStop) stop(escape.storyStop);
@@ -471,7 +505,10 @@ export function bootRealWorld(
   const setAtmosphere = (crawl: number, dt: number) => {
     fog.near = FOG_STANDING.near + (FOG_DUCT.near - FOG_STANDING.near) * crawl;
     fog.far = FOG_STANDING.far + (FOG_DUCT.far - FOG_STANDING.far) * crawl;
-    shipDark += ((onDeck() ? 1 : 0) - shipDark) * Math.min(1, dt * 2);
+    // Upstairs, only the lab (and the duct) is lit as built: the rest of the research floor is night.
+    const { walker } = explorer;
+    const inLab = !onDeck() && (crawl > 0 || isInside(LAB_AREA, walker.x, walker.z));
+    shipDark += ((inLab ? 0 : 1) - shipDark) * Math.min(1, dt * 2);
     lab.setDark(shipDark);
   };
 
@@ -544,7 +581,8 @@ export function bootRealWorld(
     const eye = eyeOf(explorer);
     // Waking: from slumped low and looking down, up to standing.
     const ease = 1 - (1 - awake) ** 3;
-    yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease, eye.z);
+    // Riding the lift, the car's jolts and rumble (none under reduced motion).
+    yaw.position.set(eye.x, 0.7 + (eye.y - 0.7) * ease - lift.jolt, eye.z);
     // A shot kicks the view up a touch (never under reduced motion: the kick is 0).
     // A stun bolt jolts the view (never under reduced motion: the jolt is 0).
     // All three set each frame: the view on a screen's glass turned the camera itself, and none of that may linger once he steps back.
@@ -636,6 +674,7 @@ export function bootRealWorld(
       deck.dispose();
       bridge.dispose();
       coffee.dispose();
+      lift.dispose();
       snores.dispose();
       audio.dispose();
       actors.dispose();

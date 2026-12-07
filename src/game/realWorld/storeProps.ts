@@ -214,6 +214,8 @@ export interface DroneBody {
   root: Group;
   /** Awake: the standby light goes steady and the lens lights up. */
   wake(): void;
+  /** Back on its dock (#232): asleep again, its standby light blinking. */
+  sleep(): void;
   /** Rolling: the legs paddle. */
   pose(seconds: number, moving: boolean): void;
 }
@@ -270,6 +272,13 @@ export function droneBody(kit: PropKit, seed: number): DroneBody {
       standby.color.setHex(DRONE_AWAKE);
       lens.color.setHex(DRONE_AWAKE);
       body.rotation.set(0, 0, 0);
+    },
+    sleep() {
+      awake = false;
+      standby.color.setHex(NIGHT_LAB.alert);
+      lens.color.setHex(NIGHT_LAB.ink);
+      body.rotation.set(slump.x, slump.y, slump.z);
+      body.position.y = 0.06;
     },
     pose(seconds, moving) {
       if (kit.reducedMotion || !moving) return;

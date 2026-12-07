@@ -15,10 +15,17 @@
  *   the vent, half hidden behind crates in the corner.
  * The route from Danilo's pod to the door stays clear.
  *
- * The door stays locked. The only way out is the vent: pry the grate off and
+ * The door stays locked from inside: staff and drones only, opened from the
+ * gowning room beyond it. The only way out is the vent: pry the grate off and
  * crawl through a short, dark duct. Its first floor grate, bolted, looks down
  * into a ship corridor where a researcher walks past; the second pries open
  * and drops into the ship deck's storeroom (`shipDeck.ts`).
+ *
+ * The lab is one room of the research floor (#208, #232), and its plan is the
+ * whole floor's: the freight lift's car and the landing it opens onto, the
+ * corridor along the lab's south wall (a viewing window onto it), the gowning
+ * room between the corridor and the lab's door, and the three rooms off the
+ * corridor (shut for now). At night nobody's up here.
  */
 export type RealWorldMap = readonly string[];
 
@@ -29,7 +36,8 @@ export type RealWorldMap = readonly string[];
  * locked door that only a terminal opens (`unlocked`), `P` a
  * passage with a sliding door across it that opens for whoever walks up, `A` the
  * armoury's door, a locked sliding door that the release button on the
- * security desk opens (#212),`W` a window onto space, `G` interior
+ * security desk opens (#212), `F` the freight lift's doors (#232, shut
+ * unless the car is there with them open: `liftOpenAt`), `W` a window onto space, `G` interior
  * glass between two rooms (solid to walk, throw or shoot into, clear to see
  * through: `seesThrough`), `E` an escape
  * pod's hatch, a space for solid ship with nothing to
@@ -37,12 +45,24 @@ export type RealWorldMap = readonly string[];
  */
 const LAB_WALLS: RealWorldMap = [
   '#########',
-  '#.......#',
-  '#.......#',
-  'M.......#',
-  'M.......#',
-  '#.......V',
-  '###D#####'
+  // The freight lift's car (#232), over the one below (cols 14–15).
+  '#.......#    ####',
+  '#.......#    #..#',
+  // Its doors open south onto the landing.
+  'M.......#     #F###',
+  // The service chase (cols 9–13): the vent's duct runs inside it. Then the landing.
+  'M.......#     #...#',
+  '#.......V     #...#',
+  // The lab's south wall: its door into the gowning room, and the viewing window onto the corridor.
+  '###S#GG########...#',
+  // The gowning room (cols 1–3), its door east onto the corridor; the corridor from the landing west.
+  '#...P.............#',
+  // Off the corridor, shut for now: the analysis room, the reference store, the lead researcher's office.
+  '#######D#D#######D#',
+  '#.......#....#....#',
+  '#.......#....#....#',
+  '#.......#....#....#',
+  '###################'
 ];
 
 /** World units per map cell. */
@@ -113,7 +133,10 @@ export type FurnitureKind =
   | 'commsPanel'
   | 'commsConsole'
   | 'captainsChair'
-  | 'emergencySuits';
+  | 'emergencySuits'
+  // The research floor's landing (#232).
+  | 'deliveryCart'
+  | 'wardList';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -210,7 +233,11 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   commsConsole: { width: 2, depth: 0.8, top: 1.15 },
   captainsChair: { radius: 0.65, top: 1.4 },
   // Suits hung on the pod corridor's wall: nobody sees over them.
-  emergencySuits: { width: 2, depth: 0.5, top: 2 }
+  emergencySuits: { width: 2, depth: 0.5, top: 2 },
+  // The landing (#232): a delivery for the gowning room on a trolley, under eye height; the rota and the
+  // ward list pinned flat on the wall.
+  deliveryCart: { width: 2, depth: 1, top: 1.1 },
+  wardList: { width: 1.6, depth: 0.05, top: 2 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -259,6 +286,13 @@ export interface RealWorldRoom {
   skylights?: ReadonlyArray<{ x: number; z: number }>;
   /** Cells (their centres) with a light strip. Without it, every other floor cell has one. */
   strips?: ReadonlyArray<Strip>;
+  /**
+   * With strips of its own, where the room still has one over every other
+   * floor cell, as if it had none: the lab, as built, inside the research floor (#232).
+   */
+  gridLit?: Area;
+  /** The freight lift's car (#232): its floor, behind the lift's doors (`F`). */
+  liftCar?: Area;
   /**
    * How the walls of an area are done up, so each room reads as its own
    * place: the floor cells inside `area` get `finish` on the walls round them.
@@ -340,6 +374,9 @@ export const LAB_VENT: VentDuct = {
   height: 1.1
 };
 
+/** The lab itself, inside the research floor: the room Danilo wakes in. */
+export const LAB_AREA: Area = { x0: 0, z0: 0, x1: 27, z1: 21 };
+
 export const LAB_ROOM: RealWorldRoom = {
   walls: LAB_WALLS,
   furniture: [
@@ -360,18 +397,50 @@ export const LAB_ROOM: RealWorldRoom = {
     { kind: 'jarShelf', x: 23.6, z: 11.5, facing: 'west' },
     // The way out: deliveries by the door, and a stack screening the vent.
     { kind: 'crates', x: 6.8, z: 17.2, facing: 'south' },
-    { kind: 'crates', x: 20.6, z: 17.2, facing: 'west' }
+    { kind: 'crates', x: 20.6, z: 17.2, facing: 'west' },
+    // The landing (#232): the pad a drone parks on for the lift, the call panel by the lift's doors (going
+    // down, anyone can press it), a delivery of pod fluid and clean coats on its way to the gowning room,
+    // the rota and the ward list on the wall: four subjects, one line just flagged.
+    { kind: 'dronePad', x: 46.5, z: 13.8, facing: 'south' },
+    { kind: 'callPanel', x: 49.2, z: 12.03, facing: 'south' },
+    { kind: 'deliveryCart', x: 51.6, z: 19.6, facing: 'west' },
+    { kind: 'wardList', x: 53.95, z: 16.5, facing: 'west' },
+    // The gowning room: nobody goes in to the subjects in what they wore at breakfast. Clean coats, a sink,
+    // a bin for used coats.
+    { kind: 'coatRack', x: 3.4, z: 22.5, facing: 'east' },
+    { kind: 'sinkMirror', x: 7.5, z: 21.35, facing: 'south' },
+    { kind: 'hamper', x: 7.5, z: 23.6, facing: 'north' },
+    // The corridor: a bench at the viewing window, where the researchers stop to look in.
+    { kind: 'visitorBench', x: 18, z: 23.4, facing: 'north' }
   ],
   // Facing the procedure bay and the watch desk; the pods (and the others) behind.
   wake: { x: 13.5, z: 7.7, yaw: Math.PI - 0.4 },
-  vent: LAB_VENT
+  vent: LAB_VENT,
+  // The lab as built: a strip over every other cell, one flickering over the table.
+  gridLit: LAB_AREA,
+  liftCar: { x0: 42, z0: 6, x1: 48, z1: 9 },
+  strips: [
+    // Night: the lift's car, always lit; the landing's light, the only one on; a night light in the
+    // corridor. The gowning room's light is on a sensor, and stays off.
+    { x: 45, z: 7.5 },
+    { x: 49.5, z: 16.5 },
+    { x: 28.5, z: 22.5 }
+  ],
+  finishes: [
+    { area: { x0: 42, z0: 6, x1: 48, z1: 9 }, finish: 'service' },
+    { area: { x0: 45, z0: 12, x1: 54, z1: 21 }, finish: 'service' },
+    { area: { x0: 3, z0: 21, x1: 12, z1: 24 }, finish: 'tiles' },
+    { area: { x0: 3, z0: 27, x1: 24, z1: 36 }, finish: 'panelling' },
+    { area: { x0: 27, z0: 27, x1: 39, z1: 36 }, finish: 'service' },
+    { area: { x0: 42, z0: 27, x1: 54, z1: 36 }, finish: 'panelling' }
+  ]
 };
 
 export function cellAt(map: RealWorldMap, x: number, z: number): string {
   return map[Math.floor(z / REAL_WORLD_CELL)]?.[Math.floor(x / REAL_WORLD_CELL)] ?? '#';
 }
 
-const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'W', 'G', 'E', ' ']);
+const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'F', 'W', 'G', 'E', ' ']);
 
 /** Interior glass (#210): it stops feet, thrown things and shots, not sight. */
 export const GLASS = 'G';

@@ -39,9 +39,14 @@ export interface Ways {
 
 const SHUT: Ways = { vent: false, doors: false };
 
+/** Flush with the floor (a drone pad): walked over, not round. */
+const FLUSH = 0.1;
+
 function isBlockedInRoom(room: RealWorldRoom, ways: Ways, x: number, z: number, edgeX: number, edgeZ: number) {
   if (isSolidAt(room.walls, edgeX, edgeZ, ways.doors)) return true;
-  return footprintsOf(room).some((footprint) => distanceTo(footprint, x, z) < REAL_WORLD_PLAYER_RADIUS);
+  return footprintsOf(room).some(
+    (footprint) => footprint.top > FLUSH && distanceTo(footprint, x, z) < REAL_WORLD_PLAYER_RADIUS
+  );
 }
 
 /**
