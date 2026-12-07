@@ -72,13 +72,17 @@ const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOU
  *   and the damage-control panel (the terminal, which can fake a hull breach)
  *   in the dark by the bulkhead door. A door in its north-east corner opens
  *   onto the pod corridor.
- * - **the bridge** (#213's walls; #214 fits it out), further east: the ops
- *   room with the navigator's console on its north wall; the cockpit forward
- *   of it behind its own bulkhead and door, the pilot in the pilot seat
- *   before a window of stars (`W`).
- * - **the pod corridor** (#213), along the north of all three: four escape
- *   pods' hatches (`E`) and the muster station's general alarm. The crew's
- *   way to the pods, and the side way round.
+ * - **the bridge** (#213, #214), further east: the ops room, its north wall
+ *   glass (`G`) onto the pod corridor, the navigator's console against it,
+ *   comms with a message waiting for the captain, and the captain's empty
+ *   chair with its back to the cockpit bulkhead; the cockpit forward of it
+ *   behind its own door, the pilot in the pilot seat before a window of stars
+ *   (`W`), its back to the door.
+ * - **the pod corridor** (#213, #214), along the north of all three: four
+ *   escape pods' hatches (`E`), emergency suits, and the muster station's
+ *   general alarm. Lit only by emergency floor lights along the glass, so the
+ *   ops room makes out only whoever's up against it. The crew's way to the
+ *   pods, and the side way round.
  *
  * Plan in local coordinates (same symbols and cell size as the lab), placed in
  * the world by `offset`.
@@ -99,7 +103,7 @@ export const SHIP_DECK: RealWorldRoom = {
     '#P##.#####',
     '#.....A.#     ##EEEE###',
     '#.....#.#    #........#',
-    '#P######DD####P######P#',
+    '#P######DD####P#GGG##P#',
     '#.#####...D#...#...#..W',
     '#..........P...P...P..W',
     '##L######P##...#...#..W',
@@ -160,6 +164,12 @@ export const SHIP_DECK: RealWorldRoom = {
     // The bridge: the navigator's console on the ops room's north wall; in the cockpit, the pilot seat and
     // the helm at the window, the cockpit door behind.
     { kind: 'navConsole', x: 52.5, z: 45.7, facing: 'south' },
+    // The ops room (#214): comms on the south wall, a message waiting for the captain; the captain's chair,
+    // empty, against the cockpit bulkhead, its back to the wall and its eyes on the door in.
+    { kind: 'commsConsole', x: 50.5, z: 53.5, facing: 'north' },
+    { kind: 'captainsChair', x: 55.8, z: 52.3, facing: 'west' },
+    // The pod corridor: emergency suits by the pods.
+    { kind: 'emergencySuits', x: 44.5, z: 39.35, facing: 'south' },
     { kind: 'pilotSeat', x: 63.4, z: 49.5, facing: 'east' },
     { kind: 'helm', x: 65.3, z: 49.5, facing: 'west' },
     // The armoury (#212): the spare uniforms on a rail by the door, the one blaster on its charging
@@ -245,8 +255,15 @@ export const SHIP_DECK: RealWorldRoom = {
     // The ops room: over the navigator's console and where comms will be (#214), where the work is.
     { x: 52.5, z: 46.5 },
     { x: 50.5, z: 52.5 },
-    // The cockpit: only the helm's instruments, so the window reads. The pod corridor: none.
-    { x: 64.5, z: 49.5 }
+    // The cockpit: only the helm's instruments, so the window reads.
+    { x: 64.5, z: 49.5 },
+    // The pod corridor (#214): emergency floor lights along the glass, each a small pool. Up against the glass
+    // in one, the ops room makes you out; along the pods' wall, or between them, it can't.
+    { x: 49.2, z: 41.8, emergency: true },
+    { x: 52.5, z: 41.8, emergency: true },
+    { x: 55.8, z: 41.8, emergency: true },
+    // And under the muster station's alarm panel, so it can be found.
+    { x: 61.5, z: 39.25, emergency: true }
   ]
 };
 

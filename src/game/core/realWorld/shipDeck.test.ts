@@ -308,6 +308,73 @@ describe('the bridge checkpoint’s furniture (#213)', () => {
   });
 });
 
+describe('the ops room’s glass and furniture (#214)', () => {
+  /** The ops room's north wall, its glass (or `as` in its place). */
+  const glazed = (as: string): RealWorldRoom => ({
+    ...SHIP_DECK,
+    walls: SHIP_DECK.walls.map((row, i) => (i === 14 ? row.replace('GGG', as.repeat(3)) : row))
+  });
+  const opsRoom = { x: 52.5, z: 47.5 };
+  const corridor = { x: 52.5, z: 40.5 };
+  // Inside the glass's own cell, its corridor half.
+  const inGlass = { x: 52.5, z: 42.6 };
+
+  it('glazes the ops room’s north wall onto the pod corridor', () => {
+    expect([49.5, 52.5, 55.5].map((x) => cellAt(SHIP_DECK.walls, x, 43.5))).toEqual(['G', 'G', 'G']);
+  });
+
+  it('lets sight through, where a wall wouldn’t', () => {
+    expect(hasLineOfSight(SHIP_DECK, true, opsRoom, inGlass)).toBe(true);
+    expect(hasLineOfSight(SHIP_DECK, true, opsRoom, corridor)).toBe(true);
+    expect(hasLineOfSight(glazed('#'), true, opsRoom, inGlass)).toBe(false);
+  });
+
+  it('stops hearing and feet, where open floor wouldn’t', () => {
+    const noise = { ...opsRoom, reach: 8 };
+    expect(hears(SHIP_DECK.walls, inGlass, noise, true)).toBe(false);
+    expect(hears(glazed('.').walls, inGlass, noise, true)).toBe(true);
+    const walk = (room: RealWorldRoom) => {
+      let walker: Walker = { ...corridor, vx: 0, vz: 0 };
+      for (let t = 0; t < 3; t += DT)
+        walker = stepWalker(room, walker, { forward: 1, strafe: 0, yaw: Math.PI }, DT, OPEN);
+      return walker.z;
+    };
+    expect(walk(SHIP_DECK)).toBeLessThan(42);
+    expect(walk(glazed('.'))).toBeGreaterThan(44);
+  });
+
+  const at = (kind: string) => SHIP_DECK.furniture.find((piece) => piece.kind === kind)!;
+  const without = (kind: string): RealWorldRoom => ({
+    ...SHIP_DECK,
+    furniture: SHIP_DECK.furniture.filter((piece) => piece.kind !== kind)
+  });
+  /** How close Danilo gets to a piece's middle, walking straight at it from `from`. */
+  const closest = (room: RealWorldRoom, to: { x: number; z: number }, from: { x: number; z: number }) => {
+    const yaw = Math.atan2(-(to.x - from.x), -(to.z - from.z));
+    let walker: Walker = { ...from, vx: 0, vz: 0 };
+    for (let t = 0; t < 3; t += DT) walker = stepWalker(room, walker, { forward: 1, strafe: 0, yaw }, DT, OPEN);
+    return Math.hypot(walker.x - to.x, walker.z - to.z);
+  };
+
+  it.each([
+    ['commsConsole', { x: 50.5, z: 50 }],
+    ['captainsChair', { x: 52.5, z: 52.3 }],
+    ['emergencySuits', { x: 44.5, z: 41.5 }]
+  ] as const)('%s stops feet', (kind, from) => {
+    const piece = at(kind);
+    expect(closest(SHIP_DECK, piece, from)).toBeGreaterThan(closest(without(kind), piece, from) + 0.2);
+  });
+
+  it('the emergency suits stand taller than eye height: they stop sight; the captain’s chair and comms are seen over', () => {
+    const behindSuits = { x: 44.5, z: 39.15 };
+    const eye = { x: 44.5, z: 41.5 };
+    expect(hasLineOfSight(SHIP_DECK, true, eye, behindSuits)).toBe(false);
+    expect(hasLineOfSight(without('emergencySuits'), true, eye, behindSuits)).toBe(true);
+    expect(hasLineOfSight(SHIP_DECK, true, { x: 53, z: 52.3 }, { x: 56.6, z: 52.3 })).toBe(true);
+    expect(hasLineOfSight(SHIP_DECK, true, { x: 50.5, z: 50 }, { x: 50.5, z: 53.85 })).toBe(true);
+  });
+});
+
 describe('the spine’s shut doors (#211)', () => {
   // Each door with the floor in front of it and which way it faces from there (dx, dz: a cell's step).
   const doors = [

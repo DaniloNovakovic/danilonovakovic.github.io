@@ -21,13 +21,13 @@ import { SPINE_NOTE_MARKS } from './spine';
  * in sees who comes in. The ops room's crew, the pods, the muster station's
  * alarm and the seat are where the draft put them.
  *
- * Left for #214: the glass between the ops room and the pod corridor, the
- * captain's chair, the comms console and the emergency suits.
+ * Built in #214: the glass, the captain's chair, the comms console and the
+ * emergency suits. With two calls Danilo made while building: the pod
+ * corridor's emergency floor lights are small pools along the glass (so the
+ * ops room makes out only whoever's up against it), and through glass a full
+ * look can't catch: the alien goes round to look. Nothing here is left to
+ * build: the draft is the deck as built, with the notes that explain it.
  */
-
-const walls = [...SHIP_DECK.walls];
-// The ops room's north wall: glass onto the pod corridor (a glass wall stops feet, not sight).
-walls[14] = '#P######DD####P#GGG##P#';
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
 const encounter = blockoutOf(DECK_ESCAPE, NAMES);
@@ -38,7 +38,7 @@ const notes: Mark[] = [
   { kind: 'note', label: 'dozing: snores; a noise wakes it', x: 40.2, z: 50.6 },
   { kind: 'note', label: 'coffee machine: loud while it runs', x: 37.2, z: 48.2 },
   { kind: 'note', label: 'comms to the bridge', x: 44.6, z: 53.6 },
-  { kind: 'note', label: 'pod corridor: emergency floor lights only', x: 45.6, z: 41.2 },
+  { kind: 'note', label: 'pod corridor: emergency floor lights only, along the glass', x: 45.6, z: 41.2 },
   { kind: 'note', label: 'glass: lit side sees its reflection, dark side sees in', x: 48.6, z: 44.2 },
   { kind: 'note', label: 'muster station: general alarm by the pods', x: 60.5, z: 41.3 },
   { kind: 'note', label: "captain's chair: back to the wall, eyes on the door", x: 54.2, z: 50.7 },
@@ -47,14 +47,7 @@ const notes: Mark[] = [
 ];
 
 export const BRIDGE_DRAFT: BlockoutPlan = {
-  room: { ...SHIP_DECK, walls },
-  props: [
-    // The ops room: the captain's chair against the cockpit bulkhead, facing the door in; comms on the south wall.
-    { label: 'captain’s chair', x: 55.8, z: 52.3, width: 1.3, depth: 1.3, facing: 'west' },
-    { label: 'comms console', x: 50.5, z: 53.5, width: 2, depth: 0.8, facing: 'north' },
-    // The pod corridor: emergency suits by the pods.
-    { label: 'emergency suits', x: 44.5, z: 39.35, width: 2, depth: 0.5, facing: 'south' }
-  ],
+  room: SHIP_DECK,
   actors: encounter.actors,
   marks: [...(encounter.marks ?? []), ...notes],
   focus: { x0: 30, z0: 33, x1: 72, z1: 57 }

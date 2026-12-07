@@ -531,7 +531,10 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      rooms stops feet, thrown things and shots, but not sight: aliens and
      cameras see through it as through open air, so the light where Danilo
      stands still sets how far they see him. An armed alien that sees him
-     through it holds its fire. Noise carries through it as through a wall.
+     through it holds its fire, and one that fills its "?" on him through it
+     can't catch him from there (#214): it goes round by a door to where it
+     saw him, and catches him only if he's still there when it arrives.
+     Noise carries through it as through a wall.
      It's built as a ledge and a header with a pane on each face; the pane
      facing the brighter room catches a faint sheen.
    - **Picking up.** Whatever's under the crosshair and within reach glows a
@@ -659,9 +662,20 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      **pod corridor**, where the four pods' hatches and the muster station's
      alarm panel now are. Its walls also lay out the **ops room** (the
      navigator's console on its north wall) and the **cockpit** forward of it
-     (the pilot seat and the helm at the window, behind its own door); #214
-     fits them out. With the desk guard awake, a dark seam between the
-     doorway's light and the desk's still leads to the panel.
+     (the pilot seat and the helm at the window, behind its own door). With
+     the desk guard awake, a dark seam between the doorway's light and the
+     desk's still leads to the panel.
+   - **The bridge** (#214, from the #207 draft; the control room before it).
+     The **ops room**'s north wall is **glass** onto the pod corridor, the
+     navigator's console against it; comms on the south wall with a message
+     waiting for the captain (a lamp blinking); the captain's chair, empty,
+     its back to the cockpit bulkhead and its eyes on the door in. The
+     **pod corridor** is lit only by **emergency floor lights**: small lamps
+     in the floor along the glass, each with a small pool, and one under the
+     muster station's panel. Up against the glass in one, the navigator
+     makes you out; along the pods' wall it can't, and you watch the bridge
+     through the glass and time it. Emergency suits hang by the pods.
+     Checkpoint, ops room, cockpit and corridor make a loop.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room** (since #213
