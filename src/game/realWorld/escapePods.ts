@@ -2,6 +2,7 @@ import type { Group } from 'three';
 import { findCells, REAL_WORLD_CELL, type Escape, type EscapePlan } from '@/game/core/realWorld';
 import { flyingPod, podHatch, type PodHatchView } from './bridgeProps';
 import type { BuiltRoom } from './buildRoom';
+import type { RealWorldAudio } from './realWorldAudio';
 
 /** How long a launched pod takes to drift off past the window, out to the stars. */
 const FLIGHT_SECONDS = 6;
@@ -16,13 +17,17 @@ const flightOf = (pod: number) => ({
   to: { x: 112, y: 7 + pod * 1.5, z: 37 - pod * 4 }
 });
 
-/** A launch's thunk: a low knock that drops away, and the clunk of the clamps letting go. Web Audio, made here. */
-function thunks() {
-  let context: AudioContext | null = null;
+/**
+ * A launch's thunk: a low knock that drops away, and the clunk of the clamps
+ * letting go. Played on the real world's shared AudioContext (#230), which the
+ * player's clicks and keys start (audio rule 2).
+ */
+export function createPodThunk(audio: Pick<RealWorldAudio, 'context'>) {
   return {
     play() {
+      const context = audio.context();
+      if (!context) return;
       try {
-        context ??= new AudioContext();
         const now = context.currentTime;
         const knock = context.createOscillator();
         const knockGain = context.createGain();
@@ -47,11 +52,8 @@ function thunks() {
         clunk.connect(muffle).connect(clunkGain).connect(context.destination);
         clunk.start(now);
       } catch {
-        // No sound to be had (no Web Audio, or it won't start): the hatch's jolt still shows it.
+        // No sound to be had (Web Audio won't play it): the hatch's jolt still shows it.
       }
-    },
-    dispose() {
-      void context?.close().catch(() => {});
     }
   };
 }
@@ -59,7 +61,6 @@ function thunks() {
 export interface EscapePods {
   /** Show the hatches, and launch each pod as its alien is gone into it. */
   show(escape: Escape, dt: number, seconds: number): void;
-  dispose(): void;
 }
 
 /**
@@ -69,10 +70,14 @@ export interface EscapePods {
  * off past the window into the stars (under reduced motion it's simply gone).
  * Rendered from the core's `Escape`; no rules here.
  */
-export function createEscapePods(deck: BuiltRoom, plan: EscapePlan): EscapePods {
+export function createEscapePods(
+  deck: BuiltRoom,
+  plan: EscapePlan,
+  audio: Pick<RealWorldAudio, 'context'>
+): EscapePods {
   const { kit } = deck;
   const { crew } = plan.bridge;
-  const sound = thunks();
+  const sound = createPodThunk(audio);
   const hatches: PodHatchView[] = findCells(plan.room.walls, 'E')
     .sort((a, b) => a.x - b.x)
     .map(({ x, z }) => {
@@ -124,9 +129,6 @@ export function createEscapePods(deck: BuiltRoom, plan: EscapePlan): EscapePods 
         flight.body.visible = false;
         flights.splice(flights.indexOf(flight), 1);
       }
-    },
-    dispose() {
-      sound.dispose();
     }
   };
 }
