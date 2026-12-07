@@ -467,5 +467,10 @@ export const DECK_ESCAPE: EscapePlan = {
     pods: [49.5, 52.5, 55.5, 58.5].map((x) => ({ x, z: 40.4, look: NORTH })),
     // The checkpoint's two guards, the pilot, the navigator: the checkpoint's take the near pods.
     crew: [2, 3, 4, 5]
-  }
+  },
+  machines: [
+    // The bridge's coffee machine (#224): running while the runner stands at it, loud enough to drown out a
+    // can dropped in the checkpoint's north half; not loud enough to cover anything by the desk or the door.
+    { x: 41.2, z: 45.4, reach: 4.5, runner: 3, post: 0 }
+  ]
 };

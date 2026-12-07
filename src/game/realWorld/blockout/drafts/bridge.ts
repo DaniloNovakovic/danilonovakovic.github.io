@@ -27,6 +27,10 @@ import { SPINE_NOTE_MARKS } from './spine';
  * ops room makes out only whoever's up against it), and through glass a full
  * look can't catch: the alien goes round to look. Nothing here is left to
  * build: the draft is the deck as built, with the notes that explain it.
+ *
+ * Built in #224: the coffee machine, loud while it runs. With one call Danilo
+ * made while building: aliens hear no footsteps, so the machine covers any
+ * noise near it instead (a can dropped by it doesn't wake the desk guard).
  */
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
@@ -36,7 +40,6 @@ const notes: Mark[] = [
   ...SPINE_NOTE_MARKS,
   { kind: 'note', label: 'sign-in log: one never signed out', x: 36.6, z: 55.3 },
   { kind: 'note', label: 'dozing: snores; a noise wakes it', x: 40.2, z: 50.6 },
-  { kind: 'note', label: 'coffee machine: loud while it runs', x: 37.2, z: 48.2 },
   { kind: 'note', label: 'comms to the bridge', x: 44.6, z: 53.6 },
   { kind: 'note', label: 'pod corridor: emergency floor lights only, along the glass', x: 45.6, z: 41.2 },
   { kind: 'note', label: 'glass: lit side sees its reflection, dark side sees in', x: 48.6, z: 44.2 },
@@ -56,7 +59,7 @@ export const BRIDGE_DRAFT: BlockoutPlan = {
 export const BRIDGE_NOTES = [
   'Builds on draft 1 (the spine, the lift lobby, the washroom). Past the spine: the bridge checkpoint, the ops room, the cockpit forward of it, and a pod corridor along the north of all three.',
   'The bridge checkpoint (9 × 9 m): visitors come in by the bulkhead door and walk past the sign-in desk to the bridge door. The desk sits beside the bridge door, facing the way in: that’s the desk guard’s job.',
-  'How you get past it: the desk guard is dozing late in a long shift (it snores, so you can hear it’s safe), and sees nothing until a noise wakes it. The runner makes the bridge’s coffee with its back to the room, the machine loud enough to cover footsteps, then carries it through to the pilot. Your windows: while the machine runs, and while the runner is up front. The danger: the runner walking back, facing the way in, and anything loud enough to wake the desk.',
+  'How you get past it: the desk guard is dozing late in a long shift (it snores, so you can hear it’s safe), and sees nothing until a noise wakes it. The runner makes the bridge’s coffee with its back to the room, the machine loud enough to drown out any noise near it, then carries it through to the pilot. Your windows: while the machine runs, and while the runner is up front. The danger: the runner walking back, facing the way in, and anything loud enough to wake the desk.',
   'The terminal is the damage-control panel by the bulkhead door, where ships keep them, which is why it can sound a hull breach. It’s dark because the bulkhead frame has no strip. Built (#213) with a strip just inside the door over the walkway, so a woken desk guard (or the runner coming back) sees whoever comes in; the panel’s corner and the spawn stay dark, and a dark seam runs between the doorway’s light and the desk’s.',
   'The ops room (9 × 9 m): its north wall is glass onto the pod corridor, so the bridge watches its pods (and you watch the bridge). The navigator’s console stands against the glass, the navigator facing it while it works; comms on the south wall with a message waiting for the captain; the captain’s chair, empty, against the cockpit bulkhead with its back to the wall and its eyes on the door in.',
   'The cockpit (6 × 9 m), forward behind its own bulkhead and door: the pilot seat and helm at the window, lights low so the window reads. The pilot’s back is to the cockpit door, as in any cockpit, and the door is the only thing behind it. The runner brings the coffee to its left shoulder, the navigator the course to its right.',

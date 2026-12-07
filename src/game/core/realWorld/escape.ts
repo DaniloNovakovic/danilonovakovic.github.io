@@ -35,6 +35,7 @@ import {
   type CellCenter,
   type RealWorldRoom
 } from './labRoom';
+import { audible, type LoudMachine } from './loudMachines';
 import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
 import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './shootBack';
 import {
@@ -125,6 +126,8 @@ export interface EscapePlan {
   hack: HackPlan;
   /** The bridge: the pilot seat, the escape pods, who flees to them (#189, #213). */
   bridge: BridgePlan;
+  /** Machines loud while they run, drowning out any noise near them (#224). */
+  machines?: readonly LoudMachine[];
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -530,6 +533,7 @@ export function stepEscape(
 ): Escape {
   if (escape.caught || escape.storyStop) return escape;
   const plan = standing(given, escape);
+  const heard = audible(plan, escape, noises);
   const drone = escape.drone && stepDrone(plan.drones, escape.drone, dt);
   const { door } = plan.drones;
   const doorOpen =
@@ -537,7 +541,7 @@ export function stepEscape(
   let shots = 0;
   let raised = false;
   const stepped = escape.guards.map((_, i) => {
-    const alien = stepAlien(plan, escape, i, player, doorOpen, dt, noises);
+    const alien = stepAlien(plan, escape, i, player, doorOpen, dt, heard);
     if (alien.fired) shots++;
     raised ||= alien.raised;
     return alien.guard;
