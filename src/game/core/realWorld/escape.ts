@@ -123,7 +123,7 @@ export interface EscapePlan {
   breakTime: BreakTimePlan;
   alarm: AlarmPlan;
   hack: HackPlan;
-  /** The control room: the pilot seat, the escape pods, who flees to them (#189). */
+  /** The bridge: the pilot seat, the escape pods, who flees to them (#189, #213). */
   bridge: BridgePlan;
 }
 
@@ -164,7 +164,7 @@ export interface Escape {
   screen: string | null;
   /** The service passage's locked door (`L`), opened from a terminal: it stays open. */
   lockedDoorOpen: boolean;
-  /** A hull breach faked from the antechamber's terminal (#189): the crew fleeing to the pods; null until then. */
+  /** A hull breach faked from the bridge checkpoint's damage-control panel (#189, #213): the crew fleeing to the pods; null until then. */
   breach: HullBreach | null;
   checkpoint: number;
   /** Caught unarmed, or downed armed: everything holds still behind the sting card until `retry`. */

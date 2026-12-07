@@ -15,7 +15,7 @@ import { glass, mesh, noInk, type PropKit } from './labProps';
 import { NIGHT_LAB, seededRandom } from './toon';
 
 /**
- * The control room's pieces (#189): the pilot seat, the helm under the
+ * The bridge's pieces (#189): the pilot seat, the helm under the
  * window, the navigator's consoles, the escape pods' hatches, the window and
  * the stars past it. Every builder turns its front to +z, length along x,
  * standing on y = 0.

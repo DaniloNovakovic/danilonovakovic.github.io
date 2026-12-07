@@ -205,7 +205,7 @@ describe('the ship deck under the vent', () => {
 
 describe('the camera corridor past the security post (#188)', () => {
   const [locked] = findCells(SHIP_DECK.walls, 'L');
-  const antechamber = findCells(SHIP_DECK.walls, 'P').find(({ x, z }) => x === 34.5 && z === 49.5)!;
+  const bulkheadDoor = findCells(SHIP_DECK.walls, 'P').find(({ x, z }) => x === 34.5 && z === 49.5)!;
 
   it('runs from a sliding door in the post’s corner, past the cameras, through the checkpoint and the ops room to the pilot seat (#213)', () => {
     const walker = walkRoute([
@@ -215,9 +215,9 @@ describe('the camera corridor past the security post (#188)', () => {
       [4.8, 40.8],
       [4.5, 46.5],
       [4.5, 49.5],
-      [antechamber.x - 2, antechamber.z],
+      [bulkheadDoor.x - 2, bulkheadDoor.z],
       // Through the bulkhead door, the checkpoint, the bridge door, the ops room, the cockpit door.
-      [antechamber.x + 4, antechamber.z],
+      [bulkheadDoor.x + 4, bulkheadDoor.z],
       [52.5, 49.5],
       [61.5, 49.5]
     ]);

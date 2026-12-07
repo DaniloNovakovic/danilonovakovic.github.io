@@ -4,10 +4,10 @@ import { stepPatrol, type Post, type Route } from './patrol';
 import { isOutOfIt, type Guard, type GuardPlan } from './stealth';
 
 /**
- * The control room (#189), where OB4 ends: the pilot seat, the escape pods,
- * and the hull breach the antechamber's terminal fakes. Called, the crew drop
+ * The bridge (#189, #213), where OB4 ends: the pilot seat, the escape pods,
+ * and the hull breach the damage-control panel fakes. Called, the crew drop
  * whatever they're doing and file out in an orderly panic, each to its own
- * pod: in it goes, and the pod launches. The control room is left empty. Or
+ * pod: in it goes, and the pod launches. The bridge is left empty. Or
  * stun them, tip the pilot off the seat, and sit.
  */
 export interface BridgePlan {

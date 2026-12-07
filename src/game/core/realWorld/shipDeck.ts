@@ -1,5 +1,6 @@
 import type { EscapePlan } from './escape';
 import { ARMOURY_DOOR, LAB_VENT, type Area, type RealWorldRoom } from './labRoom';
+import { yawTowards } from './patrol';
 
 /** How far below the duct floor the ship deck is. */
 export const SHIP_DECK_DROP = 3.6;
@@ -11,7 +12,11 @@ const EAST = -Math.PI / 2;
 /** From the officer's post at the desk, the way to the corridor door. */
 const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
 /** From the officer's post at the desk, the armoury's door (#212): its camera's out, so it watches the door itself. */
-const TO_ARMOURY = Math.atan2(-(19.5 - 16), -(37.5 - 39.6));
+/** The officer's post at the security desk. */
+const DESK_POST = { x: 16, z: 39.6 };
+/** The middle of the armoury's door, from the security post. */
+const ARMOURY_DOOR_AT = { x: 19.5, z: 37.5 };
+const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOURY_DOOR_AT.z);
 
 /**
  * The ship deck under the lab (#145), where Danilo drops in through the vent.
@@ -270,7 +275,7 @@ const PILOT_SEAT = { x: 63.4, z: 49.5, look: EAST } as const;
 /** The checkpoint's desk guard, behind the sign-in desk. */
 const DESK_GUARD = { x: 43.9, z: 52.4 } as const;
 /** From the desk guard, the way in: the bulkhead door. */
-const WAY_IN = Math.atan2(-(34.5 - DESK_GUARD.x), -(49.5 - DESK_GUARD.z));
+const WAY_IN = yawTowards(DESK_GUARD.x, DESK_GUARD.z, 34.5, 49.5);
 /** The bridge door and the cockpit door: where the runner's round passes through. */
 const BRIDGE_DOOR = { x: 46.5, z: 49.5 } as const;
 const COCKPIT_DOOR = { x: 58.5, z: 49.5 } as const;
@@ -285,7 +290,7 @@ export const ARMOURY_FRONT = { x: 17.4, z: 37.5 } as const;
  */
 export const ARMOURY_CAMERA = {
   lens: { x: 3.3, y: 2.6, z: 36.6 },
-  look: Math.atan2(-(19.5 - 3.3), -(37.5 - 36.6))
+  look: yawTowards(3.3, 36.6, ARMOURY_DOOR_AT.x, ARMOURY_DOOR_AT.z)
 } as const;
 
 /**
@@ -322,10 +327,10 @@ export const DECK_ESCAPE: EscapePlan = {
         speed: 1,
         turnSpeed: 1.2,
         posts: [
-          { x: 16, z: 39.6, wait: 4, look: CORRIDOR_DOOR },
-          { x: 16, z: 39.6, wait: 3, look: TO_ARMOURY },
-          { x: 16, z: 39.6, wait: 3.5, look: WEST },
-          { x: 16, z: 39.6, wait: 6, look: SOUTH }
+          { ...DESK_POST, wait: 4, look: CORRIDOR_DOOR },
+          { ...DESK_POST, wait: 3, look: TO_ARMOURY },
+          { ...DESK_POST, wait: 3.5, look: WEST },
+          { ...DESK_POST, wait: 6, look: SOUTH }
         ]
       }
     },
@@ -380,7 +385,7 @@ export const DECK_ESCAPE: EscapePlan = {
     { id: 'storeroom', rank: 0, area: { x0: 18, z0: 18, x1: 24, z1: 27 }, spawn: { x: 20.75, z: 22.5 } },
     { id: 'laundry', rank: 1, area: { x0: 3, z0: 12, x1: 9, z1: 33 }, spawn: { x: 6, z: 18.8 } },
     { id: 'nook', rank: 1, area: { x0: 15, z0: 30, x1: 18, z1: 33 }, spawn: { x: 16.6, z: 31.5 } },
-    // Taking the blaster: inside the armoury, in the dark corner by its door, out of its light.
+    // Taking the blaster: inside the armoury, in the corner by its door, at the dim edge of its light.
     { id: 'armoury', rank: 2, spawn: { x: 21.6, z: 36.65 } },
     // Into the camera corridor, through the sliding door in the post's corner: in the dark, out of the cameras' sight.
     { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } },

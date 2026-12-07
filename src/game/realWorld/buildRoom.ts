@@ -140,6 +140,14 @@ function openSide(map: RealWorldMap, cx: number, cz: number): readonly [number, 
   return NEIGHBOURS.find(([dx, dz]) => !isSolidAt(map, cx + dx * CELL, cz + dz * CELL)) ?? null;
 }
 
+/** The open sides of cell (cx, cz), the more brightly lit first. */
+function openSidesByLight(room: RealWorldRoom, cx: number, cz: number) {
+  const light = ([dx, dz]: readonly [number, number]) => lightAt(room, cx + dx * CELL, cz + dz * CELL);
+  return NEIGHBOURS.filter(([dx, dz]) => !isSolidAt(room.walls, cx + dx * CELL, cz + dz * CELL)).sort(
+    (a, b) => light(b) - light(a)
+  );
+}
+
 /** Place `object` on the face of wall cell (cx, cz) that looks into the room. */
 function onWallFace(map: RealWorldMap, cx: number, cz: number, object: Object3D, inset: number) {
   const side = openSide(map, cx, cz);
@@ -271,9 +279,8 @@ function addGlassCell(
   root.add(mesh(new BoxGeometry(CELL, H - PARTITION.top, CELL), material, cell.cx, (H + PARTITION.top) / 2, cell.cz));
   // The base's top in the trim colour: a ledge under the glass, not more floor.
   root.add(mesh(new BoxGeometry(CELL, 0.03, CELL), materials.trim, cell.cx, PARTITION.sill + 0.015, cell.cz));
-  const sides = NEIGHBOURS.filter(([dx, dz]) => !isSolidAt(map, cell.cx + dx * CELL, cell.cz + dz * CELL));
-  const lightOf = ([dx, dz]: readonly [number, number]) => lightAt(room, cell.cx + dx * CELL, cell.cz + dz * CELL);
-  const lit = sides.length > 1 ? sides.reduce((best, side) => (lightOf(side) > lightOf(best) ? side : best)) : null;
+  const sides = openSidesByLight(room, cell.cx, cell.cz);
+  const lit = sides.length > 1 ? sides[0] : null;
   for (const side of sides) {
     const face = new Group();
     face.position.set(cell.cx, 0, cell.cz);
@@ -531,7 +538,7 @@ const FINISH: Readonly<
   security: { lower: '#4b557a', rail: '#b3443f', upper: '#47507a', band: 0.42, draw: 'chevrons' },
   // The storeroom: bare service paint, a yellow stripe.
   service: { lower: '#4a5b92', rail: '#c9a24a', upper: '#4a5b92', band: 0.45 },
-  // The control room: deep blue panels, a glowing teal line at desk height.
+  // The bridge: deep blue panels, a glowing teal line at desk height.
   bridge: { lower: '#33406e', rail: '#7fe0c8', upper: '#2a355e', band: 0.34, draw: 'boards' }
 };
 
@@ -977,9 +984,13 @@ function partOf(room: RealWorldRoom, part: BuildOptions['part']): RealWorldRoom 
  * sign on it): a doorway through the wall, the door itself on the face of the
  * room it belongs to (the cell's first open side).
  */
-function addServiceDoor(root: Group, map: RealWorldMap, cell: Cell, kit: PropKit): ServiceDoorView {
+function addServiceDoor(room: RealWorldRoom, root: Group, cell: Cell, kit: PropKit): ServiceDoorView {
   const view = serviceDoor(kit, CELL, { signed: cell.char === 'S' });
-  const [dx, dz] = openSide(map, cell.cx, cell.cz) ?? [1, 0];
+  // A door between two rooms (the armoury's) is on the lit side, where he walks up to it and stops.
+  const [dx, dz] =
+    cell.char === ARMOURY_DOOR
+      ? (openSidesByLight(room, cell.cx, cell.cz)[0] ?? [1, 0])
+      : (openSide(room.walls, cell.cx, cell.cz) ?? [1, 0]);
   view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
   view.root.rotation.y = Math.atan2(dx, dz);
   root.add(view.root);
@@ -1066,15 +1077,15 @@ export function buildRoom(
       duct ? addVentWallCell(root, cell, duct, materials.wall) : addWallCell(root, map, cell, materials, null),
     [ARMOURY_DOOR]: (cell) => {
       addFloorCell(root, room, cell, materials);
-      armouryDoors.push(addServiceDoor(root, map, cell, kit));
+      armouryDoors.push(addServiceDoor(room, root, cell, kit));
     },
     S: (cell) => {
       addFloorCell(root, room, cell, materials);
-      doors.push(addServiceDoor(root, map, cell, kit));
+      doors.push(addServiceDoor(room, root, cell, kit));
     },
     L: (cell) => {
       addFloorCell(root, room, cell, materials);
-      sideDoors.push(addServiceDoor(root, map, cell, kit));
+      sideDoors.push(addServiceDoor(room, root, cell, kit));
     },
     // A passage with a sliding door across it: each room's walls run up to the door.
     P: (cell) => {

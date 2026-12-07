@@ -38,9 +38,9 @@ function viewFrom(at: { x: number; z: number }, point: { x: number; y: number; z
   return { ...eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(point.y - eye.y, Math.hypot(dx, dz)) };
 }
 
-/** The antechamber's sliding door, at the camera corridor's east end. */
+/** The bridge checkpoint's sliding door, at the camera corridor's east end. */
 const ANTECHAMBER_DOOR = autoDoorsOf(PLAN.room.walls).find(({ x, z }) => x === 34.5 && z === 49.5)!;
-/** Just inside the antechamber, in the dark. */
+/** Just inside the bridge checkpoint, in the dark. */
 const JUST_INSIDE = [37.5, 52] as const;
 
 /** A player bot: walks to points and waits for moments, stepping the deck all the while. */
@@ -387,7 +387,7 @@ describe('the armoury (#212)', () => {
     expect(after.storyStop).toBeNull();
   });
 
-  it('starts you again inside the armoury, by its door, out of its light', () => {
+  it('starts you again inside the armoury, by its door, at the dim edge of its light', () => {
     const { spawn } = PLAN.checkpoints.find(({ id }) => id === PLAN.cage.checkpoint)!;
     expect(isInside(ARMOURY, spawn.x, spawn.z)).toBe(true);
     expect(spawn.z).toBeLessThan(39);
@@ -733,11 +733,11 @@ describe('a terminal’s screen (#202)', () => {
   });
 });
 
-describe('through the camera corridor (#188): from its checkpoint to the antechamber’s door', () => {
+describe('through the camera corridor (#188): from its checkpoint to the bridge checkpoint’s door', () => {
   const [west, east] = PLAN.hack.cameras;
   const [terminal] = PLAN.hack.terminals;
   const door = ANTECHAMBER_DOOR;
-  /** Just short of the antechamber's door, along the corridor's south side. */
+  /** Just short of the bridge checkpoint's door, along the corridor's south side. */
   const theDoor = [door.x - 2, 50.3] as const;
   const atTheDoor = [door.x - 1, door.z] as const;
   /** Camera `camera` (in the plan's order) is sweeping, this far into its sweep. */
@@ -769,7 +769,7 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
     const bot = sneak({ escape: highAlert ? { ...escape, highAlert: { left: Infinity } } : escape, at });
     return bot.walk([4.8, 41], [4.5, 44], [4.5, 47], [4.5, 50.3]);
   };
-  /** On through the antechamber's sliding door, into the dark just inside: its checkpoint. */
+  /** On through the bridge checkpoint's sliding door, into the dark just inside: its checkpoint. */
   const reached = (bot: ReturnType<typeof sneak>) => {
     bot.walk(JUST_INSIDE);
     expect(bot.caughtEver).toBe(false);
@@ -825,7 +825,7 @@ describe('through the camera corridor (#188): from its checkpoint to the antecha
     expect(bot.alertEver).toBe(false);
   });
 
-  it('hacks round: the service passage’s door opened from the terminal, through the passage, out by the antechamber', () => {
+  it('hacks round: the service passage’s door opened from the terminal, through the passage, out by the bridge checkpoint', () => {
     const [locked] = findCells(PLAN.room.walls, 'L');
     const bot = inCorridor()
       .walk([terminal.face.x + 1.2, terminal.face.z])
@@ -943,7 +943,7 @@ describe('the bridge checkpoint and the bridge (#189, #213)', () => {
     expect(Math.hypot(x - posts[0].x, z - posts[0].z)).toBeLessThan(0.1);
   });
 
-  it('the hack way: sneak to the terminal, fake a hull breach; the crew file into the escape pods, and the control room is left empty', () => {
+  it('the hack way: sneak to the terminal, fake a hull breach; the crew file into the escape pods, and the bridge is left empty', () => {
     const bot = atTheScreen();
     expect(choiceStatus(bot.escape, 'breach')).toBe('off');
     bot.hack('breach');
