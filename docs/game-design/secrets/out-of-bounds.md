@@ -646,9 +646,26 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      the door itself: a look at it in its round, between the corridor door
      and the room. Taking the blaster sets the checkpoint inside, in the dark
      by the door. The cage's strip in the post went with the cage.
+   - **The bridge checkpoint** (#213, from the #207 draft; the antechamber
+     before it). 9 × 9 m: in by the bulkhead door, past the sign-in desk to
+     the bridge door. The **desk guard** dozes at the desk (a dozing post,
+     #209): blind until a noise wakes it, then it watches the way in, lit by a
+     strip just inside the door. The **runner** makes the bridge's coffee, its
+     back to the room, carries it through the ops room to the pilot's
+     shoulder in the cockpit, and comes back. The terminal is the
+     **damage-control panel** by the bulkhead door, in the dark (same
+     switches). A weapon rack, the coffee station, a visitors' bench, the
+     sign-in log, a comms panel; a door in the north-east corner onto the
+     **pod corridor**, where the four pods' hatches and the muster station's
+     alarm panel now are. Its walls also lay out the **ops room** (the
+     navigator's console on its north wall) and the **cockpit** forward of it
+     (the pilot seat and the helm at the window, behind its own door); #214
+     fits them out. With the desk guard awake, a dark seam between the
+     doorway's light and the desk's still leads to the panel.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
-   **As built (#189): the antechamber and the control room.** OB4 is built
+   **As built (#189): the antechamber and the control room** (since #213
+   the bridge checkpoint and the bridge, above). OB4 is built
    end to end; the player manual has the details. The spaces past the deck
    are being redesigned (#207); the layout rules and the reference reading of
    the lab and deck are in [`ship-layout-reference.md`](ship-layout-reference.md).

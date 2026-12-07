@@ -45,7 +45,7 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   its checkpoint, in the dark just in from the post's corner door, facing
   south down into the corridor (the terminal is on the west wall at
   `4.2,49.5`, facing `1.57`; the cameras sweep over `13.5,49.5` and
-  `22.5,49.5`; the story stop is at the antechamber's door past `30,49.5`).
+  `22.5,49.5`; the story stop is at the bridge checkpoint's bulkhead door past `30,49.5`).
 - When `navigator.webdriver` is true, a failed pointer lock doesn't pause the
   game, a click on the canvas acts, Danilo is up at once (no slow wake rise),
   and Wake up doesn't go fullscreen (an agent's browser leaves the screen
