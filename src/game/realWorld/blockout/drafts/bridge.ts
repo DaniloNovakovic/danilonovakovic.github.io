@@ -33,6 +33,8 @@ import { SPINE_NOTE_MARKS } from './spine';
  * Built in #224: the coffee machine, loud while it runs. With one call Danilo
  * made while building: aliens hear no footsteps, so the machine covers any
  * noise near it instead (a can dropped by it doesn't wake the desk guard).
+ *
+ * Built in #226: the sign-in log, one visitor never signed out.
  */
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
@@ -40,7 +42,6 @@ const encounter = blockoutOf(DECK_ESCAPE, NAMES);
 
 const notes: Mark[] = [
   ...SPINE_NOTE_MARKS,
-  { kind: 'note', label: 'sign-in log: one never signed out', x: 36.6, z: 55.3 },
   { kind: 'note', label: 'comms to the bridge', x: 44.6, z: 53.6 },
   { kind: 'note', label: 'pod corridor: emergency floor lights only, along the glass', x: 45.6, z: 41.2 },
   { kind: 'note', label: 'glass: lit side sees its reflection, dark side sees in', x: 48.6, z: 44.2 },
