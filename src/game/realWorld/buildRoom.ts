@@ -25,6 +25,7 @@ import {
   furnitureOf,
   isInside,
   isSolidAt,
+  ARMOURY_DOOR,
   GLASS,
   lightAt,
   NEIGHBOURS,
@@ -43,6 +44,7 @@ import {
   type FurnitureKind,
   type RealWorldMap,
   type RealWorldRoom,
+  type Strip,
   type VentDuct,
   type WallFinish
 } from '@/game/core/realWorld';
@@ -65,8 +67,8 @@ import {
   stall,
   wetFloorSign
 } from './spineProps';
+import { blasterCrate, chargingPegs, uniformRack } from './armouryProps';
 import {
-  armouryCage,
   coatRack,
   lockers,
   galley,
@@ -75,7 +77,6 @@ import {
   serviceDoor,
   vendingMachine,
   washer,
-  type ArmouryCageView,
   type ServiceDoorView
 } from './deckProps';
 import {
@@ -199,40 +200,6 @@ function addVentWallCell(root: Group, cell: Cell, vent: VentDuct, material: Mate
     block.position.set(cell.cx + (acrossIsZ ? 0 : offset), y, cell.cz + (acrossIsZ ? offset : 0));
     root.add(block);
   }
-}
-
-/** The armoury cage's recess: how wide, tall and deep it is cut into its wall cell. */
-const CAGE = { width: 2.4, height: 2.5, depth: 0.6 };
-
-/**
- * A wall cell with the armoury cage set into it: the wall stands back by the
- * recess's depth, pillars either side and a lintel over it, the cage inside.
- */
-function addCageWallCell(root: Group, map: RealWorldMap, cell: Cell, material: Material, kit: PropKit) {
-  const side = openSide(map, cell.cx, cell.cz);
-  if (!side) return null;
-  const frame = new Group();
-  frame.position.set(cell.cx, 0, cell.cz);
-  frame.rotation.y = Math.atan2(side[0], side[1]);
-  const face = CELL / 2;
-  const pillar = (CELL - CAGE.width) / 2;
-  // [x, y, z, width, height, depth] in the frame, +z towards the room.
-  const blocks: Array<[number, number, number, number, number, number]> = [
-    [0, H / 2, -CAGE.depth / 2, CELL, H, CELL - CAGE.depth],
-    [-(CAGE.width + pillar) / 2, H / 2, face - CAGE.depth / 2, pillar, H, CAGE.depth],
-    [(CAGE.width + pillar) / 2, H / 2, face - CAGE.depth / 2, pillar, H, CAGE.depth],
-    [0, (H + CAGE.height) / 2, face - CAGE.depth / 2, CAGE.width, H - CAGE.height, CAGE.depth]
-  ];
-  for (const [x, y, z, width, height, depth] of blocks) {
-    const block = new Mesh(new BoxGeometry(width, height, depth), material);
-    block.position.set(x, y, z);
-    frame.add(block);
-  }
-  const cage = armouryCage(kit, CAGE.width, CAGE.height, CAGE.depth);
-  cage.root.position.z = face;
-  frame.add(cage.root);
-  root.add(frame);
-  return cage;
 }
 
 /** A window (`W`): how high its opening runs, its mullions, and how thick the hull is round it. */
@@ -463,6 +430,32 @@ function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>) 
   }
 }
 
+/**
+ * A room's own strips, with pools of light under them. Those that wait on a
+ * door (`whileOpen`) go in a group of their own for each kind of door, off
+ * until it opens: returned by the door's kind.
+ */
+function addRoomStrips(root: Group, strips: readonly Strip[], material: Material): Map<string, Group> {
+  const gated = new Map<string, Group>();
+  const groupFor = (door: string | undefined) => {
+    if (!door) return root;
+    let group = gated.get(door);
+    if (!group) {
+      gated.set(door, (group = new Group()));
+      group.visible = false;
+      root.add(group);
+    }
+    return group;
+  };
+  for (const strip of strips) addStrip(groupFor(strip.whileOpen), strip.x, strip.z, material);
+  for (const door of [undefined, ...gated.keys()])
+    addPools(
+      groupFor(door),
+      strips.filter(({ whileOpen }) => whileOpen === door)
+    );
+  return gated;
+}
+
 /** Width of a door's frame; the skirting stops at it. */
 const DOOR_WIDTH = 2.6;
 const SKIRTING_HEIGHT = 0.35;
@@ -495,8 +488,7 @@ function addSkirting(
 
 /** How much of a wall face is left open for what's set in it. */
 function skirtingGap(wall: string) {
-  if (wall === 'D' || wall === 'S' || wall === 'L') return DOOR_WIDTH;
-  if (wall === 'A') return CAGE.width;
+  if (wall === 'D' || wall === 'S' || wall === 'L' || wall === ARMOURY_DOOR) return DOOR_WIDTH;
   if (wall === 'V') return VENT_CELL + 2 * VENT_HOLE_MARGIN;
   return 0;
 }
@@ -757,7 +749,10 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   sinkMirror: (kit) => sinkMirror(kit),
   handDryer: (kit) => handDryer(kit),
   stall: (kit) => stall(kit),
-  wetFloorSign: (kit) => wetFloorSign(kit)
+  wetFloorSign: (kit) => wetFloorSign(kit),
+  uniformRack: (kit) => uniformRack(kit),
+  chargingPegs: (kit) => chargingPegs(kit),
+  blasterCrate: (kit) => blasterCrate(kit)
 };
 
 function addFurniture(root: Group, room: RealWorldRoom, kit: PropKit) {
@@ -817,8 +812,10 @@ export interface BuiltRoom {
   serviceDoor: ServiceDoorView | null;
   /** The service passage's door (`L`), locked until a terminal opens it, if the room has one. */
   sideDoor: ServiceDoorView | null;
-  /** The armoury cage (`A`), if the room has one. */
-  cage: ArmouryCageView | null;
+  /** The armoury's door (`A`, #212), locked until the release button opens it, if the room has one. */
+  armouryDoor: ServiceDoorView | null;
+  /** Turn on (or off) the strips that wait on the doors of kind `door` (the armoury's light). */
+  setStripsOn(door: string, on: boolean): void;
   /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
   autoDoors: ReadonlyArray<{ door: AutoDoor; view: ServiceDoorView }>;
   /** For adding moving things to the room: they share its materials and its clock. */
@@ -904,7 +901,7 @@ function floorAndCeiling(kit: PropKit, room: RealWorldRoom, keep: (cx: number, c
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
       if (!keep((xi + 0.5) * CELL, (zi + 0.5) * CELL, char)) return;
-      if (char === '.' || char === 'S' || char === 'L' || char === 'P')
+      if (char === '.' || char === 'S' || char === 'L' || char === ARMOURY_DOOR || char === 'P')
         ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
     });
   });
@@ -1025,7 +1022,7 @@ export function buildRoom(
   const monitors = { count: 0 };
   const doors: ServiceDoorView[] = [];
   const sideDoors: ServiceDoorView[] = [];
-  let cage: ArmouryCageView | null = null;
+  const armouryDoors: ServiceDoorView[] = [];
   const duct = room.vent;
   /** Cells with something built into them; the rest are plain wall or floor. */
   const windows: Cell[] = [];
@@ -1039,8 +1036,9 @@ export function buildRoom(
     [GLASS]: (cell) => addGlassCell(root, room, cell, materials, glassLook),
     V: (cell) =>
       duct ? addVentWallCell(root, cell, duct, materials.wall) : addWallCell(root, map, cell, materials, null),
-    A: (cell) => {
-      cage = addCageWallCell(root, map, cell, materials.wall, kit);
+    [ARMOURY_DOOR]: (cell) => {
+      addFloorCell(root, room, cell, materials);
+      armouryDoors.push(addServiceDoor(root, map, cell, kit));
     },
     S: (cell) => {
       addFloorCell(root, room, cell, materials);
@@ -1090,10 +1088,7 @@ export function buildRoom(
       gridStrip(cell, xi, zi);
     });
   });
-  if (room.strips) {
-    for (const strip of room.strips) addStrip(root, strip.x, strip.z, materials.strip);
-    addPools(root, room.strips);
-  }
+  const gated = room.strips ? addRoomStrips(root, room.strips, materials.strip) : new Map<string, Group>();
   addFurniture(root, room, kit);
   addSky(root, map, windows);
   const vent = room.vent ? buildVent(kit, room.vent) : null;
@@ -1101,6 +1096,7 @@ export function buildRoom(
   if (vent) always.add(vent.root);
   const serviceDoorView = doors[0] ?? null;
   const sideDoorView = sideDoors[0] ?? null;
+  const armouryDoorView = armouryDoors[0] ?? null;
   const autoDoors = autoDoorsOf(map)
     .filter((door) => keep(door.x, door.z, 'P'))
     .map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
@@ -1111,7 +1107,11 @@ export function buildRoom(
     vent,
     serviceDoor: serviceDoorView,
     sideDoor: sideDoorView,
-    cage,
+    armouryDoor: armouryDoorView,
+    setStripsOn(door, on) {
+      const group = gated.get(door);
+      if (group) group.visible = on;
+    },
     autoDoors,
     kit,
     rootAt: () => root,
@@ -1124,6 +1124,7 @@ export function buildRoom(
       vent?.update(seconds);
       serviceDoorView?.update(seconds);
       sideDoorView?.update(seconds);
+      armouryDoorView?.update(seconds);
       for (const { view } of autoDoors) view.update(seconds);
     },
     dispose() {

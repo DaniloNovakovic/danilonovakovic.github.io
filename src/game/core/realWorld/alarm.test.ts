@@ -182,7 +182,7 @@ describe('a stunned alien, found', () => {
  * `DISTRACTIONS`; each new task joins `TASKS`.
  */
 describe('an alien on a task', () => {
-  /** The officer just inside the cage's light, facing it, the researcher lying stunned in front of it. */
+  /** The officer a step from the armoury's door (#212), facing it, the researcher lying stunned in front of it. */
   const busy = (state: 'raising' | 'reviving', task: Guard['task']): Escape => {
     const escape = armed();
     const [researcher, officer] = escape.guards;
@@ -190,9 +190,9 @@ describe('an alien on a task', () => {
       ...researcher,
       state: 'stunned' as const,
       hits: 1,
-      patrol: { ...researcher.patrol, x: 10.5, z: 40.4, moving: false }
+      patrol: { ...researcher.patrol, x: 16.4, z: 38.2, moving: false }
     };
-    const patrol = { ...officer.patrol, x: 10.5, z: 39.4, yaw: Math.PI, moving: false };
+    const patrol = { ...officer.patrol, x: 15.4, z: 37.5, yaw: -Math.PI / 2, moving: false };
     return { ...escape, guards: [lying, { ...officer, state, alert: 1, patrol, task }] };
   };
 
@@ -204,8 +204,8 @@ describe('an alien on a task', () => {
 
   const DISTRACTIONS: Record<string, (escape: Escape) => { escape: Escape; noises?: Noise[] }> = {
     'a body in view': (escape) => ({ escape }),
-    'the armoury cage standing open': (escape) => ({ escape: { ...escape, cageOpen: true, cageSeen: [false, false] } }),
-    'a noise at its feet': (escape) => ({ escape, noises: [{ x: 10.5, z: 38.5, reach: 6 }] }),
+    'the armoury standing open': (escape) => ({ escape: { ...escape, cageOpen: true, cageSeen: [false, false] } }),
+    'a noise at its feet': (escape) => ({ escape, noises: [{ x: 15.4, z: 38.5, reach: 6 }] }),
     'the break called over the PA': (escape) => ({ escape: hack(PLAN, operate(PLAN, escape, 'pa'), 'break') })
   };
 

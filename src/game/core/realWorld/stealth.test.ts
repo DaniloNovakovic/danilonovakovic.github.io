@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceTo, findCells, footprintsOf, isSolidAt } from './labRoom';
+import { ARMOURY_DOOR, distanceTo, findCells, footprintsOf, isSolidAt, unlocked } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
 import {
   hasLineOfSight,
@@ -24,7 +24,9 @@ const [serviceDoor] = findCells(SHIP_DECK.walls, 'S');
 
 describe('light and shadow on the deck', () => {
   it('is fully lit under a strip and dark between the corridor’s pools', () => {
-    for (const strip of SHIP_DECK.strips!) expect(lightAt(SHIP_DECK, strip.x, strip.z)).toBeCloseTo(1);
+    // The armoury's light is on only with its door open (#212).
+    const open = unlocked(SHIP_DECK, ARMOURY_DOOR);
+    for (const strip of SHIP_DECK.strips!) expect(lightAt(open, strip.x, strip.z)).toBeCloseTo(1);
     expect(lightAt(SHIP_DECK, 13.5, 17.5)).toBeLessThan(0.3);
     expect(lightAt(SHIP_DECK, 13.5, 29.5)).toBeLessThan(0.3);
     expect(lightAt(SHIP_DECK, 40, 40)).toBeCloseTo(STEALTH.ambient);

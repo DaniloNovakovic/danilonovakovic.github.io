@@ -28,7 +28,8 @@ export type RealWorldMap = readonly string[];
  * `S` a service door (shut until something with access opens it), `L` a
  * locked door that only a terminal opens (`unlocked`), `P` a
  * passage with a sliding door across it that opens for whoever walks up, `A` the
- * armoury cage set into the wall, `W` a window onto space, `G` interior
+ * armoury's door, a locked sliding door that the release button on the
+ * security desk opens (#212),`W` a window onto space, `G` interior
  * glass between two rooms (solid to walk, throw or shoot into, clear to see
  * through: `seesThrough`), `E` an escape
  * pod's hatch, a space for solid ship with nothing to
@@ -101,7 +102,10 @@ export type FurnitureKind =
   | 'sinkMirror'
   | 'handDryer'
   | 'stall'
-  | 'wetFloorSign';
+  | 'wetFloorSign'
+  | 'uniformRack'
+  | 'chargingPegs'
+  | 'blasterCrate';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -178,7 +182,13 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   handDryer: { width: 0.5, depth: 0.25, top: 1.3 },
   // Nobody sees over a stall's walls.
   stall: { width: 1.4, depth: 1.4, top: 2 },
-  wetFloorSign: { width: 0.5, depth: 0.4, top: 0.6 }
+  wetFloorSign: { width: 0.5, depth: 0.4, top: 0.6 },
+  // The armoury (#212): the officers' spare uniforms on a rail, taller than anyone sees over.
+  uniformRack: { width: 2.2, depth: 0.7, top: 1.9 },
+  // The one blaster's charging pegs, on the back wall at chest height.
+  chargingPegs: { width: 1.6, depth: 0.35, top: 1.6 },
+  // The rest of the ship's blasters, sealed in a crate, uncharged.
+  blasterCrate: { width: 1.6, depth: 1, top: 0.8 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -226,12 +236,23 @@ export interface RealWorldRoom {
   /** More `VENT_CELL`-wide openings in the ceiling, under duct grates you can only look down through. */
   skylights?: ReadonlyArray<{ x: number; z: number }>;
   /** Cells (their centres) with a light strip. Without it, every other floor cell has one. */
-  strips?: ReadonlyArray<{ x: number; z: number }>;
+  strips?: ReadonlyArray<Strip>;
   /**
    * How the walls of an area are done up, so each room reads as its own
    * place: the floor cells inside `area` get `finish` on the walls round them.
    */
   finishes?: ReadonlyArray<{ area: Area; finish: WallFinish }>;
+}
+
+/** A light strip in the ceiling, over (x, z). */
+export interface Strip {
+  x: number;
+  z: number;
+  /**
+   * On only while the doors of this kind are open (a store room's light, as
+   * the armoury's, `A`): off while one is still shut in the room's walls.
+   */
+  whileOpen?: string;
 }
 
 /** A rectangle of the floor, in room coordinates. */
@@ -340,19 +361,37 @@ export function isSolidAt(map: RealWorldMap, x: number, z: number, doorsOpen = f
   return cell === 'S' ? !doorsOpen : SOLID_CELLS.has(cell);
 }
 
-const unlockedRooms = new WeakMap<RealWorldRoom, RealWorldRoom>();
+/** The armoury's door (#212): locked until the release button on the security desk opens it. */
+export const ARMOURY_DOOR = 'A';
+
+const unlockedRooms = new WeakMap<RealWorldRoom, Map<string, RealWorldRoom>>();
 /**
- * `room` with its locked doors (`L`) opened from a terminal: doorways now, for
- * walking, looking and hearing alike. The same room every time, so what's
- * worked out per room is worked out once.
+ * `room` with the locked doors of each kind in `doors` open: by default the
+ * ones (`L`) a terminal opens; the armoury's (`A`) once its release is
+ * pressed. Doorways now, for walking, looking and hearing alike. The same
+ * room every time, so what's worked out per room is worked out once.
  */
-export function unlocked(room: RealWorldRoom): RealWorldRoom {
-  let open = unlockedRooms.get(room);
+export function unlocked(room: RealWorldRoom, doors = 'L'): RealWorldRoom {
+  let byDoors = unlockedRooms.get(room);
+  if (!byDoors) unlockedRooms.set(room, (byDoors = new Map()));
+  let open = byDoors.get(doors);
   if (!open) {
-    open = { ...room, walls: room.walls.map((row) => row.replaceAll('L', '.')) };
-    unlockedRooms.set(room, open);
+    const walls = room.walls.map((row) => [...doors].reduce((each, door) => each.replaceAll(door, '.'), row));
+    byDoors.set(doors, (open = { ...room, walls }));
   }
   return open;
+}
+
+const stripsOnByRoom = new WeakMap<RealWorldRoom, readonly Strip[]>();
+/** The room's strips that are on: one that waits on a door is off while that door is still shut. */
+export function stripsOn(room: RealWorldRoom): readonly Strip[] {
+  let on = stripsOnByRoom.get(room);
+  if (!on) {
+    const shut = (door: string) => room.walls.some((row) => row.includes(door));
+    on = (room.strips ?? []).filter(({ whileOpen }) => !whileOpen || !shut(whileOpen));
+    stripsOnByRoom.set(room, on);
+  }
+  return on;
 }
 
 export interface CellCenter {

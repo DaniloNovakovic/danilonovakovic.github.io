@@ -50,7 +50,7 @@ const CELL_KEY: Readonly<Record<string, { label: string; fill: string; glyph?: s
   D: { label: 'locked door', fill: '#c0392b', glyph: 'D' },
   V: { label: 'vent grate', fill: '#6b6b6b', glyph: 'V' },
   M: { label: 'wall monitor', fill: '#3b6fb6', glyph: 'M' },
-  A: { label: 'armoury cage', fill: '#d9822b', glyph: 'A' },
+  A: { label: 'armoury door (the desk’s release opens it)', fill: '#d9822b', glyph: 'A' },
   W: { label: 'window onto space', fill: '#7fb3e6', glyph: 'W' },
   G: { label: 'interior glass (stops feet, not sight)', fill: '#bfe3f0', glyph: 'G' },
   E: { label: 'escape pod hatch', fill: '#8e5bb5', glyph: 'E' }

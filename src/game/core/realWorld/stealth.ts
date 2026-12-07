@@ -1,5 +1,14 @@
 import type { AutoDoor, CellCenter, Footprint, RealWorldRoom } from './labRoom';
-import { autoDoorOpen, autoDoorsOf, distanceTo, footprintsOf, inAutoDoor, isSolidAt, seesThrough } from './labRoom';
+import {
+  autoDoorOpen,
+  autoDoorsOf,
+  distanceTo,
+  footprintsOf,
+  inAutoDoor,
+  isSolidAt,
+  seesThrough,
+  stripsOn
+} from './labRoom';
 import { clearAlong, hears, wayTo } from './hearing';
 import {
   angleBetween,
@@ -91,11 +100,12 @@ export function stripLight(dx: number, dz: number): number {
 
 /**
  * How lit (x, z) is, from `STEALTH.ambient` in the dark to 1 under a strip.
- * Where two pools overlap, their light adds up (never past full).
+ * Where two pools overlap, their light adds up (never past full). A strip that
+ * waits on a door (the armoury's) is dark while it's shut.
  */
 export function lightAt(room: RealWorldRoom, x: number, z: number): number {
   let dark = 1;
-  for (const strip of room.strips ?? []) dark *= 1 - stripLight(x - strip.x, z - strip.z);
+  for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z);
   return STEALTH.ambient + (1 - STEALTH.ambient) * (1 - dark);
 }
 

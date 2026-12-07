@@ -1,24 +1,25 @@
 import { aimMiss, type Point3, type View } from './aim';
-import { findCells, isSolidAt, NEIGHBOURS, REAL_WORLD_CELL, type RealWorldRoom } from './labRoom';
+import { ARMOURY_DOOR, findCells, isSolidAt, NEIGHBOURS, REAL_WORLD_CELL, type RealWorldRoom } from './labRoom';
 import { floorGrateCentre, grateCentre } from './vent';
 
 /**
  * What else the crosshair can rest on, besides loose things: the lab's vent
  * grate, the bolted grate over the corridor, the grate that drops into the
  * storeroom, locked doors, the storeroom's service door (it opens for the
- * drones), and the armoury cage.
+ * drones), and the armoury's locked door (#212).
  */
-export type Fixture = 'grate' | 'peekGrate' | 'dropGrate' | 'door' | 'serviceDoor' | 'cage';
+export type Fixture = 'grate' | 'peekGrate' | 'dropGrate' | 'door' | 'serviceDoor' | 'armoury';
 
 /** The fixtures that pry off. */
 export type Pryable = 'grate' | 'dropGrate';
 
 /**
  * Which grates are already off (nothing left there to aim at), whether the
- * service door is open (a doorway now, not a door), and whether a terminal
- * has opened the locked door (#188; shut unless it says).
+ * service door is open (a doorway now, not a door), whether a terminal has
+ * opened the locked door (#188), and whether the release button has opened
+ * the armoury's (#212; each shut unless it says).
  */
-export type Opened = Readonly<Record<Pryable | 'serviceDoor', boolean> & { lockedDoor?: boolean }>;
+export type Opened = Readonly<Record<Pryable | 'serviceDoor', boolean> & { lockedDoor?: boolean; armoury?: boolean }>;
 
 interface Target {
   fixture: Fixture;
@@ -28,13 +29,11 @@ interface Target {
   slack: number;
 }
 
-/** The middle of a wall cell's face that looks into the room, at height `y`. */
-function wallFace(room: RealWorldRoom, cell: { x: number; z: number }, y: number): Point3 | null {
-  for (const [dx, dz] of NEIGHBOURS) {
-    if (isSolidAt(room.walls, cell.x + dx * REAL_WORLD_CELL, cell.z + dz * REAL_WORLD_CELL)) continue;
-    return { x: cell.x + (dx * REAL_WORLD_CELL) / 2, y, z: cell.z + (dz * REAL_WORLD_CELL) / 2 };
-  }
-  return null;
+/** The middle of each of a wall cell's faces that look into a room, at height `y`. */
+function wallFaces(room: RealWorldRoom, cell: { x: number; z: number }, y: number): Point3[] {
+  return NEIGHBOURS.filter(
+    ([dx, dz]) => !isSolidAt(room.walls, cell.x + dx * REAL_WORLD_CELL, cell.z + dz * REAL_WORLD_CELL)
+  ).map(([dx, dz]) => ({ x: cell.x + (dx * REAL_WORLD_CELL) / 2, y, z: cell.z + (dz * REAL_WORLD_CELL) / 2 }));
 }
 
 const targetsByRoom = new WeakMap<RealWorldRoom, Target[]>();
@@ -45,12 +44,11 @@ function targetsOf(room: RealWorldRoom): Target[] {
   const walled: ReadonlyArray<[string, Fixture, number]> = [
     ['D', 'door', 1.35],
     ['S', 'serviceDoor', 1.35],
-    ['A', 'cage', 1.2]
+    [ARMOURY_DOOR, 'armoury', 1.35]
   ];
   for (const [char, fixture, y] of walled) {
     for (const cell of findCells(room.walls, char)) {
-      const centre = wallFace(room, cell, y);
-      if (centre) targets.push({ fixture, centre, reach: 2.6, slack: 1.1 });
+      for (const centre of wallFaces(room, cell, y)) targets.push({ fixture, centre, reach: 2.6, slack: 1.1 });
     }
   }
   if (room.vent) {
@@ -70,12 +68,18 @@ export const PRYABLES = ['grate', 'dropGrate'] as const satisfies readonly Pryab
 export const isPryable = (fixture: Fixture | null): fixture is Pryable =>
   fixture === 'grate' || fixture === 'dropGrate';
 
-/** The fixture under the crosshair and within reach, if any; grates already off don't count. */
+/** Whether `fixture` is open: nothing left there to aim at. */
+function isOpen(fixture: Fixture, opened: Opened): boolean {
+  if (isPryable(fixture) || fixture === 'serviceDoor') return opened[fixture];
+  return fixture === 'armoury' && !!opened.armoury;
+}
+
+/** The fixture under the crosshair and within reach, if any; grates already off and doors open don't count. */
 export function aimedFixture(room: RealWorldRoom, view: View, opened: Opened): Fixture | null {
   let best: Fixture | null = null;
   let bestMiss = Infinity;
   for (const target of targetsOf(room)) {
-    if ((isPryable(target.fixture) || target.fixture === 'serviceDoor') && opened[target.fixture]) continue;
+    if (isOpen(target.fixture, opened)) continue;
     const aim = aimMiss(view, target.centre, target.reach);
     if (aim && aim.miss < target.slack && aim.miss < bestMiss) {
       best = target.fixture;

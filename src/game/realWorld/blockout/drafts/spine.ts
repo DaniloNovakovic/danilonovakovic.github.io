@@ -1,5 +1,5 @@
 import type { EscapePlan } from '@/game/core/realWorld/escape';
-import { DECK_ESCAPE, SHIP_DECK } from '@/game/core/realWorld/shipDeck';
+import { ARMOURY_CAMERA, DECK_ESCAPE, SHIP_DECK } from '@/game/core/realWorld/shipDeck';
 import { LAB_ROOM } from '@/game/core/realWorld/labRoom';
 import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../blockout';
 
@@ -14,16 +14,11 @@ import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../block
  * changes Danilo approved while building: the passage's pipes slimmer and its
  * spools moved east, so the way through stays walkable, and a strip over the
  * passage door and one over the landing, so each camera sees what it watches).
- * What's left here is the armoury (#212).
+ * The armoury followed in #212 (its door in the post's north-east corner, the
+ * uniforms, the pegs and the sealed crate, its light on with the door open, the
+ * dead camera and the work order). Nothing here is left to build: the draft is
+ * the deck as built, with the notes that explain it.
  */
-
-const walls = [...SHIP_DECK.walls];
-// The armoury (Danilo, step 3): a walk-in room off the security post's north-east corner, behind a locked
-// sliding door, in place of the cage in the post's wall. The release button on the officer's desk opens it.
-walls[12] = '#.....L.#' + walls[12]!.slice(9);
-walls[13] = '#.....#.#' + walls[13]!.slice(9);
-// The cage in the post's south wall goes: plain wall now.
-walls[14] = '#P######DD##....#......W';
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
 /**
@@ -43,28 +38,21 @@ export const SPINE_NOTE_MARKS: Mark[] = [
   { kind: 'note', label: 'bulkhead frame: no strip in it', x: 31.5, z: 50.5 },
   { kind: 'note', label: 'motion lights: off with nobody working', x: 14, z: 55.6 },
   { kind: 'note', label: 'washroom: light off, nobody in', x: 21.6, z: 31.4 },
-  // The armoury's own camera, dead: so the officer watches the door itself until it's fixed.
-  { kind: 'camera', label: 'camera: out of order', x: 3.3, z: 36.6, look: Math.atan2(-(19.5 - 3.3), -(37.5 - 36.6)) },
+  // The armoury's own camera, dead (#212): so the officer watches the door itself until it's fixed.
+  {
+    kind: 'camera',
+    label: 'camera: out of order',
+    x: ARMOURY_CAMERA.lens.x,
+    z: ARMOURY_CAMERA.lens.z,
+    look: ARMOURY_CAMERA.look
+  },
   { kind: 'note', label: 'work order: armoury camera, fix tomorrow', x: 13.2, z: 42.6 },
   { kind: 'note', label: 'armoury door: sliding, locked', x: 19.6, z: 35.4 },
   { kind: 'note', label: 'one blaster on its charger', x: 24.4, z: 41.6 }
 ];
 
 export const SPINE_DRAFT: BlockoutPlan = {
-  room: {
-    ...SHIP_DECK,
-    walls,
-    finishes: [...(SHIP_DECK.finishes ?? []), { area: { x0: 21, z0: 36, x1: 24, z1: 42 }, finish: 'security' }],
-    // The cage's light moves into the armoury: on while the door's open, as store rooms' are.
-    strips: [...(SHIP_DECK.strips ?? []).filter(({ x, z }) => !(x === 10.5 && z === 40.5)), { x: 22.5, z: 39 }]
-  },
-  props: [
-    // The armoury: the officers' spare uniforms, the one blaster on its charging pegs at the back,
-    // the rest of the ship's blasters in a sealed crate, uncharged.
-    { label: 'uniforms', x: 23.6, z: 37.5, width: 2.2, depth: 0.7, facing: 'west' },
-    { label: 'charging pegs: blaster', x: 22.5, z: 41.65, width: 1.6, depth: 0.4, facing: 'north' },
-    { label: 'sealed crate: blasters, uncharged', x: 21.7, z: 40, width: 1.2, depth: 1.6, facing: 'east' }
-  ],
+  room: SHIP_DECK,
   actors: asBuilt.actors,
   marks: [...(asBuilt.marks ?? []), ...SPINE_NOTE_MARKS],
   focus: { x0: 0, z0: 9, x1: 39, z1: 60 }

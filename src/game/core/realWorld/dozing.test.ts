@@ -12,6 +12,7 @@ import { startGuard, stepGuard, type Guard, type GuardPlan } from './stealth';
 
 const DT = 1 / 60;
 const SOUTH = Math.PI;
+const EAST = -Math.PI / 2;
 
 /** An empty, lit room: five cells square, a strip over every floor cell. */
 const ROOM: RealWorldRoom = {
@@ -116,17 +117,17 @@ describe('a dozing post on the deck', () => {
   });
 
   it('doesn’t see the armoury standing open', () => {
-    // Stood where it could see the cage's front: awake, it would.
+    // Stood in the dark a step from the armoury's door (#212), facing it: awake, it would see it open.
     const { front } = PLAN.cage;
-    const facingCage = (doze: boolean) => {
+    const facingDoor = (doze: boolean) => {
       const guards = [...PLAN.guards];
-      const posts = [{ x: front.x, z: front.z - 3, look: SOUTH, wait: Infinity, doze }];
+      const posts = [{ x: front.x - 2, z: front.z, look: EAST, wait: Infinity, doze }];
       guards[0] = { ...first, route: { ...first.route, posts } };
       const plan = { ...PLAN, guards };
       return stepEscape(plan, { ...startEscape(plan), cageOpen: true }, null, DT);
     };
-    expect(facingCage(false).cageSeen[0]).toBe(true);
-    const dozing = facingCage(true);
+    expect(facingDoor(false).cageSeen[0]).toBe(true);
+    const dozing = facingDoor(true);
     expect(dozing.cageSeen[0]).toBe(false);
     expect(dozing.guards[0].state).toBe('dozing');
   });

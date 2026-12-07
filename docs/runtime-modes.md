@@ -39,8 +39,8 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   radians (`0` faces north, `3.14` south). Use it to stage a view or a
   stealth case; leave `SHIP_DECK.wake` alone.
 - `?armed=1` wakes on the deck as the hack way leaves it (`startArmed`): break
-  called over the PA, the cage open, the blaster in hand, standing at the cage
-  (or at `&at=`). Start every blaster check here.
+  called over the PA, the armoury open, the blaster in hand, standing in the
+  armoury by its empty pegs (or at `&at=`). Start every blaster check here.
 - **The camera corridor** (#188): `?armed=1&at=4.5,47,3.14` wakes armed at
   its checkpoint, in the dark just in from the post's corner door, facing
   south down into the corridor (the terminal is on the west wall at
