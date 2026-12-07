@@ -387,7 +387,7 @@ describe('the armoury (#212)', () => {
     expect(after.storyStop).toBeNull();
   });
 
-  it('starts you again inside the armoury, by its door, out of its light', () => {
+  it('starts you again inside the armoury, by its door, at the dim edge of its light', () => {
     const { spawn } = PLAN.checkpoints.find(({ id }) => id === PLAN.cage.checkpoint)!;
     expect(isInside(ARMOURY, spawn.x, spawn.z)).toBe(true);
     expect(spawn.z).toBeLessThan(39);
