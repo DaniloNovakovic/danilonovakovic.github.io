@@ -20,7 +20,8 @@ const flightOf = (pod: number) => ({
 /**
  * A launch's thunk: a low knock that drops away, and the clunk of the clamps
  * letting go. Played on the real world's shared AudioContext (#230), which the
- * player's clicks and keys start (audio rule 2).
+ * player's clicks and keys start (audio rule 2). That context outlives it, so
+ * each sound's nodes are let go once it ends (audio rule 7).
  */
 export function createPodThunk(audio: Pick<RealWorldAudio, 'context'>) {
   return {
@@ -39,6 +40,7 @@ export function createPodThunk(audio: Pick<RealWorldAudio, 'context'>) {
         knock.connect(knockGain).connect(context.destination);
         knock.start(now);
         knock.stop(now + 0.4);
+        knock.onended = () => [knock, knockGain].forEach((node) => node.disconnect());
         const clunk = context.createBufferSource();
         const noise = context.createBuffer(1, Math.ceil(context.sampleRate * 0.09), context.sampleRate);
         const samples = noise.getChannelData(0);
@@ -51,6 +53,7 @@ export function createPodThunk(audio: Pick<RealWorldAudio, 'context'>) {
         clunkGain.gain.value = 0.35;
         clunk.connect(muffle).connect(clunkGain).connect(context.destination);
         clunk.start(now);
+        clunk.onended = () => [clunk, muffle, clunkGain].forEach((node) => node.disconnect());
       } catch {
         // No sound to be had (Web Audio won't play it): the hatch's jolt still shows it.
       }
