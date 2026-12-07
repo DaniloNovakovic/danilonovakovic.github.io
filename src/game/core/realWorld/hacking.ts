@@ -10,7 +10,7 @@ import type { CameraPlan } from './cameras';
 /**
  * What a screen switches (#202): the cameras (off for a while), the side
  * room's locked door, the alarm system (a terminal's); a hull breach (the
- * antechamber terminal's, #189); break time (the PA panel's). Break time and
+ * bridge checkpoint's damage-control panel, #189); break time (the PA panel's). Break time and
  * the breach are called but never called off.
  */
 export type HackChoice = 'cameras' | 'door' | 'alarm' | 'breach' | 'break';

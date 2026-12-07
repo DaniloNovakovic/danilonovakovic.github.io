@@ -258,7 +258,7 @@ const PILOT_SEAT = { x: 63.4, z: 49.5, look: EAST } as const;
 /** The checkpoint's desk guard, behind the sign-in desk. */
 const DESK_GUARD = { x: 43.9, z: 52.4 } as const;
 /** From the desk guard, the way in: the bulkhead door. */
-const WAY_IN = Math.atan2(-(34.5 - DESK_GUARD.x), -(49.5 - DESK_GUARD.z));
+const WAY_IN = yawTowards(DESK_GUARD.x, DESK_GUARD.z, 34.5, 49.5);
 /** The bridge door and the cockpit door: where the runner's round passes through. */
 const BRIDGE_DOOR = { x: 46.5, z: 49.5 } as const;
 const COCKPIT_DOOR = { x: 58.5, z: 49.5 } as const;
