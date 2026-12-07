@@ -19,6 +19,7 @@ import {
   autoDoorsOf,
   cellAt,
   distanceTo,
+  ductCells,
   finishAt,
   finishSpan,
   footprintsOf,
@@ -104,6 +105,7 @@ import {
   type PropKit
 } from './labProps';
 import { brainScanScreen, oldWorldScreen } from './labScreens';
+import { deliveryCart, wardList } from './landingProps';
 import { dryerStack, foldingTable, hamper, linenLine, noticeBoard } from './laundryProps';
 import { droneDock, drums, janitorCart, lampShelf, mopBucket } from './storeProps';
 import { makeToon, NIGHT_LAB } from './toon';
@@ -346,6 +348,28 @@ function addWallCell(root: Group, map: RealWorldMap, cell: Cell, materials: Cell
 }
 
 /**
+ * A wall cell the vent's duct runs inside (#232: the landing's wall, by the
+ * drop grate): only its faces that look into a room, so from inside the
+ * duct, crawling up to it, nothing closes the duct off.
+ */
+function addWallFaces(root: Group, map: RealWorldMap, cell: Cell, materials: CellMaterials) {
+  for (const [dx, dz] of NEIGHBOURS) {
+    if (isSolidAt(map, cell.cx + dx * CELL, cell.cz + dz * CELL)) continue;
+    const face = new Mesh(new PlaneGeometry(CELL, H), materials.wall);
+    face.position.set(cell.cx + (dx * CELL) / 2, H / 2, cell.cz + (dz * CELL) / 2);
+    face.rotation.y = Math.atan2(dx, dz);
+    root.add(face);
+  }
+}
+
+/** Whether the duct runs through wall cell (cx, cz): any of its cells overlaps it. */
+function ductCrosses(duct: VentDuct | undefined, cx: number, cz: number): boolean {
+  if (!duct) return false;
+  const reach = (CELL + VENT_CELL) / 2;
+  return ductCells(duct).some(({ x, z }) => Math.abs(x - cx) < reach && Math.abs(z - cz) < reach);
+}
+
+/**
  * A light strip in the ceiling at (x, z): the light the aliens see you in, and
  * the dark between. An emergency one (#214) is a small lamp set in the floor.
  */
@@ -518,7 +542,7 @@ function addSkirting(
 
 /** How much of a wall face is left open for what's set in it. */
 function skirtingGap(wall: string) {
-  if (wall === 'D' || wall === 'S' || wall === 'L' || wall === ARMOURY_DOOR) return DOOR_WIDTH;
+  if (wall === 'D' || wall === 'S' || wall === 'L' || wall === 'F' || wall === ARMOURY_DOOR) return DOOR_WIDTH;
   if (wall === 'V') return VENT_CELL + 2 * VENT_HOLE_MARGIN;
   return 0;
 }
@@ -768,6 +792,8 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   dronePad: (kit) => dronePad(kit),
   callPanel: (kit) => callPanel(kit),
   deckDirectory: (kit) => deckDirectory(kit),
+  deliveryCart: (kit) => deliveryCart(kit),
+  wardList: (kit) => wardList(kit),
   bootBench: (kit) => bootBench(kit),
   emergencyLocker: (kit) => emergencyLocker(kit),
   droneFlap: (kit) => droneFlap(kit),
@@ -852,6 +878,8 @@ export interface BuiltRoom {
   sideDoor: ServiceDoorView | null;
   /** The armoury's door (`A`, #212), locked until the release button opens it, if the room has one. */
   armouryDoor: ServiceDoorView | null;
+  /** The freight lift's doors (`F`, #232), its lamp red until they open, if the room has them. */
+  liftDoor: ServiceDoorView | null;
   /** Turn on (or off) the strips that wait on the doors of kind `door` (the armoury's light). */
   setStripsOn(door: string, on: boolean): void;
   /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
@@ -939,7 +967,7 @@ function floorAndCeiling(kit: PropKit, room: RealWorldRoom, keep: (cx: number, c
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
       if (!keep((xi + 0.5) * CELL, (zi + 0.5) * CELL, char)) return;
-      if (char === '.' || char === 'S' || char === 'L' || char === ARMOURY_DOOR || char === 'P')
+      if (char === '.' || char === 'S' || char === 'L' || char === 'F' || char === ARMOURY_DOOR || char === 'P')
         ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
     });
   });
@@ -994,6 +1022,24 @@ function addServiceDoor(room: RealWorldRoom, root: Group, cell: Cell, kit: PropK
     cell.char === ARMOURY_DOOR
       ? (openSidesByLight(room, cell.cx, cell.cz)[0] ?? [1, 0])
       : (openSide(room.walls, cell.cx, cell.cz) ?? [1, 0]);
+  view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
+  view.root.rotation.y = Math.atan2(dx, dz);
+  root.add(view.root);
+  return view;
+}
+
+/**
+ * The freight lift's doors in their `F` cell (#232): on the face away from the
+ * car, where you wait for the lift, a lamp over them red until they open.
+ */
+function addLiftDoor(room: RealWorldRoom, root: Group, cell: Cell, kit: PropKit): ServiceDoorView {
+  const view = serviceDoor(kit, CELL, { signed: false });
+  const car = room.liftCar;
+  const [dx, dz] = NEIGHBOURS.find(
+    ([sx, sz]) =>
+      !isSolidAt(room.walls, cell.cx + sx * CELL, cell.cz + sz * CELL) &&
+      !(car && isInside(car, cell.cx + sx * CELL, cell.cz + sz * CELL))
+  ) ?? [1, 0];
   view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
   view.root.rotation.y = Math.atan2(dx, dz);
   root.add(view.root);
@@ -1065,6 +1111,7 @@ export function buildRoom(
   const doors: ServiceDoorView[] = [];
   const sideDoors: ServiceDoorView[] = [];
   const armouryDoors: ServiceDoorView[] = [];
+  const liftDoors: ServiceDoorView[] = [];
   const duct = room.vent;
   /** Cells with something built into them; the rest are plain wall or floor. */
   const windows: Cell[] = [];
@@ -1089,6 +1136,10 @@ export function buildRoom(
     L: (cell) => {
       addFloorCell(root, room, cell, materials);
       sideDoors.push(addServiceDoor(room, root, cell, kit));
+    },
+    F: (cell) => {
+      addFloorCell(root, room, cell, materials);
+      liftDoors.push(addLiftDoor(room, root, cell, kit));
     },
     // A passage with a sliding door across it: each room's walls run up to the door.
     P: (cell) => {
@@ -1115,7 +1166,8 @@ export function buildRoom(
   /** Without its own strips, a room gets one over every other floor cell (the lab's over the table flickers). */
   const gridStrip = (cell: Cell, xi: number, zi: number) => {
     const flickers = `${xi},${zi}` === flickerCell;
-    if (room.strips || (!flickers && (xi + zi) % 2)) return;
+    const ownStrips = room.strips && !(room.gridLit && isInside(room.gridLit, cell.cx, cell.cz));
+    if (ownStrips || (!flickers && (xi + zi) % 2)) return;
     addStrip(root, { x: cell.cx, z: cell.cz }, flickers ? flicker : materials.strip);
   };
   map.forEach((row, zi) => {
@@ -1124,6 +1176,7 @@ export function buildRoom(
       if (!keep(cell.cx, cell.cz, char)) return;
       const build = special[char];
       if (build) return build(cell);
+      if (char === '#' && ductCrosses(duct, cell.cx, cell.cz)) return addWallFaces(root, map, cell, materials);
       if (isSolidAt(map, cell.cx, cell.cz))
         return addWallCell(root, map, cell, materials, wallFixture(kit, char, monitors));
       addFloorCell(root, room, cell, materials, finishOf(cell), footprints);
@@ -1139,6 +1192,7 @@ export function buildRoom(
   const serviceDoorView = doors[0] ?? null;
   const sideDoorView = sideDoors[0] ?? null;
   const armouryDoorView = armouryDoors[0] ?? null;
+  const liftDoorView = liftDoors[0] ?? null;
   const autoDoors = autoDoorsOf(map)
     .filter((door) => keep(door.x, door.z, 'P'))
     .map((door) => ({ door, view: addAutoDoor(root, door, kit) }));
@@ -1150,6 +1204,7 @@ export function buildRoom(
     serviceDoor: serviceDoorView,
     sideDoor: sideDoorView,
     armouryDoor: armouryDoorView,
+    liftDoor: liftDoorView,
     setStripsOn(door, on) {
       const group = gated.get(door);
       if (group) group.visible = on;
@@ -1167,6 +1222,7 @@ export function buildRoom(
       serviceDoorView?.update(seconds);
       sideDoorView?.update(seconds);
       armouryDoorView?.update(seconds);
+      liftDoorView?.update(seconds);
       for (const { view } of autoDoors) view.update(seconds);
     },
     dispose() {

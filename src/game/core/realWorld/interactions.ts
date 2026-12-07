@@ -1,14 +1,24 @@
 import { aimMiss, type Point3, type View } from './aim';
-import { ARMOURY_DOOR, findCells, isSolidAt, NEIGHBOURS, REAL_WORLD_CELL, type RealWorldRoom } from './labRoom';
+import type { Floor } from './freightLift';
+import {
+  ARMOURY_DOOR,
+  findCells,
+  isSolidAt,
+  LAB_ROOM,
+  NEIGHBOURS,
+  REAL_WORLD_CELL,
+  type RealWorldRoom
+} from './labRoom';
 import { floorGrateCentre, grateCentre } from './vent';
 
 /**
  * What else the crosshair can rest on, besides loose things: the lab's vent
  * grate, the bolted grate over the corridor, the grate that drops into the
  * storeroom, locked doors, the storeroom's service door (it opens for the
- * drones), and the armoury's locked door (#212).
+ * drones), the armoury's locked door (#212), and the lift's call panels
+ * (#232: on the deck, it wants a crew tag).
  */
-export type Fixture = 'grate' | 'peekGrate' | 'dropGrate' | 'door' | 'serviceDoor' | 'armoury';
+export type Fixture = 'grate' | 'peekGrate' | 'dropGrate' | 'door' | 'serviceDoor' | 'armoury' | 'callPanel';
 
 /** The fixtures that pry off. */
 export type Pryable = 'grate' | 'dropGrate';
@@ -17,9 +27,17 @@ export type Pryable = 'grate' | 'dropGrate';
  * Which grates are already off (nothing left there to aim at), whether the
  * service door is open (a doorway now, not a door), whether a terminal has
  * opened the locked door (#188), and whether the release button has opened
- * the armoury's (#212; each shut unless it says).
+ * the armoury's (#212; each shut unless it says), whether the drone on its
+ * errand has opened the lab's door, and the floor where the lift's doors stand open (#232).
  */
-export type Opened = Readonly<Record<Pryable | 'serviceDoor', boolean> & { lockedDoor?: boolean; armoury?: boolean }>;
+export type Opened = Readonly<
+  Record<Pryable | 'serviceDoor', boolean> & {
+    lockedDoor?: boolean;
+    armoury?: boolean;
+    labDoor?: boolean;
+    lift?: Floor | null;
+  }
+>;
 
 interface Target {
   fixture: Fixture;
@@ -51,6 +69,8 @@ function targetsOf(room: RealWorldRoom): Target[] {
       for (const centre of wallFaces(room, cell, y)) targets.push({ fixture, centre, reach: 2.6, slack: 1.1 });
     }
   }
+  for (const panel of room.furniture.filter(({ kind }) => kind === 'callPanel'))
+    targets.push({ fixture: 'callPanel', centre: { x: panel.x, y: 1.3, z: panel.z }, reach: 2.2, slack: 0.5 });
   if (room.vent) {
     targets.push({ fixture: 'grate', centre: grateCentre(room.vent), reach: 2.4, slack: 0.75 });
     const peek = floorGrateCentre(room.vent, 'g');
@@ -68,9 +88,10 @@ export const PRYABLES = ['grate', 'dropGrate'] as const satisfies readonly Pryab
 export const isPryable = (fixture: Fixture | null): fixture is Pryable =>
   fixture === 'grate' || fixture === 'dropGrate';
 
-/** Whether `fixture` is open: nothing left there to aim at. */
-function isOpen(fixture: Fixture, opened: Opened): boolean {
-  if (isPryable(fixture) || fixture === 'serviceDoor') return opened[fixture];
+/** Whether `fixture` is open: nothing left there to aim at. The service door upstairs is the lab's. */
+function isOpen(room: RealWorldRoom, fixture: Fixture, opened: Opened): boolean {
+  if (fixture === 'serviceDoor') return room === LAB_ROOM ? !!opened.labDoor : opened.serviceDoor;
+  if (isPryable(fixture)) return opened[fixture];
   return fixture === 'armoury' && !!opened.armoury;
 }
 
@@ -79,7 +100,7 @@ export function aimedFixture(room: RealWorldRoom, view: View, opened: Opened): F
   let best: Fixture | null = null;
   let bestMiss = Infinity;
   for (const target of targetsOf(room)) {
-    if (isOpen(target.fixture, opened)) continue;
+    if (isOpen(room, target.fixture, opened)) continue;
     const aim = aimMiss(view, target.centre, target.reach);
     if (aim && aim.miss < target.slack && aim.miss < bestMiss) {
       best = target.fixture;

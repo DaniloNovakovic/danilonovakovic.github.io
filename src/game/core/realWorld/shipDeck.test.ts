@@ -115,8 +115,8 @@ describe('the ship deck under the vent', () => {
     expect(out.x).toBeCloseTo(serviceDoor.x - 3, 1);
   });
 
-  /** Floor, the service door, the sliding doors that open for anyone, and the armoury's once released. */
-  const WALKS_THROUGH = new Set(['.', 'S', 'P', ARMOURY_DOOR]);
+  /** Floor, the service door, the sliding doors that open for anyone, the armoury's once released, the lift's (#232). */
+  const WALKS_THROUGH = new Set(['.', 'S', 'P', ARMOURY_DOOR, 'F']);
 
   it('is laid out with every floor cell reachable and nothing drawn next to the gaps between rooms', () => {
     const { walls } = SHIP_DECK;
@@ -378,7 +378,6 @@ describe('the ops room’s glass and furniture (#214)', () => {
 describe('the spine’s shut doors (#211)', () => {
   // Each door with the floor in front of it and which way it faces from there (dx, dz: a cell's step).
   const doors = [
-    { name: 'the freight lift', door: { x: 19.5, z: 13.5 }, dx: 1, dz: 0 },
     { name: 'the west cabin', door: { x: 25.5, z: 43.5 }, dx: 0, dz: -1 },
     { name: 'the east cabin', door: { x: 28.5, z: 43.5 }, dx: 0, dz: -1 },
     { name: 'the captain’s', door: { x: 31.5, z: 46.5 }, dx: 1, dz: 0 }
@@ -403,6 +402,38 @@ describe('the spine’s shut doors (#211)', () => {
     const along = (walker.x - door.x) * dx + (walker.z - door.z) * dz;
     expect(along).toBeLessThanOrEqual(-REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS + 0.01);
     expect(along).toBeGreaterThan(-REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS - 0.1);
+  });
+});
+
+describe('the freight lift’s doors (#232)', () => {
+  const door = { x: 19.5, z: 13.5 };
+  const front = { x: door.x - REAL_WORLD_CELL, z: door.z };
+  const inside = { x: 24, z: 13.5 };
+
+  it('shut, stop walking, sight and hearing into the car', () => {
+    expect(cellAt(SHIP_DECK.walls, door.x, door.z)).toBe('F');
+    const deck = deckRoom(DECK_ESCAPE, startEscape(DECK_ESCAPE));
+    expect(isSolidAt(deck.walls, door.x, door.z, true)).toBe(true);
+    expect(hasLineOfSight(deck, true, front, inside)).toBe(false);
+    expect(hears(deck.walls, front, { ...inside, reach: 8 }, true)).toBe(false);
+  });
+
+  it('open at the deck, are a doorway into the car', () => {
+    const escape = startEscape(DECK_ESCAPE);
+    const open = deckRoom(DECK_ESCAPE, { ...escape, lift: { ...escape.lift, doors: 'open' } });
+    expect(isSolidAt(open.walls, door.x, door.z)).toBe(false);
+    expect(hasLineOfSight(open, false, front, inside)).toBe(true);
+    // Open upstairs, they're shut down here.
+    const upstairs = { ...escape.lift, floor: 'upper' as const, doors: 'open' as const };
+    expect(isSolidAt(deckRoom(DECK_ESCAPE, { ...escape, lift: upstairs }).walls, door.x, door.z)).toBe(true);
+  });
+
+  it('lead into a car the same size as upstairs', () => {
+    const [deck, upper] = [DECK_ESCAPE.lift.deck.car, DECK_ESCAPE.lift.upper.car];
+    expect(deck.x1 - deck.x0).toBe(upper.x1 - upper.x0);
+    expect(deck.z1 - deck.z0).toBe(upper.z1 - upper.z0);
+    expect(SHIP_DECK.liftCar).toEqual(deck);
+    expect(LAB_ROOM.liftCar).toEqual(upper);
   });
 });
 

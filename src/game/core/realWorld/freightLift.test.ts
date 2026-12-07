@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import {
+  aimedCall,
+  aimedDock,
+  operate,
+  retry,
+  startArmed,
+  startEscape,
+  stepEscape,
+  wakeDrone,
+  type Escape
+} from './escape';
+import { floorOf, rideLift, startExplorer, stepExplorer, type Explorer } from './explorer';
+import { liftOpenAt } from './freightLift';
+import { aimedFixture, type Opened } from './interactions';
+import { isInside, LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
+import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
+
+const DT = 1 / 30;
+
+/** The deck with nobody about: the lift and the drones on their own. */
+const QUIET = { ...DECK_ESCAPE, guards: [], machines: [], bridge: { ...DECK_ESCAPE.bridge, crew: [] } };
+const LANDING = { x0: 45, z0: 12, x1: 54, z1: 21 };
+const LOBBY = { x0: 15, z0: 12, x1: 18, z1: 15 };
+
+/** Danilo's eye standing at `at`, looking at `point`. */
+function viewFrom(at: { x: number; z: number }, point: { x: number; y: number; z: number }) {
+  const eye = { x: at.x, y: REAL_WORLD_EYE_HEIGHT, z: at.z };
+  const dx = point.x - eye.x;
+  const dz = point.z - eye.z;
+  return { ...eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(point.y - eye.y, Math.hypot(dx, dz)) };
+}
+
+/** The first drone out on its round, the storeroom's door open behind it. */
+function firstDroneOut(start: Escape = startEscape(QUIET)): Escape {
+  let escape = wakeDrone(QUIET, start, 0);
+  for (let t = 0; t < 30 && !escape.doorOpen; t += DT) escape = stepEscape(QUIET, escape, null, DT);
+  expect(escape.doorOpen).toBe(true);
+  return escape;
+}
+
+/** Danilo walking the real world: through doors as they stand, riding the lift with whatever's in it. */
+function play(escape0: Escape, room = SHIP_DECK, at = { x: 20.75, z: 22.5 }) {
+  let escape = escape0;
+  let explorer: Explorer = { ...startExplorer(room), walker: { x: at.x, z: at.z, vx: 0, vz: 0 } };
+  const opened = (): Opened => ({
+    grate: true,
+    dropGrate: true,
+    serviceDoor: escape.doorOpen,
+    labDoor: escape.labDoorOpen,
+    lift: liftOpenAt(escape.lift)
+  });
+  const tick = (input = { forward: 0, strafe: 0, yaw: 0 }) => {
+    explorer = stepExplorer(explorer, input, DT, opened());
+    const onDeck = explorer.room === SHIP_DECK;
+    escape = stepEscape(QUIET, escape, onDeck ? explorer.walker : null, DT, [], onDeck ? null : explorer.walker);
+    explorer = rideLift(explorer, QUIET.lift, escape.lift);
+  };
+  const game = {
+    get escape() {
+      return escape;
+    },
+    get explorer() {
+      return explorer;
+    },
+    get floor() {
+      return floorOf(explorer.room);
+    },
+    set(next: Escape) {
+      escape = next;
+      return game;
+    },
+    walk(...points: ReadonlyArray<readonly [number, number]>) {
+      for (const [x, z] of points) {
+        for (let t = 0; t < 15; t += DT) {
+          const dx = x - explorer.walker.x;
+          const dz = z - explorer.walker.z;
+          if (Math.hypot(dx, dz) < 0.15) break;
+          tick({ forward: 1, strafe: 0, yaw: Math.atan2(-dx, -dz) });
+        }
+      }
+      return game;
+    },
+    idle(seconds: number) {
+      for (let t = 0; t < seconds; t += DT) tick();
+      return game;
+    },
+    waitUntil(moment: () => boolean, seconds = 120) {
+      for (let t = 0; t < seconds && !moment(); t += DT) tick();
+      expect(moment(), 'the moment never came').toBe(true);
+      return game;
+    }
+  };
+  return game;
+}
+
+/** Out of the storeroom and up the corridor to the lift lobby. */
+const TO_LOBBY = [
+  [16.5, 22.5],
+  [13.5, 22.5],
+  [13.5, 13.5],
+  [16, 13.5]
+] as const;
+
+describe('the second drone', () => {
+  it('can be woken only once the first has opened the storeroom door', () => {
+    const [, dock] = QUIET.drones.docks;
+    const view = { x: dock.x, y: REAL_WORLD_EYE_HEIGHT, z: dock.z - 1.6, yaw: Math.PI, pitch: -0.6 };
+    const woken = wakeDrone(QUIET, startEscape(QUIET), 0);
+    expect(aimedDock(QUIET, woken, view)).toBeNull();
+    expect(wakeDrone(QUIET, woken, 1)).toBe(woken);
+    const out = firstDroneOut();
+    expect(aimedDock(QUIET, out, view)).toBe(1);
+    const sent = wakeDrone(QUIET, out, 1);
+    expect(sent.errand?.dock).toBe(1);
+    // Both out: nothing left to wake.
+    expect(aimedDock(QUIET, sent, view)).toBeNull();
+    expect(wakeDrone(QUIET, sent, 1)).toBe(sent);
+  });
+
+  it('parks on the lobby pad, the lift opens for its tag, and it rides up without Danilo', () => {
+    const game = play(wakeDrone(QUIET, firstDroneOut(), 1));
+    game.waitUntil(() => game.escape.errand?.leg === 'wait');
+    const { pad } = QUIET.lift.deck;
+    expect(Math.hypot(game.escape.errand!.patrol.x - pad.x, game.escape.errand!.patrol.z - pad.z)).toBeLessThan(0.1);
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'deck', 2);
+    game.waitUntil(() => game.escape.errand?.floor === 'upper', 30);
+    expect(game.floor).toBe('deck');
+    // Upstairs it opens the lab's door, and sweeps up the glass.
+    game.waitUntil(() => game.escape.labDoorOpen, 90);
+    game.waitUntil(() => game.escape.errand?.leg === 'sweep', 30);
+  });
+
+  it('comes back down after its errand and goes back to sleep on its dock, to be woken again', () => {
+    const game = play(wakeDrone(QUIET, firstDroneOut(), 1));
+    game.waitUntil(() => game.escape.errand?.leg === 'sweep', 150);
+    game.waitUntil(() => game.escape.errand?.leg === 'home', 200);
+    game.waitUntil(() => game.escape.errand === null, 90);
+    const [, dock] = QUIET.drones.docks;
+    const view = { x: dock.x, y: REAL_WORLD_EYE_HEIGHT, z: dock.z - 1.6, yaw: Math.PI, pitch: -0.6 };
+    expect(aimedDock(QUIET, game.escape, view)).toBe(1);
+    // The lab's door stays open.
+    expect(game.escape.labDoorOpen).toBe(true);
+  });
+});
+
+describe('the freight lift', () => {
+  /** Follow the drone into the car and ride up with it. */
+  const rideUp = (start: Escape) => {
+    const game = play(wakeDrone(QUIET, start, 1));
+    game.walk(...TO_LOBBY);
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'deck', 60);
+    game.walk([19.5, 13.3], [22.5, 12.8]);
+    return game.waitUntil(() => game.floor === 'upper', 40);
+  };
+
+  it.each([
+    ['before the blaster', () => firstDroneOut()],
+    ['after the blaster', () => firstDroneOut(startArmed(QUIET))]
+  ])('takes Danilo up with the drone %s, onto the landing', (_, start) => {
+    const game = rideUp(start());
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
+    game.walk([46.5, 8], [46.5, 11], [46.5, 15]);
+    expect(game.explorer.room).toBe(LAB_ROOM);
+    expect(isInside(LANDING, game.explorer.walker.x, game.explorer.walker.z)).toBe(true);
+  });
+
+  it('won’t take Danilo up alone: its doors stay shut, and the lobby’s panel wants a crew tag', () => {
+    const game = play(firstDroneOut()).walk(...TO_LOBBY, [19.5, 13.5]);
+    game.idle(20);
+    expect(game.escape.lift).toMatchObject({ floor: 'deck', doors: 'shut' });
+    expect(game.explorer.walker.x).toBeLessThan(18);
+    const panel = QUIET.room.furniture.find(({ kind }) => kind === 'callPanel')!;
+    const view = viewFrom({ x: 15.6, z: 13.6 }, { x: panel.x, y: 1.3, z: panel.z });
+    expect(aimedFixture(SHIP_DECK, view, { grate: true, dropGrate: true, serviceDoor: true })).toBe('callPanel');
+  });
+
+  it('comes up for the landing’s call panel and takes Danilo down to the lobby, a checkpoint', () => {
+    const game = play(firstDroneOut(), LAB_ROOM, { x: 49.2, z: 13.4 });
+    const { panel } = QUIET.lift;
+    expect(aimedCall(QUIET, viewFrom(game.explorer.walker, panel))).toBe('call');
+    game.set(operate(QUIET, game.escape, 'call'));
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
+    game.walk([46.5, 11], [44, 7.5]);
+    game.waitUntil(() => game.floor === 'deck', 10);
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'deck', 10);
+    expect(QUIET.checkpoints[game.escape.checkpoint].id).toBe('lobby');
+    game.walk([19.5, 13.5], [16.5, 13.5]);
+    expect(isInside(LOBBY, game.explorer.walker.x, game.explorer.walker.z)).toBe(true);
+    // Caught later, he's back where he got off, the lift as it was.
+    const caught = { ...game.escape, caught: true };
+    const again = retry(QUIET, caught);
+    expect(again.spawn).toEqual(QUIET.checkpoints.find(({ id }) => id === 'lobby')!.spawn);
+    expect(again.escape.lift).toBe(caught.lift);
+  });
+
+  it('never sets the lobby over a later checkpoint: after the blaster, a Try again is still at the armoury', () => {
+    const game = play(firstDroneOut(startArmed(QUIET)), LAB_ROOM, { x: 49.2, z: 13.4 });
+    game.set(operate(QUIET, game.escape, 'call'));
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
+    game.walk([46.5, 11], [44, 7.5]);
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'deck' && game.floor === 'deck', 20);
+    expect(QUIET.checkpoints[game.escape.checkpoint].id).toBe('armoury');
+  });
+
+  it('doesn’t shut its doors on Danilo standing in them', () => {
+    const game = play(firstDroneOut(), LAB_ROOM, { x: 49.2, z: 13.4 });
+    game.set(operate(QUIET, game.escape, 'call'));
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
+    game.walk([46.5, 10.5]).idle(10);
+    expect(game.escape.lift.doors).toBe('open');
+    expect(game.floor).toBe('upper');
+  });
+
+  it('lets Danilo follow the drone through the lab’s door once it has opened it, and not before', () => {
+    const shut = play(firstDroneOut(), LAB_ROOM, { x: 10.5, z: 22.5 }).walk([10.5, 16.5]);
+    expect(shut.explorer.walker.z).toBeGreaterThan(20);
+    const game = rideUp(firstDroneOut());
+    game.waitUntil(() => game.escape.labDoorOpen, 90);
+    game.walk([46.5, 8], [46.5, 11], [46.5, 22.5], [13.5, 22.5], [10.5, 22.5], [10.5, 16.5]);
+    expect(isInside({ x0: 3, z0: 3, x1: 24, z1: 18 }, game.explorer.walker.x, game.explorer.walker.z)).toBe(true);
+  });
+});

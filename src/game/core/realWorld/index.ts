@@ -3,7 +3,17 @@ export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, hit, type Charge } from './blaster';
 export { cameraEye, cameraYaw, isWatching, meterOf, type Camera, type CameraPlan } from './cameras';
 export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
-export { eyeOf, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
+export { eyeOf, floorOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
+export {
+  LIFT_DOOR_SECONDS,
+  LIFT_RIDE_SECONDS,
+  liftOpenAt,
+  type Errand,
+  type Floor,
+  type Lift,
+  type LiftDoors,
+  type LiftPlan
+} from './freightLift';
 export { startGlimpse, stepGlimpse, GLIMPSE, type Glimpse } from './glimpse';
 export {
   aimedFixture,
@@ -18,6 +28,7 @@ export {
 export * from './labRoom';
 export { angleBetween } from './patrol';
 export {
+  aimedCall,
   aimedDock,
   aimedSwitch,
   canPick,

@@ -15,8 +15,11 @@ import {
   type Camera,
   type CellCenter,
   type ChoiceStatus,
+  type Errand,
   type Escape,
   type EscapePlan,
+  type Floor,
+  type LiftDoors,
   type Explorer,
   type Guard,
   type GuardKind,
@@ -130,6 +133,12 @@ export interface RealWorldDebugState {
   screen: { id: string; choices: { choice: HackChoice; status: ChoiceStatus; pickable: boolean }[] } | null;
   /** The service passage's locked door, unlocked from a terminal (and locked again). */
   lockedDoorOpen: boolean;
+  /** The freight lift (#232): where the car is (or is going), its doors, and whether the landing called it. */
+  lift: { floor: Floor; doors: LiftDoors; called: boolean };
+  /** The second drone on its errand upstairs, where it is (on its floor); null asleep on its dock. */
+  errand: { leg: Errand['leg']; floor: Floor; x: number; z: number } | null;
+  /** The lab's door, opened from the gowning room by the drone. */
+  labDoorOpen: boolean;
   caught: boolean;
   storyStop: StoryStopId | null;
   /** The game clock is frozen by `pause()`. */
@@ -308,6 +317,14 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         })),
         screen: screenState(plan, escape, walker),
         lockedDoorOpen: escape.lockedDoorOpen,
+        lift: { floor: escape.lift.floor, doors: escape.lift.doors, called: escape.lift.called },
+        errand: escape.errand && {
+          leg: escape.errand.leg,
+          floor: escape.errand.floor,
+          x: escape.errand.patrol.x,
+          z: escape.errand.patrol.z
+        },
+        labDoorOpen: escape.labDoorOpen,
         caught: escape.caught,
         storyStop: escape.storyStop,
         paused,

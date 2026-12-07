@@ -180,11 +180,11 @@ describe('what the crosshair rests on', () => {
     expect(aimedFixture(LAB_ROOM, view, shut)).toBeNull();
   });
 
-  it('finds the locked door, and in the duct the bolted grate and then the drop grate', () => {
-    const [door] = findCells(LAB_ROOM.walls, 'D');
+  it('finds the lab’s door (it opens for drones), and in the duct the bolted grate and then the drop grate', () => {
+    const [door] = findCells(LAB_ROOM.walls, 'S');
     const doorFace = { x: door.x, y: 1.35, z: door.z - REAL_WORLD_CELL / 2 };
     expect(aimedFixture(LAB_ROOM, lookAt({ x: door.x, y: REAL_WORLD_EYE_HEIGHT, z: 16.5 }, doorFace), shut)).toBe(
-      'door'
+      'serviceDoor'
     );
     const open = { grate: true, dropGrate: false, serviceDoor: false };
     const overPeek = { x: peek.x - 1, y: eyeHeightFor(vent, 1), z: peek.z };

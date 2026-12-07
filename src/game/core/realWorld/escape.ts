@@ -24,6 +24,21 @@ import {
 } from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
 import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
+import {
+  arrivedWithDanilo,
+  atLabDoor,
+  errandWants,
+  liftOpenAt,
+  startErrand,
+  startLift,
+  stepErrand,
+  stepLift,
+  type Errand,
+  type ErrandPlan,
+  type Lift,
+  type LiftPlan,
+  type Spot
+} from './freightLift';
 import { callBreach, inSeat, stepFlee, wayOf, type BridgePlan, type HullBreach } from './hullBreach';
 import {
   ARMOURY_DOOR,
@@ -73,6 +88,8 @@ export interface DronePlan {
   /** Out through the door: where the round starts. */
   corridor: CellCenter;
   beat: Route;
+  /** The second drone's errand upstairs (#232), once the first is out. */
+  errand: ErrandPlan;
 }
 
 /** The cliffhanger cards: which one ends this stretch picks its text. OB4 ends sitting in the pilot seat (#189). */
@@ -102,9 +119,10 @@ export type TerminalSwitch = `terminal:${string}`;
 /**
  * Something on the deck worked by hand: the armoury's release button, the
  * blaster in it, the PA panel, an alarm panel, a terminal; tipping a stunned
- * pilot out of the pilot seat, sitting in it (#189).
+ * pilot out of the pilot seat, sitting in it (#189); upstairs, the landing's
+ * call panel, to take the lift down (#232).
  */
-export type DeckSwitch = 'release' | 'blaster' | 'pa' | 'tip' | 'seat' | AlarmSwitch | TerminalSwitch;
+export type DeckSwitch = 'release' | 'blaster' | 'pa' | 'tip' | 'seat' | 'call' | AlarmSwitch | TerminalSwitch;
 
 /** Whether `what` is an alarm panel. */
 export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !!what?.startsWith('alarm:');
@@ -128,6 +146,8 @@ export interface EscapePlan {
   bridge: BridgePlan;
   /** Machines loud while they run, drowning out any noise near them (#224). */
   machines?: readonly LoudMachine[];
+  /** The freight lift between the lobby and the research floor (#232). */
+  lift: LiftPlan;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -139,8 +159,14 @@ export interface Drone {
 
 export interface Escape {
   guards: Guard[];
-  /** Null while both drones are asleep. */
+  /** The first drone out: null while both drones are asleep. */
   drone: Drone | null;
+  /** The second drone, once the first is out, off upstairs on its errand (#232); null asleep on its dock. */
+  errand: Errand | null;
+  /** The freight lift (#232). */
+  lift: Lift;
+  /** The lab's door, opened from the gowning room by the drone on its errand: it stays open. */
+  labDoorOpen: boolean;
   /** The storeroom door: once a drone opens it, it stays open. */
   doorOpen: boolean;
   /** The armoury's door, opened by the release button on the desk (#212). */
@@ -185,6 +211,9 @@ const DRONE_SPEED = 0.9;
 export const startEscape = (plan: EscapePlan): Escape => ({
   guards: plan.guards.map(startGuard),
   drone: null,
+  errand: null,
+  lift: startLift(),
+  labDoorOpen: false,
   doorOpen: false,
   cageOpen: false,
   cageSeen: plan.guards.map(() => false),
@@ -232,10 +261,26 @@ function rollOut(plan: DronePlan, dock: number): Route {
   };
 }
 
-/** Wake a sleeping drone: it rolls off for the door. Only one goes; the other sleeps on. */
+/**
+ * Wake a sleeping drone. The first rolls off for the door, and out on its
+ * round. Once it has opened the door, the other wakes to its errand (#232):
+ * out to the lift lobby's pad, and up, to sweep up the glass from Danilo's pod.
+ */
 export function wakeDrone(plan: EscapePlan, escape: Escape, dock: number): Escape {
-  if (escape.drone || !plan.drones.docks[dock]) return escape;
-  return { ...escape, drone: { dock, phase: 'rolling', patrol: startPatrol(rollOut(plan.drones, dock)) } };
+  if (!isAsleep(escape, dock) || !plan.drones.docks[dock]) return escape;
+  if (!escape.drone)
+    return { ...escape, drone: { dock, phase: 'rolling', patrol: startPatrol(rollOut(plan.drones, dock)) } };
+  if (!escape.doorOpen) return escape;
+  return { ...escape, errand: startErrand(dock, [...rollOut(plan.drones, dock).posts, ...plan.drones.errand.toLift]) };
+}
+
+/**
+ * Whether the drone on `dock` is asleep on it, and can be woken: both are, at
+ * first; the second, once the first has opened the door (and again, home from its errand).
+ */
+function isAsleep(escape: Escape, dock: number): boolean {
+  if (escape.drone?.dock === dock || escape.errand?.dock === dock) return false;
+  return !escape.drone || escape.doorOpen;
 }
 
 function stepDrone(plan: DronePlan, drone: Drone, dt: number): Drone {
@@ -246,10 +291,10 @@ function stepDrone(plan: DronePlan, drone: Drone, dt: number): Drone {
 
 /** The sleeping drone under the crosshair and within reach, if any. */
 export function aimedDock(plan: EscapePlan, escape: Escape, view: View): number | null {
-  if (escape.drone) return null;
   let best: number | null = null;
   let bestMiss = 0.6;
   plan.drones.docks.forEach((dock, index) => {
+    if (!isAsleep(escape, index)) return;
     const aim = aimMiss(view, { x: dock.x, y: 0.45, z: dock.z }, 3.2);
     if (aim && aim.miss < bestMiss) {
       best = index;
@@ -283,6 +328,12 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
   if (panel >= 0) return `alarm:${plan.alarm.panels[panel].id}`;
   const terminal = plan.hack.terminals.find(({ id, face }) => escape.screen !== id && at(face));
   return terminal ? `terminal:${terminal.id}` : null;
+}
+
+/** Upstairs (#232): the landing's call panel under the crosshair and within reach. Going down, anyone can call the lift. */
+export function aimedCall(plan: EscapePlan, view: View): 'call' | null {
+  const aim = aimMiss(view, plan.lift.panel, SWITCH_REACH);
+  return aim && aim.miss < SWITCH_SLACK ? 'call' : null;
 }
 
 /** The pilot seat's back, what you aim at to sit in it or tip someone out of it. */
@@ -395,10 +446,14 @@ export const leaveScreen = (escape: Escape): Escape => (escape.screen ? { ...esc
 const standingPlans = new WeakMap<EscapePlan, Map<string, EscapePlan>>();
 /**
  * The plan with the deck as it stands: the service passage's door open once a
- * terminal has opened it, the armoury's once its release is pressed (#212).
+ * terminal has opened it, the armoury's once its release is pressed (#212),
+ * the lift's while they stand open at the deck (#232).
  */
 function standing(plan: EscapePlan, escape: Escape): EscapePlan {
-  const doors = (escape.lockedDoorOpen ? 'L' : '') + (escape.cageOpen ? ARMOURY_DOOR : '');
+  const doors =
+    (escape.lockedDoorOpen ? 'L' : '') +
+    (escape.cageOpen ? ARMOURY_DOOR : '') +
+    (liftOpenAt(escape.lift) === 'deck' ? LIFT_DOORS : '');
   if (!doors) return plan;
   let byDoors = standingPlans.get(plan);
   if (!byDoors) standingPlans.set(plan, (byDoors = new Map()));
@@ -427,19 +482,28 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
   switch (what) {
     case 'release':
       return { ...escape, cageOpen: true };
-    case 'blaster': {
-      const taken = plan.checkpoints.findIndex(({ id }) => id === plan.cage.checkpoint);
-      // Never back to an earlier one (come back for it from the corridor, say).
-      const later = taken >= 0 && plan.checkpoints[taken].rank >= plan.checkpoints[escape.checkpoint].rank;
-      return { ...escape, armed: true, checkpoint: later ? taken : escape.checkpoint };
-    }
+    case 'blaster':
+      return { ...escape, armed: true, checkpoint: reach(plan, escape, plan.cage.checkpoint) };
     case 'pa':
       return { ...escape, screen: PA_SCREEN };
     case 'tip':
       return tipOut(plan, escape);
     case 'seat':
       return inSeat(plan.bridge, escape.guards) === null ? { ...escape, storyStop: 'pilotSeat' } : escape;
+    case 'call':
+      return { ...escape, lift: { ...escape.lift, called: true } };
   }
+}
+
+/**
+ * The checkpoint `id` names, reached by what Danilo did there (taking the
+ * blaster, riding down to the lobby), unless he's reached a later one.
+ */
+function reach(plan: EscapePlan, escape: Escape, id: string): number {
+  const reached = plan.checkpoints.findIndex((checkpoint) => checkpoint.id === id);
+  // Never back to an earlier one (come back for the blaster from the corridor, say).
+  const later = reached >= 0 && plan.checkpoints[reached].rank >= plan.checkpoints[escape.checkpoint].rank;
+  return later ? reached : escape.checkpoint;
 }
 
 /** A stunned one in the pilot seat, tipped out: it lies on the floor beside it, still stunned. */
@@ -518,20 +582,67 @@ export function checkpointAt(plan: EscapePlan, current: number, player: CellCent
 }
 
 /**
- * One frame on the deck: the drone rolls (and opens the door), the aliens look
- * for `player` (null: not on the deck yet) and listen for `noises` (things
- * Danilo threw clattering down), checkpoints are passed, and maybe one of
- * them has caught you. Then it all holds still until `retry`; sat in the
- * pilot seat, it holds still for good.
+ * One frame on the deck: the drones roll (and open the doors), the lift runs
+ * (#232), the aliens look for `player` (null: not on the deck) and listen for
+ * `noises` (things Danilo threw clattering down), checkpoints are passed, and
+ * maybe one of them has caught you. Then it all holds still until `retry`; sat
+ * in the pilot seat, it holds still for good. `upstairs`: where Danilo is on
+ * the research floor, if he's up there (for the lift).
  */
 export function stepEscape(
   given: EscapePlan,
   escape: Escape,
   player: CellCenter | null,
   dt: number,
-  noises: readonly Noise[] = []
+  noises: readonly Noise[] = [],
+  upstairs: CellCenter | null = null
 ): Escape {
   if (escape.caught || escape.storyStop) return escape;
+  const lifted = stepLiftAndErrand(given, escape, player, upstairs, dt);
+  return stepDeck(given, { ...escape, ...lifted }, player, dt, noises);
+}
+
+/** The lift's doors in the walls (#232): solid unless the car is there with them open. */
+const LIFT_DOORS = 'F';
+
+/**
+ * One frame of the lift and the second drone on its errand (#232), Danilo at
+ * `player` on the deck or `upstairs`: the drone opens the lab's door for good,
+ * and riding the lift down to the lobby is a checkpoint.
+ */
+function stepLiftAndErrand(
+  plan: EscapePlan,
+  escape: Escape,
+  player: CellCenter | null,
+  upstairs: CellCenter | null,
+  dt: number
+): Pick<Escape, 'lift' | 'errand' | 'labDoorOpen' | 'checkpoint'> {
+  const danilo: Spot | null = player
+    ? { floor: 'deck', at: player }
+    : upstairs
+      ? { floor: 'upper', at: upstairs }
+      : null;
+  const drone = escape.errand && errandWants(escape.errand);
+  const lift = stepLift(plan.lift, escape.lift, { danilo, drone }, dt);
+  const errand = escape.errand && stepErrand(plan.lift, plan.drones.errand, escape.errand, lift, dt);
+  return {
+    lift,
+    errand,
+    labDoorOpen: escape.labDoorOpen || (!!errand && atLabDoor(plan.drones.errand, errand)),
+    checkpoint: arrivedWithDanilo(escape.lift, lift, 'deck')
+      ? reach(plan, escape, plan.lift.checkpoint)
+      : escape.checkpoint
+  };
+}
+
+/** One frame of the deck itself: everything `stepEscape` does but the lift. */
+function stepDeck(
+  given: EscapePlan,
+  escape: Escape,
+  player: CellCenter | null,
+  dt: number,
+  noises: readonly Noise[]
+): Escape {
   const plan = standing(given, escape);
   const heard = audible(plan, escape, noises);
   const drone = escape.drone && stepDrone(plan.drones, escape.drone, dt);

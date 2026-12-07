@@ -61,6 +61,9 @@ export const gameShellMessages = {
     promptTip: 'Hold click or E to tip the pilot out',
     promptTipTouch: 'Hold to tip out',
     promptSit: 'Click or E to sit in the pilot seat',
+    promptCallLift: 'Hold click or E to call the lift down',
+    promptCallLiftTouch: 'Hold to call the lift',
+    promptCrewOnly: 'Call panel · wants a crew tag',
     grab: 'Grab',
     throw: 'Throw',
     pry: 'Pry',
@@ -71,6 +74,7 @@ export const gameShellMessages = {
     take: 'Take',
     tip: 'Tip',
     sit: 'Sit',
+    call: 'Call',
     fire: 'Fire',
     /** The PA panel's little screen by the galley sink. */
     paScreen: { idle: 'PA', hijacking: 'HIJACKING…', break: 'BREAK TIME' },

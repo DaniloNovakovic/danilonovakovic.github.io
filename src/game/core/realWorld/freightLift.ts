@@ -1,0 +1,307 @@
+import type { Point3 } from './aim';
+import { isInside, REAL_WORLD_CELL, REAL_WORLD_PLAYER_RADIUS, type Area, type CellCenter } from './labRoom';
+import { startPatrol, stepPatrol, type Patrol, type Post, type Route } from './patrol';
+
+/**
+ * The freight lift (#232): between the deck's lift lobby and the research
+ * floor's landing, one car with a door on each floor (`F`). Going up needs a
+ * tag: the second cleaning drone's, on its errand to sweep up the glass from
+ * Danilo's pod. Coming down, the landing's call panel takes anyone.
+ *
+ * The car is a room on each floor, the same size on both: whoever is inside
+ * when the doors shut rides, and gets off at the same spot in the car on the
+ * other floor.
+ */
+
+/** The ship deck (where the lab's vent drops), or the research floor round the lab. */
+export type Floor = 'deck' | 'upper';
+
+export const otherFloor = (floor: Floor): Floor => (floor === 'deck' ? 'upper' : 'deck');
+
+/** The lift on one floor, in that floor's own coordinates. */
+export interface LiftStop {
+  /** The car's floor: whoever is inside rides. */
+  car: Area;
+  /** The middle of the doors' cell (`F`). */
+  doors: CellCenter;
+  /** The drone pad in front of the doors, where a drone waits for the lift. */
+  pad: CellCenter;
+  /** Where a drone stands in the car, riding. */
+  park: CellCenter;
+}
+
+export interface LiftPlan {
+  deck: LiftStop;
+  upper: LiftStop;
+  /** The landing's call panel: held, it brings the lift and takes Danilo down. */
+  panel: Point3;
+  /** The checkpoint that riding down to the lobby sets. */
+  checkpoint: string;
+}
+
+/** The second drone's errand upstairs: its ways, in each floor's own coordinates. */
+export interface ErrandPlan {
+  /** On the deck: on from outside the storeroom's door to the lobby's pad. */
+  toLift: readonly Post[];
+  /** Upstairs: from the landing's pad, along the corridor and through the gowning room, to the smashed pod. */
+  toLab: readonly Post[];
+  /** In the lab: sweeping up the glass round the pod, there and back. */
+  sweep: readonly Post[];
+  sweepSeconds: number;
+  /** The lab's door: it opens for a drone this close, and stays open. */
+  labDoor: CellCenter;
+}
+
+/**
+ * The car's doors: `shut` and still; `open` where it is; `closing`, sliding
+ * shut (for a trip when `going`); `moving`, on its way to `floor`.
+ */
+export type LiftDoors = 'shut' | 'open' | 'closing' | 'moving';
+
+export interface Lift {
+  /** Where the car is; on the move, where it's going. */
+  floor: Floor;
+  doors: LiftDoors;
+  /** Seconds in this state. */
+  t: number;
+  /** Closing for a trip, not just shutting with nobody in it. */
+  going: boolean;
+  /** Called from the landing's panel: it comes up, and takes Danilo down once he's in. */
+  called: boolean;
+  /** Who's riding, set as the doors shut for a trip. */
+  riders: { danilo: boolean; drone: boolean };
+}
+
+/** Where someone is: which floor, and where on it. */
+export interface Spot {
+  floor: Floor;
+  at: CellCenter;
+}
+
+/** The lift's sliding doors, shutting or opening. */
+export const LIFT_DOOR_SECONDS = 1.2;
+/** Open at least this long before it leaves. */
+const DWELL = 1.5;
+/** Open this long with nobody in it and nobody waiting, it shuts. */
+const IDLE = 4;
+/** The ride itself. */
+export const LIFT_RIDE_SECONDS = 3;
+/** A drone on the pad waits this long with the doors open before it rolls in. */
+const PAD_WAIT = 3;
+/** A drone opens the lab's door from this close. */
+const LAB_DOOR_REACH = 1.6;
+const DRONE_SPEED = 0.9;
+const NOBODY = { danilo: false, drone: false } as const;
+
+/** At the start: down at the deck, shut, its doors' lamp red. */
+export const startLift = (): Lift => ({
+  floor: 'deck',
+  doors: 'shut',
+  t: 0,
+  going: false,
+  called: false,
+  riders: NOBODY
+});
+
+/** The floor where the lift's doors stand open (or are only now sliding shut), if any: a doorway there. */
+export const liftOpenAt = (lift: Lift): Floor | null =>
+  lift.doors === 'open' || lift.doors === 'closing' ? lift.floor : null;
+
+/** Whether `spot` is in the car, on the car's floor. */
+const inCar = (plan: LiftPlan, lift: Lift, spot: Spot | null) =>
+  !!spot && spot.floor === lift.floor && isInside(plan[spot.floor].car, spot.at.x, spot.at.z);
+
+/** Whether `spot` is in the lift's doorway on its floor, even a little: nobody shuts the doors on anyone. */
+const inDoorway = (plan: LiftPlan, lift: Lift, spot: Spot | null) => {
+  if (!spot || spot.floor !== lift.floor) return false;
+  const { doors } = plan[lift.floor];
+  const reach = REAL_WORLD_CELL / 2 + REAL_WORLD_PLAYER_RADIUS;
+  return Math.abs(spot.at.x - doors.x) < reach && Math.abs(spot.at.z - doors.z) < reach;
+};
+
+/** The same spot in the car on the other floor: the car is the same on both. */
+export function rideTo(plan: LiftPlan, from: Floor, to: Floor, at: CellCenter): CellCenter {
+  const [a, b] = [plan[from].car, plan[to].car];
+  return { x: at.x - a.x0 + b.x0, z: at.z - a.z0 + b.z0 };
+}
+
+/** Who the lift has to think about this frame. */
+export interface LiftUsers {
+  /** Danilo, wherever he is (null: falling, say). */
+  danilo: Spot | null;
+  /** The second drone, if it's out: where it is, and what it wants of the lift. */
+  drone: (Spot & { wants: 'lift' | 'boarding' | 'ride' | null }) | null;
+}
+
+/**
+ * One frame of the lift. Shut, it opens for a drone waiting on its floor's pad
+ * (or, upstairs, for a call from the panel), or goes empty to wherever one is
+ * waiting. Open, it leaves once a drone has rolled in to ride, or (upstairs,
+ * called) once Danilo's in; with nobody in it and nobody waiting, it shuts.
+ * The doors never shut on anyone in the doorway. Whoever's in the car when
+ * they've shut rides.
+ */
+export function stepLift(plan: LiftPlan, lift: Lift, users: LiftUsers, dt: number): Lift {
+  const t = lift.t + dt;
+  const here = lift.floor;
+  const { danilo, drone } = users;
+  const droneHere = drone?.floor === here ? drone.wants : null;
+  const droneThere = drone && drone.floor !== here && drone.wants === 'lift';
+  const daniloIn = inCar(plan, lift, danilo);
+  const droneIn = inCar(plan, lift, drone);
+  const wantedHere = droneHere === 'lift' || droneHere === 'boarding' || (here === 'upper' && lift.called);
+  const wantedThere = droneThere || (here === 'deck' && lift.called);
+  const blocked = inDoorway(plan, lift, danilo) || inDoorway(plan, lift, drone);
+  switch (lift.doors) {
+    case 'moving':
+      if (t < LIFT_RIDE_SECONDS) return { ...lift, t };
+      // Down at the deck, the call's answered.
+      return { ...lift, doors: 'open', t: 0, called: here === 'upper' && lift.called, riders: NOBODY };
+    case 'shut':
+      if (wantedHere) return { ...lift, doors: 'open', t: 0 };
+      if (wantedThere) return { ...lift, doors: 'moving', floor: otherFloor(here), t: 0 };
+      return { ...lift, t };
+    case 'open': {
+      const trip =
+        (droneHere === 'ride' && droneIn) ||
+        (here === 'upper' && lift.called && daniloIn) ||
+        (wantedThere && droneHere !== 'boarding');
+      if (blocked || t < DWELL) return { ...lift, t };
+      if (trip) return { ...lift, doors: 'closing', t: 0, going: true };
+      if (!wantedHere && !daniloIn && !droneIn && t >= IDLE) return { ...lift, doors: 'closing', t: 0, going: false };
+      return { ...lift, t };
+    }
+    case 'closing':
+      if (blocked) return { ...lift, doors: 'open', t: 0, going: false };
+      if (t < LIFT_DOOR_SECONDS) return { ...lift, t };
+      if (!lift.going) return { ...lift, doors: 'shut', t: 0 };
+      return {
+        ...lift,
+        doors: 'moving',
+        floor: otherFloor(here),
+        t: 0,
+        going: false,
+        riders: { danilo: daniloIn, drone: droneIn }
+      };
+  }
+}
+
+/** Whether the lift has just arrived at `floor` with Danilo in it: `before` on the way, `after` open there. */
+export const arrivedWithDanilo = (before: Lift, after: Lift, floor: Floor) =>
+  before.doors === 'moving' && before.riders.danilo && after.doors === 'open' && after.floor === floor;
+
+/**
+ * The second drone's errand: rolling `out` to the lift, waiting on the pad
+ * (`wait`), rolling in (`board`), in the car (`aboard`, then `riding` once
+ * it's off), upstairs `toLab`, sweeping (`sweep`), `back` to the pad, and down
+ * again, `home` to its dock.
+ */
+export type ErrandLeg = 'out' | 'wait' | 'board' | 'aboard' | 'riding' | 'toLab' | 'sweep' | 'back' | 'home';
+
+export interface Errand {
+  dock: number;
+  floor: Floor;
+  leg: ErrandLeg;
+  route: Route;
+  patrol: Patrol;
+  /** Seconds sweeping, or waiting on the pad with the doors open. */
+  t: number;
+  /** Its way on the deck, from its dock to the lobby's pad: back home, the other way. */
+  way: readonly Post[];
+}
+
+const routeOf = (posts: readonly Post[], mode: Route['mode'] = 'once'): Route => ({
+  mode,
+  speed: DRONE_SPEED,
+  turnSpeed: 2.4,
+  posts
+});
+
+/** On along `posts` from where it stands. */
+const onFrom = (patrol: Patrol, posts: readonly Post[], mode: Route['mode'] = 'once') => ({
+  route: routeOf(posts, mode),
+  patrol: { ...patrol, target: 0, direction: 1 as const, waited: 0, moving: false, done: false }
+});
+
+/** `posts` the other way round, without their waits: back the way it came. */
+const backAlong = (posts: readonly Post[]): Post[] => [...posts].reverse().map(({ x, z }) => ({ x, z }));
+
+/** Back home along `way`, settling on its dock facing out, as it was. */
+const homeAlong = (way: readonly Post[]): Post[] => {
+  const posts = backAlong(way);
+  posts[posts.length - 1] = { ...posts[posts.length - 1], look: way[0].look ?? 0 };
+  return posts;
+};
+
+/** Woken on `dock`: off along `way` (out of the storeroom to the lobby's pad). */
+export function startErrand(dock: number, way: readonly Post[]): Errand {
+  const route = routeOf(way);
+  return { dock, floor: 'deck', leg: 'out', route, patrol: startPatrol(route), t: 0, way };
+}
+
+/** What the drone wants of the lift this frame. */
+export function errandWants(errand: Errand): LiftUsers['drone'] {
+  const at = { x: errand.patrol.x, z: errand.patrol.z };
+  const wants = { wait: 'lift', board: 'boarding', aboard: 'ride', riding: 'ride' } as const;
+  return { floor: errand.floor, at, wants: wants[errand.leg as keyof typeof wants] ?? null };
+}
+
+/** Whether the drone is at the lab's door on its way in: it opens. */
+export const atLabDoor = (plan: ErrandPlan, errand: Errand) =>
+  errand.floor === 'upper' &&
+  errand.leg === 'toLab' &&
+  Math.hypot(errand.patrol.x - plan.labDoor.x, errand.patrol.z - plan.labDoor.z) <= LAB_DOOR_REACH;
+
+/**
+ * One frame of the errand, `lift` as it stands this frame (stepped first).
+ * Null once it's back on its dock: asleep, and it can be woken again.
+ */
+export function stepErrand(lift: LiftPlan, plan: ErrandPlan, errand: Errand, car: Lift, dt: number): Errand | null {
+  const stop = lift[errand.floor];
+  const rolled = () => {
+    const patrol = stepPatrol(errand.route, errand.patrol, dt);
+    return { errand: { ...errand, patrol }, done: patrol.done };
+  };
+  switch (errand.leg) {
+    case 'out':
+    case 'back': {
+      const { errand: next, done } = rolled();
+      return done ? { ...next, leg: 'wait', t: 0 } : next;
+    }
+    case 'wait': {
+      const open = car.floor === errand.floor && car.doors === 'open';
+      const t = open ? errand.t + dt : 0;
+      if (t < PAD_WAIT) return { ...errand, t };
+      return { ...errand, leg: 'board', t: 0, ...onFrom(errand.patrol, [stop.doors, stop.park]) };
+    }
+    case 'board': {
+      const { errand: next, done } = rolled();
+      return done ? { ...next, leg: 'aboard' } : next;
+    }
+    case 'aboard': {
+      if (car.doors !== 'moving' || !car.riders.drone || car.floor === errand.floor) return errand;
+      const at = rideTo(lift, errand.floor, car.floor, errand.patrol);
+      return { ...errand, leg: 'riding', floor: car.floor, patrol: { ...errand.patrol, ...at } };
+    }
+    case 'riding': {
+      if (car.doors !== 'open' || car.floor !== errand.floor) return errand;
+      const out = [stop.doors, ...(errand.floor === 'upper' ? plan.toLab : homeAlong(errand.way))];
+      return { ...errand, leg: errand.floor === 'upper' ? 'toLab' : 'home', ...onFrom(errand.patrol, out) };
+    }
+    case 'toLab': {
+      const { errand: next, done } = rolled();
+      if (!done) return next;
+      return { ...next, leg: 'sweep', t: 0, ...onFrom(next.patrol, plan.sweep, 'pingPong') };
+    }
+    case 'sweep': {
+      const t = errand.t + dt;
+      if (t >= plan.sweepSeconds)
+        return { ...errand, leg: 'back', t: 0, ...onFrom(errand.patrol, backAlong(plan.toLab)) };
+      return { ...errand, t, patrol: stepPatrol(errand.route, errand.patrol, dt) };
+    }
+    case 'home': {
+      const { errand: next, done } = rolled();
+      return done ? null : next;
+    }
+  }
+}

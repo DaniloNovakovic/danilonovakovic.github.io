@@ -631,7 +631,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      (a landing, two shut cabins, the captain's door), the **service
      passage** (pipes, a breaker panel left open, the drones' charger and
      flap), and up the main corridor the **lift lobby** (the freight lift,
-     shut for now) and the **washroom** off the nook. The cameras guard what
+     ridden up since #232, below) and the **washroom** off the nook. The cameras guard what
      matters to the crew: the west one the passage door, the east one the
      landing, each under a light so it sees what it watches. Sneaking past
      takes timing; each may glimpse you (a "?"), but not long enough if you
@@ -676,6 +676,24 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      makes you out; along the pods' wall it can't, and you watch the bridge
      through the glass and time it. Emergency suits hang by the pods.
      Checkpoint, ops room, cockpit and corridor make a loop.
+   - **The freight lift and the research floor** (#232, from the #208 draft,
+     `drafts/upperDeck.ts`). A secret: the lobby's call panel wants a crew
+     tag, so Danilo rides up with the **second drone**, which wakes only once
+     the first is out. It parks on the lobby's pad, the lift opens for its
+     tag, and anyone in the car (clear of the doorway) rides with it. The lab's
+     plan is now the whole floor's (`LAB_ROOM`): the **landing** (drone pad,
+     call panel, a delivery cart, the rota and ward list, one line flagged),
+     the **corridor** along the lab's south wall with the **viewing window**
+     (interior glass) onto the pod, the **gowning room**, and the lab's door,
+     which opens for the drone only. The drone sweeps the pod's glass for
+     ~25 s, rides back down and docks, wakeable again, so the ride is always
+     there. The landing's panel calls the lift down any time; arriving in the
+     lobby sets the **lobby checkpoint** (ranked below the armoury, so it
+     never replaces a later one). The vent's duct still runs inside the
+     service chase; its far end passes inside the landing's west wall, drawn
+     from the duct as open. Still drafts: the analysis room, the reference
+     store and the office (#233) and the corridor's cameras (#234), shut doors
+     for now.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room** (since #213
