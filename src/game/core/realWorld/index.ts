@@ -3,9 +3,8 @@ export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, hit, type Charge } from './blaster';
 export { cameraEye, cameraYaw, isWatching, meterOf, type Camera, type CameraPlan } from './cameras';
 export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
-export { eyeOf, floorOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
+export { eyeOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export {
-  LIFT_DOOR_SECONDS,
   LIFT_RIDE_SECONDS,
   liftOpenAt,
   type Errand,

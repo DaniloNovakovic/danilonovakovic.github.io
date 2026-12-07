@@ -4,6 +4,7 @@ import {
   type Escape,
   type EscapePlan,
   type Floor,
+  type Lift,
   type LiftDoors
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
@@ -120,32 +121,43 @@ export function createLiftRide(
     body.root.rotation.y = turnFor(yaw);
   };
 
+  /** The lift's doors on both floors, and the lab's, as the escape has them. */
+  const showDoors = (escape: Escape) => {
+    const open = liftOpenAt(escape.lift);
+    for (const floor of ['deck', 'upper'] as const) rooms[floor].liftDoor?.setOpen(open === floor);
+    lab.serviceDoor?.setOpen(escape.labDoorOpen);
+  };
+
+  /** Riding: off with a jolt, a hum on the way, a jolt as it stops. */
+  const sound = (lift: Lift, aboard: boolean) => {
+    if (lift.doors !== doors) {
+      if (aboard) {
+        bump();
+        startHum();
+      } else if (wasAboard) bump();
+    }
+    wasAboard = aboard;
+    if (lift.doors !== 'moving') hum = null;
+    doors = lift.doors;
+  };
+
+  /** How far the view drops: a jolt settling, a rumble on the way; nothing under reduced motion. */
+  const shake = (aboard: boolean, seconds: number) => {
+    if (reducedMotion) return 0;
+    const settle = joltT < JOLT.seconds ? JOLT.drop * Math.sin((joltT / JOLT.seconds) * Math.PI) : 0;
+    return settle + (aboard ? Math.sin(seconds * 31) * RUMBLE : 0);
+  };
+
   return {
     show(escape, seconds, dt) {
       const { lift } = escape;
-      const open = liftOpenAt(lift);
-      for (const floor of ['deck', 'upper'] as const) rooms[floor].liftDoor?.setOpen(open === floor);
-      lab.serviceDoor?.setOpen(escape.labDoorOpen);
+      showDoors(escape);
       showDrone(escape);
       if (escape.errand) bodyOf(escape.errand.dock)?.pose(seconds, escape.errand.patrol.moving);
-      // Riding: off with a jolt, a hum on the way, a jolt as it stops.
       const aboard = lift.doors === 'moving' && lift.riders.danilo;
-      if (lift.doors !== doors) {
-        if (aboard) {
-          bump();
-          startHum();
-        } else if (wasAboard) bump();
-      }
-      wasAboard = aboard;
-      if (lift.doors !== 'moving') hum = null;
-      doors = lift.doors;
+      sound(lift, aboard);
       joltT += dt;
-      if (reducedMotion) jolt = 0;
-      else {
-        const settle = joltT < JOLT.seconds ? JOLT.drop * Math.sin((joltT / JOLT.seconds) * Math.PI) : 0;
-        const rumble = aboard ? Math.sin(seconds * 31) * RUMBLE : 0;
-        jolt = settle + rumble;
-      }
+      jolt = shake(aboard, seconds);
     },
     get jolt() {
       return jolt;

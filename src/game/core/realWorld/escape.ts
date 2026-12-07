@@ -635,6 +635,36 @@ function stepLiftAndErrand(
   };
 }
 
+/** Whether the service door's open: it stays open once the first drone has come close enough. */
+function serviceDoorOpen(plan: EscapePlan, escape: Escape, drone: Escape['drone']): boolean {
+  const { door } = plan.drones;
+  return escape.doorOpen || (!!drone && Math.hypot(drone.patrol.x - door.x, drone.patrol.z - door.z) <= DOOR_REACH);
+}
+
+/** One frame of each alien: how many shots were fired at Danilo, and whether one raised the alarm. */
+function stepAliens(
+  plan: EscapePlan,
+  escape: Escape,
+  player: CellCenter | null,
+  doorOpen: boolean,
+  dt: number,
+  heard: ReturnType<typeof audible>
+) {
+  let shots = 0;
+  let raised = false;
+  const guards = escape.guards.map((_, i) => {
+    const alien = stepAlien(plan, escape, i, player, doorOpen, dt, heard);
+    if (alien.fired) shots++;
+    raised ||= alien.raised;
+    return alien.guard;
+  });
+  return { guards, shots, raised };
+}
+
+/** A break called over the PA, if one is on: its countdown, and the aliens on their way there and back. */
+const stepAnyBreak = (plan: EscapePlan, escape: Escape, guards: Guard[], doorOpen: boolean, dt: number) =>
+  escape.breakTime ? stepBreak(plan.room, guards, escape.breakTime, doorOpen, dt) : { guards, breakTime: null };
+
 /** One frame of the deck itself: everything `stepEscape` does but the lift. */
 function stepDeck(
   given: EscapePlan,
@@ -646,20 +676,10 @@ function stepDeck(
   const plan = standing(given, escape);
   const heard = audible(plan, escape, noises);
   const drone = escape.drone && stepDrone(plan.drones, escape.drone, dt);
-  const { door } = plan.drones;
-  const doorOpen =
-    escape.doorOpen || (!!drone && Math.hypot(drone.patrol.x - door.x, drone.patrol.z - door.z) <= DOOR_REACH);
-  let shots = 0;
-  let raised = false;
-  const stepped = escape.guards.map((_, i) => {
-    const alien = stepAlien(plan, escape, i, player, doorOpen, dt, heard);
-    if (alien.fired) shots++;
-    raised ||= alien.raised;
-    return alien.guard;
-  });
-  const { guards, breakTime } = escape.breakTime
-    ? stepBreak(plan.room, stepped, escape.breakTime, doorOpen, dt)
-    : { guards: stepped, breakTime: null };
+  const doorOpen = serviceDoorOpen(plan, escape, drone);
+  const { guards: stepped, shots, raised: alarmed } = stepAliens(plan, escape, player, doorOpen, dt, heard);
+  let raised = alarmed;
+  const { guards, breakTime } = stepAnyBreak(plan, escape, stepped, doorOpen, dt);
   // A body found: the finder goes over to shake it awake; one shaken long enough comes to.
   spotBodies(plan.room, plan.guards, guards, doorOpen, sightOf(escape));
   wakeBodies(plan.room, guards, doorOpen);

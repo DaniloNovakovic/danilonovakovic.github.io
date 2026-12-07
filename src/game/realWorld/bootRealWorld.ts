@@ -355,6 +355,13 @@ export function bootRealWorld(
     const standing = !explorer.fall && !stopped && !atScreen();
     aimStanding(standing);
   };
+  /** The drones and switches under the crosshair: the deck's, or upstairs the landing's call panel. */
+  const deckAim = (onTheDeck: boolean, standing: boolean, local: View) => {
+    if (onTheDeck)
+      return { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) };
+    if (standing && upstairs()) return { dock: null, deckSwitch: aimedCall(DECK_ESCAPE, local) };
+    return NOTHING_ON_DECK;
+  };
   /** What the crosshair rests on, `standing` up and free to look round. */
   const aimStanding = (standing: boolean) => {
     const onTheDeck = standing && onDeck();
@@ -367,11 +374,7 @@ export function bootRealWorld(
       loose: handsFree() ? (prompt === 'throw' && onDeck() ? 'throwNoise' : prompt) : null,
       holdingLoose: holding,
       fixture: standing ? aimedFixture(explorer.room, local, fixtures.opened) : null,
-      ...(onTheDeck
-        ? { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) }
-        : standing && upstairs()
-          ? { dock: null, deckSwitch: aimedCall(DECK_ESCAPE, local) }
-          : NOTHING_ON_DECK),
+      ...deckAim(onTheDeck, standing, local),
       armed
     });
   };
@@ -438,17 +441,9 @@ export function bootRealWorld(
     if (now) input.unlockPointer();
     else input.lockPointer();
   };
-  /**
-   * One frame of the escape across the deck: the door opening, the lift (riding
-   * it, Danilo is on the other floor), being caught, reaching the story stop.
-   */
-  const sneak = (dt: number) => {
-    const at = explorer.fall ? null : explorer.walker;
-    escape = stepEscape(DECK_ESCAPE, escape, onDeck() ? at : null, dt, noises, onDeck() ? null : at);
-    explorer = rideLift(explorer, DECK_ESCAPE.lift, escape.lift);
+  /** The deck's doors as the escape has them, for aiming and walking. */
+  const syncDoors = () => {
     fixtures.setLift(escape.labDoorOpen, liftOpenAt(escape.lift));
-    for (const noise of noises) actors.showNoise(noise);
-    noises = [];
     if (escape.doorOpen && !fixtures.opened.serviceDoor) fixtures.openDoor();
     // Unlocked from a terminal: a doorway now, for walking too; locked again, a wall.
     if (escape.lockedDoorOpen !== fixtures.opened.lockedDoor) {
@@ -457,6 +452,18 @@ export function bootRealWorld(
     }
     // Opened by its release button: a doorway now; locked again on a Try again before the blaster's taken.
     if (escape.cageOpen !== fixtures.opened.armoury) fixtures.setArmouryOpen(escape.cageOpen);
+  };
+  /**
+   * One frame of the escape across the deck: the door opening, the lift (riding
+   * it, Danilo is on the other floor), being caught, reaching the story stop.
+   */
+  const sneak = (dt: number) => {
+    const at = explorer.fall ? null : explorer.walker;
+    escape = stepEscape(DECK_ESCAPE, escape, onDeck() ? at : null, dt, noises, onDeck() ? null : at);
+    explorer = rideLift(explorer, DECK_ESCAPE.lift, escape.lift);
+    for (const noise of noises) actors.showNoise(noise);
+    noises = [];
+    syncDoors();
     followScreen();
     if (escape.caught) stop('caught');
     else if (escape.storyStop) stop(escape.storyStop);

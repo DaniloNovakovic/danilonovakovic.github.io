@@ -1011,35 +1011,29 @@ function partOf(room: RealWorldRoom, part: BuildOptions['part']): RealWorldRoom 
 }
 
 /**
- * The service door in its `S` cell (or a locked door in its `L` cell, no drone
- * sign on it): a doorway through the wall, the door itself on the face of the
- * room it belongs to (the cell's first open side).
+ * Which face of its cell a door is on (a cell's step, dx, dz). A door between
+ * two rooms (the armoury's) is on the lit side, where he walks up to it and
+ * stops; the freight lift's (#232) on the side away from the car, where you
+ * wait for the lift; any other on the cell's first open side.
  */
-function addServiceDoor(room: RealWorldRoom, root: Group, cell: Cell, kit: PropKit): ServiceDoorView {
-  const view = serviceDoor(kit, CELL, { signed: cell.char === 'S' });
-  // A door between two rooms (the armoury's) is on the lit side, where he walks up to it and stops.
-  const [dx, dz] =
-    cell.char === ARMOURY_DOOR
-      ? (openSidesByLight(room, cell.cx, cell.cz)[0] ?? [1, 0])
-      : (openSide(room.walls, cell.cx, cell.cz) ?? [1, 0]);
-  view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
-  view.root.rotation.y = Math.atan2(dx, dz);
-  root.add(view.root);
-  return view;
+function doorFace(room: RealWorldRoom, cell: Cell): readonly [number, number] {
+  if (cell.char === ARMOURY_DOOR) return openSidesByLight(room, cell.cx, cell.cz)[0] ?? [1, 0];
+  if (cell.char !== 'F') return openSide(room.walls, cell.cx, cell.cz) ?? [1, 0];
+  const car = room.liftCar;
+  const outside = ([sx, sz]: readonly [number, number]) =>
+    !isSolidAt(room.walls, cell.cx + sx * CELL, cell.cz + sz * CELL) &&
+    !(car && isInside(car, cell.cx + sx * CELL, cell.cz + sz * CELL));
+  return NEIGHBOURS.find(outside) ?? [1, 0];
 }
 
 /**
- * The freight lift's doors in their `F` cell (#232): on the face away from the
- * car, where you wait for the lift, a lamp over them red until they open.
+ * A sliding door in its wall cell: the service door (`S`, a drone sign on it),
+ * a locked door (`L`), the armoury's, or the freight lift's (`F`): a doorway
+ * through the wall, the door itself on the face of the room it belongs to.
  */
-function addLiftDoor(room: RealWorldRoom, root: Group, cell: Cell, kit: PropKit): ServiceDoorView {
-  const view = serviceDoor(kit, CELL, { signed: false });
-  const car = room.liftCar;
-  const [dx, dz] = NEIGHBOURS.find(
-    ([sx, sz]) =>
-      !isSolidAt(room.walls, cell.cx + sx * CELL, cell.cz + sz * CELL) &&
-      !(car && isInside(car, cell.cx + sx * CELL, cell.cz + sz * CELL))
-  ) ?? [1, 0];
+function addServiceDoor(room: RealWorldRoom, root: Group, cell: Cell, kit: PropKit): ServiceDoorView {
+  const view = serviceDoor(kit, CELL, { signed: cell.char === 'S' });
+  const [dx, dz] = doorFace(room, cell);
   view.root.position.set(cell.cx + dx * (CELL / 2 - 0.2), 0, cell.cz + dz * (CELL / 2 - 0.2));
   view.root.rotation.y = Math.atan2(dx, dz);
   root.add(view.root);
@@ -1139,7 +1133,7 @@ export function buildRoom(
     },
     F: (cell) => {
       addFloorCell(root, room, cell, materials);
-      liftDoors.push(addLiftDoor(room, root, cell, kit));
+      liftDoors.push(addServiceDoor(room, root, cell, kit));
     },
     // A passage with a sliding door across it: each room's walls run up to the door.
     P: (cell) => {

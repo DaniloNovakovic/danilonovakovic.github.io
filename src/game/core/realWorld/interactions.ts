@@ -7,7 +7,8 @@ import {
   LAB_ROOM,
   NEIGHBOURS,
   REAL_WORLD_CELL,
-  type RealWorldRoom
+  type RealWorldRoom,
+  type VentDuct
 } from './labRoom';
 import { floorGrateCentre, grateCentre } from './vent';
 
@@ -63,30 +64,46 @@ function wallFaces(room: RealWorldRoom, cell: { x: number; z: number }, y: numbe
 }
 
 const targetsByRoom = new WeakMap<RealWorldRoom, Target[]>();
-function targetsOf(room: RealWorldRoom): Target[] {
-  let targets = targetsByRoom.get(room);
-  if (targets) return targets;
-  targets = [];
-  const walled: ReadonlyArray<[string, Fixture, number]> = [
-    ['D', 'door', 1.35],
+
+/** The doors in the walls: one target on each face that looks into a room. */
+function doorTargets(room: RealWorldRoom): Target[] {
+  const walled: ReadonlyArray<[string, Fixture]> = [
+    ['D', 'door'],
     // Upstairs the S door is the lab's (#232): staff and drones only, not the storeroom's drones-only door.
-    ['S', room === LAB_ROOM ? 'labDoor' : 'serviceDoor', 1.35],
-    [ARMOURY_DOOR, 'armoury', 1.35]
+    ['S', room === LAB_ROOM ? 'labDoor' : 'serviceDoor'],
+    [ARMOURY_DOOR, 'armoury']
   ];
-  for (const [char, fixture, y] of walled) {
-    for (const cell of findCells(room.walls, char)) {
-      for (const centre of wallFaces(room, cell, y)) targets.push({ fixture, centre, reach: 2.6, slack: 1.1 });
-    }
-  }
-  for (const panel of room.furniture.filter(({ kind }) => kind === 'callPanel'))
-    targets.push({ fixture: 'callPanel', centre: { x: panel.x, y: 1.3, z: panel.z }, reach: 2.2, slack: 0.5 });
-  if (room.vent) {
-    targets.push({ fixture: 'grate', centre: grateCentre(room.vent), reach: 2.4, slack: 0.75 });
-    const peek = floorGrateCentre(room.vent, 'g');
-    if (peek) targets.push({ fixture: 'peekGrate', centre: peek, reach: 2.2, slack: 0.7 });
-    const drop = floorGrateCentre(room.vent, 'o');
-    if (drop) targets.push({ fixture: 'dropGrate', centre: drop, reach: 2.2, slack: 0.7 });
-  }
+  return walled.flatMap(([char, fixture]) =>
+    findCells(room.walls, char).flatMap((cell) =>
+      wallFaces(room, cell, 1.35).map((centre) => ({ fixture, centre, reach: 2.6, slack: 1.1 }))
+    )
+  );
+}
+
+/** The vent's grates: the one in the wall, and the ones in the duct's floor. */
+function ventTargets(vent: VentDuct | undefined): Target[] {
+  if (!vent) return [];
+  const peek = floorGrateCentre(vent, 'g');
+  const drop = floorGrateCentre(vent, 'o');
+  return [
+    { fixture: 'grate', centre: grateCentre(vent), reach: 2.4, slack: 0.75 },
+    ...(peek ? [{ fixture: 'peekGrate' as const, centre: peek, reach: 2.2, slack: 0.7 }] : []),
+    ...(drop ? [{ fixture: 'dropGrate' as const, centre: drop, reach: 2.2, slack: 0.7 }] : [])
+  ];
+}
+
+function targetsOf(room: RealWorldRoom): Target[] {
+  const cached = targetsByRoom.get(room);
+  if (cached) return cached;
+  const panels = room.furniture
+    .filter(({ kind }) => kind === 'callPanel')
+    .map((panel): Target => ({
+      fixture: 'callPanel',
+      centre: { x: panel.x, y: 1.3, z: panel.z },
+      reach: 2.2,
+      slack: 0.5
+    }));
+  const targets = [...doorTargets(room), ...panels, ...ventTargets(room.vent)];
   targetsByRoom.set(room, targets);
   return targets;
 }
