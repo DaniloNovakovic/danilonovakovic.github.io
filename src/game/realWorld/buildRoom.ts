@@ -34,6 +34,7 @@ import {
   grateCentre,
   mouthOf,
   FLOOR_LIGHT,
+  lightShapeOf,
   STRIP,
   stripLight,
   VENT_CELL,
@@ -348,11 +349,12 @@ function addWallCell(root: Group, map: RealWorldMap, cell: Cell, materials: Cell
  * A light strip in the ceiling at (x, z): the light the aliens see you in, and
  * the dark between. An emergency one (#214) is a small lamp set in the floor.
  */
-function addStrip(root: Group, { x, z, emergency }: Strip, strip: Material) {
-  const shape = emergency ? FLOOR_LIGHT : STRIP;
-  const light = new Mesh(new BoxGeometry(shape.length, emergency ? 0.04 : 0.08, shape.width), strip);
-  light.position.set(x, emergency ? 0.02 : H - 0.05, z);
-  root.add(light);
+function addStrip(root: Group, light: Strip, strip: Material) {
+  const { x, z, emergency } = light;
+  const shape = lightShapeOf(light);
+  const panel = new Mesh(new BoxGeometry(shape.length, emergency ? 0.04 : 0.08, shape.width), strip);
+  panel.position.set(x, emergency ? 0.02 : H - 0.05, z);
+  root.add(panel);
 }
 
 /** The warm of the strips' light, as RGB. */
@@ -410,11 +412,13 @@ const CEILING_GLOW = 0.7;
  * shape grown soft (the core's `stripLight`, so what you see is what they see
  * you by); a glow on the ceiling round the panel, so it reads as giving off
  * light every way rather than down a beam; and a real light, so whoever
- * stands in it is lit, and less so the further out they stand.
+ * stands in it is lit, and less so the further out they stand. All of
+ * `strips` are one kind: ceiling strips, or emergency floor lights.
  */
-function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>, emergency = false) {
+function addPools(root: Group, strips: readonly Strip[]) {
   if (!strips.length) return;
-  const shape = emergency ? FLOOR_LIGHT : STRIP;
+  const emergency = !!strips[0].emergency;
+  const shape = lightShapeOf(strips[0]);
   const lamp = emergency ? FLOOR_LAMP_LIGHT : STRIP_LIGHT;
   const poolSize = { width: shape.length + 2 * shape.reach, depth: shape.width + 2 * shape.reach };
   const pool = new MeshBasicMaterial({
@@ -477,8 +481,7 @@ function addRoomStrips(root: Group, strips: readonly Strip[], material: Material
     for (const emergency of [false, true])
       addPools(
         groupFor(door),
-        strips.filter((strip) => strip.whileOpen === door && !!strip.emergency === emergency),
-        emergency
+        strips.filter((strip) => strip.whileOpen === door && !!strip.emergency === emergency)
       );
   return gated;
 }

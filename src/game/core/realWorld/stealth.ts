@@ -96,8 +96,8 @@ export const STRIP = { length: 1.6, width: 0.35, core: STEALTH.poolCore, reach: 
 /** An emergency floor light (#214): a small lamp, and a pool of a step or so round it. */
 export const FLOOR_LIGHT = { length: 0.6, width: 0.2, core: 0.25, reach: 1.3 } as const;
 
-/** A strip's light shape: a ceiling strip's, or an emergency floor light's. */
-const shapeOf = (strip: Strip): LightShape => (strip.emergency ? FLOOR_LIGHT : STRIP);
+/** A strip's light shape: a ceiling strip's, or an emergency floor light's. What's drawn uses it too. */
+export const lightShapeOf = (strip: Strip): LightShape => (strip.emergency ? FLOOR_LIGHT : STRIP);
 
 /**
  * How much of one light's glow reaches `dx`, `dz` from its middle, 0..1:
@@ -119,7 +119,7 @@ export function stripLight(dx: number, dz: number, shape: LightShape = STRIP): n
  */
 export function lightAt(room: RealWorldRoom, x: number, z: number): number {
   let dark = 1;
-  for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z, shapeOf(strip));
+  for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z, lightShapeOf(strip));
   return STEALTH.ambient + (1 - STEALTH.ambient) * (1 - dark);
 }
 

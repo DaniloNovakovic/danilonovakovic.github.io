@@ -57,6 +57,7 @@ export {
   sightRange,
   STEALTH,
   FLOOR_LIGHT,
+  lightShapeOf,
   STRIP,
   stripLight,
   type Guard,
