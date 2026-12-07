@@ -26,6 +26,7 @@ import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './brea
 import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
 import { callBreach, inSeat, stepFlee, wayOf, type BridgePlan, type HullBreach } from './hullBreach';
 import {
+  ARMOURY_DOOR,
   cellAt,
   isInside,
   REAL_WORLD_PLAYER_RADIUS,
@@ -76,13 +77,16 @@ export interface DronePlan {
 /** The cliffhanger cards: which one ends this stretch picks its text. OB4 ends sitting in the pilot seat (#189). */
 export type StoryStopId = 'pilotSeat';
 
-/** The armoury cage in the security post: the release button on the desk, the blaster inside. */
+/**
+ * The armoury off the security post (#212; a cage in the post's wall before
+ * it): the release button on the desk that opens its locked door, the blaster inside.
+ */
 export interface CagePlan {
-  /** In front of it: an alien that sees it standing open comes to look. */
+  /** In front of its door: an alien that sees the door standing open comes to look. */
   front: CellCenter;
   /** The release button on the officer's desk. */
   button: Point3;
-  /** The blaster on its pegs inside. */
+  /** The blaster on its charging pegs inside. */
   blaster: Point3;
   /** The checkpoint taking it sets. */
   checkpoint: string;
@@ -95,7 +99,7 @@ export type AlarmSwitch = `alarm:${string}`;
 export type TerminalSwitch = `terminal:${string}`;
 
 /**
- * Something on the deck worked by hand: the cage's release button, the
+ * Something on the deck worked by hand: the armoury's release button, the
  * blaster in it, the PA panel, an alarm panel, a terminal; tipping a stunned
  * pilot out of the pilot seat, sitting in it (#189).
  */
@@ -136,7 +140,7 @@ export interface Escape {
   drone: Drone | null;
   /** The storeroom door: once a drone opens it, it stays open. */
   doorOpen: boolean;
-  /** The armoury cage, swung open by the button on the desk. */
+  /** The armoury's door, opened by the release button on the desk (#212). */
   cageOpen: boolean;
   /** Which aliens (in `guards` order) have seen it standing open: each searches once. */
   cageSeen: readonly boolean[];
@@ -200,7 +204,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
 /**
  * Dev only, for playtests and browser checks (`?armed=1`): the deck as the
  * hack way leaves it, the service door opened by a drone, then break called
- * over the PA (its routes go through the door), the cage open, the blaster in hand.
+ * over the PA (its routes go through the door), the armoury open, the blaster in hand.
  */
 export function startArmed(plan: EscapePlan): Escape {
   const opened: Escape = { ...startEscape(plan), doorOpen: true };
@@ -385,20 +389,26 @@ export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, playe
 /** Step back from the screen Danilo is at (`Esc`, the back button, walking off). */
 export const leaveScreen = (escape: Escape): Escape => (escape.screen ? { ...escape, screen: null } : escape);
 
-const unlockedPlans = new WeakMap<EscapePlan, EscapePlan>();
-/** The plan with the deck as it stands: its locked doors open once a terminal has opened them. */
+const standingPlans = new WeakMap<EscapePlan, Map<string, EscapePlan>>();
+/**
+ * The plan with the deck as it stands: the service passage's door open once a
+ * terminal has opened it, the armoury's once its release is pressed (#212).
+ */
 function standing(plan: EscapePlan, escape: Escape): EscapePlan {
-  if (!escape.lockedDoorOpen) return plan;
-  let open = unlockedPlans.get(plan);
-  if (!open) unlockedPlans.set(plan, (open = { ...plan, room: unlocked(plan.room) }));
+  const doors = (escape.lockedDoorOpen ? 'L' : '') + (escape.cageOpen ? ARMOURY_DOOR : '');
+  if (!doors) return plan;
+  let byDoors = standingPlans.get(plan);
+  if (!byDoors) standingPlans.set(plan, (byDoors = new Map()));
+  let open = byDoors.get(doors);
+  if (!open) byDoors.set(doors, (open = { ...plan, room: unlocked(plan.room, doors) }));
   return open;
 }
 
-/** The deck as it stands, for walking, looking and hearing: the service passage's door open once it's been hacked. */
+/** The deck as it stands, for walking, looking and hearing: its locked doors open once they've been opened. */
 export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => standing(plan, escape).room;
 
 /**
- * Work `what`: the release button swings the cage open; taking the blaster
+ * Work `what`: the release button opens the armoury's door; taking the blaster
  * puts it in hand and sets the checkpoint after it; an alarm panel is hacked;
  * at the PA panel or a terminal, Danilo steps up to its screen. A stunned one
  * in the pilot seat is tipped out onto the floor beside it; with the seat
@@ -539,7 +549,7 @@ export function stepEscape(
   spotBodies(plan.room, plan.guards, guards, doorOpen, sightOf(escape));
   wakeBodies(plan.room, guards, doorOpen);
   const cageSeen = escape.cageOpen
-    ? spotOpenCage(plan, guards, escape.cageSeen, doorOpen, sightOf(escape))
+    ? spotOpenArmoury(plan, guards, escape.cageSeen, doorOpen, sightOf(escape))
     : escape.cageSeen;
   const watched = stepCameras(plan, escape, player, doorOpen, dt);
   raised ||= watched.raised;
@@ -640,15 +650,21 @@ function stepTask(
 }
 
 /**
- * Any alien that sees the cage standing open, for the first time, starts
- * searching: off to look at it as if it had seen you there. Writes the
+ * Any alien that sees the armoury's door standing open, for the first time, starts
+ * searching: off to look in as if it had seen you there. Writes the
  * searchers into `guards`; returns who has seen it now.
  */
-function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[], doorsOpen: boolean, sight: number) {
+function spotOpenArmoury(
+  plan: EscapePlan,
+  guards: Guard[],
+  seen: readonly boolean[],
+  doorsOpen: boolean,
+  sight: number
+) {
   const { front } = plan.cage;
   let now = seen;
   guards.forEach((guard, i) => {
-    // Busy raising the alarm or seeing to a body, it doesn't stop for the cage (it may notice it after).
+    // Busy raising the alarm or seeing to a body, it doesn't stop for the open armoury (it may notice it after).
     if (seen[i] || !isFree(guard)) return;
     if (!noticeRate(plan.room, doorsOpen, plan.guards[i].kind, guard.patrol, front, sight)) return;
     guards[i] = startSearch(plan.room, guard, front, doorsOpen);
@@ -662,7 +678,7 @@ function spotOpenCage(plan: EscapePlan, guards: Guard[], seen: readonly boolean[
  * Start again after being caught or downed: the aliens back on their rounds (any break
  * called off; a stunned one stays down where it lay, still counted; on a hull breach,
  * the crew gone in the pods stay gone, and the rest keep fleeing), the cameras back on
- * (a shot one stays dead), the cage locked again
+ * (a shot one stays dead), the armoury locked again
  * (unless the blaster's taken), the charge cool, the hit meter full, you at the latest checkpoint.
  */
 export function retry(plan: EscapePlan, escape: Escape): { escape: Escape; spawn: CellCenter } {

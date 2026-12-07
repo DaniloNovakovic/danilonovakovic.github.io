@@ -29,8 +29,8 @@ export function hasWebGL(): boolean {
  * Dev only, for playtests and browser checks:
  * - `?rw=deck` wakes up on the ship deck, skipping the lab and the vent.
  * - `&at=x,z[,yaw]` wakes up there instead (room-local metres, yaw in radians).
- * - `?armed=1` wakes up on the deck already armed: break called, cage open,
- *   blaster in hand, standing at the cage (or `&at=`).
+ * - `?armed=1` wakes up on the deck already armed: break called, armoury open,
+ *   blaster in hand, standing in the armoury (or `&at=`).
  * - Under Playwright (`navigator.webdriver`), losing the pointer lock doesn't pause.
  */
 export function devOptions(search: string, automated: boolean): RealWorldOptions {

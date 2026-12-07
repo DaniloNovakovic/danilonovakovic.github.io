@@ -97,8 +97,8 @@ describe('trying again after being downed', () => {
 });
 
 describe('shooting an officer that doesn’t go down', () => {
-  /** West of its desk, off to the side of where it looks: it hasn't seen you. */
-  const BESIDE = { x: 10, z: 39.6 };
+  /** West of its desk, off to the side of where it looks, at the edge of the corridor door's light: it hasn't seen you. */
+  const BESIDE = { x: 13, z: 39.6 };
   const aimAtOfficer = (escape: Escape) => {
     const { x, z } = officer(escape).patrol;
     const dx = x - BESIDE.x;

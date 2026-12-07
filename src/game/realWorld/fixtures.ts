@@ -29,7 +29,7 @@ export interface PromptText {
   /** Under the crosshair, on a sleeping drone (desktop, then touch). */
   promptWake: string;
   promptWakeTouch: string;
-  /** Under the crosshair, on the cage's release button / the PA panel / the blaster (desktop, then touch). */
+  /** Under the crosshair, on the armoury's release button / the PA panel / the blaster (desktop, then touch). */
   promptRelease: string;
   promptReleaseTouch: string;
   promptHack: string;
@@ -45,11 +45,11 @@ export interface PromptText {
   promptTip: string;
   promptTipTouch: string;
   promptSit: string;
-  /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury cage. */
+  /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury's door. */
   promptLocked: string;
   promptBolted: string;
   promptDronesOnly: string;
-  promptCage: string;
+  promptArmoury: string;
   /** Touch button labels. */
   grab: string;
   throw: string;
@@ -82,11 +82,11 @@ export type Prompt =
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
-  | 'cage'
+  | 'armoury'
   | null;
 
 /**
- * Things worked by holding the action: the grates, waking a drone, the cage's
+ * Things worked by holding the action: the grates, waking a drone, the armoury's
  * release button, the PA panel, an alarm panel, a terminal, tipping a stunned
  * pilot out of its seat.
  */
@@ -109,7 +109,7 @@ const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   peekGrate: 'bolted',
   door: 'locked',
   serviceDoor: 'dronesOnly',
-  cage: 'cage'
+  armoury: 'armoury'
 };
 
 /**
@@ -170,6 +170,8 @@ export interface Fixtures {
   openDoor(): void;
   /** The locked door unlocked from a terminal (`open`), or locked again (#202). */
   setDoorUnlocked(open: boolean): void;
+  /** The armoury's door opened by its release button (`open`), or locked again on a Try again (#212). */
+  setArmouryOpen(open: boolean): void;
   /** How far the PA panel's hijacking has got, 0..1. */
   readonly hacking: number;
   /** The alarm panel being hacked and how far it's got (0..1), if any. */
@@ -252,7 +254,7 @@ export function createFixtures(
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
-    cage: { text: text.promptCage, button: '', textOnTouch: true }
+    armoury: { text: text.promptArmoury, button: '', textOnTouch: true }
   };
 
   const holds: Record<Hold, Pry> = {
@@ -265,7 +267,7 @@ export function createFixtures(
     terminal: { progress: 0, open: false },
     tip: { progress: 0, open: false }
   };
-  const opened = { grate: false, dropGrate: false, serviceDoor: false, lockedDoor: false };
+  const opened = { grate: false, dropGrate: false, serviceDoor: false, lockedDoor: false, armoury: false };
   let shown: Prompt = null;
   let shownArmed = false;
   let aimed: Hold | null = null;
@@ -375,6 +377,9 @@ export function createFixtures(
     },
     setDoorUnlocked(open) {
       opened.lockedDoor = open;
+    },
+    setArmouryOpen(open) {
+      opened.armoury = open;
     },
     get hacking() {
       return holds.pa.progress;

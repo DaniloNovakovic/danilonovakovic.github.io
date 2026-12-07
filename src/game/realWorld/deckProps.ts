@@ -18,11 +18,12 @@ import { NIGHT_LAB, seededRandom } from './toon';
 
 /**
  * The ship deck's rooms (#145): the crew's break room, the laundry, the
- * security post and its armoury cage, the storeroom's service door. Every
+ * security post and the armoury's release button, the storeroom's service door. Every
  * builder turns its front to +z, length along x, standing on y = 0.
  */
 const COAT = 0xe4e2ee;
-const UNIFORM = 0x26305c;
+/** The officers' uniform blue. */
+export const UNIFORM = 0x26305c;
 const LOCKER = 0x6f7d9e;
 const LOCKER_DARK = 0x3a4466;
 const HAZARD = 0xd9a63a;
@@ -174,7 +175,7 @@ export function washer(kit: PropKit) {
 }
 
 /** A coat-shaped hang: narrow shoulders, long and flared, open down the front. */
-function hangingCoat(kit: PropKit, colour: number, x: number, turn: number) {
+export function hangingCoat(kit: PropKit, colour: number, x: number, turn: number) {
   const group = new Group();
   group.position.set(x, 1.85, 0);
   group.rotation.y = turn;
@@ -461,79 +462,7 @@ export function blaster(kit: PropKit) {
   return group;
 }
 
-export interface ArmouryCageView {
-  root: Group;
-  /** Swing the barred door open (or shut): it eases there, or jumps under reduced motion. */
-  setOpen(open: boolean): void;
-  /** The blaster's gone off its pegs (or back on them). */
-  setTaken(taken: boolean): void;
-}
-
-/** How far the cage door swings out into the room, and how long it takes. */
-const CAGE_SWING = 1.9;
-const CAGE_SWING_SECONDS = 0.8;
-
-/**
- * The armoury cage, set into the wall (+z out into the room, built into a
- * recess `depth` deep): the blaster on its pegs behind a barred door, a keypad
- * lock glowing red until the release on the officer's desk swings it open.
- */
-export function armouryCage(kit: PropKit, width: number, height: number, depth: number): ArmouryCageView {
-  const root = new Group();
-  const steel = kit.toon(NIGHT_LAB.steel);
-  root.add(mesh(new BoxGeometry(width, height, 0.06), kit.toon(LOCKER_DARK), 0, height / 2, -depth + 0.03));
-  const gun = blaster(kit);
-  gun.position.set(0, 1.35, -depth + 0.25);
-  gun.rotation.set(0, 0, 0.08);
-  for (const x of [-0.25, 0.25])
-    root.add(mesh(new CylinderGeometry(0.025, 0.025, 0.2, 5), steel, x, 1.22, -depth + 0.13).rotateX(Math.PI / 2));
-  root.add(gun);
-  // The door: bars across the front, a frame round them, hinged at its left edge.
-  const door = new Group();
-  door.position.set(-width / 2, 0, -0.04);
-  root.add(door);
-  const bars = Math.round(width / 0.22);
-  for (let i = 1; i < bars; i++) {
-    door.add(mesh(new CylinderGeometry(0.022, 0.022, height, 5), steel, (i * width) / bars, height / 2, 0));
-  }
-  for (const y of [0.04, height - 0.04, height / 2])
-    door.add(mesh(new BoxGeometry(width, 0.07, 0.07), steel, width / 2, y, 0));
-  const lock = new Group();
-  lock.position.set(width - 0.3, 1.2, 0.06);
-  lock.add(mesh(new BoxGeometry(0.22, 0.32, 0.06), kit.toon(NIGHT_LAB.cable)));
-  const lamp = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
-  lock.add(mesh(new BoxGeometry(0.1, 0.05, 0.02), lamp, 0, 0.1, 0.035));
-  door.add(lock);
-  let target = 0;
-  let at = 0;
-  let last = -1;
-  const swing = (t: number) => {
-    door.rotation.y = -CAGE_SWING * t * t * (3 - 2 * t);
-  };
-  kit.animate((seconds) => {
-    const dt = last < 0 ? 0 : seconds - last;
-    last = seconds;
-    if (at === target) return;
-    const step = dt / CAGE_SWING_SECONDS;
-    at = target > at ? Math.min(target, at + step) : Math.max(target, at - step);
-    swing(at);
-  });
-  return {
-    root,
-    setOpen(open) {
-      const next = open ? 1 : 0;
-      if (next === target) return;
-      target = next;
-      lamp.color.setHex(open ? NIGHT_LAB.fluid : NIGHT_LAB.alert);
-      if (kit.reducedMotion) swing((at = target));
-    },
-    setTaken(taken) {
-      gun.visible = !taken;
-    }
-  };
-}
-
-/** The cage's release on the officer's desk: a red mushroom button on a hazard-striped base. */
+/** The armoury's release on the officer's desk (#212): a red mushroom button on a hazard-striped base. */
 export function releaseButton(kit: PropKit) {
   const root = new Group();
   root.add(mesh(new BoxGeometry(0.2, 0.04, 0.2), kit.toon(HAZARD), 0, 0.02));
@@ -542,7 +471,7 @@ export function releaseButton(kit: PropKit) {
   root.add(cap);
   return {
     root,
-    /** Pressed in: the cage is open. */
+    /** Pressed in: the armoury is open. */
     setPressed(pressed: boolean) {
       cap.position.y = pressed ? 0.045 : 0.065;
     }

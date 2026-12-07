@@ -1,6 +1,6 @@
 import type { Point3 } from './aim';
 import type { Opened } from './interactions';
-import { LAB_ROOM, unlocked, type RealWorldRoom } from './labRoom';
+import { ARMOURY_DOOR, LAB_ROOM, unlocked, type RealWorldRoom } from './labRoom';
 import { SHIP_DECK } from './shipDeck';
 import { crawlAmount, eyeHeightFor, isOverDrop } from './vent';
 import { stepWalker, type Walker, type WalkInput } from './walker';
@@ -40,7 +40,7 @@ export function eyeOf(explorer: Explorer): Point3 {
 
 /**
  * One frame: walk or crawl (with the vent grate off, the duct is open; with
- * the service door or the locked door open, it's a doorway), and over the opened drop grate, fall through into the room below, landing
+ * the service door or a locked door open, it's a doorway), and over the opened drop grate, fall through into the room below, landing
  * under its hatch. A fall plays out before control comes back.
  */
 export function stepExplorer(explorer: Explorer, input: WalkInput, dt: number, opened: Opened): Explorer {
@@ -49,8 +49,9 @@ export function stepExplorer(explorer: Explorer, input: WalkInput, dt: number, o
     return { ...explorer, fall: t >= 1 ? null : { ...explorer.fall, t } };
   }
   const { room } = explorer;
-  // Once a terminal has opened the locked door, it's a doorway.
-  const walls = opened.lockedDoor ? unlocked(room) : room;
+  // Once a terminal has opened the locked door, or the release the armoury's, it's a doorway.
+  const doors = (opened.lockedDoor ? 'L' : '') + (opened.armoury ? ARMOURY_DOOR : '');
+  const walls = doors ? unlocked(room, doors) : room;
   const walker = stepWalker(walls, explorer.walker, input, dt, { vent: opened.grate, doors: opened.serviceDoor });
   const moved = { ...explorer, walker, crawl: crawlAmount(room.vent, opened.grate, walker.x, walker.z) };
   const below = DROPS_INTO.get(room);

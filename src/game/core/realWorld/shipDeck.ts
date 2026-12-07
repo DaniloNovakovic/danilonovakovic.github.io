@@ -1,5 +1,6 @@
 import type { EscapePlan } from './escape';
-import { LAB_VENT, type Area, type RealWorldRoom } from './labRoom';
+import { ARMOURY_DOOR, LAB_VENT, type Area, type RealWorldRoom } from './labRoom';
+import { yawTowards } from './patrol';
 
 /** How far below the duct floor the ship deck is. */
 export const SHIP_DECK_DROP = 3.6;
@@ -10,6 +11,12 @@ const SOUTH = Math.PI;
 const EAST = -Math.PI / 2;
 /** From the officer's post at the desk, the way to the corridor door. */
 const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
+/** From the officer's post at the desk, the armoury's door (#212): its camera's out, so it watches the door itself. */
+/** The officer's post at the security desk. */
+const DESK_POST = { x: 16, z: 39.6 };
+/** The middle of the armoury's door, from the security post. */
+const ARMOURY_DOOR_AT = { x: 19.5, z: 37.5 };
+const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOURY_DOOR_AT.z);
 
 /**
  * The ship deck under the lab (#145), where Danilo drops in through the vent.
@@ -35,9 +42,15 @@ const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
  *   racks of clean uniforms at the far end, and another sliding door out
  *   into the security post. The long way round.
  * - **the security post** (south): where both ways meet. An officer watches
- *   the room from the desk, and the stun blaster hangs in the armoury cage
- *   (`A`) in the south wall, out of reach. A sliding door in its far corner,
- *   by the lockers, leads on.
+ *   the room from the desk. A sliding door in its far corner, by the lockers,
+ *   leads on.
+ * - **the armoury** (#212, off the post's north-east corner): behind a locked
+ *   sliding door (`A`) that the release button on the officer's desk opens.
+ *   The officers' spare uniforms, the one stun blaster on its charging pegs at
+ *   the back, the rest of the ship's blasters in a sealed crate, uncharged. Its
+ *   light is on only while the door's open. Its camera, on the post's west
+ *   wall, is out of order (a work order on the desk to fix it tomorrow), so
+ *   the officer watches the door itself.
  * - **the spine** (the camera corridor, #188 and #211, further south): east
  *   from the post to the control-room antechamber's sliding door, the ship's
  *   main way forward. A deck directory where it starts, an emergency locker
@@ -75,9 +88,9 @@ export const SHIP_DECK: RealWorldRoom = {
     '#..#.#####',
     '#..#..P..#',
     '#P##.#####',
-    '#.....#         ##EEEE##',
-    '#.....#    ######......#',
-    '#P#A####DD##....#......W',
+    '#.....A.#       ##EEEE##',
+    '#.....#.#  ######......#',
+    '#P######DD##....#......W',
     '#.#####...D#....#......W',
     '#..........P....P......W',
     '##L######P##....#......W',
@@ -135,6 +148,11 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'helm', x: 67.9, z: 49.5, facing: 'west' },
     { kind: 'navConsole', x: 56.5, z: 59.5, facing: 'north' },
     { kind: 'navConsole', x: 61.5, z: 59.5, facing: 'north' },
+    // The armoury (#212): the spare uniforms on a rail by the door, the one blaster on its charging
+    // pegs at the back, the rest in a sealed crate, uncharged.
+    { kind: 'uniformRack', x: 23.6, z: 37.5, facing: 'west' },
+    { kind: 'chargingPegs', x: 22.5, z: 41.8, facing: 'north' },
+    { kind: 'blasterCrate', x: 21.65, z: 40, facing: 'east' },
     // The lift lobby (#211), off the corridor between the storeroom and the break room: the freight
     // lift's doors in its east wall (shut: riding it is #208), the pad a drone parks on for the lift.
     { kind: 'dronePad', x: 16.5, z: 13.7, facing: 'east' },
@@ -175,6 +193,7 @@ export const SHIP_DECK: RealWorldRoom = {
     { area: { x0: 18, z0: 18, x1: 24, z1: 27 }, finish: 'service' },
     { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' },
     { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' },
+    { area: { x0: 21, z0: 36, x1: 24, z1: 42 }, finish: 'security' },
     { area: { x0: 36, z0: 42, x1: 48, z1: 57 }, finish: 'security' },
     { area: { x0: 51, z0: 39, x1: 69, z1: 60 }, finish: 'bridge' }
   ],
@@ -192,9 +211,10 @@ export const SHIP_DECK: RealWorldRoom = {
     { x: 22.5, z: 25.5 },
     // The laundry: over the folding table; the drying lines and the racks are dark.
     { x: 7, z: 14.6 },
-    // The security post: inside the corridor door (whoever comes in that way is lit), and over the cage.
+    // The security post: inside the corridor door (whoever comes in that way is lit).
     { x: 13.5, z: 37.6 },
-    { x: 10.5, z: 40.5 },
+    // The armoury, as store rooms are: on only while its door is open.
+    { x: 22.5, z: 39, whileOpen: ARMOURY_DOOR },
     // The spine (the camera corridor): two pools along it; the way in, the terminal and the far end are dark.
     { x: 13.5, z: 49.5 },
     { x: 22.5, z: 49.5 },
@@ -218,12 +238,22 @@ const PILOT_SEAT = { x: 64.6, z: 49.5, look: EAST } as const;
 /** From the antechamber's desk, the way in. */
 const WAY_IN = Math.atan2(44.5 - 34.5, 54.9 - 49.5);
 
-/** In front of the armoury cage in the security post, where the stun blaster hangs. */
-export const ARMOURY_CAGE = { x: 10.5, z: 41.2 } as const;
+/** In the security post, in front of the armoury's door (#212). */
+export const ARMOURY_FRONT = { x: 17.4, z: 37.5 } as const;
+
+/**
+ * The armoury's camera (#212), out of order: high on the post's west wall,
+ * aimed across the room at the armoury's door. Drawn only: it sees nothing
+ * until it's fixed (a work order on the desk says tomorrow).
+ */
+export const ARMOURY_CAMERA = {
+  lens: { x: 3.3, y: 2.6, z: 36.6 },
+  look: yawTowards(3.3, 36.6, ARMOURY_DOOR_AT.x, ARMOURY_DOOR_AT.z)
+} as const;
 
 /**
  * Who's on the deck, where you start again when caught, the drones, and where
- * this stretch ends: the run from the storeroom to the cage.
+ * this stretch ends: the run from the storeroom to the armoury, and on to the pilot seat.
  */
 export const DECK_ESCAPE: EscapePlan = {
   room: SHIP_DECK,
@@ -247,16 +277,18 @@ export const DECK_ESCAPE: EscapePlan = {
       }
     },
     {
-      // The officer at the security desk: watches the corridor door, the room, then the camera screens.
+      // The officer at the security desk: watches the corridor door, the armoury's door (its camera's out),
+      // the room, then the camera screens.
       kind: 'officer',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 1.2,
         posts: [
-          { x: 16, z: 39.6, wait: 4, look: CORRIDOR_DOOR },
-          { x: 16, z: 39.6, wait: 3.5, look: WEST },
-          { x: 16, z: 39.6, wait: 6, look: SOUTH }
+          { ...DESK_POST, wait: 4, look: CORRIDOR_DOOR },
+          { ...DESK_POST, wait: 3, look: TO_ARMOURY },
+          { ...DESK_POST, wait: 3.5, look: WEST },
+          { ...DESK_POST, wait: 6, look: SOUTH }
         ]
       }
     },
@@ -309,8 +341,8 @@ export const DECK_ESCAPE: EscapePlan = {
     { id: 'storeroom', rank: 0, area: { x0: 18, z0: 18, x1: 24, z1: 27 }, spawn: { x: 20.75, z: 22.5 } },
     { id: 'laundry', rank: 1, area: { x0: 3, z0: 12, x1: 9, z1: 33 }, spawn: { x: 6, z: 18.8 } },
     { id: 'nook', rank: 1, area: { x0: 15, z0: 30, x1: 18, z1: 33 }, spawn: { x: 16.6, z: 31.5 } },
-    // Taking the blaster: in the shadow by the lockers, out of the cage's light.
-    { id: 'armoury', rank: 2, spawn: { x: 7, z: 41 } },
+    // Taking the blaster: inside the armoury, in the corner by its door, at the dim edge of its light.
+    { id: 'armoury', rank: 2, spawn: { x: 21.6, z: 36.65 } },
     // Into the camera corridor, through the sliding door in the post's corner: in the dark, out of the cameras' sight.
     { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } },
     // Into the antechamber: in the dark corner just inside, out of the desk's look.
@@ -339,11 +371,11 @@ export const DECK_ESCAPE: EscapePlan = {
     }
   },
   cage: {
-    front: ARMOURY_CAGE,
+    front: ARMOURY_FRONT,
     // On the desk top in front of the officer's chair, by the keyboard.
     button: { x: 16, y: 0.99, z: 41 },
-    // On its pegs at the back of the cage's recess.
-    blaster: { x: ARMOURY_CAGE.x, y: 1.35, z: 42.35 },
+    // On its charging pegs on the armoury's back wall.
+    blaster: { x: 22.5, y: 1.35, z: 41.7 },
     checkpoint: 'armoury'
   },
   breakTime: {

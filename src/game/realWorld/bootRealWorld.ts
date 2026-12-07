@@ -6,7 +6,6 @@ import {
   aimedFixture,
   aimedGuard,
   aimedSwitch,
-  ARMOURY_CAGE,
   deckRoom,
   hack,
   DECK_ESCAPE,
@@ -97,8 +96,8 @@ const NOTHING_ON_DECK = { dock: null, deckSwitch: null } as const;
 const STORY_BEAT_MS = 1500;
 /** Touch aim assist: over an alien the blaster would hit, the look slows to this. */
 const AIM_ASSIST = 0.4;
-/** Dev only (`?armed=1`): in front of the armoury cage, facing it. */
-const ARMED_AT = { x: ARMOURY_CAGE.x, z: 40.8, yaw: Math.PI } as const;
+/** Dev only (`?armed=1`): in the armoury (#212), by the empty pegs, facing out of its door. */
+const ARMED_AT = { x: 22.6, z: 38.8, yaw: Math.PI / 2 } as const;
 /** Anyone this close to a door between the deck and the bridge, and both show: through it as it slides. */
 const SEE_THROUGH = 4.5;
 /** Sitting down in the pilot seat (#189): how long the view takes to settle in it, and the eye's height there. */
@@ -116,7 +115,7 @@ export interface RealWorldOptions {
   start?: 'lab' | 'deck';
   /** Dev only: wake up here in the start room instead (room-local), facing `yaw`. */
   at?: { x: number; z: number; yaw: number };
-  /** Dev only: wake up on the deck already armed (`startArmed`), at the cage unless `at` says otherwise. */
+  /** Dev only: wake up on the deck already armed (`startArmed`), in the armoury unless `at` says otherwise. */
   armed?: boolean;
   /** Dev only: driven by a browser test, where pointer lock fails; never pause for it, and skip the slow wake. */
   automated?: boolean;
@@ -409,6 +408,8 @@ export function bootRealWorld(
       fixtures.setDoorUnlocked(escape.lockedDoorOpen);
       deck.sideDoor?.setOpen(escape.lockedDoorOpen);
     }
+    // Opened by its release button: a doorway now; locked again on a Try again before the blaster's taken.
+    if (escape.cageOpen !== fixtures.opened.armoury) fixtures.setArmouryOpen(escape.cageOpen);
     followScreen();
     if (escape.caught) stop('caught');
     else if (escape.storyStop) stop(escape.storyStop);

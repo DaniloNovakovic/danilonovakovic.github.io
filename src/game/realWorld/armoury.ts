@@ -1,6 +1,7 @@
-import type { Escape, EscapePlan } from '@/game/core/realWorld';
+import { ARMOURY_CAMERA, ARMOURY_DOOR, type Escape, type EscapePlan } from '@/game/core/realWorld';
+import { deadCamera, workOrder } from './armouryProps';
 import type { BuiltRoom } from './buildRoom';
-import { releaseButton } from './deckProps';
+import { blaster, releaseButton } from './deckProps';
 
 /** Words the armoury's switches show and say, from the i18n messages. */
 export interface ArmouryText {
@@ -18,6 +19,8 @@ export interface ArmouryText {
 const CAPTION_SECONDS = 4;
 /** Where the desk's top is, for the release button to sit on. */
 const DESK_TOP = 0.96;
+/** The work order on the desk: on the pile of papers at the officer's right hand. */
+const WORK_ORDER = { x: 17.35, y: 0.985, z: 41.05, turn: 0.2 };
 
 /** Break time as the PA tells it: not on, called (until the chime), or chimed (on their way back). */
 type BreakPhase = 'none' | 'called' | 'chimed';
@@ -25,22 +28,33 @@ const breakPhase = ({ breakTime }: Escape): BreakPhase =>
   !breakTime ? 'none' : breakTime.left > 0 ? 'called' : 'chimed';
 
 export interface Armoury {
-  /** Show the cage and the release button as the escape has them, and the PA's announcements. */
+  /** Show the armoury and the release button as the escape has them, and the PA's announcements. */
   show(escape: Escape, dt: number): void;
   dispose(): void;
 }
 
 /**
- * The two ways into the armoury cage (#184), drawn: the cage door swinging
- * open and the blaster gone from it, the release button on the officer's
- * desk, and the PA's announcements as captions (break time, high alert
- * going on and off, a hull breach). The PA panel itself is a screen (`deckScreens`, #202).
+ * The two ways into the armoury (#184, #212), drawn: its door sliding open and
+ * its light coming on, the blaster gone from its pegs, the release button on
+ * the officer's desk, the armoury's dead camera and the work order to fix it,
+ * and the PA's announcements as captions (break time, high alert going on and
+ * off, a hull breach). The PA panel itself is a screen (`deckScreens`, #202).
  * Rendered from the core's `Escape`; no rules here.
  */
 export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement, text: ArmouryText): Armoury {
-  const button = releaseButton(deck.kit);
+  const { kit } = deck;
+  const button = releaseButton(kit);
   button.root.position.set(plan.cage.button.x, DESK_TOP, plan.cage.button.z);
-  deck.root.add(button.root);
+  const gun = blaster(kit);
+  gun.position.set(plan.cage.blaster.x, plan.cage.blaster.y, plan.cage.blaster.z);
+  gun.rotation.z = 0.08;
+  const { lens, look } = ARMOURY_CAMERA;
+  const camera = deadCamera(kit, look + Math.PI, look);
+  camera.root.position.set(lens.x, lens.y, lens.z);
+  const order = workOrder(kit);
+  order.position.set(WORK_ORDER.x, WORK_ORDER.y, WORK_ORDER.z);
+  order.rotation.y = WORK_ORDER.turn;
+  deck.root.add(button.root, gun, camera.root, order);
 
   const caption = document.createElement('p');
   caption.setAttribute('role', 'status');
@@ -82,8 +96,9 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
 
   return {
     show(escape, dt) {
-      deck.cage?.setOpen(escape.cageOpen);
-      deck.cage?.setTaken(escape.armed);
+      deck.armouryDoor?.setOpen(escape.cageOpen);
+      deck.setStripsOn(ARMOURY_DOOR, escape.cageOpen);
+      gun.visible = !escape.armed;
       button.setPressed(escape.cageOpen);
       const phase = breakPhase(escape);
       announce(phase);
@@ -93,6 +108,7 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
       fadeCaption(dt);
     },
     dispose() {
+      camera.dispose();
       caption.remove();
     }
   };

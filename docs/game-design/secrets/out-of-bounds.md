@@ -465,7 +465,8 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      the break room, a red band and hazard chevrons at security. South: the **security
      post**, where both ways meet: the officer's desk with camera screens
      (one shows the lab, Danilo's pod empty), lockers, and the **armoury
-     cage** in the south wall with the stun blaster behind bars.
+     cage** in the south wall with the stun blaster behind bars (the walk-in
+     armoury since #212, below).
    - **More than one way through.** Straight down the lit corridor past the
      researcher, or the long way round: north behind it, through the break
      room and the dark laundry, in along the lockers.
@@ -512,7 +513,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      colour.
    - **A dozing post** (#209). An alien can be posted dozing, late in a long
      shift. While it dozes at that post it sees nothing: not Danilo stood in
-     the light in front of it, not a body, not the cage standing open. It
+     the light in front of it, not a body, not the armoury standing open. It
      shows a calm "z" and no cone. Any noise it would hear wakes it, and it
      goes to look like any alien that heard one; high alert wakes it too.
      Woken, it stays awake until the next Try again.
@@ -560,7 +561,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    the collar). They wear what their job needs: lab coats for researchers,
    officer or police uniforms for the armed ones.
 
-3. **The gun.** A chunky alien stun blaster, from the armoury cage in the
+3. **The gun.** A chunky alien stun blaster, from the armoury off the
    security post. Taking it is quiet: the "Doom" pace only arrives if you
    choose to shoot (OB4 rules below).
 4. **Fight through the ship**, ~3 min, first-person, to the **control room**,
@@ -572,14 +573,14 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
 
    **OB4 rules** (Danilo, 2026-11-30; grilled on #138). Introduce a system,
    then let the player use it; every moment offers at least two ways.
-   - **Opening the cage.** Two ways: lob a can to draw the officer off its
+   - **Opening the armoury.** Two ways: lob a can to draw the officer off its
      desk and hold the **release button** on the desk; or **hack the PA
      panel** in the break room's galley, by the sink (hold to step up to its
      screen, #202, and switch "Break time" on). It announces **break time**: both aliens walk to
      the break room for ~35 s, then a chime sends them back. You slip out
      through the laundry's sliding door as they come in, and take the long
-     way round to the empty security post. Whoever comes back to an open
-     cage starts searching.
+     way round to the empty security post. Whoever comes back to the armoury
+     standing open starts searching.
    - **The blaster.** Stun only. A researcher goes down in 1 hit, an officer
      in 2. A stunned alien stays down until another alien finds it: the
      finder goes orange, kneels and shakes it awake (~5 s), then both search
@@ -633,6 +634,18 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      takes timing; each may glimpse you (a "?"), but not long enough if you
      keep moving. The passage door is slipped into while the west camera
      looks away.
+   - **The armoury** (#212, from the #207 draft; the cage before it). A small
+     room off the security post's north-east corner, behind a locked sliding
+     door (`A` on the plan) that the desk's release button opens, as it opened
+     the cage. Inside: the officers' spare uniforms, the one blaster on its
+     charging pegs at the back (the pickup), the ship's other blasters in a
+     sealed crate, uncharged. Its light is on only while the door's open.
+     Its camera, on the post's west wall, is out of order (drooped, lens dark,
+     hanging off true; a work order on the desk says it's fixed tomorrow, by
+     the engineer who left the breaker panel open), so the officer watches
+     the door itself: a look at it in its round, between the corridor door
+     and the room. Taking the blaster sets the checkpoint inside, in the dark
+     by the door. The cage's strip in the post went with the cage.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room.** OB4 is built

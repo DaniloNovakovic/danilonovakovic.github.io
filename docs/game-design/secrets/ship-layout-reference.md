@@ -120,7 +120,9 @@ look down through the grate finds the researcher (the round is cued for it).
 ## The deck as built
 
 Cells are 3 m, north at the top. `S` service door, `P` sliding door, `A`
-armoury cage, `L` locked side-room door, `E` escape pods, `W` window.
+armoury cage, `L` locked side-room door, `E` escape pods, `W` window. (The
+deck before #207's builds: since #211 and #212 the spine, its rooms and the
+walk-in armoury are as draft 1 has them.)
 
 ```
 ########
@@ -310,7 +312,7 @@ To look at a draft, run `pnpm blockout:shot <story> [floor]` with Storybook
 running. `drafts.test.ts` beside the drafts checks every room plan for walls
 with gaps and for anything placed inside a wall; add each new draft to it.
 
-- **Draft 1: the spine, the service passage and the lift lobby.** Approved; built in #211 (the armoury in #212).
+- **Draft 1: the spine, the service passage and the lift lobby.** Approved; built in #211 and #212 (the armoury).
   Also turns the south nook into the way into a **washroom** (Danilo, step 3):
   the deck had nowhere to wash, the security officer can't leave the desk for
   long, and the researcher's round already ends there. The nook stays dark

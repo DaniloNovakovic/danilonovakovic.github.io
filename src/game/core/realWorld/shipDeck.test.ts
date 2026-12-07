@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { deckRoom, startEscape } from './escape';
 import { aimedFixture } from './interactions';
 import { GLIMPSE } from './glimpse';
 import {
+  ARMOURY_DOOR,
   cellAt,
   distanceTo,
   findCells,
@@ -15,9 +17,10 @@ import {
   REAL_WORLD_EYE_HEIGHT,
   REAL_WORLD_PLAYER_RADIUS,
   REAL_WORLD_WALL_HEIGHT,
-  VENT_CELL
+  VENT_CELL,
+  type RealWorldRoom
 } from './labRoom';
-import { ARMOURY_CAGE, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
+import { ARMOURY_FRONT, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 import { hears } from './hearing';
 import { hasLineOfSight } from './stealth';
 import { floorGrateCentre } from './vent';
@@ -112,6 +115,9 @@ describe('the ship deck under the vent', () => {
     expect(out.x).toBeCloseTo(serviceDoor.x - 3, 1);
   });
 
+  /** Floor, the service door, the sliding doors that open for anyone, and the armoury's once released. */
+  const WALKS_THROUGH = new Set(['.', 'S', 'P', ARMOURY_DOOR]);
+
   it('is laid out with every floor cell reachable and nothing drawn next to the gaps between rooms', () => {
     const { walls } = SHIP_DECK;
     const key = (x: number, z: number) => `${x},${z}`;
@@ -124,8 +130,7 @@ describe('the ship deck under the vent', () => {
       const [x, z] = queue.shift()!;
       for (const [dx, dz] of NEIGHBOURS) {
         const char = walls[z + dz]?.[x + dx];
-        // Through the service door, and the sliding doors that open for anyone.
-        if ((char === '.' || char === 'S' || char === 'P') && !seen.has(key(x + dx, z + dz))) {
+        if (WALKS_THROUGH.has(char) && !seen.has(key(x + dx, z + dz))) {
           seen.add(key(x + dx, z + dz));
           queue.push([x + dx, z + dz]);
         }
@@ -170,13 +175,13 @@ describe('the ship deck under the vent', () => {
     expect(hasLineOfSight(SHIP_DECK, false, { x: 7.5, z: 15 }, { x: 4.5, z: 30 })).toBe(false);
   });
 
-  it('has more than one way from the storeroom to the cage: down the corridor, or round through the laundry', () => {
-    const cage = ARMOURY_CAGE;
+  it('has more than one way from the storeroom to the armoury: down the corridor, or round through the laundry', () => {
+    const armoury = ARMOURY_FRONT;
     const corridor = [
       [17, 22.5],
       [13.5, 22.5],
       [13.5, 37],
-      [cage.x, cage.z - 0.2]
+      [armoury.x, armoury.z]
     ] as const;
     const laundry = [
       [17, 22.5],
@@ -191,7 +196,7 @@ describe('the ship deck under the vent', () => {
       [6, 32],
       [4.5, 35],
       [4.5, 41],
-      [cage.x, cage.z - 0.2]
+      [armoury.x, armoury.z]
     ] as const;
     walkRoute(corridor);
     walkRoute(laundry);
@@ -283,6 +288,49 @@ describe('the spine’s shut doors (#211)', () => {
     const along = (walker.x - door.x) * dx + (walker.z - door.z) * dz;
     expect(along).toBeLessThanOrEqual(-REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS + 0.01);
     expect(along).toBeGreaterThan(-REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS - 0.1);
+  });
+});
+
+describe('the armoury’s door (#212)', () => {
+  // In the security post's north-east corner, opening east into the armoury.
+  const door = { x: 19.5, z: 37.5 };
+  const front = { x: door.x - REAL_WORLD_CELL, z: door.z };
+  // In the door's own cell, its far half: past it is the armoury, which a wall wouldn't stop either.
+  const beyond = { x: door.x + 1.2, z: door.z };
+  const shut = deckRoom(DECK_ESCAPE, startEscape(DECK_ESCAPE));
+  const released = deckRoom(DECK_ESCAPE, { ...startEscape(DECK_ESCAPE), cageOpen: true });
+
+  /** Danilo walked straight east at it from the post: how far he gets. */
+  const walkAt = (room: RealWorldRoom) => {
+    let walker: Walker = { ...front, vx: 0, vz: 0 };
+    for (let t = 0; t < 3; t += DT)
+      walker = stepWalker({ ...room, furniture: [] }, walker, { forward: 1, strafe: 0, yaw: -Math.PI / 2 }, DT, OPEN);
+    return walker.x;
+  };
+
+  it('is the one armoury door, in the post’s north-east corner', () => {
+    expect(findCells(SHIP_DECK.walls, ARMOURY_DOOR)).toEqual([door]);
+    expect(isSolidAt(SHIP_DECK.walls, front.x, front.z)).toBe(false);
+  });
+
+  it('stops walking, sight and hearing while it’s locked, doors open or not', () => {
+    for (const doorsOpen of [false, true]) {
+      expect(hasLineOfSight(shut, doorsOpen, front, beyond)).toBe(false);
+      expect(hears(shut.walls, front, { ...beyond, reach: 8 }, doorsOpen)).toBe(false);
+    }
+    expect(walkAt(shut)).toBeLessThanOrEqual(door.x - REAL_WORLD_CELL / 2 - REAL_WORLD_PLAYER_RADIUS + 0.01);
+  });
+
+  it('lets all three through once the desk’s release button has opened it', () => {
+    expect(hasLineOfSight(released, false, front, beyond)).toBe(true);
+    expect(hears(released.walls, front, { ...beyond, reach: 8 }, false)).toBe(true);
+    expect(walkAt(released)).toBeGreaterThan(door.x + REAL_WORLD_CELL / 2);
+  });
+
+  it('opens only for the release button, and the terminal’s door switch opens only the service passage', () => {
+    const hacked = deckRoom(DECK_ESCAPE, { ...startEscape(DECK_ESCAPE), lockedDoorOpen: true });
+    expect(cellAt(hacked.walls, door.x, door.z)).toBe(ARMOURY_DOOR);
+    expect(findCells(released.walls, 'L')).toHaveLength(1);
   });
 });
 
