@@ -22,21 +22,118 @@ const HAZARD = 0xffc23d;
 const WOOD = 0x8a6a4a;
 const RIFLE = 0x4a5578;
 
-const LOG_W = 128;
-const LOG_H = 96;
+const LOG_W = 256;
+const LOG_H = 192;
+const INK = '#2a2f4a';
+const RED = '#ff5b4a';
+const ROW_H = 18;
+const FIRST_ROW = 26;
+/** Where the in and out columns start on a page, from its left edge. */
+const IN_AT = 66;
+const OUT_AT = 96;
+/** The row on the right-hand page whose visitor never signed out. */
+const OPEN_ROW = 6;
 
-/** Two facing pages of signatures in alien writing, the last line left blank. */
+/** A page's ruling: a header of three column marks, a rule under it, the column lines down it. */
+function rulePage(g: CanvasRenderingContext2D, x: number, random: () => number) {
+  const w = LOG_W / 2;
+  g.strokeStyle = '#c9c2ae';
+  g.lineWidth = 1;
+  for (let y = FIRST_ROW + ROW_H; y < LOG_H - 4; y += ROW_H) {
+    g.beginPath();
+    g.moveTo(x + 4, y);
+    g.lineTo(x + w - 4, y);
+    g.stroke();
+  }
+  for (const at of [IN_AT - 4, OUT_AT - 4]) {
+    g.beginPath();
+    g.moveTo(x + at, 8);
+    g.lineTo(x + at, LOG_H - 6);
+    g.stroke();
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(x + 4, FIRST_ROW - 2);
+  g.lineTo(x + w - 4, FIRST_ROW - 2);
+  g.stroke();
+  // The headers, no words: a scribble over the names, an arrow in, an arrow out.
+  glyphs(g, x + 6, 8, IN_AT - 14, 1, random);
+  arrow(g, x + IN_AT + 2, 15, 1);
+  arrow(g, x + OUT_AT + 2, 15, -1);
+}
+
+/** A little header arrow into the page (`dir` 1) or out of it (-1), with a bar for the door. */
+function arrow(g: CanvasRenderingContext2D, x: number, y: number, dir: 1 | -1) {
+  const [from, to] = dir === 1 ? [x, x + 16] : [x + 16, x];
+  g.beginPath();
+  g.moveTo(from, y);
+  g.lineTo(to, y);
+  g.moveTo(to - dir * 5, y - 4);
+  g.lineTo(to, y);
+  g.lineTo(to - dir * 5, y + 4);
+  g.moveTo(x + 20, y - 6);
+  g.lineTo(x + 20, y + 6);
+  g.stroke();
+}
+
+/** A time scribbled in a cell: two strokes, a colon, two strokes. */
+function time(g: CanvasRenderingContext2D, x: number, y: number, random: () => number) {
+  g.strokeStyle = INK;
+  g.lineWidth = 1.5;
+  for (const at of [0, 6, 16, 22]) {
+    g.beginPath();
+    g.moveTo(x + at + random() * 2, y + 4);
+    g.quadraticCurveTo(x + at + 4, y - 4 - random() * 3, x + at + 1 + random() * 3, y + 7);
+    g.stroke();
+  }
+  g.fillStyle = INK;
+  g.fillRect(x + 12, y, 1.5, 1.5);
+  g.fillRect(x + 12, y + 4, 1.5, 1.5);
+}
+
+/** The empty out cell, ringed twice in red ink by someone who noticed. */
+function ringBlank(g: CanvasRenderingContext2D, cx: number, cy: number) {
+  g.strokeStyle = RED;
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.ellipse(cx, cy, 17, 10, -0.08, 0.2, Math.PI * 2 + 0.6);
+  g.stroke();
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.ellipse(cx + 1, cy - 1, 19, 12, 0.06, 0, Math.PI * 2);
+  g.stroke();
+}
+
+/**
+ * The visitors' log: two facing pages ruled in columns, a name, a time in and
+ * a time out on every row, but one row near the bottom of the right-hand page:
+ * whoever signed in there never signed out, and its empty out cell is ringed.
+ */
 function drawLog(g: CanvasRenderingContext2D) {
   g.fillStyle = '#f4efe2';
   g.fillRect(0, 0, LOG_W, LOG_H);
-  g.strokeStyle = '#c9c2ae';
+  const random = seededRandom(213);
+  const rows = Math.floor((LOG_H - FIRST_ROW - 6) / ROW_H);
+  for (const page of [0, 1]) {
+    const x = page * (LOG_W / 2);
+    rulePage(g, x, random);
+    const filled = page === 0 ? rows : OPEN_ROW + 2;
+    for (let row = 0; row < filled; row++) {
+      const y = FIRST_ROW + row * ROW_H + 4;
+      glyphs(g, x + 6, y, IN_AT - 14, 1, random);
+      time(g, x + IN_AT + 1, y + 2, random);
+      if (page === 1 && row === OPEN_ROW) ringBlank(g, x + OUT_AT + 12, y + 5);
+      else time(g, x + OUT_AT + 1, y + 2, random);
+    }
+  }
+  // The spine between the pages.
+  g.strokeStyle = '#a89f88';
+  g.lineWidth = 2;
   g.beginPath();
   g.moveTo(LOG_W / 2, 0);
   g.lineTo(LOG_W / 2, LOG_H);
   g.stroke();
-  const random = seededRandom(213);
-  glyphs(g, 6, 8, LOG_W / 2 - 12, 8, random);
-  glyphs(g, LOG_W / 2 + 6, 8, LOG_W / 2 - 12, 5, random);
 }
 
 /** The visitors' log, open on the sign-in desk, a stylus on a cord beside it. */
