@@ -1,6 +1,7 @@
 import { CylinderGeometry, Group, IcosahedronGeometry, MeshBasicMaterial, type Mesh } from 'three';
 import { machineRunning, type Escape, type EscapePlan } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
+import type { RealWorldAudio } from './realWorldAudio';
 import { mesh, noInk } from './labProps';
 import { NIGHT_LAB } from './toon';
 
@@ -104,12 +105,13 @@ export interface CoffeeMachine {
  * the spout, steam puffs off the top (one still puff under reduced motion),
  * and it hisses and grinds, louder the nearer you are. That's the window the
  * core's `machineRunning` gives: a noise near it then goes unheard. Silent
- * where Web Audio won't start; the steam still shows it.
+ * where Web Audio won't start; the steam still shows it. Its sound plays in
+ * the real world's `audio`, which an input gesture starts.
  */
 export function createCoffeeMachine(
   deck: BuiltRoom,
   plan: EscapePlan,
-  makeContext: () => AudioContext = () => new AudioContext()
+  audio: Pick<RealWorldAudio, 'context'>
 ): CoffeeMachine {
   const { kit } = deck;
   const machine = plan.machines?.[0];
@@ -158,8 +160,6 @@ export function createCoffeeMachine(
     });
   };
 
-  let context: AudioContext | null = null;
-  let unavailable = false;
   let hum: Hum | null = null;
   const hush = () => {
     if (!hum) return;
@@ -172,15 +172,15 @@ export function createCoffeeMachine(
   };
   const sound = (loudness: number) => {
     if (loudness <= 0) return hush();
-    if (unavailable) return;
+    const context = audio.context();
+    // No sound to be had (no Web Audio, or it won't start): the steam still shows it.
+    if (!context) return;
     try {
-      context ??= makeContext();
-      if (context.state === 'suspended') void context.resume().catch(() => {});
       hum ??= startHum(context);
       hum.level.gain.setTargetAtTime(loudness, context.currentTime, SWITCH);
     } catch {
-      // No sound to be had (no Web Audio, or it won't start): the steam still shows it.
-      unavailable = true;
+      // Its context closed under it: nothing to play into.
+      hum = null;
     }
   };
 
@@ -195,9 +195,6 @@ export function createCoffeeMachine(
       sound(running && machine ? loudnessAt(Math.hypot(machine.x - listener.x, machine.z - listener.z)) : 0);
     },
     hush,
-    dispose() {
-      hush();
-      void context?.close().catch(() => {});
-    }
+    dispose: hush
   };
 }
