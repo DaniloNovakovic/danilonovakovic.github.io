@@ -1,4 +1,4 @@
-import type { AutoDoor, CellCenter, Footprint, RealWorldRoom } from './labRoom';
+import type { AutoDoor, CellCenter, Footprint, RealWorldRoom, Strip } from './labRoom';
 import {
   autoDoorOpen,
   autoDoorsOf,
@@ -82,20 +82,34 @@ export const SIGHT: Readonly<Record<WatcherKind, { range: number; halfAngle: num
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+/** A light's panel (east–west), and how far round it its pool is full (`core`) and lit at all (`reach`). */
+export interface LightShape {
+  length: number;
+  width: number;
+  core: number;
+  reach: number;
+}
+
 /** A light strip in the ceiling: a long, narrow panel lying east–west. */
-export const STRIP = { length: 1.6, width: 0.35 } as const;
+export const STRIP = { length: 1.6, width: 0.35, core: STEALTH.poolCore, reach: STEALTH.poolReach } as const;
+
+/** An emergency floor light (#214): a small lamp, and a pool of a step or so round it. */
+export const FLOOR_LIGHT = { length: 0.6, width: 0.2, core: 0.25, reach: 1.3 } as const;
+
+/** A strip's light shape: a ceiling strip's, or an emergency floor light's. */
+const shapeOf = (strip: Strip): LightShape => (strip.emergency ? FLOOR_LIGHT : STRIP);
 
 /**
- * How much of one strip's light reaches `dx`, `dz` from its middle, 0..1:
+ * How much of one light's glow reaches `dx`, `dz` from its middle, 0..1:
  * full under the panel and a little round it, then fading off evenly on every
  * side. Measured from the panel's edge, not its middle, so the pool it throws
  * is the panel's shape, a soft rounded rectangle, not a disc.
  */
-export function stripLight(dx: number, dz: number): number {
-  const out = Math.hypot(Math.max(0, Math.abs(dx) - STRIP.length / 2), Math.max(0, Math.abs(dz) - STRIP.width / 2));
-  if (out >= STEALTH.poolReach) return 0;
-  if (out <= STEALTH.poolCore) return 1;
-  return 1 - smooth((out - STEALTH.poolCore) / (STEALTH.poolReach - STEALTH.poolCore));
+export function stripLight(dx: number, dz: number, shape: LightShape = STRIP): number {
+  const out = Math.hypot(Math.max(0, Math.abs(dx) - shape.length / 2), Math.max(0, Math.abs(dz) - shape.width / 2));
+  if (out >= shape.reach) return 0;
+  if (out <= shape.core) return 1;
+  return 1 - smooth((out - shape.core) / (shape.reach - shape.core));
 }
 
 /**
@@ -105,7 +119,7 @@ export function stripLight(dx: number, dz: number): number {
  */
 export function lightAt(room: RealWorldRoom, x: number, z: number): number {
   let dark = 1;
-  for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z);
+  for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z, shapeOf(strip));
   return STEALTH.ambient + (1 - STEALTH.ambient) * (1 - dark);
 }
 
@@ -153,11 +167,18 @@ export function hasLineOfSight(room: RealWorldRoom, doorsOpen: boolean, from: Ce
  * interior glass either (a bolt stops at the glass it's seen through).
  */
 export function hasLineOfFire(room: RealWorldRoom, doorsOpen: boolean, from: CellCenter, to: CellCenter): boolean {
-  return (
-    hasLineOfSight(room, doorsOpen, from, to) &&
-    clearAlong(from, to, STEALTH.sightStep, (x, z) => seesThrough(room.walls, x, z))
-  );
+  return hasLineOfSight(room, doorsOpen, from, to) && !throughGlass(room, from, to);
 }
+
+/** Interior glass somewhere between the two. */
+const throughGlass = (room: RealWorldRoom, from: CellCenter, to: CellCenter) =>
+  !clearAlong(from, to, STEALTH.sightStep, (x, z) => seesThrough(room.walls, x, z));
+
+/**
+ * Through glass a look can't catch him (#214): the alert tops out here, and
+ * that full look sends it round by the way through to where it saw him.
+ */
+const FULL_THROUGH_GLASS = 0.99;
 
 /**
  * The shape of `kind`'s sight, for its cone: how far it sees along each of
@@ -454,6 +475,29 @@ function walkRound(route: Route, patrol: Patrol, woken: boolean, dt: number) {
 }
 
 /**
+ * One frame's look for the player (null: not on this deck): how fast it's
+ * filling its alert, the alert now, where it last saw them, and whether it's
+ * had a full look through glass (#214), which sends it round to them.
+ */
+function look(
+  room: RealWorldRoom,
+  plan: GuardPlan,
+  guard: Guard,
+  player: CellCenter | null,
+  doorsOpen: boolean,
+  dt: number,
+  sight: number
+) {
+  const seen = player && !isAsleep(plan.route, guard) ? player : null;
+  const rate = seen ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, seen, sight) : 0;
+  if (!seen || !rate)
+    return { rate, alert: Math.max(0, guard.alert - STEALTH.drain * dt), lookAt: guard.lookAt, goesRound: false };
+  const full = throughGlass(room, guard.patrol, seen) ? FULL_THROUGH_GLASS : 1;
+  const alert = Math.min(full, guard.alert + rate * dt);
+  return { rate, alert, lookAt: { x: seen.x, z: seen.z }, goesRound: full < 1 && alert >= full };
+}
+
+/**
  * One frame: look for the player (null: not on this deck), fill or drain the
  * alert, listen for `noises`, and walk the round, go and look at a noise, or
  * stand and turn towards where it saw them. Caught stays caught. `sight`: how
@@ -471,10 +515,7 @@ export function stepGuard(
   sight = 1
 ): Guard {
   if (isOutOfIt(guard)) return guard;
-  const rate =
-    player && !isAsleep(plan.route, guard) ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, player, sight) : 0;
-  const alert = rate ? Math.min(1, guard.alert + rate * dt) : Math.max(0, guard.alert - STEALTH.drain * dt);
-  const lookAt = rate && player ? { x: player.x, z: player.z } : guard.lookAt;
+  const { rate, alert, lookAt, goesRound } = look(room, plan, guard, player, doorsOpen, dt, sight);
   const heard = hearNoise(room, guard, noises, doorsOpen);
   const woken = wokenBy(room, plan.route, guard, noises, doorsOpen);
   const state = nextState(guard, alert, !!heard);
@@ -493,8 +534,9 @@ export function stepGuard(
       task,
       woken
     };
-  // Searching and it's lost you: off to where it last saw you (it stands and stares while it can see you).
-  const search = state === 'searching' && !rate ? searchFor(room, guard, lookAt, doorsOpen) : null;
+  // Searching and it's lost you, or it's had a full look through glass: off to where it last saw you (otherwise
+  // it stands and stares while it can see you).
+  const search = state === 'searching' && (!rate || goesRound) ? searchFor(room, guard, lookAt, doorsOpen) : null;
   const going = state === 'investigating' ? heard : search;
   if (going) {
     const next = investigate(room, plan.route, patrol, going, doorsOpen, dt);

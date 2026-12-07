@@ -122,8 +122,8 @@ look down through the grate finds the researcher (the round is cued for it).
 Cells are 3 m, north at the top. `S` service door, `P` sliding door, `A`
 armoury cage, `L` locked side-room door, `E` escape pods, `W` window. (The
 deck before #207's builds: since #211 and #212 the spine, its rooms and the
-walk-in armoury are as draft 1 has them; since #213 the bridge checkpoint,
-and the walls of the ops room, cockpit and pod corridor, as draft 2 has them.)
+walk-in armoury are as draft 1 has them; since #213 and #214 the bridge checkpoint,
+the ops room, the cockpit and the pod corridor are as draft 2 has them.)
 
 ```
 ########
@@ -326,7 +326,7 @@ with gaps and for anything placed inside a wall; add each new draft to it.
   charging pegs, the rest in a sealed crate, uncharged. Its camera is out of
   order with a work order to fix it tomorrow, so the officer watches the door
   itself tonight. One cabin gives way to it.
-- **Draft 2: the bridge checkpoint and the bridge.** Approved; built in #213 (the checkpoint and all the walls but the glass; plus a strip just inside the bulkhead door, which Danilo approved while building, so a woken desk guard sees whoever comes in) and #214 (the glass, the ops room's and the corridor's furnishings), on two new rules: #209 (a dozing post) and #210 (interior glass). Both shrink to
+- **Draft 2: the bridge checkpoint and the bridge.** Approved; built in #213 (the checkpoint and all the walls but the glass; plus a strip just inside the bulkhead door, which Danilo approved while building, so a woken desk guard sees whoever comes in) and #214 (the glass, the ops room's and the corridor's furnishings; with Danilo's two calls while building: the corridor's emergency floor lights are small pools along the glass, so the ops room makes out only whoever's up against it, and through glass a full look sends the alien round instead of catching), on two new rules: #209 (a dozing post) and #210 (interior glass). Both shrink to
   the crew who work in them; the terminal becomes the damage-control panel by
   the bulkhead door.
   How you get past the checkpoint (Danilo): the desk guard dozes late in a

@@ -33,7 +33,7 @@ import {
   REAL_WORLD_WALL_HEIGHT as H,
   grateCentre,
   mouthOf,
-  STEALTH,
+  FLOOR_LIGHT,
   STRIP,
   stripLight,
   VENT_CELL,
@@ -69,6 +69,7 @@ import {
 } from './spineProps';
 import { blasterCrate, chargingPegs, uniformRack } from './armouryProps';
 import { coffeeStation, commsPanel, signInLog, visitorBench, weaponRack } from './checkpointProps';
+import { captainsChair, commsConsole, emergencySuits } from './opsRoomProps';
 import {
   coatRack,
   lockers,
@@ -336,10 +337,14 @@ function addWallCell(root: Group, map: RealWorldMap, cell: Cell, materials: Cell
   root.add(fixture);
 }
 
-/** A light strip in the ceiling at (x, z): the light the aliens see you in, and the dark between. */
-function addStrip(root: Group, x: number, z: number, strip: Material) {
-  const light = new Mesh(new BoxGeometry(STRIP.length, 0.08, STRIP.width), strip);
-  light.position.set(x, H - 0.05, z);
+/**
+ * A light strip in the ceiling at (x, z): the light the aliens see you in, and
+ * the dark between. An emergency one (#214) is a small lamp set in the floor.
+ */
+function addStrip(root: Group, { x, z, emergency }: Strip, strip: Material) {
+  const shape = emergency ? FLOOR_LIGHT : STRIP;
+  const light = new Mesh(new BoxGeometry(shape.length, emergency ? 0.04 : 0.08, shape.width), strip);
+  light.position.set(x, emergency ? 0.02 : H - 0.05, z);
   root.add(light);
 }
 
@@ -378,8 +383,16 @@ function glowTexture(width: number, depth: number, glow: (dx: number, dz: number
 /** A strip's own light: it lights whoever walks under it, and what's near. */
 const STRIP_LIGHT = {
   intensity: 3.2,
-  distance: (STRIP.length / 2 + STEALTH.poolReach) * 1.8,
-  decay: 1.2
+  distance: (STRIP.length / 2 + STRIP.reach) * 1.8,
+  decay: 1.2,
+  y: H - 0.3
+};
+/** An emergency floor light's: low and weak, enough to light legs and the floor round it. */
+const FLOOR_LAMP_LIGHT = {
+  intensity: 1.4,
+  distance: (FLOOR_LIGHT.length / 2 + FLOOR_LIGHT.reach) * 1.8,
+  decay: 1.2,
+  y: 0.3
 };
 
 /** How far the glow on the ceiling spreads past the panel's edge. */
@@ -392,11 +405,13 @@ const CEILING_GLOW = 0.7;
  * light every way rather than down a beam; and a real light, so whoever
  * stands in it is lit, and less so the further out they stand.
  */
-function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>) {
-  const reach = STEALTH.poolReach;
-  const poolSize = { width: STRIP.length + 2 * reach, depth: STRIP.width + 2 * reach };
+function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>, emergency = false) {
+  if (!strips.length) return;
+  const shape = emergency ? FLOOR_LIGHT : STRIP;
+  const lamp = emergency ? FLOOR_LAMP_LIGHT : STRIP_LIGHT;
+  const poolSize = { width: shape.length + 2 * shape.reach, depth: shape.width + 2 * shape.reach };
   const pool = new MeshBasicMaterial({
-    map: glowTexture(poolSize.width, poolSize.depth, stripLight),
+    map: glowTexture(poolSize.width, poolSize.depth, (dx, dz) => stripLight(dx, dz, shape)),
     transparent: true,
     opacity: 0.3,
     depthWrite: false,
@@ -421,13 +436,15 @@ function addPools(root: Group, strips: ReadonlyArray<{ x: number; z: number }>) 
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(x, 0.015, z);
     floor.userData.noInk = true;
+    const light = new PointLight(NIGHT_LAB.strip, lamp.intensity, lamp.distance, lamp.decay);
+    light.position.set(x, lamp.y, z);
+    root.add(floor, light);
+    if (emergency) continue;
     const ceiling = new Mesh(haloGeometry, halo);
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(x, H - 0.012, z);
     ceiling.userData.noInk = true;
-    const light = new PointLight(NIGHT_LAB.strip, STRIP_LIGHT.intensity, STRIP_LIGHT.distance, STRIP_LIGHT.decay);
-    light.position.set(x, H - 0.3, z);
-    root.add(floor, ceiling, light);
+    root.add(ceiling);
   }
 }
 
@@ -448,12 +465,14 @@ function addRoomStrips(root: Group, strips: readonly Strip[], material: Material
     }
     return group;
   };
-  for (const strip of strips) addStrip(groupFor(strip.whileOpen), strip.x, strip.z, material);
+  for (const strip of strips) addStrip(groupFor(strip.whileOpen), strip, material);
   for (const door of [undefined, ...gated.keys()])
-    addPools(
-      groupFor(door),
-      strips.filter(({ whileOpen }) => whileOpen === door)
-    );
+    for (const emergency of [false, true])
+      addPools(
+        groupFor(door),
+        strips.filter((strip) => strip.whileOpen === door && !!strip.emergency === emergency),
+        emergency
+      );
   return gated;
 }
 
@@ -758,7 +777,10 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   weaponRack: (kit) => weaponRack(kit),
   coffeeStation: (kit) => coffeeStation(kit),
   visitorBench: (kit) => visitorBench(kit),
-  commsPanel: (kit) => commsPanel(kit)
+  commsPanel: (kit) => commsPanel(kit),
+  commsConsole: (kit) => commsConsole(kit),
+  captainsChair: (kit) => captainsChair(kit),
+  emergencySuits: (kit) => emergencySuits(kit)
 };
 
 function addFurniture(root: Group, room: RealWorldRoom, kit: PropKit) {
@@ -1080,7 +1102,7 @@ export function buildRoom(
   const gridStrip = (cell: Cell, xi: number, zi: number) => {
     const flickers = `${xi},${zi}` === flickerCell;
     if (room.strips || (!flickers && (xi + zi) % 2)) return;
-    addStrip(root, cell.cx, cell.cz, flickers ? flicker : materials.strip);
+    addStrip(root, { x: cell.cx, z: cell.cz }, flickers ? flicker : materials.strip);
   };
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {

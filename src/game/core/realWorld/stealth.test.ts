@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ARMOURY_DOOR, distanceTo, findCells, footprintsOf, isSolidAt, unlocked } from './labRoom';
+import {
+  ARMOURY_DOOR,
+  distanceTo,
+  findCells,
+  footprintsOf,
+  isSolidAt,
+  unlocked,
+  type RealWorldRoom,
+  type Strip
+} from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
 import {
   hasLineOfSight,
@@ -43,6 +52,22 @@ describe('light and shadow on the deck', () => {
     const steps = [0.5, 1, 1.5, 2, 2.5].map((out) => stripLight(0, STRIP.width / 2 + out));
     for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThan(steps[i - 1]);
     expect(steps.filter((light) => light > 0.1 && light < 0.9).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('an emergency floor light throws a small pool: full right by it, dark a step and a half off, where a strip still lights (#214)', () => {
+    const BARE: RealWorldRoom = {
+      walls: ['#######', '#.....#', '#.....#', '#.....#', '#.....#', '#.....#', '#######'],
+      furniture: [],
+      wake: { x: 10.5, z: 10.5, yaw: 0 }
+    };
+    const lit = (strip: Strip) => (dz: number) => lightAt({ ...BARE, strips: [strip] }, 10.5, 10.5 + dz);
+    const floor = lit({ x: 10.5, z: 10.5, emergency: true });
+    const ceiling = lit({ x: 10.5, z: 10.5 });
+    expect(floor(0)).toBe(1);
+    expect(floor(0.3)).toBe(1);
+    expect(floor(1.6)).toBeCloseTo(STEALTH.ambient);
+    expect(ceiling(1.6)).toBeGreaterThan(0.5);
+    for (const dz of [0.5, 0.8, 1.1]) expect(floor(dz)).toBeLessThan(ceiling(dz));
   });
 
   it('keeps the storeroom’s doorway and the corridor’s nook in the dark: places to hide', () => {

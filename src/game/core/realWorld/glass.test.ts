@@ -3,7 +3,16 @@ import { aimedGuard } from './blaster';
 import { aimedCamera, startCamera, type CameraPlan } from './cameras';
 import { hears } from './hearing';
 import { isSolidAt, type RealWorldRoom } from './labRoom';
-import { hasLineOfSight, noticeRate, sightFan, sightRange, startGuard, type Guard, type GuardPlan } from './stealth';
+import {
+  hasLineOfSight,
+  noticeRate,
+  sightFan,
+  sightRange,
+  startGuard,
+  stepGuard,
+  type Guard,
+  type GuardPlan
+} from './stealth';
 import { draw, stepFight } from './shootBack';
 import { stepThrowable, type Throwable } from './throwables';
 import { stepWalker } from './walker';
@@ -132,5 +141,49 @@ describe('interior glass', () => {
       expect(fire(OPEN).shots).toBeGreaterThan(0);
       expect(fire(GLASS)).toEqual({ shots: 0, state: 'drawing' });
     });
+  });
+});
+
+describe('seen through interior glass (#214)', () => {
+  /** The two rooms with a doorway at the east end of the glass (x 15–18): a way round. */
+  const withWay = (between: string): RealWorldRoom => {
+    const room = rooms(between, true);
+    const walls = [...room.walls];
+    walls[3] = `#${between.repeat(4)}.#`;
+    return { ...room, walls };
+  };
+  const plan: GuardPlan = {
+    kind: 'officer',
+    route: { posts: [{ x: EYE.x, z: EYE.z, look: SOUTH }], speed: 1, turnSpeed: 2, mode: 'pingPong' }
+  };
+  /** Danilo stood still at `BEYOND`, lit: the guard's states over `seconds`. */
+  const watch = (room: RealWorldRoom, seconds: number) => {
+    let guard = startGuard(plan);
+    const states = new Set<string>();
+    for (let t = 0; t < seconds && guard.state !== 'caught'; t += DT) {
+      guard = stepGuard(room, plan, guard, BEYOND, false, DT);
+      states.add(guard.state);
+    }
+    return { guard, states };
+  };
+
+  it('can’t catch him through it: a full look sends it round by the way through, and there it catches him', () => {
+    // Across open floor, the same look catches him where he stands.
+    expect(watch(withWay('.'), 3).guard.state).toBe('caught');
+    const { guard, states } = watch(withWay('G'), 3);
+    expect(guard.state).toBe('searching');
+    expect(guard.alert).toBeLessThan(1);
+    expect(guard.investigation?.phase).toBe('going');
+    expect(states.has('caught')).toBe(false);
+    // Round the glass by the doorway (glass stops feet) and up to him, it catches him: if he's still there.
+    const round = watch(withWay('G'), 20);
+    expect(round.guard.state).toBe('caught');
+    expect(round.guard.patrol.z).toBeGreaterThan(12);
+  });
+
+  it('with no way round, it stands and stares through it', () => {
+    const { guard } = watch(GLASS, 6);
+    expect(guard.state).toBe('searching');
+    expect(guard.patrol).toMatchObject({ x: EYE.x, z: EYE.z });
   });
 });

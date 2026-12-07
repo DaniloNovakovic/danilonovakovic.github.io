@@ -110,7 +110,10 @@ export type FurnitureKind =
   | 'weaponRack'
   | 'coffeeStation'
   | 'visitorBench'
-  | 'commsPanel';
+  | 'commsPanel'
+  | 'commsConsole'
+  | 'captainsChair'
+  | 'emergencySuits';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -202,7 +205,12 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   coffeeStation: { width: 1.6, depth: 0.7, top: 1.4 },
   visitorBench: { width: 2.2, depth: 0.6, top: 0.45 },
   // Flat on the wall by the bridge door.
-  commsPanel: { width: 0.8, depth: 0.1, top: 1.6 }
+  commsPanel: { width: 0.8, depth: 0.1, top: 1.6 },
+  // The ops room (#214): comms, at desk height; the captain's high-backed chair, seen over.
+  commsConsole: { width: 2, depth: 0.8, top: 1.15 },
+  captainsChair: { radius: 0.65, top: 1.4 },
+  // Suits hung on the pod corridor's wall: nobody sees over them.
+  emergencySuits: { width: 2, depth: 0.5, top: 2 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -267,6 +275,11 @@ export interface Strip {
    * the armoury's, `A`): off while one is still shut in the room's walls.
    */
   whileOpen?: string;
+  /**
+   * An emergency floor light (the pod corridor's, #214), not a ceiling strip:
+   * a small lamp in the floor, throwing a small pool.
+   */
+  emergency?: boolean;
 }
 
 /** A rectangle of the floor, in room coordinates. */

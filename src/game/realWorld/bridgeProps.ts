@@ -86,7 +86,7 @@ function readout(seed: number) {
 }
 
 /** A sloped console: a desk-high cabinet, its top tilted towards whoever stands at its front, a screen on it. */
-function slopedConsole(kit: PropKit, width: number, seed: number) {
+export function slopedConsole(kit: PropKit, width: number, seed: number) {
   const group = new Group();
   group.add(mesh(new BoxGeometry(width, 0.85, 0.8), kit.toon(CONSOLE), 0, 0.425));
   const top = new Group();
