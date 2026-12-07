@@ -11,7 +11,7 @@ export interface ArmouryText {
   /** The PA, as a caption (#187): an alarm raised, and high alert dying down. */
   announceHighAlert: string;
   announceStandDown: string;
-  /** The PA, as a caption (#189): the hull breach faked from the antechamber's terminal. */
+  /** The PA, as a caption (#189): the hull breach faked from the checkpoint's damage-control panel. */
   announceBreach: string;
 }
 

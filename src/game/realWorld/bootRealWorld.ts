@@ -149,7 +149,7 @@ export function bootRealWorld(
   pitch.add(camera);
   scene.add(yaw);
   const lab = buildRoom(LAB_ROOM, reducedMotion);
-  // The deck in two parts, each shown on its own (#189): the antechamber and the control room, and the rest.
+  // The deck in two parts, each shown on its own (#189): the bridge checkpoint, the bridge and the pod corridor (#213), and the rest.
   const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: false } });
   const bridge = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: true } });
   scene.add(lab.root, lab.always, deck.root, deck.always, bridge.root, bridge.always);
@@ -433,8 +433,8 @@ export function bootRealWorld(
   /**
    * Only the room Danilo's in is drawn, and only its lights light anything:
    * the deck from when the vent's open (its glimpses through the duct's
-   * grates), the lab until he's landed below. On the deck, the antechamber
-   * and the control room show only while he's in them, or while someone's at
+   * grates), the lab until he's landed below. On the deck, the checkpoint
+   * and the bridge past it show only while he's in them, or while someone's at
    * the door between, so he can see through it.
    */
   const showRooms = () => {

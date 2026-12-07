@@ -1,4 +1,3 @@
-import type { EscapePlan } from '@/game/core/realWorld/escape';
 import { ARMOURY_CAMERA, DECK_ESCAPE, SHIP_DECK } from '@/game/core/realWorld/shipDeck';
 import { LAB_ROOM } from '@/game/core/realWorld/labRoom';
 import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../blockout';
@@ -21,12 +20,11 @@ import { blockoutOf, type BlockoutPlan, type Mark, type ShipMap } from '../block
  */
 
 const NAMES = ['researcher', 'security officer', 'desk guard', 'runner guard', 'pilot', 'navigator'];
-/**
+/*
  * The cameras guard what matters to the crew (Danilo, step 3): the west one the
  * service passage's door, the locked way into the bridge's systems; the east
  * one the sleeping crew, from the spine's south wall across into the landing. Built (#211).
  */
-export const SPINE_CAMERAS: EscapePlan['hack']['cameras'] = DECK_ESCAPE.hack.cameras;
 const asBuilt = blockoutOf(DECK_ESCAPE, NAMES);
 
 export const SPINE_NOTE_MARKS: Mark[] = [

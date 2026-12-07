@@ -68,6 +68,7 @@ import {
   wetFloorSign
 } from './spineProps';
 import { blasterCrate, chargingPegs, uniformRack } from './armouryProps';
+import { coffeeStation, commsPanel, signInLog, visitorBench, weaponRack } from './checkpointProps';
 import {
   coatRack,
   lockers,
@@ -518,7 +519,7 @@ const FINISH: Readonly<
   security: { lower: '#4b557a', rail: '#b3443f', upper: '#47507a', band: 0.42, draw: 'chevrons' },
   // The storeroom: bare service paint, a yellow stripe.
   service: { lower: '#4a5b92', rail: '#c9a24a', upper: '#4a5b92', band: 0.45 },
-  // The control room: deep blue panels, a glowing teal line at desk height.
+  // The bridge: deep blue panels, a glowing teal line at desk height.
   bridge: { lower: '#33406e', rail: '#7fe0c8', upper: '#2a355e', band: 0.34, draw: 'boards' }
 };
 
@@ -759,7 +760,12 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   wetFloorSign: (kit) => wetFloorSign(kit),
   uniformRack: (kit) => uniformRack(kit),
   chargingPegs: (kit) => chargingPegs(kit),
-  blasterCrate: (kit) => blasterCrate(kit)
+  blasterCrate: (kit) => blasterCrate(kit),
+  signInLog: (kit) => signInLog(kit),
+  weaponRack: (kit) => weaponRack(kit),
+  coffeeStation: (kit) => coffeeStation(kit),
+  visitorBench: (kit) => visitorBench(kit),
+  commsPanel: (kit) => commsPanel(kit)
 };
 
 function addFurniture(root: Group, room: RealWorldRoom, kit: PropKit) {

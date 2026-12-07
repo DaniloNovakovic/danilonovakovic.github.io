@@ -105,7 +105,12 @@ export type FurnitureKind =
   | 'wetFloorSign'
   | 'uniformRack'
   | 'chargingPegs'
-  | 'blasterCrate';
+  | 'blasterCrate'
+  | 'signInLog'
+  | 'weaponRack'
+  | 'coffeeStation'
+  | 'visitorBench'
+  | 'commsPanel';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -188,7 +193,16 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   // The one blaster's charging pegs, on the back wall at chest height.
   chargingPegs: { width: 1.6, depth: 0.35, top: 1.6 },
   // The rest of the ship's blasters, sealed in a crate, uncharged.
-  blasterCrate: { width: 1.6, depth: 1, top: 0.8 }
+  blasterCrate: { width: 1.6, depth: 1, top: 0.8 },
+  // The bridge checkpoint (#213): the visitors' log open on the sign-in desk.
+  signInLog: { width: 0.4, depth: 0.3, top: 1 },
+  // The guards' rifles, racked on the wall: nobody sees over it.
+  weaponRack: { width: 2, depth: 0.5, top: 1.9 },
+  // A counter and the bridge's coffee machine, under eye height.
+  coffeeStation: { width: 1.6, depth: 0.7, top: 1.4 },
+  visitorBench: { width: 2.2, depth: 0.6, top: 0.45 },
+  // Flat on the wall by the bridge door.
+  commsPanel: { width: 0.8, depth: 0.1, top: 1.6 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */

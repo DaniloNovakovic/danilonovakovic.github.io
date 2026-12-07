@@ -8,12 +8,12 @@ const FLIGHT_SECONDS = 6;
 
 /**
  * Where a launched pod flies, room-local: out from beside the hull (the near
- * end of the window, so it shows from the control room), away into the dark.
+ * end of the cockpit's window, so it shows from the pilot seat), away into the dark.
  * Each one a little apart from the last.
  */
 const flightOf = (pod: number) => ({
-  from: { x: 74, y: 1.6 + pod * 0.15, z: 41.5 - pod * 0.3 },
-  to: { x: 112, y: 7 + pod * 1.5, z: 33 - pod * 4 }
+  from: { x: 72, y: 1.6 + pod * 0.15, z: 45.5 - pod * 0.3 },
+  to: { x: 112, y: 7 + pod * 1.5, z: 37 - pod * 4 }
 });
 
 /** A launch's thunk: a low knock that drops away, and the clunk of the clamps letting go. Web Audio, made here. */
@@ -63,7 +63,7 @@ export interface EscapePods {
 }
 
 /**
- * The escape pods (#189): a hatch in the control room's north wall over each
+ * The escape pods (#189, #213): a hatch in the pod corridor's north wall over each
  * one, and, on a hull breach, each pod launching as its alien gets in: the
  * hatch slams with a thunk and a jolt, its lamp goes red, and the pod drifts
  * off past the window into the stars (under reduced motion it's simply gone).
@@ -94,7 +94,7 @@ export function createEscapePods(deck: BuiltRoom, plan: EscapePlan): EscapePods 
     const body = flyingPod(kit);
     const { from } = flightOf(pod);
     body.position.set(from.x, from.y, from.z);
-    // Out past the window: it shows and hides with the control room.
+    // Out past the window: it shows and hides with the bridge.
     deck.rootAt(plan.bridge.seat.x, plan.bridge.seat.z).add(body);
     flights.push({ pod, body, t: 0 });
   };

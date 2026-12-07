@@ -44,8 +44,8 @@ function walkTo(from: Walker, x: number, z: number, ways = SHUT, seconds = 12): 
   return walker;
 }
 
-function walkRoute(route: ReadonlyArray<readonly [number, number]>, ways = OPEN): Walker {
-  let walker = landing();
+function walkRoute(route: ReadonlyArray<readonly [number, number]>, ways = OPEN, from = landing()): Walker {
+  let walker = from;
   for (const [x, z] of route) {
     walker = walkTo(walker, x, z, ways);
     expect(Math.hypot(walker.x - x, walker.z - z), `stuck before ${x}, ${z}`).toBeLessThan(0.15);
@@ -205,9 +205,9 @@ describe('the ship deck under the vent', () => {
 
 describe('the camera corridor past the security post (#188)', () => {
   const [locked] = findCells(SHIP_DECK.walls, 'L');
-  const antechamber = findCells(SHIP_DECK.walls, 'P').find(({ x, z }) => x === 34.5 && z === 49.5)!;
+  const bulkheadDoor = findCells(SHIP_DECK.walls, 'P').find(({ x, z }) => x === 34.5 && z === 49.5)!;
 
-  it('runs from a sliding door in the post’s corner, past the cameras, through the antechamber to the pilot seat (#189)', () => {
+  it('runs from a sliding door in the post’s corner, past the cameras, through the checkpoint and the ops room to the pilot seat (#213)', () => {
     const walker = walkRoute([
       [17, 22.5],
       [13.5, 22.5],
@@ -215,19 +215,35 @@ describe('the camera corridor past the security post (#188)', () => {
       [4.8, 40.8],
       [4.5, 46.5],
       [4.5, 49.5],
-      [antechamber.x - 2, antechamber.z],
-      // Through its sliding door, and the control room's.
-      [antechamber.x + 4, antechamber.z],
+      [bulkheadDoor.x - 2, bulkheadDoor.z],
+      // Through the bulkhead door, the checkpoint, the bridge door, the ops room, the cockpit door.
+      [bulkheadDoor.x + 4, bulkheadDoor.z],
       [52.5, 49.5],
-      [63.3, 49.5]
+      [61.5, 49.5]
     ]);
     // Up against the pilot seat, before the window.
     const stopped = walkTo(walker, 70, 49.5, OPEN);
-    expect(stopped.x).toBeLessThan(64);
-    expect(cellAt(SHIP_DECK.walls, 70.5, 49.5)).toBe('W');
+    expect(stopped.x).toBeLessThan(63);
+    expect(cellAt(SHIP_DECK.walls, 67.5, 49.5)).toBe('W');
   });
 
-  it('puts the escape pods’ hatches along the control room’s north wall, one in front of each pod (#189)', () => {
+  it('goes the side way round: from the checkpoint’s corner along the pod corridor into the cockpit (#213)', () => {
+    // From just inside the bulkhead door.
+    const inside: Walker = { x: 37.4, z: 49.5, vx: 0, vz: 0 };
+    walkRoute(
+      [
+        [43.5, 47],
+        [43.5, 40.5],
+        [64.5, 40.5],
+        [64.5, 46.3],
+        [61.5, 46.5]
+      ],
+      OPEN,
+      inside
+    );
+  });
+
+  it('puts the escape pods’ hatches along the pod corridor’s north wall, one in front of each pod (#213)', () => {
     const hatches = findCells(SHIP_DECK.walls, 'E');
     expect(hatches.map(({ x }) => x)).toEqual(DECK_ESCAPE.bridge.pods.map(({ x }) => x));
     for (const [i, hatch] of hatches.entries()) {
@@ -257,6 +273,38 @@ describe('the camera corridor past the security post (#188)', () => {
     expect(step(unlocked(SHIP_DECK)).z).toBeGreaterThan(locked.z + 1);
     // The same room every time: what's worked out per room is worked out once.
     expect(unlocked(SHIP_DECK)).toBe(unlocked(SHIP_DECK));
+  });
+});
+
+describe('the bridge checkpoint’s furniture (#213)', () => {
+  /** In the checkpoint, past the spine. */
+  const inCheckpoint = (piece: { x: number; z: number }) => piece.x > 36 && piece.x < 45 && piece.z > 45;
+  const at = (kind: string) => SHIP_DECK.furniture.find((piece) => piece.kind === kind && inCheckpoint(piece))!;
+  const without = (kind: string): RealWorldRoom => ({
+    ...SHIP_DECK,
+    furniture: SHIP_DECK.furniture.filter((piece) => piece.kind !== kind || !inCheckpoint(piece))
+  });
+  /** How close Danilo gets to a piece's middle, walking straight at it from the walkway. */
+  const closest = (room: RealWorldRoom, to: { x: number; z: number }) => {
+    const from = { x: to.x, z: 49.5 };
+    const yaw = Math.atan2(-(to.x - from.x), -(to.z - from.z));
+    let walker: Walker = { ...from, vx: 0, vz: 0 };
+    for (let t = 0; t < 3; t += DT) walker = stepWalker(room, walker, { forward: 1, strafe: 0, yaw }, DT, OPEN);
+    return Math.hypot(walker.x - to.x, walker.z - to.z);
+  };
+
+  it.each(['weaponRack', 'coffeeStation', 'visitorBench', 'securityDesk'])('%s stops feet', (kind) => {
+    const piece = at(kind);
+    expect(closest(SHIP_DECK, piece)).toBeGreaterThan(closest(without(kind), piece) + 0.2);
+  });
+
+  it('the weapon rack stands taller than eye height: it stops sight; the coffee station is seen over', () => {
+    const eye = { x: 38, z: 49.5 };
+    // Inside the rack's own footprint, against the wall behind it.
+    const behindRack = { x: 38, z: 45.15 };
+    expect(hasLineOfSight(SHIP_DECK, true, eye, behindRack)).toBe(false);
+    expect(hasLineOfSight(without('weaponRack'), true, eye, behindRack)).toBe(true);
+    expect(hasLineOfSight(SHIP_DECK, true, { x: 41.2, z: 49.5 }, { x: 41.2, z: 45.15 })).toBe(true);
   });
 });
 

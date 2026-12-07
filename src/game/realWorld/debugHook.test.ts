@@ -127,14 +127,14 @@ describe('real-world debug hook', () => {
           raising: null,
           reviving: null
         },
-        // Up on the bridge (#189): the antechamber's two officers, the pilot, the navigator.
+        // Up at the bridge (#213): the checkpoint's desk guard (dozing) and runner, the pilot, the navigator.
         ...DECK_ESCAPE.guards.slice(2).map(({ kind, route: { posts } }) => ({
           kind,
           x: posts[0].x,
           z: posts[0].z,
           yaw: expect.any(Number),
           alert: 0,
-          state: 'patrol',
+          state: posts[0].doze ? 'dozing' : 'patrol',
           onBreak: null,
           hits: 0,
           stunned: false,
@@ -338,7 +338,7 @@ describe('real-world debug hook', () => {
     const after = hook.step(60);
     expect(after.breakTime).toBeNull();
     expect(after.guards.map((guard) => [guard.state, guard.onBreak])).toEqual(
-      DECK_ESCAPE.guards.map(() => ['patrol', null])
+      DECK_ESCAPE.guards.map(({ route }) => [route.posts[0].doze ? 'dozing' : 'patrol', null])
     );
   });
 
@@ -348,7 +348,7 @@ describe('real-world debug hook', () => {
       hack(DECK_ESCAPE, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'), 'break')
     );
     const hook = createRealWorldDebugHook(world.target);
-    const onRounds = startEscape(DECK_ESCAPE).guards.map(({ patrol }) => ({ x: patrol.x, z: patrol.z }));
+    const onRounds = startEscape(DECK_ESCAPE).guards.map(({ patrol, state }) => ({ state, x: patrol.x, z: patrol.z }));
     hook.step(5);
 
     const staged = hook.stage({ highAlert: 30, panels: { breakRoom: true }, breakTime: null });
@@ -361,7 +361,7 @@ describe('real-world debug hook', () => {
     expect(staged.breakTime).toBeNull();
     // Back where each left its round for the break, not stranded halfway there.
     expect(staged.guards.map(({ onBreak, state, x, z }) => ({ onBreak, state, x, z }))).toEqual(
-      onRounds.map((at) => ({ onBreak: null, state: 'patrol', ...at }))
+      onRounds.map((at) => ({ onBreak: null, ...at }))
     );
 
     expect(hook.stage({ highAlert: null }).highAlert).toBeNull();

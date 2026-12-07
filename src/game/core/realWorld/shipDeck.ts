@@ -52,7 +52,7 @@ const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOU
  *   wall, is out of order (a work order on the desk to fix it tomorrow), so
  *   the officer watches the door itself.
  * - **the spine** (the camera corridor, #188 and #211, further south): east
- *   from the post to the control-room antechamber's sliding door, the ship's
+ *   from the post to the bridge checkpoint's bulkhead door, the ship's
  *   main way forward. A deck directory where it starts, an emergency locker
  *   halfway, a terminal (the service-access console) in the dark at its west
  *   end. Two cameras guard what matters to the crew: the west one the service
@@ -62,14 +62,23 @@ const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOU
  *   the captain's door at the end nearest the bridge.
  * - **the service passage** (#211, alongside the spine): behind a locked door
  *   (`L`) that only the terminal opens, coming back out by a sliding door
- *   next to the antechamber's. Pipes, a breaker panel left open mid-repair,
+ *   next to the bulkhead door. Pipes, a breaker panel left open mid-repair,
  *   the drones' charger and their flap in from the spine. No strips.
- * - **the antechamber** (#189, east): two officers, one at a desk watching
- *   the way in, one pacing between the control room's door and the terminal
- *   in the dark corner by the way in, which can fake a hull breach.
- * - **the control room** (#189, further east): the pilot in the pilot seat
- *   before a long window of stars (`W`), a navigator at the consoles behind,
- *   and four escape pods' hatches (`E`) along the north wall.
+ * - **the bridge checkpoint** (#213, east, 9 × 9 m; the antechamber of #189):
+ *   in by the bulkhead door, past the sign-in desk to the bridge door. The
+ *   desk guard dozes at the desk, late in a long shift, facing the way in;
+ *   the runner makes the bridge's coffee, back to the room, and carries it
+ *   through to the pilot. A weapon rack, a visitors' bench, a comms panel,
+ *   and the damage-control panel (the terminal, which can fake a hull breach)
+ *   in the dark by the bulkhead door. A door in its north-east corner opens
+ *   onto the pod corridor.
+ * - **the bridge** (#213's walls; #214 fits it out), further east: the ops
+ *   room with the navigator's console on its north wall; the cockpit forward
+ *   of it behind its own bulkhead and door, the pilot in the pilot seat
+ *   before a window of stars (`W`).
+ * - **the pod corridor** (#213), along the north of all three: four escape
+ *   pods' hatches (`E`) and the muster station's general alarm. The crew's
+ *   way to the pods, and the side way round.
  *
  * Plan in local coordinates (same symbols and cell size as the lab), placed in
  * the world by `offset`.
@@ -88,15 +97,14 @@ export const SHIP_DECK: RealWorldRoom = {
     '#..#.#####',
     '#..#..P..#',
     '#P##.#####',
-    '#.....A.#       ##EEEE##',
-    '#.....#.#  ######......#',
-    '#P######DD##....#......W',
-    '#.#####...D#....#......W',
-    '#..........P....P......W',
-    '##L######P##....#......W',
-    ' #........##....#......W',
-    ' ################......#',
-    '                ########'
+    '#.....A.#     ##EEEE###',
+    '#.....#.#    #........#',
+    '#P######DD####P######P#',
+    '#.#####...D#...#...#..W',
+    '#..........P...P...P..W',
+    '##L######P##...#...#..W',
+    ' #........#############',
+    ' ###########'
   ],
   furniture: [
     // The storeroom. Racks down the back wall: spare light tubes and bulbs, then supplies.
@@ -140,14 +148,20 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'lockers', x: 3.4, z: 39, facing: 'east' },
     { kind: 'crates', x: 7.4, z: 37, facing: 'south' },
     { kind: 'noticeBoard', x: 10.5, z: 36.05, facing: 'south' },
-    // The antechamber: the officer's desk by the south wall, facing the way in; lockers across from it.
-    { kind: 'securityDesk', x: 44.5, z: 56.3, facing: 'north' },
-    { kind: 'lockers', x: 44, z: 42.4, facing: 'south' },
-    // The control room: the pilot seat before the helm and its window; the navigator's consoles behind.
-    { kind: 'pilotSeat', x: 64.6, z: 49.5, facing: 'east' },
-    { kind: 'helm', x: 67.9, z: 49.5, facing: 'west' },
-    { kind: 'navConsole', x: 56.5, z: 59.5, facing: 'north' },
-    { kind: 'navConsole', x: 61.5, z: 59.5, facing: 'north' },
+    // The bridge checkpoint (#213): the sign-in desk beside the bridge door, its guard behind it facing the
+    // way in, the log on it; the guards' weapon rack and the coffee station on the north wall; a bench for
+    // visitors waiting to be signed in; the comms panel to the bridge by the bridge door.
+    { kind: 'securityDesk', x: 42.3, z: 52.4, facing: 'east' },
+    { kind: 'signInLog', x: 41.95, z: 51.6, facing: 'west' },
+    { kind: 'weaponRack', x: 38, z: 45.3, facing: 'south' },
+    { kind: 'coffeeStation', x: 41.2, z: 45.4, facing: 'south' },
+    { kind: 'visitorBench', x: 39.2, z: 53.6, facing: 'north' },
+    { kind: 'commsPanel', x: 44.93, z: 53, facing: 'west' },
+    // The bridge: the navigator's console on the ops room's north wall; in the cockpit, the pilot seat and
+    // the helm at the window, the cockpit door behind.
+    { kind: 'navConsole', x: 52.5, z: 45.7, facing: 'south' },
+    { kind: 'pilotSeat', x: 63.4, z: 49.5, facing: 'east' },
+    { kind: 'helm', x: 65.3, z: 49.5, facing: 'west' },
     // The armoury (#212): the spare uniforms on a rail by the door, the one blaster on its charging
     // pegs at the back, the rest in a sealed crate, uncharged.
     { kind: 'uniformRack', x: 23.6, z: 37.5, facing: 'west' },
@@ -194,8 +208,9 @@ export const SHIP_DECK: RealWorldRoom = {
     { area: { x0: 21, z0: 30, x1: 27, z1: 33 }, finish: 'tiles' },
     { area: { x0: 3, z0: 33, x1: 18, z1: 42 }, finish: 'security' },
     { area: { x0: 21, z0: 36, x1: 24, z1: 42 }, finish: 'security' },
-    { area: { x0: 36, z0: 42, x1: 48, z1: 57 }, finish: 'security' },
-    { area: { x0: 51, z0: 39, x1: 69, z1: 60 }, finish: 'bridge' }
+    { area: { x0: 36, z0: 45, x1: 45, z1: 54 }, finish: 'security' },
+    { area: { x0: 48, z0: 45, x1: 57, z1: 54 }, finish: 'bridge' },
+    { area: { x0: 60, z0: 45, x1: 66, z1: 54 }, finish: 'bridge' }
   ],
   strips: [
     // The break room: over the galley's sink (and the PA panel by it), over the table, by the drinks machine.
@@ -222,21 +237,31 @@ export const SHIP_DECK: RealWorldRoom = {
     // spine's west end, where you come in from the post, stays dark.
     { x: 7.5, z: 50 },
     { x: 25.5, z: 46.5 },
-    // The antechamber: over its middle; the way in, the terminal's corner and the far corners are dark.
-    { x: 42, z: 49.5 },
-    // The control room: over the pod hatches, and over the pilot seat.
-    { x: 60, z: 42 },
-    { x: 63.5, z: 49.5 }
+    // The bridge checkpoint: just inside the bulkhead door, so whoever watches the way in sees who comes in
+    // (Danilo, #213), and over the desk, where the guard works. The damage-control panel's corner and the
+    // corners by the door stay dark.
+    { x: 37.5, z: 49.5 },
+    { x: 43.5, z: 52.5 },
+    // The ops room: over the navigator's console and where comms will be (#214), where the work is.
+    { x: 52.5, z: 46.5 },
+    { x: 50.5, z: 52.5 },
+    // The cockpit: only the helm's instruments, so the window reads. The pod corridor: none.
+    { x: 64.5, z: 49.5 }
   ]
 };
 
-/** The antechamber and the control room past it (#189): drawn as a room of their own. */
+/** The bridge checkpoint, the bridge and the pod corridor past the spine: drawn as a room of their own. */
 export const BRIDGE_AREA: Area = { x0: 36, z0: 36, x1: 72, z1: 63 };
 
-/** The pilot seat in the control room, facing the window. */
-const PILOT_SEAT = { x: 64.6, z: 49.5, look: EAST } as const;
-/** From the antechamber's desk, the way in. */
-const WAY_IN = Math.atan2(44.5 - 34.5, 54.9 - 49.5);
+/** The pilot seat in the cockpit, facing the window. */
+const PILOT_SEAT = { x: 63.4, z: 49.5, look: EAST } as const;
+/** The checkpoint's desk guard, behind the sign-in desk. */
+const DESK_GUARD = { x: 43.9, z: 52.4 } as const;
+/** From the desk guard, the way in: the bulkhead door. */
+const WAY_IN = yawTowards(DESK_GUARD.x, DESK_GUARD.z, 34.5, 49.5);
+/** The bridge door and the cockpit door: where the runner's round passes through. */
+const BRIDGE_DOOR = { x: 46.5, z: 49.5 } as const;
+const COCKPIT_DOOR = { x: 58.5, z: 49.5 } as const;
 
 /** In the security post, in front of the armoury's door (#212). */
 export const ARMOURY_FRONT = { x: 17.4, z: 37.5 } as const;
@@ -293,46 +318,48 @@ export const DECK_ESCAPE: EscapePlan = {
       }
     },
     {
-      // The antechamber's desk officer: watches the way in, then the room.
+      // The checkpoint's desk guard (#213): late in a long shift, dozing at the desk, facing the way in. Asleep
+      // it sees nothing; a noise wakes it (#209), and then it watches the way in.
       kind: 'officer',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 1.2,
-        posts: [
-          { x: 44.5, z: 54.9, wait: 5, look: WAY_IN },
-          { x: 44.5, z: 54.9, wait: 4, look: NORTH }
-        ]
+        posts: [{ ...DESK_GUARD, wait: 1, look: WAY_IN, doze: true }]
       }
     },
     {
-      // The other: stands at the control room's door, then walks over to check on the terminal.
+      // The runner (#213): makes the bridge's coffee, its back to the room, carries it through the ops room
+      // to the pilot's shoulder, and comes back for the next one.
       kind: 'officer',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 1.6,
         posts: [
-          { x: 46.6, z: 51.5, wait: 6, look: WEST },
-          { x: 40, z: 45.2, wait: 3, look: WEST }
+          { x: 41.2, z: 46.6, wait: 8, look: NORTH },
+          { ...BRIDGE_DOOR, wait: 0 },
+          { ...COCKPIT_DOOR, wait: 0 },
+          { x: 62, z: 47.8, wait: 4, look: EAST }
         ]
       }
     },
     {
-      // The pilot, in the pilot seat, eyes on the window.
+      // The pilot, in the pilot seat, eyes on the window; the cockpit door behind it.
       kind: 'officer',
       route: { mode: 'pingPong', speed: 1, turnSpeed: 1, posts: [{ ...PILOT_SEAT, wait: 1 }] }
     },
     {
-      // The navigator: at its consoles, then over to the pilot's shoulder.
+      // The navigator: at its console on the ops room's north wall, then through to the pilot with the course.
       kind: 'researcher',
       route: {
         mode: 'pingPong',
         speed: 1,
         turnSpeed: 2,
         posts: [
-          { x: 59, z: 58, wait: 5, look: SOUTH },
-          { x: 62.2, z: 51.6, wait: 3, look: EAST }
+          { x: 52.5, z: 47.2, wait: 6, look: NORTH },
+          { ...COCKPIT_DOOR, wait: 0 },
+          { x: 62, z: 51.3, wait: 3, look: EAST }
         ]
       }
     }
@@ -345,8 +372,8 @@ export const DECK_ESCAPE: EscapePlan = {
     { id: 'armoury', rank: 2, spawn: { x: 21.6, z: 36.65 } },
     // Into the camera corridor, through the sliding door in the post's corner: in the dark, out of the cameras' sight.
     { id: 'corridor', rank: 3, area: { x0: 3, z0: 45, x1: 6, z1: 51 }, spawn: { x: 4.5, z: 47 } },
-    // Into the antechamber: in the dark corner just inside, out of the desk's look.
-    { id: 'antechamber', rank: 4, area: { x0: 36, z0: 42, x1: 48, z1: 57 }, spawn: { x: 37.4, z: 55.6 } }
+    // Into the bridge checkpoint: in the dark corner just inside the bulkhead door, out of the desk's look.
+    { id: 'antechamber', rank: 4, area: { x0: 36, z0: 45, x1: 45, z1: 54 }, spawn: { x: 37.4, z: 52.6 } }
   ],
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
@@ -393,8 +420,9 @@ export const DECK_ESCAPE: EscapePlan = {
     terminals: [
       // In the dark at the corridor's west end, just in from the post: cameras, the service passage's door, the alarm.
       { id: 'corridor', face: { x: 3.08, y: 1.3, z: 49.5 }, choices: ['cameras', 'door', 'alarm'] },
-      // In the antechamber's dark corner by the way in: the hull-breach alarm, and the alarm system.
-      { id: 'antechamber', face: { x: 36.08, y: 1.3, z: 43.6 }, choices: ['breach', 'alarm'] }
+      // The checkpoint's damage-control panel (#213), by the bulkhead door, as ships keep them, in the dark:
+      // the hull-breach alarm, and the alarm system.
+      { id: 'antechamber', face: { x: 36.08, y: 1.3, z: 46.4 }, choices: ['breach', 'alarm'] }
     ],
     cameras: [
       // They guard what matters to the crew (#211): the west one, on the spine's north wall, the service
@@ -410,17 +438,17 @@ export const DECK_ESCAPE: EscapePlan = {
       { id: 'post', face: { x: 11.6, y: 1.4, z: 36.08 }, stand: { x: 11.6, z: 36.8 } },
       // In the break room, on the north wall past the drinks machine.
       { id: 'breakRoom', face: { x: 19.5, y: 1.4, z: 3.08 }, stand: { x: 19.5, z: 3.8 } },
-      // In the control room, on the north wall by the door in.
-      { id: 'bridge', face: { x: 52.5, y: 1.4, z: 39.08 }, stand: { x: 52.5, z: 39.8 } }
+      // The muster station's general alarm (#213), by the pods at the cockpit end of the pod corridor.
+      { id: 'bridge', face: { x: 61.5, y: 1.4, z: 39.08 }, stand: { x: 61.5, z: 39.8 } }
     ]
   },
   bridge: {
     seat: PILOT_SEAT,
     // Tipped out, it lies on the floor beside the seat.
-    tipped: { x: 64.2, z: 51.4 },
-    // In front of each pod's hatch in the north wall, facing it.
-    pods: [55.5, 58.5, 61.5, 64.5].map((x) => ({ x, z: 40, look: NORTH })),
-    // The antechamber's officers, the pilot, the navigator: the two from the door take the near pods.
+    tipped: { x: 61.6, z: 52 },
+    // In the pod corridor, in front of each hatch in its north wall, facing it.
+    pods: [49.5, 52.5, 55.5, 58.5].map((x) => ({ x, z: 40.4, look: NORTH })),
+    // The checkpoint's two guards, the pilot, the navigator: the checkpoint's take the near pods.
     crew: [2, 3, 4, 5]
   }
 };
