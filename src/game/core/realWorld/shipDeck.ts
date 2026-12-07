@@ -156,7 +156,7 @@ export const SHIP_DECK: RealWorldRoom = {
     // way in, the log on it; the guards' weapon rack and the coffee station on the north wall; a bench for
     // visitors waiting to be signed in; the comms panel to the bridge by the bridge door.
     { kind: 'securityDesk', x: 42.3, z: 52.4, facing: 'east' },
-    { kind: 'signInLog', x: 41.95, z: 51.6, facing: 'west' },
+    { kind: 'signInLog', x: 41.95, z: 51.975, facing: 'west' },
     { kind: 'weaponRack', x: 38, z: 45.3, facing: 'south' },
     { kind: 'coffeeStation', x: 41.2, z: 45.4, facing: 'south' },
     { kind: 'visitorBench', x: 39.2, z: 53.6, facing: 'north' },
