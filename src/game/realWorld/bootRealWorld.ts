@@ -45,6 +45,7 @@ import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
 import { createDeckScreens, type ScreenText } from './deckScreens';
 import { createEscapePods } from './escapePods';
+import { createCoffeeMachine } from './coffeeMachine';
 import { createRealWorldAudio } from './realWorldAudio';
 import { createSnores } from './snoring';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
@@ -181,6 +182,7 @@ export function bootRealWorld(
   const pods = createEscapePods(ship, DECK_ESCAPE);
   // The real world's looping sounds share one AudioContext, started by the player's clicks and keys.
   const audio = createRealWorldAudio();
+  const coffee = createCoffeeMachine(ship, DECK_ESCAPE, audio);
   const snores = createSnores(audio);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
@@ -292,7 +294,10 @@ export function bootRealWorld(
   const setPaused = (next: boolean) => {
     if (paused === next || stopped) return;
     paused = next;
-    if (next) snores.hush();
+    if (next) {
+      coffee.hush();
+      snores.hush();
+    }
     releaseInput();
     callbacks.onPausedChange(next);
   };
@@ -365,6 +370,7 @@ export function bootRealWorld(
       glimpse = stepGlimpse(glimpse, explorer, dt);
       actors.showGlimpse(glimpse, seconds);
       haze.show(null, seconds);
+      coffee.hush();
       snores.hush();
       return;
     }
@@ -374,8 +380,13 @@ export function bootRealWorld(
     screens.show(escape, screenLogin(), explorer.walker);
     armoury.show(escape, dt);
     pods.show(escape, dt, seconds);
-    if (stopped) snores.hush();
-    else snores.show(escape, explorer.walker);
+    if (stopped) {
+      coffee.hush();
+      snores.hush();
+    } else {
+      coffee.show(escape, explorer.walker, dt);
+      snores.show(escape, explorer.walker);
+    }
     highAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
@@ -625,6 +636,7 @@ export function bootRealWorld(
       deck.dispose();
       bridge.dispose();
       pods.dispose();
+      coffee.dispose();
       snores.dispose();
       audio.dispose();
       actors.dispose();
