@@ -13,7 +13,8 @@ import {
 } from 'three';
 import {
   cameraEye,
-  deckRoom,
+  cameraPlansOn,
+  camerasOn,
   isWatching,
   lightAt,
   meterOf,
@@ -23,7 +24,8 @@ import {
   sightRange,
   STEALTH,
   type Escape,
-  type EscapePlan
+  type EscapePlan,
+  type Floor
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
 import {
@@ -127,7 +129,7 @@ function sparkBurst(material: LineBasicMaterial, reducedMotion: boolean) {
 }
 
 export interface DeckCameras {
-  /** Danilo is on the deck at `player` (room coordinates): the cameras as the escape has them. */
+  /** Danilo is on this floor at `player` (room coordinates): the cameras as the escape has them. */
   show(escape: Escape, player: { x: number; z: number }, dt: number): void;
   /** Put the "?" over each lens, on screen. Call after the view has moved. */
   project(camera: Camera, width: number, height: number): void;
@@ -135,21 +137,30 @@ export interface DeckCameras {
 }
 
 /**
- * The camera corridor's cameras (#188), drawn: each on its bracket, turning
- * with its sweep, its pink cone on the floor and its "?" meter, like the
- * aliens'. Off from a terminal or shot, it droops and its lens goes dark;
- * shot, sparks fly. Rendered from the core's `Escape`; no rules here.
+ * A floor's cameras, drawn: the camera corridor's on the deck (#188), or the
+ * research floor's corridor's upstairs (#234), in `deck`, that floor's built
+ * room. Each on its bracket, turning with its sweep, its pink cone on the
+ * floor and its "?" meter, like the aliens'. Off from a terminal or shot, it
+ * droops and its lens goes dark; shot, sparks fly. Rendered from the core's
+ * `Escape`; no rules here. Its cones show from the first `show`.
  */
-export function createDeckCameras(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement): DeckCameras {
+export function createDeckCameras(
+  deck: BuiltRoom,
+  plan: EscapePlan,
+  overlay: HTMLElement,
+  floor: Floor = 'deck'
+): DeckCameras {
   const { kit } = deck;
+  const plans = cameraPlansOn(plan, floor);
   const sparkMaterial = new LineBasicMaterial({ color: NIGHT_LAB.strip });
   const sparks = sparkBurst(sparkMaterial, kit.reducedMotion);
   deck.root.add(sparks.lines);
-  const views: CameraView[] = plan.hack.cameras.map(({ lens, look }) => {
+  const views: CameraView[] = plans.map(({ lens, look }) => {
     const body = securityCamera(kit, look + Math.PI);
     body.root.position.set(lens.x, lens.y, lens.z);
     const cone = sightCone();
     cone.cone.position.set(lens.x, 0, lens.z);
+    cone.cone.visible = false;
     deck.root.add(body.root, cone.cone);
     return { body, cone, ...alertMarker(overlay), sees: STEALTH.darkSight, dead: false };
   });
@@ -158,12 +169,12 @@ export function createDeckCameras(deck: BuiltRoom, plan: EscapePlan, overlay: HT
 
   return {
     show(escape, player, dt) {
-      const room = deckRoom(plan, escape);
+      const { cameras, room, doorsOpen } = camerasOn(plan, escape, floor);
       const sight = sightOf(escape);
-      const light = lightAt(plan.room, player.x, player.z);
-      escape.cameras.forEach((camera, i) => {
+      const light = lightAt(room, player.x, player.z);
+      cameras.forEach((camera, i) => {
         const view = views[i];
-        const eye = cameraEye(plan.hack.cameras[i], camera);
+        const eye = cameraEye(plans[i], camera);
         const watching = isWatching(camera);
         view.body.aim(eye.yaw, watching);
         if (camera.state === 'dead' && !view.dead) {
@@ -179,7 +190,7 @@ export function createDeckCameras(deck: BuiltRoom, plan: EscapePlan, overlay: HT
         const sees = sightRange('camera', light, sight);
         view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
         view.cone.cone.rotation.y = eye.yaw;
-        const clear = sightFan(room, escape.doorOpen, 'camera', eye, [player], CONE_RAYS, sight);
+        const clear = sightFan(room, doorsOpen, 'camera', eye, [player], CONE_RAYS, sight);
         shapeFan(view.cone.sees, SIGHT.camera.halfAngle, clear, view.sees);
         const stage = STAGE[meterStage(meter)];
         tint.setHex(stage.colour);
@@ -192,13 +203,13 @@ export function createDeckCameras(deck: BuiltRoom, plan: EscapePlan, overlay: HT
       sparks.step(dt);
     },
     project(camera, width, height) {
-      plan.hack.cameras.forEach(({ lens }, i) => {
+      plans.forEach(({ lens }, i) => {
         const view = views[i];
         if (view.marker.style.display === 'none') return;
         at.set(lens.x, lens.y + MARKER_LIFT, lens.z);
         deck.root.localToWorld(at);
         at.project(camera);
-        // Upstairs, the deck's hidden: no meter shows through the floor.
+        // On the other floor, this one's hidden: no meter shows through the floor.
         const onScreen = deck.root.visible && at.z < 1 && Math.abs(at.x) < 1.2 && Math.abs(at.y) < 1.2;
         view.marker.style.visibility = onScreen ? 'visible' : 'hidden';
         view.marker.style.left = `${((at.x + 1) / 2) * width}px`;

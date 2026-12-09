@@ -14,6 +14,7 @@ import {
   taskProgress,
   volley,
   type Camera,
+  type CameraPlan,
   type CellCenter,
   type ChoiceStatus,
   type Errand,
@@ -90,7 +91,7 @@ export interface RealWorldDebugGuard {
   reviving: { body: number; progress: number } | null;
 }
 
-/** A camera on the deck (#188), in the plan's order. */
+/** A camera on the deck (#188) or upstairs (#234), in the plan's order. */
 export interface RealWorldDebugCamera {
   id: string;
   state: Camera['state'];
@@ -132,6 +133,8 @@ export interface RealWorldDebugState {
   panels: { id: string; hacked: boolean }[];
   /** The cameras, in the plan's order (#188). */
   cameras: RealWorldDebugCamera[];
+  /** The research floor's corridor cameras, in the plan's order (#234). */
+  upstairsCameras: RealWorldDebugCamera[];
   /**
    * The screen Danilo is at (#202): a terminal's plan id or `pa`, and each
    * switch on it as the deck stands: `on`/`off`, and whether picking it does
@@ -204,6 +207,16 @@ export interface RealWorldDebugHook {
    */
   renderStats(frames?: number): RenderStats;
 }
+
+/** A floor's cameras as the debug state reports them. */
+const debugCameras = (plans: readonly CameraPlan[], cameras: readonly Camera[]): RealWorldDebugCamera[] =>
+  cameras.map((camera, i) => ({
+    id: plans[i].id,
+    state: camera.state,
+    yaw: cameraYaw(plans[i], camera),
+    meter: meterOf(camera),
+    hackLeft: camera.state === 'hacked' ? camera.left : null
+  }));
 
 /** The screen Danilo is at, and each choice on it as the deck stands (rule 14: as its screen shows them). */
 function screenState(plan: EscapePlan, escape: Escape, player: CellCenter): RealWorldDebugState['screen'] {
@@ -335,13 +348,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
         highAlert: escape.highAlert ? { left: escape.highAlert.left } : null,
         panels: plan.alarm.panels.map(({ id }, i) => ({ id, hacked: escape.panelsHacked[i] })),
-        cameras: escape.cameras.map((camera, i) => ({
-          id: plan.hack.cameras[i].id,
-          state: camera.state,
-          yaw: cameraYaw(plan.hack.cameras[i], camera),
-          meter: meterOf(camera),
-          hackLeft: camera.state === 'hacked' ? camera.left : null
-        })),
+        cameras: debugCameras(plan.hack.cameras, escape.cameras),
+        upstairsCameras: debugCameras(plan.upstairs.cameras, escape.upstairsCameras),
         screen: screenState(plan, escape, walker),
         lockedDoorOpen: escape.lockedDoorOpen,
         lift: { floor: escape.lift.floor, doors: escape.lift.doors, called: escape.lift.called },

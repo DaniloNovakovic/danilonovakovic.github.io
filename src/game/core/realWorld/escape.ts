@@ -16,11 +16,13 @@ import {
   aimedCamera,
   hackCamera,
   isWatching,
+  restartCameras,
   shootCamera,
   startCamera,
-  stepCamera,
+  stepCameras,
   switchOnCamera,
-  type Camera
+  type Camera,
+  type CameraPlan
 } from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
 import { recordAlarm, recordShot, startRecord, type EscapeRecord, type LoggerPlan } from './escapeLog';
@@ -36,6 +38,7 @@ import {
   stepLift,
   type Errand,
   type ErrandPlan,
+  type Floor,
   type Lift,
   type LiftPlan,
   type Spot
@@ -134,6 +137,16 @@ export type DeckSwitch =
   | AlarmSwitch
   | TerminalSwitch;
 
+/**
+ * The research floor round the lab (#232), in its own coordinates: its room,
+ * and the two cameras keeping its corridor (#234). No terminal up here: a
+ * camera is only got round, or shot.
+ */
+export interface UpstairsPlan {
+  room: RealWorldRoom;
+  cameras: readonly CameraPlan[];
+}
+
 /** Whether `what` is an alarm panel. */
 export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !!what?.startsWith('alarm:');
 
@@ -160,6 +173,8 @@ export interface EscapePlan {
   lift: LiftPlan;
   /** The logger in the research floor's analysis room (#233). */
   logger: LoggerPlan;
+  /** The research floor itself: its room and its corridor's cameras (#234). */
+  upstairs: UpstairsPlan;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -203,6 +218,8 @@ export interface Escape {
   panelsHacked: readonly boolean[];
   /** The cameras, in the plan's order (#188). */
   cameras: readonly Camera[];
+  /** The research floor's corridor cameras, in the plan's order (#234). */
+  upstairsCameras: readonly Camera[];
   /** The screen Danilo is at (#202): a terminal's plan `id`, or `pa`, the PA panel's; null while he's at none. */
   screen: string | null;
   /** The service passage's locked door (`L`), opened from a terminal: it stays open. */
@@ -240,6 +257,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   highAlert: null,
   panelsHacked: plan.alarm.panels.map(() => false),
   cameras: plan.hack.cameras.map(startCamera),
+  upstairsCameras: plan.upstairs.cameras.map(startCamera),
   screen: null,
   lockedDoorOpen: false,
   breach: null,
@@ -557,12 +575,14 @@ export interface Shot {
  * Pull the trigger, looking along `view` (room-local): whatever's nearest
  * under the crosshair takes a hit. An alien still standing draws on Danilo; a
  * camera is dead for good (#188). Any other alien that sees him shoot runs for
- * an alarm panel.
+ * an alarm panel. Upstairs (#234), on the research floor (`view` in its own
+ * coordinates), only its cameras are there to hit.
  */
-export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
+export function shoot(given: EscapePlan, escape: Escape, view: View, floor: Floor = 'deck'): Shot {
   const plan = standing(given, escape);
   const charge = escape.armed ? pullTrigger(escape.charge) : null;
   if (!charge) return { escape, fired: false, hit: null, camera: null, noise: null };
+  if (floor === 'upper') return shootUpstairs(plan, { ...escape, charge }, view);
   const noise: Noise = { x: view.x, z: view.z, reach: ALARM.shotReach };
   const alien = aimedGuard(plan.room, escape.doorOpen, escape.guards, view);
   const lens = aimedCamera(plan.room, escape.doorOpen, plan.hack.cameras, escape.cameras, view);
@@ -597,6 +617,37 @@ export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
     camera,
     noise
   };
+}
+
+/** A floor's cameras: on the deck, the camera corridor's (#188); upstairs, the research floor's corridor's (#234). */
+export const cameraPlansOn = (plan: EscapePlan, floor: Floor): readonly CameraPlan[] =>
+  floor === 'deck' ? plan.hack.cameras : plan.upstairs.cameras;
+
+/**
+ * A floor's cameras as they stand: their states, the room they look round (in
+ * that floor's coordinates) and whether its doors are open.
+ */
+export function camerasOn(plan: EscapePlan, escape: Escape, floor: Floor) {
+  if (floor === 'deck') return { cameras: escape.cameras, room: deckRoom(plan, escape), doorsOpen: escape.doorOpen };
+  return { cameras: escape.upstairsCameras, room: plan.upstairs.room, doorsOpen: escape.labDoorOpen };
+}
+
+/**
+ * A shot on the research floor (#234): the camera under the crosshair is dead
+ * for good. Nobody up here hears the bang (the aliens are a floor down), but
+ * the logger counts the shot, and on high alert the quiet minute starts over.
+ */
+function shootUpstairs(plan: EscapePlan, escape: Escape, view: View): Shot {
+  const { room, cameras: plans } = plan.upstairs;
+  const lens = aimedCamera(room, escape.labDoorOpen, plans, escape.upstairsCameras, view);
+  const camera = lens?.camera ?? null;
+  const upstairsCameras =
+    camera === null
+      ? escape.upstairsCameras
+      : escape.upstairsCameras.map((each, i) => (i === camera ? shootCamera(each) : each));
+  const record = recordShot(escape.record, null, false);
+  const highAlert = escape.highAlert && raiseHighAlert();
+  return { escape: { ...escape, upstairsCameras, record, highAlert }, fired: true, hit: null, camera, noise: null };
 }
 
 /** How much further than usual the aliens see: further on high alert. */
@@ -634,7 +685,7 @@ export function stepEscape(
 ): Escape {
   if (escape.caught || escape.storyStop) return escape;
   const lifted = stepLiftAndErrand(given, escape, player, upstairs, dt);
-  const next = stepDeck(given, { ...escape, ...lifted }, player, dt, noises);
+  const next = stepDeck(given, { ...escape, ...lifted }, { player, upstairs }, dt, noises);
   // At the logger, upstairs (#233): he's there until he walks off from it.
   return escape.screen === LOGGER_SCREEN ? { ...next, screen: stillAtScreen(given, escape, upstairs) } : next;
 }
@@ -702,11 +753,17 @@ function stepAliens(
 const stepAnyBreak = (plan: EscapePlan, escape: Escape, guards: Guard[], doorOpen: boolean, dt: number) =>
   escape.breakTime ? stepBreak(plan.room, guards, escape.breakTime, doorOpen, dt) : { guards, breakTime: null };
 
-/** One frame of the deck itself: everything `stepEscape` does but the lift. */
+/** Where Danilo is this frame: on the deck, or upstairs on the research floor (each null if not there). */
+interface Whereabouts {
+  player: CellCenter | null;
+  upstairs: CellCenter | null;
+}
+
+/** One frame of the deck itself, and the research floor's cameras: everything `stepEscape` does but the lift. */
 function stepDeck(
   given: EscapePlan,
   escape: Escape,
-  player: CellCenter | null,
+  { player, upstairs }: Whereabouts,
   dt: number,
   noises: readonly Noise[]
 ): Escape {
@@ -723,7 +780,7 @@ function stepDeck(
   const cageSeen = escape.cageOpen
     ? spotOpenArmoury(plan, guards, escape.cageSeen, doorOpen, sightOf(escape))
     : escape.cageSeen;
-  const watched = stepCameras(plan, escape, player, doorOpen, dt);
+  const watched = stepBothFloorsCameras(plan, escape, { player, upstairs }, doorOpen, dt);
   raised ||= watched.raised;
   const hurt = stepHurt(escape.hurt, shots, dt);
   const caught = isDowned(hurt) || guards.some((guard) => guard.state === 'caught');
@@ -736,6 +793,7 @@ function stepDeck(
     breakTime,
     cageSeen,
     cameras: watched.cameras,
+    upstairsCameras: watched.upstairsCameras,
     screen: caught ? null : stillAtScreen(plan, escape, player),
     charge: stepCharge(escape.charge, dt),
     hurt,
@@ -746,20 +804,26 @@ function stepDeck(
   };
 }
 
+/**
+ * One frame of the deck's cameras and the research floor's (#234), each
+ * looking for Danilo on its own floor; `raised`: one of them set the alarm off.
+ */
+function stepBothFloorsCameras(
+  plan: EscapePlan,
+  escape: Escape,
+  { player, upstairs }: Whereabouts,
+  doorOpen: boolean,
+  dt: number
+) {
+  const sight = sightOf(escape);
+  const deck = stepCameras(plan.room, doorOpen, plan.hack.cameras, escape.cameras, player, sight, dt);
+  const { room, cameras: plans } = plan.upstairs;
+  const above = stepCameras(room, escape.labDoorOpen, plans, escape.upstairsCameras, upstairs, sight, dt);
+  return { cameras: deck.cameras, upstairsCameras: above.cameras, raised: deck.raised || above.raised };
+}
+
 /** Across a Try again: a stunned one stays down; one fleeing or gone on a hull breach stays fleeing or gone. */
 const stays = ({ state }: Guard) => state === 'stunned' || state === 'fleeing' || state === 'gone';
-
-/** One frame of each camera; `raised`: one of them made Danilo out and set the alarm off itself. */
-function stepCameras(plan: EscapePlan, escape: Escape, player: CellCenter | null, doorsOpen: boolean, dt: number) {
-  const sight = sightOf(escape);
-  let raised = false;
-  const cameras = escape.cameras.map((camera, i) => {
-    const step = stepCamera(plan.room, doorsOpen, plan.hack.cameras[i], camera, player, sight, dt);
-    raised ||= step.raised;
-    return step.camera;
-  });
-  return { cameras, raised };
-}
 
 /** The screen Danilo is at, still, unless he has walked off from it. */
 function stillAtScreen(plan: EscapePlan, escape: Escape, player: CellCenter | null): string | null {
@@ -864,10 +928,9 @@ export function retry(plan: EscapePlan, escape: Escape): { escape: Escape; spawn
       cageOpen: escape.armed,
       cageSeen: plan.guards.map(() => false),
       hurt: startHurt(),
-      // A shot camera stays dead; the rest are back on, sweeping.
-      cameras: escape.cameras.map((camera, i) =>
-        camera.state === 'dead' ? camera : startCamera(plan.hack.cameras[i])
-      ),
+      // A shot camera stays dead; the rest are back on, sweeping, upstairs too (#234).
+      cameras: restartCameras(plan.hack.cameras, escape.cameras),
+      upstairsCameras: restartCameras(plan.upstairs.cameras, escape.upstairsCameras),
       screen: null,
       caught: false
     },

@@ -32,6 +32,8 @@ export {
   aimedSwitch,
   canPick,
   choiceStatus,
+  cameraPlansOn,
+  camerasOn,
   deckRoom,
   hack,
   leaveScreen,

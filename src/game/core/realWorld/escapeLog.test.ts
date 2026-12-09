@@ -124,6 +124,21 @@ describe('the logger’s log of this escape (#233)', () => {
     expect(read(escape)).toContain('letBe researcher 1');
   });
 
+  it('records a research floor camera shot dead, after the deck’s (#234)', () => {
+    const [west] = PLAN.hack.cameras;
+    const dead = { state: 'dead' as const, phase: 0 };
+    const escape: Escape = {
+      ...startArmed(PLAN),
+      cameras: [dead, startArmed(PLAN).cameras[1]],
+      upstairsCameras: [startArmed(PLAN).upstairsCameras[0], dead]
+    };
+    const lines = escapeLog(PLAN, escape).filter(({ line }) => line === 'cameraDead');
+    expect(lines).toEqual([
+      { line: 'cameraDead', camera: west.id },
+      { line: 'cameraDead', camera: PLAN.upstairs.cameras[1].id }
+    ]);
+  });
+
   it('counts each time the ship went to high alert, not each frame it stayed on', () => {
     const [west] = PLAN.hack.cameras;
     const underWest = { x: west.lens.x, z: west.lens.z + 1.6 };

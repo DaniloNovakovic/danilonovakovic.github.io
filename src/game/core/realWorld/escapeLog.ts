@@ -87,7 +87,7 @@ const alienLine = (record: EscapeRecord, i: number): AlienLine =>
  * stunned and those hit but standing, the cameras shot dead, the alarms, the
  * aliens left alone, a line when nobody was stunned, and that it goes on.
  */
-export function escapeLog(plan: EscapePlan, { armed, record, cameras }: Escape): LogLine[] {
+export function escapeLog(plan: EscapePlan, { armed, record, cameras, upstairsCameras }: Escape): LogLine[] {
   const subjects = subjectsOf(plan.guards);
   const byLine = (line: AlienLine): LogLine[] =>
     subjects.filter((_, i) => alienLine(record, i) === line).map((who) => ({ line, who }));
@@ -95,9 +95,10 @@ export function escapeLog(plan: EscapePlan, { armed, record, cameras }: Escape):
   if (armed) lines.push({ line: 'armed' });
   if (record.shots) lines.push({ line: 'shots', count: record.shots });
   lines.push(...byLine('stunned'), ...byLine('struck'));
-  cameras.forEach((camera, i) => {
-    if (camera.state === 'dead') lines.push({ line: 'cameraDead', camera: plan.hack.cameras[i].id });
-  });
+  // The deck's, then the research floor's (#234).
+  const dead = (plans: EscapePlan['hack']['cameras'], states: Escape['cameras']): LogLine[] =>
+    plans.filter((_, i) => states[i].state === 'dead').map(({ id }) => ({ line: 'cameraDead', camera: id }));
+  lines.push(...dead(plan.hack.cameras, cameras), ...dead(plan.upstairs.cameras, upstairsCameras));
   if (record.alarms) lines.push({ line: 'alarms', count: record.alarms });
   lines.push(...byLine('letBe'));
   if (!record.stunned.some(Boolean)) lines.push({ line: 'noStuns' });

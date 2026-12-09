@@ -20,9 +20,10 @@ import { BRIDGE_DRAFT } from './bridge';
 /**
  * Built in #232: the freight lift's car, the landing, the corridor with the
  * viewing window, the gowning room and the lab's door. Built in #233: the
- * three rooms off the corridor, their furniture and their finishes. All of it
- * is the game's own now (`LAB_ROOM`, the lab's plan being the whole floor's).
- * Still a draft: the corridor's cameras (#234).
+ * three rooms off the corridor, their furniture and their finishes. Built in
+ * #234: the corridor's two cameras, each keeping its door under a night light.
+ * All of it is the game's own now (`LAB_ROOM`, the lab's plan being the whole
+ * floor's; its cameras, `DECK_ESCAPE.upstairs`). Nothing here is left to build.
  *
  * The rooms' lights at night are their furniture's own, not ceiling strips,
  * so the plan shows them dark: the analysis room glows from its monitor wall,
@@ -30,15 +31,13 @@ import { BRIDGE_DRAFT } from './bridge';
  */
 const room = LAB_ROOM;
 
-const toward = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
-
 const notes: Mark[] = [
   { kind: 'note', label: 'freight lift: up from the lobby by the storeroom', x: 44, z: 7.4 },
   { kind: 'note', label: 'call panel: reads a crew tag, or a drone’s', x: 51.4, z: 13.6 },
   { kind: 'note', label: 'service chase: the vent duct runs inside', x: 31, z: 14 },
   { kind: 'note', label: 'gowning: coat on, hands washed, then the lab', x: 3.6, z: 23.6 },
   { kind: 'note', label: 'viewing window: your smashed pod', x: 15.6, z: 20.6 },
-  { kind: 'note', label: 'night light only', x: 31.6, z: 23.6 },
+  { kind: 'note', label: 'dark: the night lights are at the doors', x: 31.6, z: 23.6 },
   { kind: 'note', label: 'a monitor per subject; yours, the broken street', x: 4, z: 34.8 },
   { kind: 'note', label: 'the logger: this escape, as data', x: 18.4, z: 29.2 },
   { kind: 'note', label: 'each thing tagged with its subject', x: 27.6, z: 34.8 },
@@ -57,9 +56,14 @@ export const UPPER_DRAFT: BlockoutPlan = {
     { name: 'drone (the lab errand)', posts: DECK_ESCAPE.drones.errand.toLab }
   ],
   marks: [
-    // Two basic cameras (Danilo): each on one door, sweeping slowly; between them the corridor is dark.
-    { kind: 'camera', label: 'camera: the gowning room door', x: 22.5, z: 21.2, look: toward(22.5, 21.2, 13.5, 23) },
-    { kind: 'camera', label: 'camera: the office door', x: 43.5, z: 21.2, look: toward(43.5, 21.2, 52.5, 24.5) },
+    // Two basic cameras (Danilo; built, #234): each on one door, sweeping slowly; between them the corridor is dark.
+    ...DECK_ESCAPE.upstairs.cameras.map(({ id, lens, look }) => ({
+      kind: 'camera' as const,
+      label: `camera: the ${id} door`,
+      x: lens.x,
+      z: lens.z,
+      look
+    })),
     { kind: 'dock', label: 'drone, riding up', x: 46.5, z: 13.8 },
     { kind: 'console', label: 'the logger', x: DECK_ESCAPE.logger.face.x, z: DECK_ESCAPE.logger.face.z },
     ...notes
@@ -77,6 +81,7 @@ export const UPPER_NOTES = [
   'The reference store: what came with each subject, tagged, and scanned on the bench to build their simulations. The bench by the door under the one light (off at night), the shelves deeper in with an aisle between. On the bench now: a hammer and a sketchbook, tagged subject 3. On the shelves, the rest: a toy beside a weapon, a wedding photo beside a war headline.',
   'The lead researcher’s office, the one room about the aliens themselves: the desk in the far corner from the door, its back to the wall, facing the way in; a chair for whoever’s called in; its books; its family’s photo on the desk; the hammer sketches pinned on the wall opposite, where it looks up at them; a conclusion it keeps crossing out, on the whiteboard by its books.',
   'Built (#233), and where the game went past the draft: each workstation has its chair tucked in behind it, and the lead has a chair at each desk; the crossed-out conclusion is on a whiteboard by the bookshelf (where draft 3 noted it), big enough to read from across the room; the analysis room and the office are lit by their furniture (the monitor wall, the desk lamp), not by ceiling strips. Aim at the logger and you step up to its screen, as at the terminals downstairs: it prints this escape from the escape’s own record.',
+  'Built (#234): the two cameras on the corridor’s north wall, the west one looking down the corridor at the gowning room’s door, the east one at the office’s. Each door has the corridor’s night light over it (where the draft had one night light mid-corridor, Danilo moved it to the doors: a camera sees only a few steps into the dark), so the middle of the corridor is dark, and so is the way under each camera. Their sweeps leave a clear way through if you time it; shot, one is dead for good. No terminal up here.',
   'The vent stays as built: its duct runs inside the service chase between the lab and the lift, and the rooms wrap round it.'
 ];
 

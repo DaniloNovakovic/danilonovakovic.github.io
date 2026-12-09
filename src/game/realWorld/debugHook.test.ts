@@ -167,6 +167,10 @@ describe('real-world debug hook', () => {
         { id: 'west', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null },
         { id: 'east', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null }
       ],
+      upstairsCameras: [
+        { id: 'gowning', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null },
+        { id: 'office', state: 'sweeping', yaw: expect.any(Number), meter: 0, hackLeft: null }
+      ],
       screen: null,
       lockedDoorOpen: false,
       lift: { floor: 'deck', doors: 'shut', called: false },
