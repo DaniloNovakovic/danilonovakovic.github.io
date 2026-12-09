@@ -412,6 +412,31 @@ export const DECK_ESCAPE: EscapePlan = {
   },
   // The logger's screen upstairs (#233): on its cabinet, by the analysis room's door, facing west.
   logger: { face: { x: 23.5, y: 1.35, z: 30.5 } },
+  // The research floor (#234), in its own coordinates: two basic cameras on the corridor's north wall, each
+  // keeping one door under its night light. Between them the corridor is dark, and so is the way under each.
+  upstairs: {
+    room: LAB_ROOM,
+    cameras: [
+      // The gowning room's door, the way in to the subjects: looking west down the corridor at it.
+      {
+        id: 'gowning',
+        lens: { x: 22.5, y: 2.6, z: 21.4 },
+        look: yawTowards(22.5, 21.4, 13.5, 23),
+        sweep: 0.5,
+        period: 12,
+        start: 0
+      },
+      // The lead researcher's office door: looking east along the corridor at it.
+      {
+        id: 'office',
+        lens: { x: 43.5, y: 2.6, z: 21.4 },
+        look: yawTowards(43.5, 21.4, 52.5, 24.5),
+        sweep: 0.5,
+        period: 12,
+        start: 6
+      }
+    ]
+  },
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
     docks: [

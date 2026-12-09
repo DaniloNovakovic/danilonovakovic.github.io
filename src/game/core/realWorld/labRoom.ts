@@ -492,11 +492,13 @@ export const LAB_ROOM: RealWorldRoom = {
   gridLit: LAB_AREA,
   liftCar: { x0: 42, z0: 6, x1: 48, z1: 9 },
   strips: [
-    // Night: the lift's car, always lit; the landing's light, the only one on; a night light in the
-    // corridor. The gowning room's light is on a sensor, and stays off.
+    // Night: the lift's car, always lit; the landing's light, the only one on; the corridor's night lights,
+    // one at each door its cameras keep (#234): the gowning room's, the way in to the subjects, and the
+    // office's. Between them the corridor is dark. The gowning room's light is on a sensor, and stays off.
     { x: 45, z: 7.5 },
     { x: 49.5, z: 16.5 },
-    { x: 28.5, z: 22.5 }
+    { x: 16.5, z: 22.5 },
+    { x: 52.5, z: 22.5 }
   ],
   finishes: [
     { area: { x0: 42, z0: 6, x1: 48, z1: 9 }, finish: 'service' },

@@ -691,7 +691,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      lobby sets the **lobby checkpoint** (ranked below the armoury, so it
      never replaces a later one). The vent's duct still runs inside the
      service chase; its far end passes inside the landing's west wall, drawn
-     from the duct as open. Still a draft: the corridor's cameras (#234).
+     from the duct as open.
    - **The rooms off the research floor's corridor** (#233, built to draft 3,
      which now reads them from `LAB_ROOM`). Each a workplace first, with
      sliding doors (`P`). The **analysis room**: the monitor wall (a screen
@@ -719,6 +719,21 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      / "…behaves as", struck; "Subject 3", left standing). Past the draft:
      the desks have chairs, and the conclusion is on a whiteboard (where the
      draft's note put it) so it reads from across the room.
+   - **The research floor's corridor cameras** (#234, built to draft 3's
+     marks, which now read them from `DECK_ESCAPE.upstairs`). Two basic
+     cameras on the corridor's north wall, the existing camera rules
+     unchanged: `gowning` looks west down the corridor at the gowning room's
+     door, `office` east at the office's. Draft 3 had one night light
+     mid-corridor; a camera sees only `darkSight` (3 m) into the dark, so
+     Danilo moved it to the doors: a night light over each door they keep,
+     the middle of the corridor dark between them. Their sweeps (12 s, out of
+     step) leave a clear way from the landing to the gowning room about half
+     the time. Full, one raises high alert for the whole ship (logged); shot
+     (the blaster now fires upstairs, at cameras only: the aliens a floor
+     down don't hear it), one is dead for good and the log lists it. No
+     terminal up here. In the core: `Escape.upstairsCameras`, stepped with
+     the deck's while Danilo is upstairs (`stepCameras`, `cameraPlansOn`,
+     `camerasOn`); drawn by `createDeckCameras(lab, …, 'upper')`.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room** (since #213

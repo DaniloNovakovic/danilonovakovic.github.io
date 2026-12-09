@@ -6,6 +6,7 @@ import {
   BRIDGE_AREA,
   aimedFixture,
   aimedGuard,
+  cameraPlansOn,
   aimedSwitch,
   deckRoom,
   hack,
@@ -193,6 +194,8 @@ export function bootRealWorld(
   let noises: Noise[] = [];
   const actors = createDeckActors(ship, DECK_ESCAPE, host);
   const cameras = createDeckCameras(ship, DECK_ESCAPE, host);
+  // The research floor's corridor cameras (#234), in the lab's built room: the floor's own.
+  const upstairsCameras = createDeckCameras(lab, DECK_ESCAPE, host, 'upper');
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
   const highAlert = createHighAlert(ship, DECK_ESCAPE, host, text);
   // The real world's sounds share one AudioContext, started by the player's clicks and keys.
@@ -291,16 +294,19 @@ export function bootRealWorld(
   const handsFree = () => explorer.crawl <= CRAWL_HANDS && !explorer.fall && !escape.armed;
   /** Touch only: the alien under the crosshair that a shot would hit, as of the last frame. */
   let assisting: number | null = null;
-  /** Pull the trigger: the alien under the crosshair takes a hit; nothing if it's overheated. */
+  /** Where the blaster can be fired: on the deck, or upstairs at the corridor's cameras (#234). */
+  const canFire = () => escape.armed && (onDeck() || upstairs());
+  /** Pull the trigger: the alien or camera under the crosshair takes a hit; nothing if it's overheated. */
   const fire = () => {
     if (explorer.fall) return;
     const local = localView();
-    const shot = shoot(DECK_ESCAPE, escape, local);
+    const floor = onDeck() ? 'deck' : 'upper';
+    const shot = shoot(DECK_ESCAPE, escape, local, floor);
     if (!shot.fired) return;
     escape = shot.escape;
     // The bang: the aliens hear it next frame, and its ring shows.
     if (shot.noise) noises.push(shot.noise);
-    const lens = shot.camera === null ? null : DECK_ESCAPE.hack.cameras[shot.camera].lens;
+    const lens = shot.camera === null ? null : cameraPlansOn(DECK_ESCAPE, floor)[shot.camera].lens;
     const target = shot.hit === null ? lens : escape.guards[shot.hit].patrol;
     held.fire(target && Math.hypot(target.x - local.x, target.z - local.z));
   };
@@ -312,7 +318,7 @@ export function bootRealWorld(
     // At a screen, `E` again steps back: it toggles, like stepping up. Its pointer and number keys pick.
     if (atScreen()) return stepBack();
     if (stopped || fixtures.press()) return;
-    if (escape.armed && onDeck()) {
+    if (canFire()) {
       if (!gentle) fire();
       return;
     }
@@ -386,8 +392,9 @@ export function bootRealWorld(
     const onTheDeck = standing && onDeck();
     const local = localView();
     const { prompt, holding } = throwing();
-    const armed = onTheDeck && escape.armed;
-    assisting = assist(armed, local);
+    const armed = standing && canFire();
+    // Aim assist is for aliens: there are none upstairs.
+    assisting = assist(onTheDeck && armed, local);
     fixtures.aim({
       // On the deck, a throw is a distraction: the prompt says so.
       loose: handsFree() ? (prompt === 'throw' && onDeck() ? 'throwNoise' : prompt) : null,
@@ -412,7 +419,10 @@ export function bootRealWorld(
     if (reachedDeck && !stopped) sneak(dt);
     if (reachedDeck) lift.show(escape, seconds, dt);
     // Upstairs, the logger's screen (#233).
-    if (upstairs()) screens.show(escape, null, explorer.walker);
+    if (upstairs()) {
+      screens.show(escape, null, explorer.walker);
+      upstairsCameras.show(escape, explorer.walker, dt);
+    }
     if (!onDeck()) {
       held.show(escape.charge, dt, seconds);
       haze.show(null, seconds);
@@ -626,6 +636,7 @@ export function bootRealWorld(
     aim();
     actors.project(camera, host.clientWidth, host.clientHeight);
     cameras.project(camera, host.clientWidth, host.clientHeight);
+    upstairsCameras.project(camera, host.clientWidth, host.clientHeight);
   };
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
@@ -700,6 +711,7 @@ export function bootRealWorld(
       audio.dispose();
       actors.dispose();
       cameras.dispose();
+      upstairsCameras.dispose();
       screens.dispose();
       armoury.dispose();
       highAlert.dispose();

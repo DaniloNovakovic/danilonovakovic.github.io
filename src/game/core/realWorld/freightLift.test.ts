@@ -4,6 +4,7 @@ import {
   aimedDock,
   operate,
   retry,
+  shoot,
   startArmed,
   startEscape,
   stepEscape,
@@ -219,5 +220,83 @@ describe('the freight lift', () => {
     game.waitUntil(() => game.escape.labDoorOpen, 90);
     game.walk([46.5, 8], [46.5, 11], [46.5, 22.5], [13.5, 22.5], [10.5, 22.5], [10.5, 16.5]);
     expect(isInside({ x0: 3, z0: 3, x1: 24, z1: 18 }, game.explorer.walker.x, game.explorer.walker.z)).toBe(true);
+  });
+});
+
+describe('the research floor’s corridor cameras (#234)', () => {
+  const { cameras: PLANS } = QUIET.upstairs;
+  const GOWNING_ROOM = { x0: 3, z0: 21, x1: 12, z1: 24 };
+  /** In front of each camera's door, under its night light. */
+  const DOORS = { gowning: { x: 14.8, z: 22.5 }, office: { x: 52.5, z: 23.4 } } as const;
+  /** Off the landing, into the corridor, and west along it to the gowning room. */
+  const TO_GOWNING = [
+    [49.5, 19.5],
+    [47, 23],
+    [15, 23],
+    [9, 22.5]
+  ] as const;
+
+  it.each(PLANS.map(({ id }, i) => [id, i] as const))('the %s camera sees its own door', (id, i) => {
+    // The other one shot: only this one is watching.
+    const others = startEscape(QUIET).upstairsCameras.map((camera, j) =>
+      j === i ? camera : { state: 'dead' as const, phase: 0 }
+    );
+    const game = play({ ...startEscape(QUIET), upstairsCameras: others }, LAB_ROOM, DOORS[id as keyof typeof DOORS]);
+    game.waitUntil(() => !!game.escape.highAlert, 3);
+  });
+
+  it('leaves the dark between them: Danilo can stand mid-corridor a full sweep unseen', () => {
+    const game = play(startEscape(QUIET), LAB_ROOM, { x: 30, z: 22.5 }).idle(PLANS[0].period + 1);
+    expect(game.escape.highAlert).toBeNull();
+    expect(game.escape.upstairsCameras.map(({ state }) => state)).toEqual(['sweeping', 'sweeping']);
+  });
+
+  it('lets Danilo time a walk from the landing into the gowning room past both, and catches him if he doesn’t', () => {
+    const timed = play(startEscape(QUIET), LAB_ROOM, { x: 49.5, z: 16.5 })
+      .idle(4)
+      .walk(...TO_GOWNING);
+    expect(isInside(GOWNING_ROOM, timed.explorer.walker.x, timed.explorer.walker.z)).toBe(true);
+    expect(timed.escape.highAlert).toBeNull();
+    expect(timed.escape.record.alarms).toBe(0);
+    const rushed = play(startEscape(QUIET), LAB_ROOM, { x: 49.5, z: 16.5 })
+      .idle(1)
+      .walk(...TO_GOWNING);
+    expect(rushed.escape.highAlert).not.toBeNull();
+  });
+
+  it('sends the ship to high alert, logged, and riding back down still works', () => {
+    const game = play(firstDroneOut(), LAB_ROOM, DOORS.office);
+    game.waitUntil(() => !!game.escape.highAlert, 3);
+    expect(game.escape.record.alarms).toBe(1);
+    game.walk([49.2, 13.4]).set(operate(QUIET, game.escape, 'call'));
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
+    game.walk([46.5, 11], [44, 7.5]);
+    game.waitUntil(() => liftOpenAt(game.escape.lift) === 'deck' && game.floor === 'deck', 20);
+    expect(QUIET.checkpoints[game.escape.checkpoint].id).toBe('lobby');
+    expect(game.escape.highAlert).not.toBeNull();
+  });
+
+  it('can be shot upstairs: dead for good, the shot logged, nothing heard on the deck', () => {
+    const at = { x: 30, z: 22.5 };
+    const armed = startArmed(QUIET);
+    const shot = shoot(QUIET, armed, viewFrom(at, PLANS[0].lens), 'upper');
+    expect(shot).toMatchObject({ fired: true, camera: 0, hit: null, noise: null });
+    expect(shot.escape.upstairsCameras.map(({ state }) => state)).toEqual(['dead', 'sweeping']);
+    expect(shot.escape.cameras).toBe(armed.cameras);
+    expect(shot.escape.record.shots).toBe(armed.record.shots + 1);
+    // Standing in front of its door now, nothing; a Try again leaves it dead and the other sweeping.
+    const game = play(shot.escape, LAB_ROOM, DOORS.gowning).idle(PLANS[0].period);
+    expect(game.escape.highAlert).toBeNull();
+    const again = retry(QUIET, { ...game.escape, caught: true }).escape;
+    expect(again.upstairsCameras.map(({ state }) => state)).toEqual(['dead', 'sweeping']);
+  });
+
+  it('can’t be shot from the deck, nor the deck’s cameras from upstairs', () => {
+    const armed = startArmed(QUIET);
+    const lens = PLANS[1].lens;
+    expect(shoot(QUIET, armed, viewFrom({ x: 46, z: 22.5 }, lens)).escape.upstairsCameras).toBe(armed.upstairsCameras);
+    const deckLens = QUIET.hack.cameras[0].lens;
+    const up = shoot(QUIET, armed, viewFrom({ x: deckLens.x, z: deckLens.z + 3 }, deckLens), 'upper');
+    expect(up.escape.cameras).toBe(armed.cameras);
   });
 });

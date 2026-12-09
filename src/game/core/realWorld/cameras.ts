@@ -101,6 +101,32 @@ export function stepCamera(
   return { camera: { state: 'sweeping', phase: (phase + dt) % plan.period }, raised: false };
 }
 
+/**
+ * One frame of each camera on a floor, in the plans' order; `raised`: one of
+ * them made Danilo out and set the alarm off itself.
+ */
+export function stepCameras(
+  room: RealWorldRoom,
+  doorsOpen: boolean,
+  plans: readonly CameraPlan[],
+  cameras: readonly Camera[],
+  player: CellCenter | null,
+  sight: number,
+  dt: number
+): { cameras: Camera[]; raised: boolean } {
+  let raised = false;
+  const stepped = cameras.map((camera, i) => {
+    const step = stepCamera(room, doorsOpen, plans[i], camera, player, sight, dt);
+    raised ||= step.raised;
+    return step.camera;
+  });
+  return { cameras: stepped, raised };
+}
+
+/** Back on after a Try again: a shot one stays dead; the rest sweep from the start. */
+export const restartCameras = (plans: readonly CameraPlan[], cameras: readonly Camera[]): Camera[] =>
+  cameras.map((camera, i) => (camera.state === 'dead' ? camera : startCamera(plans[i])));
+
 /** How far the look ray may pass from a camera's lens and still hit it: it's about this big. */
 const LENS_SLACK = 0.4;
 
