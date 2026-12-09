@@ -3,6 +3,8 @@ allowBuilds:
 
 # Storybook 11 lists @joshwooding/vite-plugin-react-docgen-typescript as an optional peer, but pnpm
 # installs it anyway, and its glob 13 / minimatch 10 carry advisories fixed only in the next majors.
-# We use the default react-docgen (TypeScript 7.0 has no API for server docgen), so drop the plugin.
+# TypeScript 7.0 has no compiler API for Storybook's server docgen, so Storybook falls back to the
+# builder's react-docgen, which is why react-docgen is a direct devDependency; drop the plugin.
+# Once on TypeScript 7.1+, remove both this override and react-docgen.
 overrides:
   '@joshwooding/vite-plugin-react-docgen-typescript': '-'
