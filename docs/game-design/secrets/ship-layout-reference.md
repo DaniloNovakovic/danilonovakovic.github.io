@@ -345,7 +345,7 @@ with gaps and for anything placed inside a wall; add each new draft to it.
   bridge watches its pods, and on a breach the crew run past it. Lit side
   sees its reflection, dark side sees in, so the corridor stays the side way
   round. Needs one new rule: a glass wall stops feet, not sight.
-- **Draft 3: the upper deck, the research floor (#208).** Approved; #208 builds it with the lift ride. Secret,
+- **Draft 3: the upper deck, the research floor (#208).** Approved; built: the landing, corridor and gowning room with the lift ride (#232), the three rooms off the corridor and the logger (#233). Secret,
   but every room a workplace first (Danilo): who works in it by day, what
   they need, where they sit (back to a wall, the door in view, never in line
   with it). The lab and vent as built, the rest wrapped round the vent's

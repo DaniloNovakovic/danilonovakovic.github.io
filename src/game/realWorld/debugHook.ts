@@ -19,6 +19,7 @@ import {
   type Errand,
   type Escape,
   type EscapePlan,
+  type EscapeRecord,
   type Floor,
   type LiftDoors,
   type Explorer,
@@ -120,7 +121,7 @@ export interface RealWorldDebugState {
   /** Aliens stunned so far: the silent count. */
   stuns: number;
   /** What the logger upstairs prints (#233): shots fired, who was hit or stunned (in `guards` order), alarms raised. */
-  record: { shots: number; struck: readonly boolean[]; stunned: readonly boolean[]; alarms: number };
+  record: EscapeRecord;
   /** The logger's log as it stands (#233), a line each, unworded. */
   log: LogLine[];
   /** Seconds to the chime; at or under 0, they're on their way back. */

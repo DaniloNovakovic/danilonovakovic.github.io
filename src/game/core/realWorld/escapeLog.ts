@@ -77,8 +77,9 @@ function subjectsOf(guards: readonly GuardPlan[]): Subject[] {
 }
 
 /** How the log files an alien: stunned, hit but still standing, or left alone. */
-const ALIEN_LINE = ['stunned', 'struck', 'letBe'] as const;
-const alienLine = (record: EscapeRecord, i: number) => (record.stunned[i] ? 0 : record.struck[i] ? 1 : 2);
+type AlienLine = 'stunned' | 'struck' | 'letBe';
+const alienLine = (record: EscapeRecord, i: number): AlienLine =>
+  record.stunned[i] ? 'stunned' : record.struck[i] ? 'struck' : 'letBe';
 
 /**
  * The log of this escape, in order: how it began (always, since the logger
@@ -88,17 +89,17 @@ const alienLine = (record: EscapeRecord, i: number) => (record.stunned[i] ? 0 : 
  */
 export function escapeLog(plan: EscapePlan, { armed, record, cameras }: Escape): LogLine[] {
   const subjects = subjectsOf(plan.guards);
-  const byLine = (which: number): LogLine[] =>
-    subjects.filter((_, i) => alienLine(record, i) === which).map((who) => ({ line: ALIEN_LINE[which], who }));
+  const byLine = (line: AlienLine): LogLine[] =>
+    subjects.filter((_, i) => alienLine(record, i) === line).map((who) => ({ line, who }));
   const lines: LogLine[] = [{ line: 'header' }, { line: 'woke' }, { line: 'vent' }, { line: 'deck' }];
   if (armed) lines.push({ line: 'armed' });
   if (record.shots) lines.push({ line: 'shots', count: record.shots });
-  lines.push(...byLine(0), ...byLine(1));
+  lines.push(...byLine('stunned'), ...byLine('struck'));
   cameras.forEach((camera, i) => {
     if (camera.state === 'dead') lines.push({ line: 'cameraDead', camera: plan.hack.cameras[i].id });
   });
   if (record.alarms) lines.push({ line: 'alarms', count: record.alarms });
-  lines.push(...byLine(2));
+  lines.push(...byLine('letBe'));
   if (!record.stunned.some(Boolean)) lines.push({ line: 'noStuns' });
   lines.push({ line: 'continues' });
   return lines;

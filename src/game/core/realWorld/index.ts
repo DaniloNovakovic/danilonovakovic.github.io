@@ -56,7 +56,7 @@ export {
   type StoryStopId,
   type TerminalSwitch
 } from './escape';
-export { escapeLog, type LogLine, type Subject } from './escapeLog';
+export { escapeLog, type EscapeRecord, type LogLine, type Subject } from './escapeLog';
 export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { inSeat, type BridgePlan } from './hullBreach';
 export { machineRunning, type LoudMachine } from './loudMachines';
