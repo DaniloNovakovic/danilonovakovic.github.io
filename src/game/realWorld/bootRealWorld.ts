@@ -1,7 +1,7 @@
-import { Color, Fog, Group, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, Fog, Group, Mesh, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import {
-  aimedCall,
   aimedDock,
+  aimedUpstairs,
   angleBetween,
   BRIDGE_AREA,
   aimedFixture,
@@ -11,6 +11,7 @@ import {
   hack,
   DECK_ESCAPE,
   DECK_THROWABLES,
+  escapeLog,
   eyeOf,
   isInside,
   LAB_AREA,
@@ -18,6 +19,7 @@ import {
   liftOpenAt,
   LAB_THROWABLES,
   leaveScreen,
+  LOGGER_SCREEN,
   operate,
   PA_SCREEN,
   retry,
@@ -42,6 +44,7 @@ import {
   type StoryStopId,
   type View
 } from '@/game/core/realWorld';
+import { LOGGER_SCREEN_MESH } from './analysisProps';
 import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom, type BuiltRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
@@ -59,9 +62,17 @@ import { createHitHaze } from './hitHaze';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
 import { createLiftRide } from './liftRide';
+import { wordLog } from './logWords';
 import { createThrowing } from './throwing';
 import { measureRender } from './renderStats';
 import { makeToon, NIGHT_LAB } from './toon';
+
+/** The logger upstairs (#233), stepped up to like a terminal: its screen prints this escape. */
+function loggerReadout(lab: BuiltRoom, text: ScreenText) {
+  const screen = lab.root.getObjectByName(LOGGER_SCREEN_MESH);
+  if (!(screen instanceof Mesh)) return [];
+  return [{ id: LOGGER_SCREEN, screen, lines: (now: Escape) => wordLog(escapeLog(DECK_ESCAPE, now), text.log) }];
+}
 
 export interface RealWorldCallbacks {
   /** The game paused itself (lost pointer lock, `Esc`, tab hidden) or resumed. */
@@ -211,9 +222,17 @@ export function bootRealWorld(
   const stepBack = () => {
     if (!stopped && !paused) escape = leaveScreen(escape);
   };
-  const screens = createDeckScreens(ship, DECK_ESCAPE, host, text, isTouch, { onChoose: choose, onBack: stepBack });
-  /** At a screen on the deck: the mouse is for its pointer, the keys for its choices. */
-  const atScreen = () => onDeck() && !!escape.screen;
+  const screens = createDeckScreens(
+    ship,
+    DECK_ESCAPE,
+    host,
+    text,
+    isTouch,
+    { onChoose: choose, onBack: stepBack },
+    loggerReadout(lab, text)
+  );
+  /** At a screen (on the deck, or the logger upstairs): the mouse is for its pointer, the keys for its choices. */
+  const atScreen = () => !!escape.screen && (escape.screen === LOGGER_SCREEN ? upstairs() : onDeck());
   const fixtures = createFixtures(host, text, isTouch, lab.vent, {
     onWake(dock) {
       escape = wakeDrone(DECK_ESCAPE, escape, dock);
@@ -359,7 +378,7 @@ export function bootRealWorld(
   const deckAim = (onTheDeck: boolean, standing: boolean, local: View) => {
     if (onTheDeck)
       return { dock: aimedDock(DECK_ESCAPE, escape, local), deckSwitch: aimedSwitch(DECK_ESCAPE, escape, local) };
-    if (standing && upstairs()) return { dock: null, deckSwitch: aimedCall(DECK_ESCAPE, local) };
+    if (standing && upstairs()) return { dock: null, deckSwitch: aimedUpstairs(DECK_ESCAPE, escape, local) };
     return NOTHING_ON_DECK;
   };
   /** What the crosshair rests on, `standing` up and free to look round. */
@@ -392,6 +411,8 @@ export function bootRealWorld(
     }
     if (reachedDeck && !stopped) sneak(dt);
     if (reachedDeck) lift.show(escape, seconds, dt);
+    // Upstairs, the logger's screen (#233).
+    if (upstairs()) screens.show(escape, null, explorer.walker);
     if (!onDeck()) {
       held.show(escape.charge, dt, seconds);
       haze.show(null, seconds);

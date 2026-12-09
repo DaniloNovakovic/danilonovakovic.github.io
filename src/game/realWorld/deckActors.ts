@@ -10,7 +10,8 @@ import {
   MeshBasicMaterial,
   RingGeometry,
   Vector3,
-  type Camera
+  type Camera,
+  type Object3D
 } from 'three';
 import {
   autoDoorOpen,
@@ -389,6 +390,12 @@ export interface DeckActors {
   dispose(): void;
 }
 
+/** Whether `object` and every group it's in is shown: one in a room that's hidden (Danilo upstairs, #233) isn't. */
+function isShown(object: Object3D): boolean {
+  for (let at: Object3D | null = object; at; at = at.parent) if (!at.visible) return false;
+  return true;
+}
+
 /**
  * A noise, drawn: a ring on the floor spreading out to the noise's reach, so
  * you see who's inside it. Under reduced motion it doesn't spread, it shows
@@ -683,7 +690,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         const head = heads[i].set(view.alien.root.position.x, HEAD_HEIGHT, view.alien.root.position.z);
         deck.root.localToWorld(head);
         head.project(camera);
-        const onScreen = head.z < 1 && Math.abs(head.x) < 1.2 && Math.abs(head.y) < 1.2;
+        // Upstairs, the deck's hidden: no marker shows through the floor.
+        const onScreen = isShown(view.alien.root) && head.z < 1 && Math.abs(head.x) < 1.2 && Math.abs(head.y) < 1.2;
         view.marker.style.visibility = onScreen ? 'visible' : 'hidden';
         view.marker.style.left = `${((head.x + 1) / 2) * width}px`;
         view.marker.style.top = `${((1 - head.y) / 2) * height}px`;

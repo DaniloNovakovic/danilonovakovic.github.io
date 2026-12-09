@@ -27,7 +27,7 @@ export {
 export * from './labRoom';
 export { angleBetween } from './patrol';
 export {
-  aimedCall,
+  aimedUpstairs,
   aimedDock,
   aimedSwitch,
   canPick,
@@ -39,6 +39,7 @@ export {
   isTerminalSwitch,
   switchId,
   operate,
+  LOGGER_SCREEN,
   PA_SCREEN,
   screenOf,
   retry,
@@ -55,6 +56,7 @@ export {
   type StoryStopId,
   type TerminalSwitch
 } from './escape';
+export { escapeLog, type LogLine, type Subject } from './escapeLog';
 export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { inSeat, type BridgePlan } from './hullBreach';
 export { machineRunning, type LoudMachine } from './loudMachines';

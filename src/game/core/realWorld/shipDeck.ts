@@ -410,6 +410,8 @@ export const DECK_ESCAPE: EscapePlan = {
     panel: { x: 49.2, y: 1.3, z: 12.08 },
     checkpoint: 'lobby'
   },
+  // The logger's screen upstairs (#233): on its cabinet, by the analysis room's door, facing west.
+  logger: { face: { x: 23.5, y: 1.35, z: 30.5 } },
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
     docks: [

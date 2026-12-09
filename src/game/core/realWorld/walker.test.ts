@@ -72,7 +72,8 @@ describe('the lab room', () => {
     const blocked = (x: number, z: number) =>
       footprintsOf(LAB_ROOM).some((footprint) => distanceTo(footprint, x, z) < REAL_WORLD_PLAYER_RADIUS);
     expect(blocked(LAB_ROOM.wake.x, LAB_ROOM.wake.z)).toBe(false);
-    const [door] = findCells(walls, 'D');
+    // The lab's own door, into the gowning room (#232).
+    const [door] = findCells(walls, 'S');
     const [vent] = findCells(walls, 'V');
     expect(blocked(door.x, door.z - REAL_WORLD_CELL / 2 - 0.6)).toBe(false);
     expect(blocked(vent.x - REAL_WORLD_CELL / 2 - 0.6, vent.z)).toBe(false);

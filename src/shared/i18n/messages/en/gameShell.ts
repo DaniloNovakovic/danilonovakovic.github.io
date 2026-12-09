@@ -65,6 +65,7 @@ export const gameShellMessages = {
     promptCallLift: 'Hold click or E to call the lift down',
     promptCallLiftTouch: 'Hold to call the lift',
     promptCrewOnly: 'Call panel · wants a crew tag',
+    promptReadLog: 'Click or E to read the log',
     grab: 'Grab',
     throw: 'Throw',
     pry: 'Pry',
@@ -76,6 +77,7 @@ export const gameShellMessages = {
     tip: 'Tip',
     sit: 'Sit',
     call: 'Call',
+    read: 'Read',
     fire: 'Fire',
     /** The PA panel's little screen by the galley sink. */
     paScreen: { idle: 'PA', hijacking: 'HIJACKING…', break: 'BREAK TIME' },
@@ -92,7 +94,12 @@ export const gameShellMessages = {
      * feed's state, the hint along the bottom, and the back button in its title bar.
      */
     screen: {
-      titles: { corridor: 'CORRIDOR SECURITY', antechamber: 'BRIDGE SECURITY', pa: 'PA · BREAK ROOM' },
+      titles: {
+        corridor: 'CORRIDOR SECURITY',
+        antechamber: 'BRIDGE SECURITY',
+        pa: 'PA · BREAK ROOM',
+        logger: 'LOGGER · SENSOR RECORD'
+      },
       cameras: 'Cameras',
       door: 'Side door',
       alarm: 'Alarm system',
@@ -109,7 +116,32 @@ export const gameShellMessages = {
       feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
       hintKeys: '↑↓ Enter or click to switch · E or walk away to step back',
       hintTouch: 'Tap to switch · tap BACK or walk away to step back',
+      /** On a screen with nothing to pick, only to read (the logger, #233). */
+      hintRead: 'E or walk away to step back',
+      hintReadTouch: 'Tap BACK or walk away to step back',
       back: '‹ BACK'
+    },
+    /**
+     * The logger upstairs (#233): this escape, as the aliens record it.
+     * Clinical, never judging. Its wording is Danilo's to sign off.
+     */
+    log: {
+      lines: {
+        header: 'SUBJECT 3 — UNSCHEDULED WAKE',
+        woke: 'pod 3 open. subject ambulatory.',
+        vent: 'vent grate removed. subject in ventilation.',
+        deck: 'subject on deck 2.',
+        armed: 'sidearm taken from armoury.',
+        shots: 'discharges: {count}.',
+        stunned: '{who}: stunned.',
+        struck: '{who}: struck. not stunned.',
+        cameraDead: 'camera {camera}: destroyed.',
+        alarms: 'high alert raised: {count}.',
+        letBe: '{who}: not engaged.',
+        noStuns: 'no crew incapacitated.',
+        continues: 'logging continues.'
+      },
+      kinds: { researcher: 'researcher', officer: 'officer' }
     },
     /** What the PA says when an alarm goes off, and when high alert dies down. */
     announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',

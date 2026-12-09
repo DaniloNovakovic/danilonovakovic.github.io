@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DECK_ESCAPE,
+  escapeLog,
   LAB_ROOM,
   hack,
   operate,
@@ -20,6 +21,9 @@ import {
   type RealWorldDebugTarget
 } from './debugHook';
 import type { RenderStats } from './renderStats';
+
+/** Nobody hit or stunned, in `guards` order. */
+const NOBODY = DECK_ESCAPE.guards.map(() => false);
 
 const NO_STATS: RenderStats = {
   msPerFrame: 0,
@@ -150,6 +154,8 @@ describe('real-world debug hook', () => {
       hurt: { hits: 0, level: 0, sinceHit: Infinity },
       downed: false,
       stuns: 0,
+      record: { shots: 0, struck: NOBODY, stunned: NOBODY, alarms: 0 },
+      log: escapeLog(DECK_ESCAPE, startEscape(DECK_ESCAPE)),
       breakTime: null,
       highAlert: null,
       panels: [
@@ -378,6 +384,19 @@ describe('real-world debug hook', () => {
     expect(staged.guards[0]).toMatchObject({ x: 13.5, z: 37, state: 'stunned', stunned: true, hits: 1 });
 
     expect(hook.step(3).guards[1].state).toBe('reviving');
+  });
+
+  it('stages the logger’s record (#233): a body laid down counts as stunned, shots and alarms as given', () => {
+    const hook = createRealWorldDebugHook(fakeWorld().target);
+    const { record, log } = hook.stage({ stunned: { 0: { x: 13.5, z: 37 } }, shots: 3, alarms: 1 });
+    expect(record).toEqual({
+      shots: 3,
+      struck: [true, ...NOBODY.slice(1)],
+      stunned: [true, ...NOBODY.slice(1)],
+      alarms: 1
+    });
+    expect(log).toContainEqual({ line: 'stunned', who: { kind: 'researcher', n: 1 } });
+    expect(log).toContainEqual({ line: 'shots', count: 3 });
   });
 
   it('refuses to lay down an alien that caught Danilo, instead of hanging', () => {

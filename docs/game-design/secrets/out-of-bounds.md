@@ -691,9 +691,34 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      lobby sets the **lobby checkpoint** (ranked below the armoury, so it
      never replaces a later one). The vent's duct still runs inside the
      service chase; its far end passes inside the landing's west wall, drawn
-     from the duct as open. Still drafts: the analysis room, the reference
-     store and the office (#233) and the corridor's cameras (#234), shut doors
-     for now.
+     from the duct as open. Still a draft: the corridor's cameras (#234).
+   - **The rooms off the research floor's corridor** (#233, built to draft 3,
+     which now reads them from `LAB_ROOM`). Each a workplace first, with
+     sliding doors (`P`). The **analysis room**: the monitor wall (a screen
+     per subject; the third, his, the broken drawn street), three
+     workstations facing it, the lead's desk against the west wall facing the
+     door, the files; lit only by its monitor wall. The **logger** by its
+     door prints this escape: aim at it and Danilo steps up to its screen like
+     a terminal (`LOGGER_SCREEN`, a read-only screen in `deckScreens`). The
+     log is `escapeLog` (`core/realWorld/escapeLog.ts`), built from the
+     escape's state plus its `record`: shots fired, who was hit and who was
+     stunned (once stunned, always on record, even revived), and how many
+     times the ship went to high alert. A Try again keeps the record. Lines:
+     the wake, the vent, the deck; the blaster taken; discharges; each alien
+     stunned, or struck and standing; each camera destroyed; high alert
+     raised; each alien "not engaged"; "no crew incapacitated" when nobody
+     was stunned; "logging continues". Clinical, never judging; wording in the
+     i18n messages, for Danilo's sign-off. The **reference store** (dark): the
+     scanning bench by the door (a hammer and a sketchbook, tagged subject
+     3), shelves with an aisle (a teddy beside a rifle, a wedding photo
+     beside a war headline). The **lead's office**: the desk in the far
+     corner facing the door, its family's photo, a desk lamp left on (the
+     room's one light), a visitor's chair, a bookshelf, a plant, the hammer
+     sketches pinned opposite, and the conclusion it keeps crossing out on a
+     whiteboard by the books ("Subject 3 is a pattern." / "…is a tool-user."
+     / "…behaves as", struck; "Subject 3", left standing). Past the draft:
+     the desks have chairs, and the conclusion is on a whiteboard (where the
+     draft's note put it) so it reads from across the room.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room** (since #213
@@ -721,7 +746,9 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - The antechamber and the control room are drawn as a room of their own,
      shown only while Danilo's in them or someone's at the door between.
    - **Quietly counted.** The session keeps a silent count of stuns; OB4
-     never shows it (a later act or #141 decides where it surfaces).
+     never shows it as a number (a later act or #141 decides where it
+     surfaces). The one place the game shows Danilo his own choices is the
+     logger upstairs (#233), and only as the aliens' record.
    - **Later, not OB4.** A hacking minigame of our own (Deus Ex as a feeling
      only); pickpocketing (maybe the Coop, #173); dragging bodies, with
      medics or backup coming for found ones; a lethal option (a story call

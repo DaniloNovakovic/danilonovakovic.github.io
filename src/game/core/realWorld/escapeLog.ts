@@ -1,0 +1,105 @@
+import type { Point3 } from './aim';
+import type { Escape, EscapePlan } from './escape';
+import type { GuardKind, GuardPlan } from './stealth';
+
+/**
+ * The logger in the research floor's analysis room (#233): it takes in what
+ * the ship's sensors see and prints it. Tonight that's this escape. The log
+ * is built from the escape's own state, so it's true to the playthrough, and
+ * worded the way the aliens record: clinically, never judging.
+ *
+ * `EscapeRecord` is what the escape keeps for it, past what it needs for its
+ * own rules: a Try again doesn't undo any of it (the logger saw it happen).
+ */
+export interface EscapeRecord {
+  /** Shots Danilo has fired. */
+  shots: number;
+  /** In `guards` order: hit by a shot at least once. */
+  struck: readonly boolean[];
+  /** In `guards` order: stunned at least once (a revived one stays recorded). */
+  stunned: readonly boolean[];
+  /** Times the ship went to high alert (raised while it was calm). */
+  alarms: number;
+}
+
+/** The logger, upstairs (#233): its screen, in the research floor's own coordinates. */
+export interface LoggerPlan {
+  face: Point3;
+}
+
+export const startRecord = (guards: readonly GuardPlan[]): EscapeRecord => ({
+  shots: 0,
+  struck: guards.map(() => false),
+  stunned: guards.map(() => false),
+  alarms: 0
+});
+
+/** A shot fired: `target` the alien it hit (null for none), `stunned` whether that left it stunned. */
+export function recordShot(record: EscapeRecord, target: number | null, stunned: boolean): EscapeRecord {
+  const mark = (list: readonly boolean[], on: boolean) =>
+    on && target !== null && !list[target] ? list.map((each, i) => each || i === target) : list;
+  return {
+    ...record,
+    shots: record.shots + 1,
+    struck: mark(record.struck, true),
+    stunned: mark(record.stunned, stunned)
+  };
+}
+
+/** A frame's alarm: `raised` this frame, `wasCalm` before it. Only going from calm to high alert counts. */
+export const recordAlarm = (record: EscapeRecord, raised: boolean, wasCalm: boolean): EscapeRecord =>
+  raised && wasCalm ? { ...record, alarms: record.alarms + 1 } : record;
+
+/** An alien as the log names it: its kind, and which of that kind (from 1, in the plan's order). */
+export interface Subject {
+  kind: GuardKind;
+  n: number;
+}
+
+/** Lines that read the same in every playthrough that reaches the logger. */
+type FixedLine = 'header' | 'woke' | 'vent' | 'deck' | 'armed' | 'noStuns' | 'continues';
+
+/** One line of the log, as data: the runtime words it. */
+export type LogLine =
+  | { line: FixedLine }
+  | { line: 'shots' | 'alarms'; count: number }
+  | { line: 'stunned' | 'struck' | 'letBe'; who: Subject }
+  | { line: 'cameraDead'; camera: string };
+
+/** Each alien's name in the log: researcher 1, officer 3. */
+function subjectsOf(guards: readonly GuardPlan[]): Subject[] {
+  const seen = new Map<GuardKind, number>();
+  return guards.map(({ kind }) => {
+    const n = (seen.get(kind) ?? 0) + 1;
+    seen.set(kind, n);
+    return { kind, n };
+  });
+}
+
+/** How the log files an alien: stunned, hit but still standing, or left alone. */
+const ALIEN_LINE = ['stunned', 'struck', 'letBe'] as const;
+const alienLine = (record: EscapeRecord, i: number) => (record.stunned[i] ? 0 : record.struck[i] ? 1 : 2);
+
+/**
+ * The log of this escape, in order: how it began (always, since the logger
+ * is reached only after it), the blaster taken, the shots, the aliens
+ * stunned and those hit but standing, the cameras shot dead, the alarms, the
+ * aliens left alone, a line when nobody was stunned, and that it goes on.
+ */
+export function escapeLog(plan: EscapePlan, { armed, record, cameras }: Escape): LogLine[] {
+  const subjects = subjectsOf(plan.guards);
+  const byLine = (which: number): LogLine[] =>
+    subjects.filter((_, i) => alienLine(record, i) === which).map((who) => ({ line: ALIEN_LINE[which], who }));
+  const lines: LogLine[] = [{ line: 'header' }, { line: 'woke' }, { line: 'vent' }, { line: 'deck' }];
+  if (armed) lines.push({ line: 'armed' });
+  if (record.shots) lines.push({ line: 'shots', count: record.shots });
+  lines.push(...byLine(0), ...byLine(1));
+  cameras.forEach((camera, i) => {
+    if (camera.state === 'dead') lines.push({ line: 'cameraDead', camera: plan.hack.cameras[i].id });
+  });
+  if (record.alarms) lines.push({ line: 'alarms', count: record.alarms });
+  lines.push(...byLine(2));
+  if (!record.stunned.some(Boolean)) lines.push({ line: 'noStuns' });
+  lines.push({ line: 'continues' });
+  return lines;
+}
