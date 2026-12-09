@@ -106,6 +106,17 @@ import {
 } from './labProps';
 import { brainScanScreen, oldWorldScreen } from './labScreens';
 import { deliveryCart, wardList } from './landingProps';
+import { files, leadDesk, logger, monitorWall, workstation } from './analysisProps';
+import {
+  bookshelf,
+  officeDesk,
+  pinboard,
+  plant,
+  scanBench,
+  storeShelf,
+  storeWallShelf,
+  whiteboard
+} from './archiveProps';
 import { dryerStack, foldingTable, hamper, linenLine, noticeBoard } from './laundryProps';
 import { droneDock, drums, janitorCart, lampShelf, mopBucket } from './storeProps';
 import { makeToon, NIGHT_LAB } from './toon';
@@ -794,6 +805,19 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   deckDirectory: (kit) => deckDirectory(kit),
   deliveryCart: (kit) => deliveryCart(kit),
   wardList: (kit) => wardList(kit),
+  monitorWall: (kit) => monitorWall(kit),
+  workstation: (kit, nth) => workstation(kit, nth),
+  leadDesk: (kit) => leadDesk(kit),
+  logger: (kit) => logger(kit),
+  files: (kit) => files(kit),
+  scanBench: (kit) => scanBench(kit),
+  storeShelf: (kit) => storeShelf(kit),
+  storeWallShelf: (kit) => storeWallShelf(kit),
+  officeDesk: (kit) => officeDesk(kit),
+  bookshelf: (kit) => bookshelf(kit),
+  pinboard: (kit) => pinboard(kit),
+  whiteboard: (kit) => whiteboard(kit),
+  plant: (kit) => plant(kit),
   bootBench: (kit) => bootBench(kit),
   emergencyLocker: (kit) => emergencyLocker(kit),
   droneFlap: (kit) => droneFlap(kit),

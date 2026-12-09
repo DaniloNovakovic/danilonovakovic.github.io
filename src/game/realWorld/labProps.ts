@@ -243,7 +243,8 @@ export function shatteredPod(kit: PropKit) {
   return group;
 }
 
-function sketchTexture() {
+/** The sketchbook page: a stick figure swinging a hammer at the page, how Danilo got out. */
+export function sketchTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 160;

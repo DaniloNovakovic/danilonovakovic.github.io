@@ -25,7 +25,9 @@
  * whole floor's: the freight lift's car and the landing it opens onto, the
  * corridor along the lab's south wall (a viewing window onto it), the gowning
  * room between the corridor and the lab's door, and the three rooms off the
- * corridor (shut for now). At night nobody's up here.
+ * corridor (#233): the analysis room, where the logger prints this escape;
+ * the reference store, what came with each subject; and the lead
+ * researcher's office. At night nobody's up here.
  */
 export type RealWorldMap = readonly string[];
 
@@ -57,8 +59,8 @@ const LAB_WALLS: RealWorldMap = [
   '###S#GG########...#',
   // The gowning room (cols 1–3), its door east onto the corridor; the corridor from the landing west.
   '#...P.............#',
-  // Off the corridor, shut for now: the analysis room, the reference store, the lead researcher's office.
-  '#######D#D#######D#',
+  // Off the corridor (#233): the analysis room, the reference store, the lead researcher's office.
+  '#######P#P#######P#',
   '#.......#....#....#',
   '#.......#....#....#',
   '#.......#....#....#',
@@ -136,7 +138,21 @@ export type FurnitureKind =
   | 'emergencySuits'
   // The research floor's landing (#232).
   | 'deliveryCart'
-  | 'wardList';
+  | 'wardList'
+  // The rooms off its corridor (#233): the analysis room, the reference store, the lead's office.
+  | 'monitorWall'
+  | 'workstation'
+  | 'leadDesk'
+  | 'logger'
+  | 'files'
+  | 'scanBench'
+  | 'storeShelf'
+  | 'storeWallShelf'
+  | 'officeDesk'
+  | 'bookshelf'
+  | 'pinboard'
+  | 'whiteboard'
+  | 'plant';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -237,7 +253,25 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   // The landing (#232): a delivery for the gowning room on a trolley, under eye height; the rota and the
   // ward list pinned flat on the wall.
   deliveryCart: { width: 2, depth: 1, top: 1.1 },
-  wardList: { width: 1.6, depth: 0.05, top: 2 }
+  wardList: { width: 1.6, depth: 0.05, top: 2 },
+  // The analysis room (#233). A desk's `facing` is the way whoever sits at it looks. The monitor wall, a
+  // screen per subject, along the south wall; a workstation, its chair tucked in behind; the lead's desk;
+  // the logger, a cabinet with its screen and printer, nobody sees over; the filing cabinets.
+  monitorWall: { width: 13, depth: 0.4, top: 2.6 },
+  workstation: { width: 2.6, depth: 1.4, top: 1.25 },
+  leadDesk: { width: 2.6, depth: 1, top: 0.95 },
+  logger: { width: 2, depth: 0.7, top: 1.75 },
+  files: { width: 2.4, depth: 0.6, top: 1.3 },
+  // The reference store: the scanning bench, the free-standing shelves (both sides), those on the wall.
+  scanBench: { width: 3.4, depth: 0.9, top: 0.95 },
+  storeShelf: { width: 8, depth: 0.9, top: 2.2 },
+  storeWallShelf: { width: 10, depth: 0.9, top: 2.2 },
+  // The office: its desk, a bookshelf, the sketches pinned flat on the wall, a plant.
+  officeDesk: { width: 2.6, depth: 1.1, top: 0.95 },
+  bookshelf: { width: 3, depth: 0.6, top: 2 },
+  pinboard: { width: 3, depth: 0.05, top: 2.1 },
+  whiteboard: { width: 1.9, depth: 0.05, top: 2.15 },
+  plant: { radius: 0.4, top: 1.2 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -374,6 +408,43 @@ export const LAB_VENT: VentDuct = {
   height: 1.1
 };
 
+/**
+ * The three rooms off the research floor's corridor (#233), each a workplace
+ * first: who works there by day, where they sit (backs to a wall, the door in
+ * view, never in line with it).
+ */
+const RESEARCH_ROOMS: readonly Furniture[] = [
+  // The analysis room, the biggest: the day's researchers review what each subject's simulation recorded.
+  // Three workstations face the monitor wall, a screen per subject (his: the broken drawn street).
+  { kind: 'monitorWall', x: 12, z: 35.6, facing: 'north' },
+  { kind: 'workstation', x: 8, z: 32.6, facing: 'south' },
+  { kind: 'workstation', x: 13.5, z: 32.6, facing: 'south' },
+  { kind: 'workstation', x: 19, z: 32.6, facing: 'south' },
+  // The lead's desk against the west wall, its back to it, facing across to the door, the screens on its
+  // right; its chair; the files beside it.
+  { kind: 'leadDesk', x: 4.6, z: 29.4, facing: 'east' },
+  { kind: 'chair', x: 3.65, z: 29.4, facing: 'east' },
+  { kind: 'files', x: 3.4, z: 33.6, facing: 'east' },
+  // The logger by the door, its back to the east wall: it prints what the ship's sensors see. Tonight, this escape.
+  { kind: 'logger', x: 23.4, z: 31, facing: 'west' },
+  // The reference store: what came with each subject, tagged, and scanned on the bench to build their
+  // simulations. The bench by the door; the shelves deeper in, an aisle between them.
+  { kind: 'scanBench', x: 34.5, z: 27.6, facing: 'south' },
+  { kind: 'storeShelf', x: 33, z: 31.6, facing: 'south' },
+  { kind: 'storeWallShelf', x: 33, z: 35.4, facing: 'north' },
+  // The lead researcher's office, the one room about the aliens themselves: the desk in the far corner
+  // from the door, its back to the wall, facing the way in; its chair; a chair for whoever's called in;
+  // its books; the hammer sketches pinned on the wall opposite; a plant.
+  { kind: 'officeDesk', x: 46, z: 33, facing: 'north' },
+  { kind: 'chair', x: 46, z: 34.4, facing: 'north' },
+  { kind: 'chair', x: 46, z: 30.8, facing: 'south' },
+  { kind: 'bookshelf', x: 42.4, z: 31, facing: 'east' },
+  { kind: 'pinboard', x: 53.97, z: 32, facing: 'west' },
+  // By its books, where it can see from the desk: the conclusion it keeps crossing out.
+  { kind: 'whiteboard', x: 42.03, z: 28.3, facing: 'east' },
+  { kind: 'plant', x: 53, z: 35, facing: 'north' }
+];
+
 /** The lab itself, inside the research floor: the room Danilo wakes in. */
 export const LAB_AREA: Area = { x0: 0, z0: 0, x1: 27, z1: 21 };
 
@@ -411,7 +482,8 @@ export const LAB_ROOM: RealWorldRoom = {
     { kind: 'sinkMirror', x: 7.5, z: 21.35, facing: 'south' },
     { kind: 'hamper', x: 7.5, z: 23.6, facing: 'north' },
     // The corridor: a bench at the viewing window, where the researchers stop to look in.
-    { kind: 'visitorBench', x: 18, z: 23.4, facing: 'north' }
+    { kind: 'visitorBench', x: 18, z: 23.4, facing: 'north' },
+    ...RESEARCH_ROOMS
   ],
   // Facing the procedure bay and the watch desk; the pods (and the others) behind.
   wake: { x: 13.5, z: 7.7, yaw: Math.PI - 0.4 },

@@ -1,4 +1,4 @@
-import { LAB_ROOM, type RealWorldRoom } from '@/game/core/realWorld/labRoom';
+import { LAB_ROOM } from '@/game/core/realWorld/labRoom';
 import { DECK_ESCAPE } from '@/game/core/realWorld/shipDeck';
 import type { BlockoutPlan, Mark, ShipMap } from '../blockout';
 import { BRIDGE_DRAFT } from './bridge';
@@ -19,18 +19,16 @@ import { BRIDGE_DRAFT } from './bridge';
 
 /**
  * Built in #232: the freight lift's car, the landing, the corridor with the
- * viewing window, the gowning room and the lab's door are the game's own now
- * (`LAB_ROOM`, the lab's plan being the whole floor's). Still drafts: the
- * three rooms off the corridor, shut in the game for now (#233), and the
- * corridor's cameras (#234). Here their doors are as drafted, and so are
- * their lights (the analysis room glows from its monitors; the store is
- * dark; a desk lamp left on in the office).
+ * viewing window, the gowning room and the lab's door. Built in #233: the
+ * three rooms off the corridor, their furniture and their finishes. All of it
+ * is the game's own now (`LAB_ROOM`, the lab's plan being the whole floor's).
+ * Still a draft: the corridor's cameras (#234).
+ *
+ * The rooms' lights at night are their furniture's own, not ceiling strips,
+ * so the plan shows them dark: the analysis room glows from its monitor wall,
+ * the store is dark, and the office has the desk lamp left on.
  */
-const room: RealWorldRoom = {
-  ...LAB_ROOM,
-  walls: LAB_ROOM.walls.map((row, i) => (i === 8 ? row.replaceAll('D', 'P') : row)),
-  strips: [...(LAB_ROOM.strips ?? []), { x: 46, z: 33 }]
-};
+const room = LAB_ROOM;
 
 const toward = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
 
@@ -46,34 +44,13 @@ const notes: Mark[] = [
   { kind: 'note', label: 'each thing tagged with its subject', x: 27.6, z: 34.8 },
   { kind: 'note', label: 'on the bench: a hammer, a sketchbook (subject 3)', x: 27.6, z: 30.2 },
   { kind: 'note', label: 'its family photo on the desk', x: 42.6, z: 34.9 },
-  { kind: 'note', label: 'a conclusion, crossed out, again', x: 42.6, z: 29.4 }
+  { kind: 'note', label: 'a conclusion, crossed out, again', x: 42.6, z: 29.4 },
+  { kind: 'note', label: 'lit by its monitor wall, no strip', x: 12, z: 28.4 },
+  { kind: 'note', label: 'a desk lamp left on', x: 47.6, z: 36.4 }
 ];
 
 export const UPPER_DRAFT: BlockoutPlan = {
   room,
-  props: [
-    // The analysis room: the day's researchers review what the subjects' simulations recorded. The monitor wall
-    // they face; the lead's desk against the west wall, facing across to the door, the screens on its right; the logger.
-    { label: 'monitor wall (a screen per subject)', x: 12, z: 35.6, width: 13, depth: 0.4, facing: 'north' },
-    { label: 'workstation', x: 8, z: 32.6, width: 2.6, depth: 1, facing: 'south' },
-    { label: 'workstation', x: 13.5, z: 32.6, width: 2.6, depth: 1, facing: 'south' },
-    { label: 'workstation', x: 19, z: 32.6, width: 2.6, depth: 1, facing: 'south' },
-    { label: 'lead’s desk', x: 4.6, z: 29.4, width: 2.6, depth: 1, facing: 'east' },
-    { label: 'the logger + printer', x: 23.4, z: 31, width: 2, depth: 0.7, facing: 'west' },
-    { label: 'files', x: 3.4, z: 33.6, width: 2.4, depth: 0.6, facing: 'east' },
-    // The reference store: what came with the subjects, scanned to build their simulations.
-    // The bench by the door under the one light; the shelves deeper in, an aisle between.
-    { label: 'scanning bench', x: 34.5, z: 27.6, width: 3.4, depth: 0.9, facing: 'south' },
-    { label: 'shelves', x: 33, z: 31.6, width: 8, depth: 0.9, facing: 'south' },
-    { label: 'shelves', x: 33, z: 35.4, width: 10, depth: 0.9, facing: 'north' },
-    // The lead researcher's office: the desk in the far corner from the door, its back to the wall, facing
-    // the way in; a chair for whoever's called in; its books; the sketches it keeps looking at, pinned opposite.
-    { label: 'desk', x: 46, z: 33, width: 2.6, depth: 1.1, facing: 'north' },
-    { label: 'chair', x: 46, z: 30.8, width: 0.8, depth: 0.8, facing: 'south' },
-    { label: 'bookshelf', x: 42.4, z: 31, width: 3, depth: 0.6, facing: 'east' },
-    { label: 'pinboard: hammer sketches', x: 53.6, z: 32, width: 3, depth: 0.1, facing: 'west' },
-    { label: 'plant', x: 53, z: 35, width: 0.8, depth: 0.8, facing: 'north' }
-  ],
   actors: [
     // The second drone, up with you (built, #232): off the lift, down the corridor, through the gowning room
     // into the lab to sweep up your pod's glass.
@@ -84,7 +61,7 @@ export const UPPER_DRAFT: BlockoutPlan = {
     { kind: 'camera', label: 'camera: the gowning room door', x: 22.5, z: 21.2, look: toward(22.5, 21.2, 13.5, 23) },
     { kind: 'camera', label: 'camera: the office door', x: 43.5, z: 21.2, look: toward(43.5, 21.2, 52.5, 24.5) },
     { kind: 'dock', label: 'drone, riding up', x: 46.5, z: 13.8 },
-    { kind: 'console', label: 'the logger', x: 22.6, z: 31 },
+    { kind: 'console', label: 'the logger', x: DECK_ESCAPE.logger.face.x, z: DECK_ESCAPE.logger.face.z },
     ...notes
   ],
   focus: { x0: -3, z0: -3, x1: 60, z1: 39 }
@@ -97,8 +74,9 @@ export const UPPER_NOTES = [
   'The gowning room, between the corridor and the lab: nobody goes in to the subjects in what they wore at breakfast. Clean coats, a sink, a bin for used coats. The lab’s door opens into it.',
   'The corridor runs along the lab’s south wall. The lab gets a viewing window onto it, a bench in front: where the researchers stop to look in without gowning up. From your pod you wake facing it, a black window.',
   'The analysis room, the biggest: the day’s researchers review what each subject’s simulation recorded. Three workstations facing the monitor wall (a screen per subject; yours, the broken drawn street); the lead’s desk against the west wall, its back to it, facing across the room to the door, the screens on its right (the workstations face the screens, as in any control room; the lead keeps the door); the files; and the logger, which takes in what the ship’s sensors see and prints it: tonight, this escape (who you stunned, the alarms, the shots, who you let be).',
-  'The reference store: what came with each subject, tagged, and scanned on the bench to build their simulations. The bench by the door under the one light, the shelves deeper in with an aisle between. On the bench now: a hammer and a sketchbook, tagged subject 3. On the shelves, the rest: a toy beside a weapon, a wedding photo beside a war headline.',
-  'The lead researcher’s office, the one room about the aliens themselves: the desk in the far corner from the door, its back to the wall, facing the way in; a chair for whoever’s called in; its books; its family’s photo on the desk; the hammer sketches pinned on the wall opposite, where it looks up at them; a conclusion it keeps crossing out.',
+  'The reference store: what came with each subject, tagged, and scanned on the bench to build their simulations. The bench by the door under the one light (off at night), the shelves deeper in with an aisle between. On the bench now: a hammer and a sketchbook, tagged subject 3. On the shelves, the rest: a toy beside a weapon, a wedding photo beside a war headline.',
+  'The lead researcher’s office, the one room about the aliens themselves: the desk in the far corner from the door, its back to the wall, facing the way in; a chair for whoever’s called in; its books; its family’s photo on the desk; the hammer sketches pinned on the wall opposite, where it looks up at them; a conclusion it keeps crossing out, on the whiteboard by its books.',
+  'Built (#233), and where the game went past the draft: each workstation has its chair tucked in behind it, and the lead has a chair at each desk; the crossed-out conclusion is on a whiteboard by the bookshelf (where draft 3 noted it), big enough to read from across the room; the analysis room and the office are lit by their furniture (the monitor wall, the desk lamp), not by ceiling strips. Aim at the logger and you step up to its screen, as at the terminals downstairs: it prints this escape from the escape’s own record.',
   'The vent stays as built: its duct runs inside the service chase between the lab and the lift, and the rooms wrap round it.'
 ];
 

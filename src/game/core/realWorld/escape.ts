@@ -23,6 +23,7 @@ import {
   type Camera
 } from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
+import { recordAlarm, recordShot, startRecord, type EscapeRecord, type LoggerPlan } from './escapeLog';
 import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
 import {
   arrivedWithDanilo,
@@ -120,9 +121,18 @@ export type TerminalSwitch = `terminal:${string}`;
  * Something on the deck worked by hand: the armoury's release button, the
  * blaster in it, the PA panel, an alarm panel, a terminal; tipping a stunned
  * pilot out of the pilot seat, sitting in it (#189); upstairs, the landing's
- * call panel, to take the lift down (#232).
+ * call panel, to take the lift down (#232), and the logger, to read it (#233).
  */
-export type DeckSwitch = 'release' | 'blaster' | 'pa' | 'tip' | 'seat' | 'call' | AlarmSwitch | TerminalSwitch;
+export type DeckSwitch =
+  | 'release'
+  | 'blaster'
+  | 'pa'
+  | 'tip'
+  | 'seat'
+  | 'call'
+  | 'logger'
+  | AlarmSwitch
+  | TerminalSwitch;
 
 /** Whether `what` is an alarm panel. */
 export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !!what?.startsWith('alarm:');
@@ -148,6 +158,8 @@ export interface EscapePlan {
   machines?: readonly LoudMachine[];
   /** The freight lift between the lobby and the research floor (#232). */
   lift: LiftPlan;
+  /** The logger in the research floor's analysis room (#233). */
+  logger: LoggerPlan;
 }
 
 /** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
@@ -179,6 +191,8 @@ export interface Escape {
   charge: Charge;
   /** How many aliens Danilo has stunned, quietly counted: never shown in OB4. */
   stuns: number;
+  /** What the logger upstairs prints (#233): shots, who was hit or stunned, the alarms. */
+  record: EscapeRecord;
   /** Called over the PA: the aliens are off to the break room, or on their way back. */
   breakTime: BreakTime | null;
   /** Danilo's hit meter: armed aliens shoot back. */
@@ -220,6 +234,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   armed: false,
   charge: startCharge(),
   stuns: 0,
+  record: startRecord(plan.guards),
   breakTime: null,
   hurt: startHurt(),
   highAlert: null,
@@ -330,10 +345,17 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
   return terminal ? `terminal:${terminal.id}` : null;
 }
 
-/** Upstairs (#232): the landing's call panel under the crosshair and within reach. Going down, anyone can call the lift. */
-export function aimedCall(plan: EscapePlan, view: View): 'call' | null {
-  const aim = aimMiss(view, plan.lift.panel, SWITCH_REACH);
-  return aim && aim.miss < SWITCH_SLACK ? 'call' : null;
+/**
+ * Upstairs: the landing's call panel (#232; going down, anyone can call the
+ * lift), or the logger (#233) unless Danilo's at it, under the crosshair and within reach.
+ */
+export function aimedUpstairs(plan: EscapePlan, escape: Escape, view: View): 'call' | 'logger' | null {
+  const at = (point: Point3) => {
+    const aim = aimMiss(view, point, SWITCH_REACH);
+    return !!aim && aim.miss < SWITCH_SLACK;
+  };
+  if (at(plan.lift.panel)) return 'call';
+  return escape.screen !== LOGGER_SCREEN && at(plan.logger.face) ? 'logger' : null;
 }
 
 /** The pilot seat's back, what you aim at to sit in it or tip someone out of it. */
@@ -344,10 +366,13 @@ const SCREEN_REACH = 2.6;
 
 /** The PA panel's screen id (#202): its one choice is calling break time. */
 export const PA_SCREEN = 'pa';
+/** The logger's screen id (#233): upstairs, nothing to pick, only the log to read. */
+export const LOGGER_SCREEN = 'logger';
 
-/** The screen `id` names: a terminal's, or the PA panel's (`pa`); undefined for none. */
+/** The screen `id` names: a terminal's, the PA panel's (`pa`) or the logger's; undefined for none. */
 export function screenOf(plan: EscapePlan, id: string | null): Terminal | undefined {
   if (id === PA_SCREEN) return { id, face: plan.breakTime.panel, choices: ['break'] };
+  if (id === LOGGER_SCREEN) return { id, face: plan.logger.face, choices: [] };
   return plan.hack.terminals.find((terminal) => terminal.id === id);
 }
 
@@ -492,6 +517,8 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
       return inSeat(plan.bridge, escape.guards) === null ? { ...escape, storyStop: 'pilotSeat' } : escape;
     case 'call':
       return { ...escape, lift: { ...escape.lift, called: true } };
+    case 'logger':
+      return { ...escape, screen: LOGGER_SCREEN };
   }
 }
 
@@ -558,10 +585,18 @@ export function shoot(given: EscapePlan, escape: Escape, view: View): Shot {
     if (!noticeRate(plan.room, escape.doorOpen, plan.guards[i].kind, guard.patrol, view, sightOf(escape))) return;
     guards[i] = startRaise(plan.room, plan.alarm, guard, view, escape.doorOpen);
   });
-  const stuns = escape.stuns + (target !== null && guards[target].state === 'stunned' ? 1 : 0);
+  const stunned = target !== null && guards[target].state === 'stunned';
+  const stuns = escape.stuns + (stunned ? 1 : 0);
+  const record = recordShot(escape.record, target, stunned);
   // On high alert, a shot is another incident: the quiet minute starts over.
   const highAlert = escape.highAlert && raiseHighAlert();
-  return { escape: { ...escape, charge, guards, cameras, stuns, highAlert }, fired: true, hit: target, camera, noise };
+  return {
+    escape: { ...escape, charge, guards, cameras, stuns, record, highAlert },
+    fired: true,
+    hit: target,
+    camera,
+    noise
+  };
 }
 
 /** How much further than usual the aliens see: further on high alert. */
@@ -599,7 +634,9 @@ export function stepEscape(
 ): Escape {
   if (escape.caught || escape.storyStop) return escape;
   const lifted = stepLiftAndErrand(given, escape, player, upstairs, dt);
-  return stepDeck(given, { ...escape, ...lifted }, player, dt, noises);
+  const next = stepDeck(given, { ...escape, ...lifted }, player, dt, noises);
+  // At the logger, upstairs (#233): he's there until he walks off from it.
+  return escape.screen === LOGGER_SCREEN ? { ...next, screen: stillAtScreen(given, escape, upstairs) } : next;
 }
 
 /** The lift's doors in the walls (#232): solid unless the car is there with them open. */
@@ -703,6 +740,7 @@ function stepDeck(
     charge: stepCharge(escape.charge, dt),
     hurt,
     highAlert: raised ? raiseHighAlert() : stepHighAlert(escape.highAlert, dt),
+    record: recordAlarm(escape.record, raised, !escape.highAlert),
     checkpoint,
     caught
   };

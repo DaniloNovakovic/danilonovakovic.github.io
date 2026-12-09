@@ -198,7 +198,8 @@ export function createDeckCameras(deck: BuiltRoom, plan: EscapePlan, overlay: HT
         at.set(lens.x, lens.y + MARKER_LIFT, lens.z);
         deck.root.localToWorld(at);
         at.project(camera);
-        const onScreen = at.z < 1 && Math.abs(at.x) < 1.2 && Math.abs(at.y) < 1.2;
+        // Upstairs, the deck's hidden: no meter shows through the floor.
+        const onScreen = deck.root.visible && at.z < 1 && Math.abs(at.x) < 1.2 && Math.abs(at.y) < 1.2;
         view.marker.style.visibility = onScreen ? 'visible' : 'hidden';
         view.marker.style.left = `${((at.x + 1) / 2) * width}px`;
         view.marker.style.top = `${((1 - at.y) / 2) * height}px`;

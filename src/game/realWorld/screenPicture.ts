@@ -81,6 +81,8 @@ export interface ScreenPicture {
   feeds: FeedPicture[];
   choices: ChoicePicture[];
   hint: string;
+  /** A screen to read, not to pick on (the logger, #233): its lines, under the title. */
+  lines?: readonly string[];
   /** The pointer, in the screen's pixels (desktop); null for none. */
   pointer: { x: number; y: number } | null;
 }
@@ -155,6 +157,17 @@ function drawChoice(g: CanvasRenderingContext2D, rect: Rect, number: number, cho
   g.fillText(choice.reading, plate.x + plate.w / 2, rect.y + 30);
 }
 
+/** How many lines of a log fit under the title: the latest of them show. */
+const LOG_LINES = 17;
+
+/** A log's lines, the latest at the bottom, as a printout reads. */
+function drawLines(g: CanvasRenderingContext2D, lines: readonly string[]) {
+  g.textAlign = 'left';
+  g.font = '19px monospace';
+  g.fillStyle = INK.text;
+  lines.slice(-LOG_LINES).forEach((line, i) => g.fillText(line, 24, 66 + i * 22));
+}
+
 /** The pointer: an arrow, ink-edged. */
 function drawPointer(g: CanvasRenderingContext2D, { x, y }: { x: number; y: number }) {
   g.beginPath();
@@ -188,6 +201,7 @@ export function drawScreen(
   drawTitle(g, picture.title, layout.back, picture.back);
   layout.feeds.forEach((rect, i) => drawFeed(g, rect, picture.feeds[i]));
   layout.buttons.forEach((rect, i) => drawChoice(g, rect, i + 1, picture.choices[i]));
+  if (picture.lines) drawLines(g, picture.lines);
   g.textAlign = 'center';
   g.font = '16px monospace';
   g.fillStyle = INK.dim;

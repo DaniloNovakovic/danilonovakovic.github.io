@@ -34,6 +34,7 @@ import {
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
 import { paPanel, terminal, type PaWords, type TerminalWords } from './deckProps';
+import type { LogWords } from './logWords';
 import {
   drawScreen,
   firstStop,
@@ -51,8 +52,9 @@ import {
 export interface ScreenText {
   terminalScreen: TerminalWords;
   paScreen: PaWords;
+  log: LogWords;
   screen: Readonly<
-    Record<HackChoice | 'locked' | 'hintKeys' | 'hintTouch' | 'back', string> & {
+    Record<HackChoice | 'locked' | 'hintKeys' | 'hintTouch' | 'hintRead' | 'hintReadTouch' | 'back', string> & {
       titles: Readonly<Record<string, string>>;
       states: Readonly<Record<HackChoice, Readonly<Record<ChoiceStatus, string>>>>;
       feeds: Readonly<Record<Camera['state'], string>>;
@@ -145,6 +147,17 @@ function screenView(prop: Mesh, screen: Terminal, cameras: number): ScreenView {
   return { screen, glass, canvas, texture, layout, feeds, drawn: '' };
 }
 
+/**
+ * A screen with nothing on it to pick, only to read (the logger upstairs,
+ * #233): stepped up to like a terminal. `screen` is the prop's own glass,
+ * already in the world; `lines` what it reads, as the escape has it.
+ */
+export interface Readout {
+  id: string;
+  screen: Mesh;
+  lines(escape: Escape): readonly string[];
+}
+
 export interface DeckScreens {
   /**
    * Show the terminals, the PA panel and the screen Danilo is at as the
@@ -190,7 +203,8 @@ export function createDeckScreens(
   host: HTMLElement,
   text: ScreenText,
   isTouch: boolean,
-  hooks: { onChoose(choice: HackChoice): void; onBack(): void }
+  hooks: { onChoose(choice: HackChoice): void; onBack(): void },
+  readouts: readonly Readout[] = []
 ): DeckScreens {
   const { kit } = deck;
   const terminals = plan.hack.terminals.map(({ face }) => {
@@ -207,9 +221,10 @@ export function createDeckScreens(
   pa.root.position.set(x, y, z - PANEL_DEPTH);
   deck.root.add(pa.root);
 
-  const props = [...terminals.map((each) => each.screen), pa.screen];
+  const props = [...terminals.map((each) => each.screen), pa.screen, ...readouts.map((each) => each.screen)];
+  const readoutOf = new Map(readouts.map((each) => [each.id, each]));
   const views = new Map(
-    [...plan.hack.terminals.map(({ id }) => id), PA_SCREEN].map((id, i) => [
+    [...plan.hack.terminals.map(({ id }) => id), PA_SCREEN, ...readoutOf.keys()].map((id, i) => [
       id,
       screenView(props[i], screenOf(plan, id)!, plan.hack.cameras.length)
     ])
@@ -274,7 +289,13 @@ export function createDeckScreens(
     });
     const title = text.screen.titles[view.screen.id] ?? view.screen.id.toUpperCase();
     const back = { label: text.screen.back, selected: selected === view.screen.choices.length };
-    return { title, back, feeds, choices, hint: isTouch ? text.screen.hintTouch : text.screen.hintKeys, pointer: at };
+    const lines = readoutOf.get(view.screen.id)?.lines(escape);
+    return { title, back, feeds, choices, hint: hintOf(!!lines), lines, pointer: at };
+  };
+  /** The hint along the bottom: picking (keys, or touch), or only reading. */
+  const hintOf = (reading: boolean) => {
+    if (reading) return isTouch ? text.screen.hintReadTouch : text.screen.hintRead;
+    return isTouch ? text.screen.hintTouch : text.screen.hintKeys;
   };
   const draw = (view: ScreenView, escape: Escape) => {
     const picture = pictureOf(view, escape);

@@ -3,6 +3,7 @@ import {
   cameraYaw,
   choiceStatus,
   DECK_ESCAPE,
+  escapeLog,
   heatPips,
   hit,
   hurtLevel,
@@ -18,6 +19,7 @@ import {
   type Errand,
   type Escape,
   type EscapePlan,
+  type EscapeRecord,
   type Floor,
   type LiftDoors,
   type Explorer,
@@ -25,6 +27,7 @@ import {
   type GuardKind,
   type GuardState,
   type HackChoice,
+  type LogLine,
   type StoryStopId
 } from '@/game/core/realWorld';
 import type { RenderStats } from './renderStats';
@@ -117,6 +120,10 @@ export interface RealWorldDebugState {
   downed: boolean;
   /** Aliens stunned so far: the silent count. */
   stuns: number;
+  /** What the logger upstairs prints (#233): shots fired, who was hit or stunned (in `guards` order), alarms raised. */
+  record: EscapeRecord;
+  /** The logger's log as it stands (#233), a line each, unworded. */
+  log: LogLine[];
   /** Seconds to the chime; at or under 0, they're on their way back. */
   breakTime: { left: number } | null;
   /** High alert: seconds until it dies down, unless something else happens; null while the ship is calm. */
@@ -160,6 +167,9 @@ export interface RealWorldStage {
   breakTime?: null;
   /** By guard index: laid down stunned here, as enough blaster hits would leave it (a body to find). */
   stunned?: Record<number, { x: number; z: number; yaw?: number }>;
+  /** For the logger (#233): shots fired, and times the ship went to high alert, so far. */
+  shots?: number;
+  alarms?: number;
 }
 
 export interface RealWorldDebugHook {
@@ -230,7 +240,22 @@ function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): E
       ...next,
       guards: next.guards.map((guard, i) => (stunned[i] ? layDown(plan, i, guard, stunned[i]) : guard))
     };
-  return next;
+  return stageRecord(next, stage);
+}
+
+/** The logger's record as `stage` leaves it: one laid down stunned was hit, and stunned. */
+function stageRecord(escape: Escape, { stunned = {}, shots, alarms }: RealWorldStage): Escape {
+  const { record } = escape;
+  const marked = (list: readonly boolean[]) => list.map((each, i) => each || !!stunned[i]);
+  return {
+    ...escape,
+    record: {
+      shots: shots ?? record.shots,
+      alarms: alarms ?? record.alarms,
+      struck: marked(record.struck),
+      stunned: marked(record.stunned)
+    }
+  };
 }
 
 /** Guard `i` stunned where it's put: shot until it drops, then moved there. One that caught Danilo takes no hits: an error. */
@@ -305,6 +330,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         hurt: { hits: escape.hurt.hits, level: hurtLevel(escape.hurt), sinceHit: escape.hurt.sinceHit },
         downed: isDowned(escape.hurt),
         stuns: escape.stuns,
+        record: escape.record,
+        log: escapeLog(plan, escape),
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
         highAlert: escape.highAlert ? { left: escape.highAlert.left } : null,
         panels: plan.alarm.panels.map(({ id }, i) => ({ id, hacked: escape.panelsHacked[i] })),

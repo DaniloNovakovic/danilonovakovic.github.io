@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aimedCall,
+  aimedUpstairs,
   aimedDock,
   operate,
   retry,
@@ -178,7 +178,7 @@ describe('the freight lift', () => {
   it('comes up for the landing’s call panel and takes Danilo down to the lobby, a checkpoint', () => {
     const game = play(firstDroneOut(), LAB_ROOM, { x: 49.2, z: 13.4 });
     const { panel } = QUIET.lift;
-    expect(aimedCall(QUIET, viewFrom(game.explorer.walker, panel))).toBe('call');
+    expect(aimedUpstairs(QUIET, game.escape, viewFrom(game.explorer.walker, panel))).toBe('call');
     game.set(operate(QUIET, game.escape, 'call'));
     game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
     game.walk([46.5, 11], [44, 7.5]);

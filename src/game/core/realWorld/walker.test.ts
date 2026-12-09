@@ -72,10 +72,54 @@ describe('the lab room', () => {
     const blocked = (x: number, z: number) =>
       footprintsOf(LAB_ROOM).some((footprint) => distanceTo(footprint, x, z) < REAL_WORLD_PLAYER_RADIUS);
     expect(blocked(LAB_ROOM.wake.x, LAB_ROOM.wake.z)).toBe(false);
-    const [door] = findCells(walls, 'D');
+    // The lab's own door, into the gowning room (#232).
+    const [door] = findCells(walls, 'S');
     const [vent] = findCells(walls, 'V');
     expect(blocked(door.x, door.z - REAL_WORLD_CELL / 2 - 0.6)).toBe(false);
     expect(blocked(vent.x - REAL_WORLD_CELL / 2 - 0.6, vent.z)).toBe(false);
+  });
+
+  it('lets Danilo walk from the corridor in to everything the research rooms show (#233)', () => {
+    const STEP = 0.25;
+    const radius = REAL_WORLD_PLAYER_RADIUS;
+    const footprints = footprintsOf(LAB_ROOM);
+    const free = (x: number, z: number) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].every((k) => {
+        const a = (k * Math.PI) / 4;
+        return !isSolidAt(walls, x + Math.cos(a) * radius, z + Math.sin(a) * radius);
+      }) && footprints.every((footprint) => distanceTo(footprint, x, z) >= radius);
+    // Only the corridor (row 7) and the rooms below it.
+    const top = 7 * REAL_WORLD_CELL;
+    const key = (i: number, j: number) => `${i},${j}`;
+    const toGrid = (x: number, z: number) => [Math.round(x / STEP), Math.round((z - top) / STEP)] as const;
+    const start = toGrid(30, top + REAL_WORLD_CELL / 2);
+    const seen = new Set([key(...start)]);
+    const queue = [start];
+    while (queue.length) {
+      const [i, j] = queue.shift()!;
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+      ]) {
+        const [ni, nj] = [i + di, j + dj];
+        if (nj < 0 || seen.has(key(ni, nj)) || !free(ni * STEP, top + nj * STEP)) continue;
+        seen.add(key(ni, nj));
+        queue.push([ni, nj]);
+      }
+    }
+    const spots = {
+      "the logger's screen": [22.2, 31],
+      'the monitor wall': [12, 34.3],
+      'the scanning bench': [34.5, 28.8],
+      "the store's aisle": [33, 33.5],
+      'the whiteboard': [43.2, 28.3],
+      'the pinboard': [53, 32],
+      "the office's visitor chair": [46, 29.6]
+    };
+    for (const [name, [x, z]] of Object.entries(spots))
+      expect(seen.has(key(...toGrid(x, z))), `${name} cut off`).toBe(true);
   });
 });
 

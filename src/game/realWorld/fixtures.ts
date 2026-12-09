@@ -49,6 +49,8 @@ export interface PromptText {
   /** Upstairs, under the crosshair, on the landing's call panel (#232; desktop, then touch). */
   promptCallLift: string;
   promptCallLiftTouch: string;
+  /** Upstairs, under the crosshair, on the logger (#233). */
+  promptReadLog: string;
   /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury's door. */
   promptLocked: string;
   promptBolted: string;
@@ -69,6 +71,7 @@ export interface PromptText {
   tip: string;
   sit: string;
   call: string;
+  read: string;
   /** With the blaster in hand, whenever there's nothing else to do. */
   fire: string;
 }
@@ -88,6 +91,7 @@ export type Prompt =
   | 'tip'
   | 'sit'
   | 'callLift'
+  | 'readLog'
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
@@ -147,7 +151,8 @@ const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalS
   blaster: 'take',
   tip: 'tip',
   seat: 'sit',
-  call: 'callLift'
+  call: 'callLift',
+  logger: 'readLog'
 };
 const switchPrompt = (what: DeckSwitch): Prompt =>
   isAlarmSwitch(what) ? 'hackAlarm' : isTerminalSwitch(what) ? 'terminal' : SWITCH_PROMPT[what];
@@ -159,7 +164,7 @@ const switchHold = (what: DeckSwitch | null): Hold | null => {
 };
 
 /** The switches worked with a click (the touch button's tap), by their prompt. */
-const CLICKS: Partial<Record<Exclude<Prompt, null>, DeckSwitch>> = { take: 'blaster', sit: 'seat' };
+const CLICKS: Partial<Record<Exclude<Prompt, null>, DeckSwitch>> = { take: 'blaster', sit: 'seat', readLog: 'logger' };
 
 /** What's under the crosshair this frame. */
 export interface Aim {
@@ -281,6 +286,7 @@ export function createFixtures(
       button: text.call,
       textOnTouch: true
     },
+    readLog: { text: text.promptReadLog, button: text.read, textOnTouch: false },
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
