@@ -4,6 +4,12 @@
   // Ridge generated artifacts and build output should not skew duplication/health.
   "ignorePatterns": ["**/*.generated.ts", "dist/**", "storybook-static/**", "coverage/**", ".claude/**"],
 
+  // The "-" override in pnpm-workspace.yaml keeps Storybook's optional docgen-typescript peer
+  // (and its vulnerable glob/minimatch) out of the tree, so its target is absent by design.
+  "ignoreDependencyOverrides": [
+    { "package": "@joshwooding/vite-plugin-react-docgen-typescript", "source": "pnpm-workspace.yaml" }
+  ],
+
   // Scene barrels and tuning exports are often same-file or test-facing API.
   "ignoreExportsUsedInFile": {
     "type": true,
