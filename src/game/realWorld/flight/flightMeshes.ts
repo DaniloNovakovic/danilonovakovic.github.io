@@ -16,7 +16,6 @@ import {
   type Material,
   type Object3D
 } from 'three';
-import { flyingPod } from '../bridgeProps';
 import { insectOfficer, type Alien } from '../insectAlien';
 import { glass, type PropKit } from '../labProps';
 import { NIGHT_LAB, seededRandom, type Toon } from '../toon';
@@ -237,9 +236,6 @@ export function escapeBubble(kit: PropKit, radius: number): { root: Group; pilot
   root.add(pilot.root, noInk(new Mesh(new SphereGeometry(radius, 16, 10), glass(NIGHT_LAB.glass, 0.35))));
   return { root, pilot };
 }
-
-/** One of the fled crew's escape pods (#240): the very pod that launched off the ship (`escapePods.ts`). */
-export const fledPod = (kit: PropKit) => flyingPod(kit);
 
 /** The stars far below the field: a wide box of points, scrolled toward Danilo to fly. */
 export const STARS = { count: 900, width: 120, below: { near: 6, far: 50 }, depth: 140 } as const;

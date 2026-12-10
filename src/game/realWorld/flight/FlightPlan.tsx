@@ -89,15 +89,12 @@ function DiveTrail({ plan, flight, sx, sy }: LayerProps) {
   return <polyline points={points} fill="none" stroke="#3d4570" strokeDasharray="3 3" />;
 }
 
-/** How long a knocked-out saucer's cross stays, as the game's sputter does. */
-const SPUTTER_SECONDS = 1.6;
-
 /** Saucer `s`: a disc with a dot for each hit it can still take (dark while diving); knocked out, a cross while it sputters. */
 function SaucerMark({ plan, flight, sx, sy, s }: LayerProps & { s: number }) {
   const { hits, out } = flight.saucers[s];
   const { formation } = plan;
   const at = saucerSeenAt(plan, flight, s);
-  if (out) return flight.t - out.t < SPUTTER_SECONDS ? <Cross x={sx(at.x)} y={sy(at.y)} /> : null;
+  if (out) return flight.t - out.t < formation.sputter ? <Cross x={sx(at.x)} y={sy(at.y)} /> : null;
   const r = formation.radius * SCALE;
   return (
     <g>

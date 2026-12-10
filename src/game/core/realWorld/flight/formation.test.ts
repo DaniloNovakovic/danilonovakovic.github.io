@@ -309,14 +309,15 @@ describe('the fled crew’s pods', () => {
 });
 
 describe('the field holds only so much', () => {
-  it('never more spiky shots or bubbles than the plan draws', () => {
-    const most = { ...FLIGHT_HOME.most, spikes: 2, bubbles: 1 };
+  it('never more soft shots, spiky shots or bubbles than the plan draws', () => {
+    const most = { ...FLIGHT_HOME.most, bolts: 2, spikes: 2, bubbles: 1 };
     const plan: FlightPlan = {
       ...FLIGHT_HOME,
       most,
       formation: {
         ...FLIGHT_HOME.formation,
         toughness: 1,
+        fireEvery: 0.05,
         dive: { ...FLIGHT_HOME.formation.dive, every: 0, spikes: 6 }
       }
     };
@@ -324,8 +325,18 @@ describe('the field holds only so much', () => {
     for (let t = 0; t < 20 && now.phase !== 'cleared'; t += DT) {
       now = stepFlight(plan, now, STILL, DT).flight;
       if (now.phase === 'downed') now = tryAgain(now, plan);
+      expect(now.bolts.length).toBeLessThanOrEqual(most.bolts);
       expect(now.spikes.length).toBeLessThanOrEqual(most.spikes);
       expect(now.bubbles.length).toBeLessThanOrEqual(most.bubbles);
     }
+  });
+
+  it('holds every pilot the blaster can knock out while the slowest bubble still drifts', () => {
+    const { field, bubble, blaster, formation: grid, most } = FLIGHT_HOME;
+    // The slowest bubble pops out mid-field, at the bottom of a dive; the fastest knockouts come a toughness of shots apart.
+    const across = (field.width / 2 + bubble.gone) / bubble.drift.x;
+    const up = (field.depth + bubble.gone - grid.dive.low) / bubble.drift.y;
+    const drifting = Math.min(across, up);
+    expect(most.bubbles).toBeGreaterThanOrEqual(Math.ceil(drifting / (grid.toughness * blaster.every)));
   });
 });

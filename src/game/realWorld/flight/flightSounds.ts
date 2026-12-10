@@ -9,8 +9,8 @@ const STRUCK_GAIN = 0.12;
 const KNOCKED_OUT_GAIN = 0.2;
 const SHOT_DOWN_GAIN = 0.1;
 const WAVE_GAIN = 0.12;
-/** At most one pop this often: a few drones popped in one frame are one pop. */
-const POP_GAP = 0.05;
+/** At most one of each sound this often: a few drones popped (or saucers struck) in one frame are one sound. */
+const SOUND_GAP = 0.05;
 
 export interface FlightSounds {
   /** The sound for a flight event, if it has one; nothing where Web Audio won't start. */
@@ -25,7 +25,6 @@ export interface FlightSounds {
  * little; every one also shows on screen (audio rule 1).
  */
 export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
-  let lastPop = -Infinity;
   const envelope = (context: AudioContext, gain: number, seconds: number) => {
     const level = context.createGain();
     const now = context.currentTime;
@@ -52,22 +51,27 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     osc.stop(now + seconds);
   };
   const vary = (base: number) => base * (0.92 + Math.random() * 0.16);
+  /** `play`, but at most once every `SOUND_GAP` seconds. */
+  const spaced = (play: () => void) => {
+    let last = -Infinity;
+    return () => {
+      const now = audio.context()?.currentTime ?? 0;
+      if (now - last < SOUND_GAP) return;
+      last = now;
+      play();
+    };
+  };
 
   /** Each event's sound; one without a sound isn't here. */
   const sounds: Partial<Record<FlightEvent['type'], () => void>> = {
     fired: () => tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07),
-    popped: () => {
-      const now = audio.context()?.currentTime ?? 0;
-      if (now - lastPop < POP_GAP) return;
-      lastPop = now;
-      tone('square', vary(420), 60, POP_GAIN, 0.18);
-    },
-    struck: () => tone('square', vary(260), 200, STRUCK_GAIN, 0.08),
-    knockedOut: () => {
+    popped: spaced(() => tone('square', vary(420), 60, POP_GAIN, 0.18)),
+    struck: spaced(() => tone('square', vary(260), 200, STRUCK_GAIN, 0.08)),
+    knockedOut: spaced(() => {
       tone('sawtooth', vary(300), 50, KNOCKED_OUT_GAIN, 0.7);
       tone('sine', vary(900), 1500, KNOCKED_OUT_GAIN, 0.12);
-    },
-    shotDown: () => tone('sine', vary(700), 300, SHOT_DOWN_GAIN, 0.1),
+    }),
+    shotDown: spaced(() => tone('sine', vary(700), 300, SHOT_DOWN_GAIN, 0.1)),
     wave: () => tone('triangle', 330, 660, WAVE_GAIN, 0.5),
     hit: () => tone('sine', vary(160), 45, HIT_GAIN, 0.3)
   };

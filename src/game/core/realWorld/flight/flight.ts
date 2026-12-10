@@ -123,8 +123,6 @@ const EPSILON = 1e-9;
 const NOSE = 0.6;
 /** Enemy shots past Danilo's end of the field are gone. */
 const BOLT_GONE = -1;
-/** Bubbles this far past the field's sides or far end are gone. */
-const BUBBLE_GONE = 2;
 
 /** Wave `wave`'s enemies, as it starts: the sweep's drones or the formation's saucers. */
 function waveEnemies(
@@ -366,7 +364,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const later = { ...flight, t };
   const drifting = bubbles.filter((bubble) => {
     const at = bubbleSeenAt(plan, later, bubble);
-    return Math.abs(at.x) < field.width / 2 + BUBBLE_GONE && at.y < field.depth + BUBBLE_GONE;
+    return Math.abs(at.x) < field.width / 2 + plan.bubble.gone && at.y < field.depth + plan.bubble.gone;
   });
   while (drifting.length > most.bubbles) drifting.shift();
 

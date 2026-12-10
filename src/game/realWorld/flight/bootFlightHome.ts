@@ -24,6 +24,7 @@ import {
   type ShipOutcome,
   type Vec
 } from '@/game/core/realWorld/flight';
+import { flyingPod } from '../bridgeProps';
 import { startFrameLoop } from '../frameLoop';
 import { createHitHaze } from '../hitHaze';
 import { createInkPass } from '../inkPass';
@@ -41,7 +42,6 @@ import {
   droneScrap,
   escapeBubble,
   FLIGHT_COLOURS,
-  fledPod,
   saucerLightOn,
   saucerLightOut,
   shotMesh,
@@ -97,7 +97,7 @@ const SAUCER_HEIGHT = 0.6;
 const BUBBLE_HEIGHT = 1;
 const POD_HEIGHT = 1.4;
 /** A knocked-out saucer sputters this long, wobbling and sinking away, before it's gone. */
-const SPUTTER = { seconds: 1.6, sink: 1.2, wobble: 0.25 };
+const SPUTTER = { sink: 1.2, wobble: 0.25 };
 /** Spiky shots spin, bubbles bob and pods tumble (none of it under reduced motion). */
 const SPIKE_SPIN = 6;
 const BUBBLE_BOB = 0.12;
@@ -157,7 +157,7 @@ export function bootFlightHome(
   const kit: PropKit = { toon, animate: () => {}, reducedMotion };
   const saucers = Array.from({ length: formation.columns * formation.rows }, () => crewedSaucer(toon));
   const bubbles = Array.from({ length: most.bubbles }, () => escapeBubble(kit, FLIGHT_HOME.bubble.radius));
-  const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => fledPod(kit));
+  const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => flyingPod(kit));
   const shots = Array.from({ length: most.shots }, shotMesh);
   const bolts = Array.from({ length: most.bolts }, boltMesh);
   const spikes = Array.from({ length: most.spikes }, spikeMesh);
@@ -292,7 +292,7 @@ export function bootFlightHome(
     });
     const at = saucerSeenAt(FLIGHT_HOME, flight, s);
     const since = saucer.out ? flight.t - saucer.out.t : 0;
-    if (since >= SPUTTER.seconds) return;
+    if (since >= formation.sputter) return;
     showAt(root, at, SAUCER_HEIGHT - SPUTTER.sink * since * since);
     const wobble = reducedMotion ? 0 : Math.sin(since * 25) * SPUTTER.wobble;
     body.rotation.set(saucer.out ? 0.3 * since : 0, 0, saucer.out ? 0.5 * since + wobble : 0);

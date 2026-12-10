@@ -54,6 +54,8 @@ export interface FormationPlan {
   radius: number;
   /** Hits that knock a saucer out. */
   toughness: number;
+  /** A knocked-out saucer sputters down this long, then is gone from view. */
+  sputter: number;
   /**
    * One ship breaks off at a time: `every` seconds after the last one's back
    * (or knocked out), for `seconds`, down to `low` over where Danilo was and back up.
@@ -106,8 +108,11 @@ export interface FlightPlan {
    */
   bolt: { radius: number };
   spike: { radius: number };
-  /** A knocked-out saucer's pilot drifts off in an escape bubble: outward and up the field, this fast. */
-  bubble: { drift: Vec; radius: number };
+  /**
+   * A knocked-out saucer's pilot drifts off in an escape bubble: outward and up
+   * the field, this fast, until it's `gone` past the field's edge.
+   */
+  bubble: { drift: Vec; radius: number; gone: number };
   waves: readonly WaveName[];
   sweep: SweepPlan;
   formation: FormationPlan;
@@ -206,10 +211,10 @@ export const FLIGHT_HOME: FlightPlan = {
     radius: 0.55
   },
   blaster: { every: 0.4, speed: 18, radius: 0.15 },
-  most: { shots: 12, bolts: 24, spikes: 24, bubbles: 6 },
+  most: { shots: 12, bolts: 24, spikes: 24, bubbles: 8 },
   bolt: { radius: 0.25 },
   spike: { radius: 0.3 },
-  bubble: { drift: { x: 1.2, y: 1.6 }, radius: 0.45 },
+  bubble: { drift: { x: 1.2, y: 1.6 }, radius: 0.45, gone: 2 },
   waves: ['droneSweep', 'formation'],
   sweep: {
     count: 12,
@@ -231,6 +236,7 @@ export const FLIGHT_HOME: FlightPlan = {
     sway: { reach: 2, every: 8 },
     radius: 0.75,
     toughness: 3,
+    sputter: 1.6,
     dive: { every: 1.5, seconds: 4, low: 7.5, spikes: 1 },
     fireEvery: 28,
     boltSpeed: 5,
