@@ -18,6 +18,16 @@ export {
   type Saucer,
   type ShipOutcome
 } from './flight';
-export { FLIGHT_HOME, slotAt, sweepPath, type Dive, type FlightPlan, type Vec, type WaveName } from './flightPlan';
+export {
+  FLIGHT_HOME,
+  slotAt,
+  sweepPath,
+  type Dive,
+  type FlightPlan,
+  type SearchlightPlan,
+  type Vec,
+  type WaveName
+} from './flightPlan';
+export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
 // Getting hit is OB4's meter.
 export { hurtLevel, type Hurt } from '../shootBack';

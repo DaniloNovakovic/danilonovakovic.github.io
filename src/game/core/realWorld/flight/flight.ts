@@ -12,11 +12,13 @@ import {
   type FlightPlan,
   type Vec
 } from './flightPlan';
+import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
 
 /**
  * Flight Home (OB5, Act 5; #239, the tracer): Danilo flies the alien ship home
  * across a flat field, his blaster firing by itself, through the plan's waves
- * in order (#240): the drone sweep, then the crewed formation. Getting hit is
+ * in order (#240, #241): the drone sweep, the crewed formation, then the
+ * searchlight saucers (`searchlight.ts`). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
  * Downed, everything holds still until Try again, from the start of the wave.
  */
@@ -83,6 +85,8 @@ export interface Flight {
   drones: readonly (number | null)[];
   /** Each saucer of the formation; none outside it. */
   saucers: readonly Saucer[];
+  /** Each searchlight saucer of its wave (`searchlight.ts`); none outside it. */
+  searchlights: readonly Searchlight[];
   /** The saucer breaking off to dive at Danilo, if one is. */
   dive: Dive | null;
   /** When (`t`) the next one may break off, and how many have so far (the columns take turns). */
@@ -108,6 +112,7 @@ export type FlightEvent =
   | { type: 'struck'; saucer: number }
   | { type: 'knockedOut'; saucer: number; at: Vec }
   | { type: 'shotDown'; at: Vec }
+  | SearchlightEvent
   | { type: 'wave'; wave: number }
   | { type: 'hit' }
   | { type: 'downed' }
@@ -124,11 +129,11 @@ const NOSE = 0.6;
 /** Enemy shots past Danilo's end of the field are gone. */
 const BOLT_GONE = -1;
 
-/** Wave `wave`'s enemies, as it starts: the sweep's drones or the formation's saucers. */
+/** Wave `wave`'s enemies, as it starts: the sweep's drones, the formation's saucers or the searchlights. */
 function waveEnemies(
   plan: FlightPlan,
   wave: number
-): Pick<Flight, 'drones' | 'saucers' | 'dive' | 'nextDive' | 'dives'> {
+): Pick<Flight, 'drones' | 'saucers' | 'searchlights' | 'dive' | 'nextDive' | 'dives'> {
   const name = plan.waves[wave];
   const { formation } = plan;
   return {
@@ -137,6 +142,7 @@ function waveEnemies(
       name === 'formation'
         ? Array.from({ length: formation.columns * formation.rows }, () => ({ hits: 0, out: null }))
         : [],
+    searchlights: name === 'searchlight' ? startSearchlights(plan.searchlight) : [],
     dive: null,
     nextDive: formation.arrive,
     dives: 0
@@ -346,6 +352,8 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     saucerFires(s, at);
     return saucer;
   });
+  // The searchlight saucers' cones look for Danilo; a full "?" fires a tractor beam.
+  const swept = stepSearchlights(plan, flight.searchlights, { t, dt, ship, spendShotOn, bubbles, events });
   let dives = flight.dives;
   if (!dive && t >= nextDive) {
     dive = nextDiver(plan, saucers, dives, ship, t);
@@ -373,17 +381,18 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const missedBolts = missing(bolts, plan.bolt.radius);
   const missedSpikes = missing(spikes, plan.spike.radius);
   const hits = bolts.length - missedBolts.length + spikes.length - missedSpikes.length;
-  for (let i = 0; i < hits; i++) events.push({ type: 'hit' });
-  const hurt = stepHurt(flight.hurt, hits, dt);
+  for (let i = 0; i < hits + swept.beamed; i++) events.push({ type: 'hit' });
+  const hurt = stepHurt(flight.hurt, hits + swept.beamed, dt);
 
   const next: Flight = {
     ...flight,
     t,
-    ship,
+    ship: swept.ship,
     shots,
     reload,
     drones,
     saucers,
+    searchlights: swept.searchlights,
     dive,
     nextDive,
     dives,
@@ -396,7 +405,9 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     events.push({ type: 'downed' });
     return { flight: { ...next, phase: 'downed' }, events };
   }
-  const waveDone = drones.every((popped) => popped !== null) && saucers.every(({ out }) => out !== null);
+  const waveDone = [...drones, ...saucers.map(({ out }) => out), ...swept.searchlights.map(({ out }) => out)].every(
+    (gone) => gone !== null
+  );
   if (!waveDone) return { flight: next, events };
   if (flight.wave + 1 >= plan.waves.length) {
     events.push({ type: 'cleared' });

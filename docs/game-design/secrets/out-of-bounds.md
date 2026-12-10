@@ -820,6 +820,14 @@ power-ups and the boss are our own.
 3. **Searchlight saucers.** They sweep the field with OB4's pink camera cone
    and "?" meter. Stay in the cone until it fills and the saucer fires a
    **tractor beam** that pulls you up (a hit).
+   As built (#241): three crewed saucers hover across the far end, each
+   sweeping a cone in the deck cameras' pink. Like a camera, a cone that
+   finds Danilo stops and stares while its "?" fills (about 1.5 s); out of
+   it, the meter drains and the cone sweeps on. Full, the beam pulls him a
+   couple of metres up the field and counts as a hit. Only one beam at a
+   time, so two cones never land two hits at once. Knocked out, their pilots
+   bubble off like the formation's. The deck's camera rules weren't reused:
+   they see through rooms, light and doors, which the flight doesn't have.
 4. **The fled crew drift by.** If Danilo faked the hull breach in OB4, the
    crew's escape pods drift through the field. Shots do nothing to them,
    and the mothership collects them. A callback, not a threat.

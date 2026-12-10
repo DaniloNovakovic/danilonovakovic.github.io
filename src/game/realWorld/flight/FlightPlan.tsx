@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
 import {
+  beamSeenAt,
   bubbleSeenAt,
+  coneSeenAt,
   droneSeenAt,
   FLIGHT_HOME,
   hurtLevel,
   podSeenAt,
   saucerSeenAt,
+  searchlightSeenAt,
   SHIP_SKIPPED,
   slotAt,
   startFlight,
@@ -18,7 +21,7 @@ import {
 } from '@/game/core/realWorld/flight';
 
 /**
- * Flight Home's field drawn flat (#239, #240), like `RoomPlan`: the core's own
+ * Flight Home's field drawn flat (#239, #240, #241), like `RoomPlan`: the core's own
  * flight run to `seconds` into a wave with the ship parked at `shipX`, so a
  * wave can be judged without WebGL. Soft shots are round, spiky ones stars,
  * as in the game: they read apart by shape. Dev only: rendered by its
@@ -59,6 +62,11 @@ const quietPlan = (plan: Plan): Plan => ({
 function whatsLeft({ waves, sweep }: Plan, flight: Flight) {
   if (waves[flight.wave] === 'droneSweep')
     return `drones left ${flight.drones.filter((p) => p === null).length}/${sweep.count}`;
+  if (waves[flight.wave] === 'searchlight') {
+    const flying = flight.searchlights.filter(({ out }) => out === null).length;
+    const meters = flight.searchlights.map(({ alert }) => `${Math.round(alert * 100)}%`).join(' ');
+    return `searchlights left ${flying}/${flight.searchlights.length} · "?" ${meters}`;
+  }
   const flying = flight.saucers.filter(({ out }) => out === null).length;
   return `saucers left ${flying}/${flight.saucers.length} · bubbles ${flight.bubbles.length}`;
 }
@@ -157,6 +165,110 @@ function Formation(props: LayerProps) {
   );
 }
 
+/** The deck cameras' pink, for a calm cone; yellow and orange as its meter fills (as in the game). */
+const CONE_PINK = '#ff9fbf';
+const meterCss = (alert: number) => (alert >= 2 / 3 ? '#ff8a3d' : alert >= 1 / 3 ? '#ffd36e' : CONE_PINK);
+
+/** Searchlight `i`'s cone: a wedge from the saucer, stronger and warmer as its meter fills; faint while it isn't looking. */
+function ConeWedge({ plan, flight, sx, sy, i }: LayerProps & { i: number }) {
+  const cone = coneSeenAt(plan, flight, i);
+  if (!cone) return null;
+  const { from, look, range, halfAngle, alert, looking } = cone;
+  const edge = (side: number) => {
+    const angle = look + side * halfAngle;
+    return `${sx(from.x + Math.sin(angle) * range)},${sy(from.y - Math.cos(angle) * range)}`;
+  };
+  const colour = meterCss(alert);
+  return (
+    <polygon
+      points={`${sx(from.x)},${sy(from.y)} ${edge(-1)} ${edge(1)}`}
+      fill={colour}
+      fillOpacity={looking ? 0.25 + alert * 0.25 : 0.08}
+      stroke={colour}
+      strokeOpacity={looking ? 1 : 0.3}
+    />
+  );
+}
+
+/** Searchlight `i`'s tractor beam down to Danilo, while it holds. */
+function BeamLine({ plan, flight, sx, sy, i }: LayerProps & { i: number }) {
+  const beam = beamSeenAt(plan, flight, i);
+  if (!beam) return null;
+  const { from, to } = beam;
+  return (
+    <line
+      x1={sx(from.x)}
+      y1={sy(from.y)}
+      x2={sx(to.x)}
+      y2={sy(to.y)}
+      stroke={CONE_PINK}
+      strokeWidth={14}
+      strokeOpacity={0.6}
+    />
+  );
+}
+
+/** The "?" over a searchlight saucer and its meter under it; firing its beam, a full red "!". */
+function MeterMark({ x, y, alert, beaming }: { x: number; y: number; alert: number; beaming: boolean }) {
+  if (!beaming && alert <= 0) return null;
+  const colour = beaming ? '#ff5b4a' : meterCss(alert);
+  return (
+    <g>
+      <text
+        x={x}
+        y={y - 4}
+        textAnchor="middle"
+        fontSize={16}
+        fontWeight="bold"
+        fill={colour}
+        stroke={INK}
+        strokeWidth={0.5}
+      >
+        {beaming ? '!' : '?'}
+      </text>
+      <rect x={x - 16} y={y} width={32} height={5} rx={2} fill="#ffffff" stroke={INK} />
+      <rect x={x - 16} y={y} width={32 * (beaming ? 1 : alert)} height={5} rx={2} fill={colour} />
+    </g>
+  );
+}
+
+/** Searchlight saucer `i` with its pink lamp, and its "?" over it; knocked out, a cross while it sputters. */
+function SearchlightMark({ plan, flight, sx, sy, i }: LayerProps & { i: number }) {
+  const { alert, out } = flight.searchlights[i];
+  const at = searchlightSeenAt(plan, flight, i);
+  if (out) return flight.t - out.t < plan.searchlight.sputter ? <Cross x={sx(at.x)} y={sy(at.y)} /> : null;
+  const r = plan.searchlight.radius * SCALE;
+  return (
+    <g>
+      <ellipse cx={sx(at.x)} cy={sy(at.y)} rx={r} ry={r * 0.7} fill="#8a93b8" stroke={INK} />
+      <circle cx={sx(at.x)} cy={sy(at.y)} r={4} fill={CONE_PINK} stroke={INK} />
+      <MeterMark x={sx(at.x)} y={sy(at.y) - r - 8} alert={alert} beaming={beamSeenAt(plan, flight, i) !== null} />
+    </g>
+  );
+}
+
+/**
+ * The searchlight saucers (#241): every cone first, a pink wedge (stronger
+ * as its meter fills), then the tractor beams, then the saucers with their
+ * "?" and meter over them.
+ */
+function Searchlights(props: LayerProps) {
+  const each = props.flight.searchlights.map((_, i) => i);
+  return (
+    <>
+      {each.map((i) => (
+        <ConeWedge key={i} {...props} i={i} />
+      ))}
+      {each.map((i) => (
+        <BeamLine key={i} {...props} i={i} />
+      ))}
+      {each.map((i) => (
+        <SearchlightMark key={i} {...props} i={i} />
+      ))}
+    </>
+  );
+}
+
 /** The sweep's drones (#239), numbered; popped, a cross where each was hit. */
 function Drones({ plan, flight, sx, sy }: LayerProps) {
   const { sweep } = plan;
@@ -182,6 +294,12 @@ function Drones({ plan, flight, sx, sy }: LayerProps) {
     </>
   );
 }
+
+const WAVE_LABEL: Record<WaveName, string> = {
+  droneSweep: 'The drone sweep',
+  formation: 'The formation',
+  searchlight: 'The searchlight saucers'
+};
 
 export interface FlightPlanProps {
   /** Which wave; the drone sweep when left out. */
@@ -221,7 +339,7 @@ export function FlightPlan({ wave = 'droneSweep', seconds, shipX, quiet = false,
         width={width * SCALE}
         height={(field.depth + 2) * SCALE}
         role="img"
-        aria-label={`${wave === 'formation' ? 'The formation' : 'The drone sweep'}, ${seconds} s in`}
+        aria-label={`${WAVE_LABEL[wave]}, ${seconds} s in`}
         style={{ background: PAPER, border: `2px solid ${INK}` }}
       >
         <rect
@@ -244,6 +362,7 @@ export function FlightPlan({ wave = 'droneSweep', seconds, shipX, quiet = false,
         {inSweep && <polyline points={line} fill="none" stroke="#9a9a9a" strokeDasharray="6 4" />}
         <Drones plan={plan} flight={flight} sx={sx} sy={sy} />
         <Formation plan={plan} flight={flight} sx={sx} sy={sy} />
+        <Searchlights plan={plan} flight={flight} sx={sx} sy={sy} />
         {flight.shots.map(({ x, y }, i) => (
           <line key={i} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(y) + 10} stroke="#d9a63a" strokeWidth={3} />
         ))}

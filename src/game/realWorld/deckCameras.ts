@@ -28,18 +28,8 @@ import {
   type Floor
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
-import {
-  alertMarker,
-  CONE_ALERT_OPACITY,
-  CONE_EASE,
-  CONE_OPACITY,
-  CONE_RAYS,
-  CONE_TINT,
-  meterStage,
-  shapeFan,
-  sightCone,
-  STAGE
-} from './deckActors';
+import { alertMarker, CONE_EASE, CONE_RAYS, meterStage, shapeFan, sightCone, STAGE } from './deckActors';
+import { CONE_ALERT_OPACITY, CONE_OPACITY, CONE_TINT } from './sightCone';
 import { securityCamera } from './deckProps';
 import { NIGHT_LAB } from './toon';
 
