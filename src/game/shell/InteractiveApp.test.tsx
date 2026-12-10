@@ -22,6 +22,8 @@ vi.mock('./Game', () => ({
 
 const realWorld = vi.hoisted(() => ({ boot: vi.fn(() => ({ resume: vi.fn(), dispose: vi.fn() })) }));
 vi.mock('@/game/realWorld', () => ({ bootRealWorld: realWorld.boot }));
+const flight = vi.hoisted(() => ({ boot: vi.fn(() => ({ resume: vi.fn(), retry: vi.fn(), dispose: vi.fn() })) }));
+vi.mock('@/game/realWorld/flight', () => ({ bootFlightHome: flight.boot }));
 
 let resizeObserverCallback: ResizeObserverCallback | undefined;
 let resizeObserverInstance: ResizeObserver | undefined;
@@ -844,8 +846,15 @@ describe('InteractiveApp', () => {
       smash(EVERY_SMASH);
       await userEvent.click(screen.getByRole('button', { name: /wake up/i }));
       await waitFor(() => expect(realWorld.boot).toHaveBeenCalledTimes(1));
-      const [, events] = realWorld.boot.mock.calls[0] as unknown as [unknown, { onStoryStop: (stop: string) => void }];
-      act(() => events.onStoryStop('pilotSeat'));
+      const [, events] = realWorld.boot.mock.calls[0] as unknown as [
+        unknown,
+        { onStoryStop: (stop: string, outcome: unknown) => void }
+      ];
+      // The pilot seat hands over to the flight home; clearing its wave is the story stop for now.
+      act(() => events.onStoryStop('pilotSeat', { stuns: 0, crewFled: false, record: null }));
+      await waitFor(() => expect(flight.boot).toHaveBeenCalledTimes(1));
+      const [, flown] = flight.boot.mock.calls[0] as unknown as [unknown, { onCleared: () => void }];
+      act(() => flown.onCleared());
 
       await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
 

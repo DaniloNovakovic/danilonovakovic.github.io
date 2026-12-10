@@ -21,7 +21,8 @@ export const gameShellMessages = {
     street: 'Street fight',
     destroyer: 'Endless horde (hit the buildings)',
     screen: 'Screen (street gone)',
-    unplugged: 'Unplugged (black)'
+    unplugged: 'Unplugged (black)',
+    flight: 'Flight home (Wake up flies)'
   },
   devToolsSection: 'Dev tools',
   city: 'City',
@@ -149,9 +150,13 @@ export const gameShellMessages = {
     announceBreach: '*whoop whoop* “Hull breach. Bridge crew, to the escape pods. Calmly. CALMLY.”',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',
     tryAgain: 'Try again',
-    /** The cliffhanger card for each story stop: wherever this stretch of the real world ends for now. */
-    storyStops: {
-      pilotSeat: 'The pilot seat. It’s still warm. Through the window, stars, as far as you can see. To be continued.'
+    /** Flight Home (OB5): the second stage, from the pilot seat. */
+    flight: {
+      hintKeys: 'WASD or arrows to steer · it fires by itself · Esc pauses',
+      hintTouch: 'Drag anywhere to steer · it fires by itself',
+      downed: 'Too many hits. The ship shudders, the stars swim… You pull it back together at the start of the wave.',
+      /** The cliffhanger, for now: the drone sweep is cleared. */
+      toBeContinued: 'The last drone pops into scrap. Ahead, stars, and somewhere past them, home. To be continued.'
     }
   }
 } as const;

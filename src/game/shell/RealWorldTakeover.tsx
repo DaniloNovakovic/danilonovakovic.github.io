@@ -1,19 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RealWorldHandle, RealWorldOptions, StoryStopId } from '@/game/realWorld';
+import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
+import type { FlightHandle, ShipOutcome } from '@/game/realWorld/flight';
 import { getMessages } from '@/shared/i18n';
-import { devOptions, exitFullscreenQuietly, hasWebGL, requestFullscreenQuietly } from './realWorldBrowser';
+import { devOptions, devStage, exitFullscreenQuietly, hasWebGL, requestFullscreenQuietly } from './realWorldBrowser';
 
-type Status = 'loading' | 'running' | 'paused' | 'caught' | { storyStop: StoryStopId } | 'noWebGL' | 'loadFailed';
+/** Which stage of the real world is running (ADR-0007, Act 5): the ship, then the flight home. */
+type Stage = 'ship' | 'flight';
+type Status = 'loading' | 'running' | 'paused' | 'caught' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
 const devStart = (): RealWorldOptions =>
   import.meta.env.DEV ? devOptions(window.location.search, !!navigator.webdriver) : {};
 
+const firstStage = (): Stage => (import.meta.env.DEV ? devStage(window.location.search) : 'ship');
+
+/** The flight home's own chunk: prefetched as Danilo sits in the pilot seat, booted once the ship is gone. */
+const loadFlight = () => import('@/game/realWorld/flight');
+
 const isTouchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-/** Crosshair (hidden at a screen, #202), plus a few seconds of how-to-move. */
-function RunningHud({ hint }: { hint: string }) {
+type RealWorldText = ReturnType<typeof getMessages>['gameShell']['realWorld'];
+
+/** How to move, for the stage and the screen: walk and look on the ship, steer in the flight. */
+function hintFor(stage: Stage, text: RealWorldText) {
+  const touch = isTouchScreen();
+  if (stage === 'flight') return touch ? text.flight.hintTouch : text.flight.hintKeys;
+  return touch ? text.hintTouch : text.hintMouse;
+}
+
+/** Crosshair on the ship (hidden at a screen, #202), plus a few seconds of how-to-move. */
+function RunningHud({ hint, crosshair }: { hint: string; crosshair: boolean }) {
   const [showHint, setShowHint] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setShowHint(false), HINT_MS);
@@ -21,10 +38,12 @@ function RunningHud({ hint }: { hint: string }) {
   }, []);
   return (
     <>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-3.5 group-has-[[data-at-screen]]/rw:hidden -translate-x-1/2 -translate-y-1/2 before:absolute before:left-[6px] before:top-0 before:h-3.5 before:w-0.5 before:bg-white before:shadow-[0_0_0_1px_#000] after:absolute after:left-0 after:top-[6px] after:h-0.5 after:w-3.5 after:bg-white after:shadow-[0_0_0_1px_#000]"
-      />
+      {crosshair && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-3.5 group-has-[[data-at-screen]]/rw:hidden -translate-x-1/2 -translate-y-1/2 before:absolute before:left-[6px] before:top-0 before:h-3.5 before:w-0.5 before:bg-white before:shadow-[0_0_0_1px_#000] after:absolute after:left-0 after:top-[6px] after:h-0.5 after:w-3.5 after:bg-white after:shadow-[0_0_0_1px_#000]"
+        />
+      )}
       {showHint && (
         <p className="pointer-events-none absolute left-1/2 top-[max(1rem,env(safe-area-inset-top))] -translate-x-1/2 whitespace-nowrap text-xs text-white [text-shadow:0_1px_2px_#000]">
           {hint}
@@ -71,42 +90,69 @@ function Card({ message, action, onAction, dim = false, alert = false }: CardPro
  * Three.js chunk loads here and only here. No exit UI while playing: `Esc`
  * pauses, a reload starts over. The way back is for when the real world can't
  * run at all, or once you've reached a story stop, the end for now.
+ *
+ * Two stages (Act 5): sitting in the pilot seat disposes the ship and boots
+ * the flight home, handing it the ship's outcome. One boot owns the GPU at a time.
  */
 export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
   const text = getMessages().gameShell.realWorld;
   const host = useRef<HTMLDivElement>(null);
-  const handle = useRef<RealWorldHandle | null>(null);
+  const handle = useRef<RealWorldHandle | FlightHandle | null>(null);
   const [status, setStatus] = useState<Status>(() => (hasWebGL() ? 'loading' : 'noWebGL'));
+  const [stage, setStage] = useState<Stage>(firstStage);
+  /** What the ship handed the flight at the pilot seat: takeover state, not the store. */
+  const outcome = useRef<ShipOutcome | undefined>(undefined);
   const canRun = status !== 'noWebGL';
 
   useEffect(() => {
     const element = host.current;
     if (!element || !canRun) return;
     let cancelled = false;
-    import('@/game/realWorld')
-      .then(({ bootRealWorld }) => {
-        if (cancelled) return;
-        handle.current = bootRealWorld(
-          element,
-          {
-            onPausedChange: (paused) => setStatus(paused ? 'paused' : 'running'),
-            onCaught: () => setStatus('caught'),
-            onStoryStop: (storyStop) => setStatus({ storyStop })
-          },
-          getMessages().gameShell.realWorld,
-          devStart()
-        );
-        setStatus((current) => (current === 'loading' ? 'running' : current));
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('loadFailed');
-      });
+    const onPausedChange = (paused: boolean) => setStatus(paused ? 'paused' : 'running');
+    const boot = async () => {
+      switch (stage) {
+        case 'ship': {
+          const { bootRealWorld } = await import('@/game/realWorld');
+          if (cancelled) return;
+          handle.current = bootRealWorld(
+            element,
+            {
+              onPausedChange,
+              onCaught: () => setStatus('caught'),
+              onReachingStoryStop: () => void loadFlight().catch(() => {}),
+              onStoryStop: (_pilotSeat, handedOver) => {
+                outcome.current = handedOver;
+                setStage('flight');
+              }
+            },
+            getMessages().gameShell.realWorld,
+            devStart()
+          );
+          break;
+        }
+        case 'flight': {
+          const { bootFlightHome } = await loadFlight();
+          if (cancelled) return;
+          handle.current = bootFlightHome(
+            element,
+            { onPausedChange, onDowned: () => setStatus('caught'), onCleared: () => setStatus('toBeContinued') },
+            { outcome: outcome.current }
+          );
+          break;
+        }
+      }
+      setStatus((current) => (current === 'loading' ? 'running' : current));
+    };
+    boot().catch(() => {
+      if (!cancelled) setStatus('loadFailed');
+    });
+    // A stage change disposes the one running before the next boots.
     return () => {
       cancelled = true;
       handle.current?.dispose();
       handle.current = null;
     };
-  }, [canRun]);
+  }, [canRun, stage]);
 
   const resume = () => {
     requestFullscreenQuietly();
@@ -131,12 +177,20 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
     >
       <div ref={host} className="absolute inset-0" />
 
-      {status === 'running' && <RunningHud hint={isTouchScreen() ? text.hintTouch : text.hintMouse} />}
+      {status === 'running' && <RunningHud key={stage} crosshair={stage === 'ship'} hint={hintFor(stage, text)} />}
       {status === 'loading' && <Card message={text.loading} />}
       {status === 'paused' && <Card message={text.paused} action={text.keepGoing} onAction={resume} dim />}
-      {status === 'caught' && <Card alert message={text.caught} action={text.tryAgain} onAction={tryAgain} dim />}
-      {typeof status === 'object' && (
-        <Card alert message={text.storyStops[status.storyStop]} action={text.back} onAction={giveUp} dim />
+      {status === 'caught' && (
+        <Card
+          alert
+          message={stage === 'ship' ? text.caught : text.flight.downed}
+          action={text.tryAgain}
+          onAction={tryAgain}
+          dim
+        />
+      )}
+      {status === 'toBeContinued' && (
+        <Card alert message={text.flight.toBeContinued} action={text.back} onAction={giveUp} dim />
       )}
       {status === 'noWebGL' && <Card alert message={text.noWebGL} action={text.back} onAction={giveUp} />}
       {status === 'loadFailed' && <Card alert message={text.loadFailed} action={text.back} onAction={giveUp} />}

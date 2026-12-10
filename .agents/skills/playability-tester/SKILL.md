@@ -126,7 +126,9 @@ broken.
   ([`docs/runtime-modes.md#real-world-out-of-bounds-act-4`](../../../docs/runtime-modes.md#real-world-out-of-bounds-act-4)),
   then `pause()`, `teleport` and `step` through `window.__realWorldDebug`
   ([`docs/runtime-modes.md#real-world-debug-hook`](../../../docs/runtime-modes.md#real-world-debug-hook))
-  instead of timed walking.
+  instead of timed walking. For the flight home (Act 5), `scripts/flight-check.mjs`
+  gets from the pilot seat into the flight; step it through `window.__flightDebug`
+  ([`docs/runtime-modes.md#flight-debug-hook`](../../../docs/runtime-modes.md#flight-debug-hook)).
 - In the browser, assert through the dev-only hooks: `window.__sketchbookDebug`
   for Phaser
   ([`docs/runtime-modes.md#dev-debug-hook`](../../../docs/runtime-modes.md#dev-debug-hook)),
