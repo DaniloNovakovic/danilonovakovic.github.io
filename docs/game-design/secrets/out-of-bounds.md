@@ -789,21 +789,87 @@ sitting in the pilot seat.
 
 From the pilot seat the game becomes an **invaders-style arcade shooter**
 home to Earth: your ship along the bottom, waves of enemy ships coming down,
-power-ups, one boss. It stays in the real world's low-poly toon 3D with a
-fixed camera behind or above your ship (gameplay on a flat playfield), and
-reuses the 3D setup from Act 4. Touch: drag to steer, auto-fire.
+power-ups, one boss. It stays in the real world's low-poly toon 3D with ink
+outlines, and reuses the 3D setup from Act 4. About **3–4 minutes**: three
+waves, then the mothership (Danilo's calls, 2026-12-10).
 
-Enemies are the same insect aliens in chunky saucers and drones, with one big
-**mothership** boss. No chickens or birds: that keeps us clearly away from
-_Chicken Invaders_, and the evil chick and pigeons belong to the simulation.
-Wave patterns, power-ups and the boss are our own. Ends with Earth in view.
+**Who's out there.** The same insect aliens, in chunky saucers and drones. No
+chickens or birds: that keeps us clearly away from _Chicken Invaders_, and
+the evil chick and pigeons belong to the simulation. Wave patterns,
+power-ups and the boss are our own.
 
-Open (2026-11-30): whether the ships are real targets, or knocked out with
-their pilots floating off in escape bubbles (the mothership coming to take
-Danilo back, not kill him). The crew that fled the control room in escape
-pods are picked up by the mothership. Candidate: players who hurt nobody in
-OB4 get a different way home, a dodge-the-ships endless run instead of the
-shooter (inspired by the genre, never a copy).
+- **Drones are machines; saucers are crewed.** Unmanned drones pop into toon
+  scrap. A crewed saucer that's hit enough is _knocked out_: it sputters, and
+  its pilot pops out in an **escape bubble** and drifts off. The mothership
+  scoops the bubbles up. No gore, nobody dies, the same goofy tone as the
+  hull breach. The aliens want Danilo back, not dead.
+- **Shots come in two kinds** (NieR-inspired, see Inspiration Boundaries):
+  soft, round ones the blaster can stun out of the air, and hard, spiky ones
+  you can only dodge. They differ in **shape**, not just colour.
+
+**The waves** (any order the build finds fun; "whatever's fun", Danilo):
+
+1. **Drone sweep.** Drones (the cleaning drones' bigger siblings) cross in a
+   zig-zag line, like the drone round on the deck.
+2. **Formation saucers.** A tidy crewed grid that breaks off one ship at a
+   time to dive at you, slow and readable.
+3. **Searchlight saucers.** They sweep the field with OB4's pink camera cone
+   and "?" meter. Stay in the cone until it fills and the saucer fires a
+   **tractor beam** that pulls you up (a hit).
+4. **The fled crew drift by.** If Danilo faked the hull breach in OB4, the
+   crew's escape pods drift through the field. Shots do nothing to them,
+   and the mothership collects them. A callback, not a threat.
+
+**Power-ups** drop from knocked-out ships:
+
+- **Coffee**: rapid fire for a few seconds (the break room's machine).
+- **Drone buddy**: the second drone from the freight lift tags along for a
+  while, sweeping up enemy shots beside you.
+- **Wide stun**: the beam spreads into three for a while.
+- **Hull patch**: repairs one hit.
+
+**The mothership.** It comes to take Danilo back, not to kill him. It opens a
+pod-shaped hangar and sweeps **tractor beams** across the field. You shoot
+out its beam emitters, never the hull, while it launches small waves and
+scoops up the bubbles. When every emitter is dark it gives up and turns
+away. **Earth rises into view**, and the "To be continued." card comes up.
+
+**Getting hit.** OB4's rules: about 3 hits, shown as the blue fuzz at the
+screen edges, refilling while unhit. Downed means the tractor beam takes
+you, then "Try again" from the start of the current wave (or the boss).
+
+**Camera.** Fixed during play, and it moves only between phases
+(NieR-inspired): **tilted top-down** (about 60° down, a little behind the
+ship) for the waves, **side-on** for the mothership, a slow **pull back** for
+Earth in view. Under reduced motion it cuts instead of swinging. It works in
+portrait and landscape.
+
+**Controls and comfort.** Desktop: WASD or the arrow keys to move. Touch: drag
+anywhere to steer (relative, so the thumb never covers the ship). The blaster
+**auto-fires** on both. Try auto-fire on desktop first; switch desktop to
+hold-to-fire (Space or mouse) if it feels annoying or too easy, or once a
+later act lets you choose whom to shoot. Reduced motion: no shake, no
+flashes, camera cuts, a slower starfield. `Esc` pauses, as in Act 4.
+
+**The stun count doesn't change OB5.** Everyone flies the same shooter. The
+only trace of OB4 is the fled crew's pods drifting by. **Later, its own
+secret milestone:** players who stunned nobody in OB4 get a different way
+home, a dodge-the-ships run with no shooting (inspired by the genre, never a
+copy).
+
+**The afterlife (#141) waits for OB6.** OB5 is a straight flight home with no
+afterlife hints. What Earth _is_ gets settled before OB6, where the ending
+has to say it.
+
+**How it runs** (Architect, 2026-12-10; ADR-0007). Act 5 is a second stage of
+`RealWorldTakeover`, not a new app mode or a Phaser scene. Sitting in the
+pilot seat disposes the ship and boots the flight (`bootFlightHome`, in
+`src/game/realWorld/flight/`, its own lazy import, prefetched as Danilo sits).
+It reuses the toon materials, ink pass, audio and alien meshes. Its rules are
+pure TypeScript in `src/game/core/realWorld/flight/`, headless-testable like
+`streetFightLogic.ts`. What carries over from the ship (stuns, the crew fled
+by pod, the log's record) is passed in at the swap and kept in the takeover,
+not the store.
 
 ### Act 6 — Homecoming (True Ending)
 
@@ -830,6 +896,7 @@ These are moods and mechanics. Don't recreate their content.
 | _Deus Ex_, _Vampire: The Masquerade – Bloodlines_                     | Rooms laid out like real places that tell a story; a vent as the other way through (Act 4 escape) | Their worlds, characters, factions, levels, look or story |
 | _Doom_-style action                                                   | Fast, loud fighting once armed (Act 4 fight)                                                      | Its demons, gore, weapons, levels or look                 |
 | Invaders-style arcade shooters (_Space Invaders_, _Chicken Invaders_) | Waves coming down, power-ups, a boss                                                              | Their enemies (no chickens), waves, theme or art          |
+| _NieR: Automata_ flight and hacking minigames                         | The camera changing angle between phases; shots you can shoot down vs. shots you can only dodge   | Its look, ships, music, UI, characters or story           |
 
 ## Technical Questions to Settle Early
 
@@ -883,6 +950,10 @@ These are moods and mechanics. Don't recreate their content.
   (scary, not too scary), a stun blaster, no gore.
 - **No way out after the black.** From the **Wake up** prompt on, the game
   takes the full viewport with no exit UI; `Esc` pauses, reload resets.
+- **Flight Home is a shooter for everyone** (2026-12-10). Drones pop, crewed
+  saucers knock out into escape bubbles, the mothership wants Danilo back.
+  The stun count doesn't change OB5; the no-stun dodge run is a later secret.
+  The afterlife framing (#141) waits for OB6.
 - **Build it in chunks.** Planning and work items live in GitHub. Open
   decisions go on a wayfinder map, build slices become issues, one milestone
   at a time.
@@ -908,13 +979,13 @@ GitHub issues (vertical slices) when it's ready to build.
 | **OB2** | Breakout          | Through the ransacked Basement up its ladder to the street, evil chick + pigeons with the hammer, screen cracks, layered screen destroyer (Act 3)                                 | Falling into black          |
 | **OB3** | Unplugged         | "Wake up" + fullscreen, pod wake-up, the 3D foundation (lazy Three.js chunk, renderer, controls, pause), no-weapon lab escape through vents and shadows (Act 4, steps 1–2)        | The blaster, out of reach   |
 | **OB4** | Armed             | Stun blaster, first-person fight through the ship to the control room (Act 4, steps 3–4). **Built** (#184–#189).                                                                  | Sitting in the pilot seat   |
-| **OB5** | Flight Home       | Invaders-style shooter in low-poly 3D, waves, power-ups, mothership boss (Act 5)                                                                                                  | Earth in view               |
+| **OB5** | Flight Home       | Invaders-style shooter in low-poly 3D, waves, power-ups, mothership boss (Act 5). Decided 2026-12-10; a second stage of the real-world takeover.                                  | Earth in view               |
 | **OB6** | Homecoming        | Ending scene, credits, true-ending flag (Act 6)                                                                                                                                   | — the end                   |
 | —       | Street hint       | Negative-x space left of the `START` sign, first hint                                                                                                                             | "The edges aren't finished" |
 
 The street hint is independent and can ship any time after OB1. Everything else is in order.
 
-**Later, not scheduled:** the computer cheat (`getmeout`) that gates the walk
+**Later, not scheduled:** the no-stun dodge run home (Act 5); the computer cheat (`getmeout`) that gates the walk
 out, plus the wider subconscious lore secrets on the basement computer.
 
 **Later, with real sound:** footsteps the aliens can hear, by how you move.
