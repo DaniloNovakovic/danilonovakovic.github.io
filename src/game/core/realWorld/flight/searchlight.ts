@@ -54,6 +54,10 @@ const lookOf = ({ cone }: SearchlightPlan, { sweep }: Searchlight) =>
 const beaming = ({ beam }: SearchlightPlan, light: Searchlight, t: number) =>
   light.out === null && light.beam !== null && t - light.beam < beam.seconds;
 
+/** Whether the cones look at all: not while the saucers are still flying in, nor while one's beam holds (one beam at a time). */
+const looking = (plan: SearchlightPlan, lights: readonly Searchlight[], t: number) =>
+  t >= plan.arrive && !lights.some((light) => beaming(plan, light, t));
+
 /** Whether `at` is in the cone from `from`, looking `look`. */
 function inCone({ cone }: SearchlightPlan, from: Vec, look: number, at: Vec) {
   const dx = at.x - from.x;
@@ -66,7 +70,11 @@ export function searchlightSeenAt({ searchlight }: FlightPlan, flight: Seen, i: 
   return flight.searchlights[i]?.out?.at ?? hoverAt(searchlight, i, flight.t);
 }
 
-/** Searchlight `i`'s cone as it's seen: where from, which way, how far and wide, how full its meter. None once it's knocked out. */
+/**
+ * Searchlight `i`'s cone as it's seen: where from, which way, how far and
+ * wide, how full its meter, and whether it's looking (a cone that can't see
+ * Danilo shows it). None once it's knocked out.
+ */
 export function coneSeenAt(plan: FlightPlan, flight: Seen, i: number) {
   const light = flight.searchlights[i];
   if (!light || light.out) return null;
@@ -76,7 +84,8 @@ export function coneSeenAt(plan: FlightPlan, flight: Seen, i: number) {
     look: lookOf(plan.searchlight, light),
     range,
     halfAngle,
-    alert: light.alert
+    alert: light.alert,
+    looking: looking(plan.searchlight, flight.searchlights, flight.t)
   };
 }
 
@@ -113,7 +122,7 @@ export function stepSearchlights(
   let ship = frame.ship;
   let beamed = 0;
   // One beam at a time: while one holds, the other meters don't fill (never two hits at once).
-  let beamOn = lights.some((light) => beaming(plan, light, t));
+  let looks = looking(plan, lights, t);
   const strike = (light: Searchlight, i: number, at: Vec): Searchlight => {
     const hits = light.hits + 1;
     if (hits < plan.toughness) {
@@ -132,11 +141,11 @@ export function stepSearchlights(
       ship = { x: ship.x, y: Math.min(band.y1, ship.y + (plan.beam.pull / plan.beam.seconds) * dt) };
       return light;
     }
-    const seen = !beamOn && t >= plan.arrive && inCone(plan, at, lookOf(plan, light), ship);
+    const seen = looks && inCone(plan, at, lookOf(plan, light), ship);
     const alert = seen ? light.alert + dt / plan.meter.fills : Math.max(0, light.alert - dt / plan.meter.empties);
     if (alert >= 1 - 1e-9) {
       beamed += 1;
-      beamOn = true;
+      looks = false;
       events.push({ type: 'beamed', searchlight: i });
       return { ...light, alert: 0, beam: t };
     }

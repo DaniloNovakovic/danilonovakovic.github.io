@@ -353,7 +353,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     return saucer;
   });
   // The searchlight saucers' cones look for Danilo; a full "?" fires a tractor beam.
-  const lit = stepSearchlights(plan, flight.searchlights, { t, dt, ship, spendShotOn, bubbles, events });
+  const swept = stepSearchlights(plan, flight.searchlights, { t, dt, ship, spendShotOn, bubbles, events });
   let dives = flight.dives;
   if (!dive && t >= nextDive) {
     dive = nextDiver(plan, saucers, dives, ship, t);
@@ -381,18 +381,18 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const missedBolts = missing(bolts, plan.bolt.radius);
   const missedSpikes = missing(spikes, plan.spike.radius);
   const hits = bolts.length - missedBolts.length + spikes.length - missedSpikes.length;
-  for (let i = 0; i < hits + lit.beamed; i++) events.push({ type: 'hit' });
-  const hurt = stepHurt(flight.hurt, hits + lit.beamed, dt);
+  for (let i = 0; i < hits + swept.beamed; i++) events.push({ type: 'hit' });
+  const hurt = stepHurt(flight.hurt, hits + swept.beamed, dt);
 
   const next: Flight = {
     ...flight,
     t,
-    ship: lit.ship,
+    ship: swept.ship,
     shots,
     reload,
     drones,
     saucers,
-    searchlights: lit.searchlights,
+    searchlights: swept.searchlights,
     dive,
     nextDive,
     dives,
@@ -405,7 +405,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     events.push({ type: 'downed' });
     return { flight: { ...next, phase: 'downed' }, events };
   }
-  const waveDone = [...drones, ...saucers.map(({ out }) => out), ...lit.searchlights.map(({ out }) => out)].every(
+  const waveDone = [...drones, ...saucers.map(({ out }) => out), ...swept.searchlights.map(({ out }) => out)].every(
     (gone) => gone !== null
   );
   if (!waveDone) return { flight: next, events };

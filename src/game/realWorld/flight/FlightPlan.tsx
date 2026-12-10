@@ -169,11 +169,11 @@ function Formation(props: LayerProps) {
 const CONE_PINK = '#ff9fbf';
 const meterCss = (alert: number) => (alert >= 2 / 3 ? '#ff8a3d' : alert >= 1 / 3 ? '#ffd36e' : CONE_PINK);
 
-/** Searchlight `i`'s cone: a wedge from the saucer, stronger and warmer as its meter fills. */
+/** Searchlight `i`'s cone: a wedge from the saucer, stronger and warmer as its meter fills; faint while it isn't looking. */
 function ConeWedge({ plan, flight, sx, sy, i }: LayerProps & { i: number }) {
   const cone = coneSeenAt(plan, flight, i);
   if (!cone) return null;
-  const { from, look, range, halfAngle, alert } = cone;
+  const { from, look, range, halfAngle, alert, looking } = cone;
   const edge = (side: number) => {
     const angle = look + side * halfAngle;
     return `${sx(from.x + Math.sin(angle) * range)},${sy(from.y - Math.cos(angle) * range)}`;
@@ -183,8 +183,9 @@ function ConeWedge({ plan, flight, sx, sy, i }: LayerProps & { i: number }) {
     <polygon
       points={`${sx(from.x)},${sy(from.y)} ${edge(-1)} ${edge(1)}`}
       fill={colour}
-      fillOpacity={0.25 + alert * 0.25}
+      fillOpacity={looking ? 0.25 + alert * 0.25 : 0.08}
       stroke={colour}
+      strokeOpacity={looking ? 1 : 0.3}
     />
   );
 }

@@ -121,9 +121,11 @@ describe('the cone and its "?" meter', () => {
     expect(coneSeenAt(ONE, empty, 0)!.look).not.toBe(0);
   });
 
-  it('sees nothing while the saucers are still coming in', () => {
+  it('sees nothing while the saucers are still coming in, and its cone shows it is not looking', () => {
     const coming: Flight = { ...lit(), t: 0 };
+    expect(coneSeenAt(ONE, coming, 0)!.looking).toBe(false);
     expect(fly(coming, LIGHT.arrive * 0.9).flight.searchlights[0].alert).toBe(0);
+    expect(coneSeenAt(ONE, lit(), 0)!.looking).toBe(true);
   });
 
   it('works out the cone from where the saucer is', () => {
@@ -178,6 +180,18 @@ describe('one beam at a time', () => {
     };
     const { events } = fly(flight, LIGHT.meter.fills + LIGHT.beam.seconds / 2, TWO);
     expect(events.filter(({ type }) => type === 'beamed')).toEqual([{ type: 'beamed', searchlight: 1 }]);
+  });
+
+  it('while a beam holds, every cone shows it is not looking', () => {
+    const TWO: FlightPlan = { ...ONE, searchlight: { ...LIGHT, count: 2 } };
+    const start = lit(UNDER, TWO);
+    const flight: Flight = {
+      ...start,
+      searchlights: [{ ...start.searchlights[0], beam: start.t }, start.searchlights[1]]
+    };
+    expect([0, 1].map((i) => coneSeenAt(TWO, flight, i)!.looking)).toEqual([false, false]);
+    const after: Flight = { ...flight, t: start.t + LIGHT.beam.seconds };
+    expect([0, 1].map((i) => coneSeenAt(TWO, after, i)!.looking)).toEqual([true, true]);
   });
 });
 

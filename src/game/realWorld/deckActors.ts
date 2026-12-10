@@ -40,6 +40,7 @@ import type { BuiltRoom } from './buildRoom';
 import { SEAT_HEIGHT } from './bridgeProps';
 import { insectOfficer, insectResearcher, type Alien, type AlienPose } from './insectAlien';
 import { droneBody, type DroneBody } from './storeProps';
+import { CONE_ALERT_OPACITY, CONE_OPACITY, CONE_TINT } from './sightCone';
 import { NIGHT_LAB } from './toon';
 
 /** The model's front is +z; a yaw of 0 faces -z. */
@@ -79,8 +80,6 @@ export const meterStage = (alert: number): GuardState =>
 const kneeling = ({ task }: Guard) => task?.kind === 'revive' && task.way.length === 0;
 /** How much it twitches: calm on its round, still while it dozes or aims at Danilo, jittery otherwise. */
 const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) || isDozing(guard) ? 0 : 1);
-/** How quickly the cone's colour follows the stage. */
-export const CONE_TINT = 5;
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
 export const CONE_EASE = 6;
 /** Where an alien's head is, for its marker. */
@@ -194,9 +193,6 @@ function crackle(line: Line, seconds: number) {
 
 /** Rays across a sight cone: enough that it hugs a doorway's edge. */
 export const CONE_RAYS = 28;
-/** The cone calm, and how much stronger it gets as the alien's alert fills. */
-export const CONE_OPACITY = 0.2;
-export const CONE_ALERT_OPACITY = 0.18;
 
 /** A flat fan on the floor, its middle at the origin, its rim reshaped each frame by `shapeFan`. */
 function fanMesh(material: MeshBasicMaterial, y: number) {

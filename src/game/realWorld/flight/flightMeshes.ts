@@ -20,6 +20,7 @@ import {
 } from 'three';
 import { insectOfficer, type Alien } from '../insectAlien';
 import { glass, type PropKit } from '../labProps';
+import { CONE_OPACITY } from '../sightCone';
 import { NIGHT_LAB, seededRandom, type Toon } from '../toon';
 
 /**
@@ -228,10 +229,6 @@ export const saucerLightOn = () => glow(FLIGHT_COLOURS.saucerLight);
  */
 export const searchlightLamp = () =>
   noInk(place(new Mesh(new SphereGeometry(0.22, 10, 6), glow(NIGHT_LAB.brain)), 0, -0.3, 0));
-
-/** The searchlight's cone calm, and how much stronger it gets as its meter fills: the deck's cones' numbers. */
-export const CONE_OPACITY = 0.2;
-export const CONE_ALERT_OPACITY = 0.18;
 
 /**
  * A searchlight's cone (#241): a flat pink fan `range` long, `halfAngle` either

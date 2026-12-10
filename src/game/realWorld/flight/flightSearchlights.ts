@@ -7,17 +7,9 @@ import {
   type FlightPlan,
   type Vec
 } from '@/game/core/realWorld/flight';
+import { CONE_ALERT_OPACITY, CONE_OPACITY, CONE_TINT } from '../sightCone';
 import { NIGHT_LAB, type Toon } from '../toon';
-import {
-  CONE_ALERT_OPACITY,
-  CONE_OPACITY,
-  coneFan,
-  crewedSaucer,
-  saucerLightOn,
-  saucerLightOut,
-  searchlightLamp,
-  tractorBeam
-} from './flightMeshes';
+import { coneFan, crewedSaucer, saucerLightOn, saucerLightOut, searchlightLamp, tractorBeam } from './flightMeshes';
 
 /** Searchlight saucers hover as high as the formation's; their cones lie flat on the field, under everything. */
 const SAUCER_HEIGHT = 0.6;
@@ -28,9 +20,9 @@ const SHIP_HEIGHT = 0.3;
 const MARKER_LIFT = 1.1;
 /** Knocked out, it sputters down like the formation's saucers. */
 const SPUTTER = { sink: 1.2, wobble: 0.25 };
-/** How quickly the cone's colour follows the meter (the deck's `CONE_TINT`). */
-const CONE_TINT = 5;
 /** The beam shimmers a little (steady under reduced motion: no flashing). */
+/** A cone that isn't looking shows this share of its calm opacity. */
+const IDLE_CONE = 0.35;
 const BEAM = { opacity: 0.35, shimmer: 0.08, rate: 5 };
 
 const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
@@ -127,7 +119,10 @@ export function createFlightSearchlights(
     view.cone.fan.rotation.y = cone.look;
     tint.setHex(meterColour(cone.alert));
     view.cone.material.color.lerp(tint, Math.min(1, dt * CONE_TINT));
-    view.cone.material.opacity = CONE_OPACITY + cone.alert * CONE_ALERT_OPACITY;
+    // Not looking (still flying in, or a beam holds): faint, so it reads as harmless.
+    view.cone.material.opacity = cone.looking
+      ? CONE_OPACITY + cone.alert * CONE_ALERT_OPACITY
+      : CONE_OPACITY * IDLE_CONE;
     return cone.alert;
   };
 
