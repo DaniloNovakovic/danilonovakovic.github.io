@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen, Bug } from 'lucide-react';
 import Game from './Game';
 import { BackpackButton } from './BackpackButton';
 import { useBackpackHotkey } from './useBackpack';
+import { useHeaderJumpGuard } from './useHeaderJumpGuard';
 import { bridgeActions, type ScreenCrack } from '@/game/bridge/store';
 import { isSimulationBroken } from '@/game/core/console';
 import { DEV_SWITCHER_OVERLAY_ID } from '@/game/overlays/overlayIds';
@@ -48,6 +49,7 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
   const noTurningBack = isSimulationBroken(bridge.inventory.ownedItemIds);
   // Woken into the real world (ADR-0007): shell-local, so a reload is the only reset.
   const [awake, setAwake] = useState(false);
+  const headerRef = useHeaderJumpGuard(isGameInputBlocked, awake);
   // The footer hint is card chrome too: it goes with the card.
   const showFooter = shouldShowFooterHint && !card.cardGone;
   const wakeUp = () => {
@@ -67,7 +69,7 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
         paddingBlockEnd: 'max(0.75rem, env(safe-area-inset-bottom, 0px))'
       }}
     >
-      <header className="col-start-2 row-start-1 min-w-0">
+      <header ref={headerRef} className="col-start-2 row-start-1 min-w-0">
         <nav className="flex min-w-0 items-center justify-between gap-2" aria-label={messages.gameShell.controlsLabel}>
           <div
             className={`flex min-w-0 items-center gap-2 ${card.leftClassName}`}
