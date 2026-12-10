@@ -1,3 +1,5 @@
+import { createDomListeners } from './domListeners';
+
 const MOUSE_LOOK = 0.0022;
 const TOUCH_LOOK = 0.006;
 const STICK_REACH_PX = 50;
@@ -106,11 +108,8 @@ export function createInput(
     }
   };
 
-  const listeners: Array<[EventTarget, string, EventListener]> = [];
-  const on = <E extends Event>(target: EventTarget, type: string, handler: (event: E) => void) => {
-    target.addEventListener(type, handler as EventListener);
-    listeners.push([target, type, handler as EventListener]);
-  };
+  const listeners = createDomListeners();
+  const { on } = listeners;
 
   /** `Esc`: at a screen the mouse is free, so it's a key like any other and steps back; on touch it pauses. */
   const onEscape = () => {
@@ -266,7 +265,7 @@ export function createInput(
       lookId = -1;
     },
     dispose() {
-      for (const [target, type, handler] of listeners) target.removeEventListener(type, handler);
+      listeners.removeAll();
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       stick.remove();
     }

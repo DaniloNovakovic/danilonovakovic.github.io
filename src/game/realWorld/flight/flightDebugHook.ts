@@ -1,0 +1,108 @@
+import { droneSeenAt, hurtLevel, type Flight, type FlightPhase, type FlightPlan } from '@/game/core/realWorld/flight';
+import { stepInFrames } from '../frameLoop';
+
+/**
+ * Dev-only window hook for agents and Playwright in the flight home (OB5,
+ * #239), like `__realWorldDebug` on the ship: read the field, and freeze or
+ * step the game clock. Installed by bootFlightHome behind
+ * `import.meta.env.DEV`; never shipped.
+ *
+ *   await page.evaluate(() => window.__flightDebug?.step(1))
+ */
+export const FLIGHT_DEBUG_GLOBAL = '__flightDebug';
+
+/** What the hook reads from, and drives, in the booted flight. */
+export interface FlightDebugTarget {
+  plan: FlightPlan;
+  flight(): Flight;
+  /** Behind the pause card. */
+  paused(): boolean;
+  /** The view's roll from a fresh hit, in radians: always 0 under reduced motion. */
+  roll(): number;
+  /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
+  setFrozen(frozen: boolean): void;
+  /** Run one frame of the flight, `dt` seconds long, with whatever's held and dragged. */
+  advance(dt: number): void;
+}
+
+export interface FlightDebugState {
+  /** `flying`, `downed` (behind the Try again card) or `cleared` (the wave's story stop). */
+  phase: FlightPhase;
+  /** Which wave: only `droneSweep` so far. */
+  wave: 'droneSweep';
+  /** Seconds into the wave. */
+  t: number;
+  /** Danilo's ship, in field metres: `x` across (0 the middle), `y` up the field from his end. */
+  ship: { x: number; y: number };
+  /** His hit meter: hits taken (fractional while refilling), `level` 0..1 as the haze shows it, seconds since the last (null: never hit). */
+  hurt: { hits: number; level: number; sinceHit: number | null };
+  /** Each drone of the sweep, in order: where it is (null before it's come on), and when it was popped (null while it flies). */
+  drones: Array<{ x: number; y: number; popped: number | null } | null>;
+  /** Drones still flying. */
+  dronesLeft: number;
+  /** Danilo's shots in the air, and the drones' bolts. */
+  shots: number;
+  bolts: Array<{ x: number; y: number }>;
+  /** What the ship handed over at the pilot seat. */
+  outcome: { stuns: number; crewFled: boolean };
+  /** The view's roll from a fresh hit, in radians: always 0 under reduced motion (no shake). */
+  roll: number;
+  /** Behind the pause card. */
+  paused: boolean;
+}
+
+export interface FlightDebugHook {
+  state(): FlightDebugState;
+  /** Freeze the game clock: nothing moves until `step()`. No pause card. */
+  pause(): void;
+  resume(): void;
+  /** Run the flight `seconds` on right now, in 1/60 s frames, paused or not; returns `state()`. */
+  step(seconds: number): FlightDebugState;
+}
+
+export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHook {
+  const hook: FlightDebugHook = {
+    pause: () => target.setFrozen(true),
+    resume: () => target.setFrozen(false),
+    step(seconds) {
+      stepInFrames(seconds, target.advance);
+      return hook.state();
+    },
+    state() {
+      const flight = target.flight();
+      const { hurt, outcome } = flight;
+      return {
+        phase: flight.phase,
+        wave: 'droneSweep',
+        t: flight.t,
+        ship: { ...flight.ship },
+        hurt: {
+          hits: hurt.hits,
+          level: hurtLevel(hurt),
+          sinceHit: Number.isFinite(hurt.sinceHit) ? hurt.sinceHit : null
+        },
+        drones: flight.drones.map((popped, i) => {
+          const at = droneSeenAt(target.plan, flight, i);
+          return at && { x: at.x, y: at.y, popped };
+        }),
+        dronesLeft: flight.drones.filter((popped) => popped === null).length,
+        shots: flight.shots.length,
+        bolts: flight.bolts.map(({ x, y }) => ({ x, y })),
+        outcome: { stuns: outcome.stuns, crewFled: outcome.crewFled },
+        roll: target.roll(),
+        paused: target.paused()
+      };
+    }
+  };
+  return hook;
+}
+
+/** Installs the hook on `target` and returns the uninstall function, which also lets the clock run again. */
+export function installFlightDebugHook(target: Record<string, unknown>, flight: FlightDebugTarget): () => void {
+  const hook = createFlightDebugHook(flight);
+  target[FLIGHT_DEBUG_GLOBAL] = hook;
+  return () => {
+    hook.resume();
+    if (target[FLIGHT_DEBUG_GLOBAL] === hook) delete target[FLIGHT_DEBUG_GLOBAL];
+  };
+}

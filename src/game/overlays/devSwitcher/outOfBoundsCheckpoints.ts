@@ -19,7 +19,7 @@ import { placeNextSceneStart } from '@/game/sharedSceneRuntime/sceneResumePolicy
  */
 const OUT_OF_BOUNDS_CHECKPOINT_PARAM = 'oob';
 
-export type OutOfBoundsCheckpointId = 'pickup' | 'street' | 'destroyer' | 'screen' | 'unplugged';
+export type OutOfBoundsCheckpointId = 'pickup' | 'street' | 'destroyer' | 'screen' | 'unplugged' | 'flight';
 
 export interface OutOfBoundsCheckpoint {
   id: OutOfBoundsCheckpointId;
@@ -28,6 +28,8 @@ export interface OutOfBoundsCheckpoint {
   ownsDebuggingTools: boolean;
   /** Smashes that moved it on: the chick (1), then every one on the page. */
   smashes: number;
+  /** Past Wake up, which stage of the real world to wake into (`rw=`, read by the takeover); the ship when absent. */
+  realWorld?: 'flight';
 }
 
 /** The chick, then this many smashes on the page. */
@@ -77,6 +79,15 @@ export const OUT_OF_BOUNDS_CHECKPOINTS: readonly OutOfBoundsCheckpoint[] = [
     start: STREET_START,
     ownsDebuggingTools: true,
     smashes: afterTheChick(SCREEN_DESTROYER_TOTAL_HITS)
+  },
+  {
+    // Black, and Wake up boots the flight home (OB5) instead of the ship.
+    id: 'flight',
+    sceneId: OVERWORLD_SCENE_ID,
+    start: STREET_START,
+    ownsDebuggingTools: true,
+    smashes: afterTheChick(SCREEN_DESTROYER_TOTAL_HITS),
+    realWorld: 'flight'
   }
 ];
 
@@ -128,5 +139,6 @@ export function applyOutOfBoundsCheckpointFromUrl(): void {
   if (!checkpoint) return;
   applyOutOfBoundsCheckpoint(checkpoint);
   url.searchParams.delete(OUT_OF_BOUNDS_CHECKPOINT_PARAM);
+  if (checkpoint.realWorld) url.searchParams.set('rw', checkpoint.realWorld);
   window.history.replaceState({}, '', url.toString());
 }

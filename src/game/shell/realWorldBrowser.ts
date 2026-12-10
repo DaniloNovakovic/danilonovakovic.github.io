@@ -44,3 +44,11 @@ export function devOptions(search: string, automated: boolean): RealWorldOptions
     ...(automated ? { automated } : {})
   };
 }
+
+/**
+ * Dev only: `?rw=flight` (which `?oob=flight` leaves behind) wakes straight into
+ * the flight home, skipping the ship; anything else starts on the ship.
+ */
+export function devStage(search: string): 'ship' | 'flight' {
+  return new URLSearchParams(search).get('rw') === 'flight' ? 'flight' : 'ship';
+}

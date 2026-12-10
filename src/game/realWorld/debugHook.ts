@@ -31,6 +31,7 @@ import {
   type LogLine,
   type StoryStopId
 } from '@/game/core/realWorld';
+import { stepInFrames } from './frameLoop';
 import type { RenderStats } from './renderStats';
 
 /**
@@ -65,9 +66,6 @@ export interface RealWorldDebugTarget {
   /** Draw `frames` full frames (every pass), timed to the GPU, and count the scene: see `measureRender`. */
   renderStats(frames: number): RenderStats;
 }
-
-/** `step()` runs the game in frames no longer than this, as the frame loop would. */
-const STEP_FRAME = 1 / 60;
 
 export interface RealWorldDebugGuard {
   kind: GuardKind;
@@ -296,8 +294,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
     screenPoint: (choice) => target.screenPoint(choice),
     renderStats: (frames = 30) => target.renderStats(frames),
     step(seconds) {
-      const frames = Math.ceil(seconds / STEP_FRAME - 1e-9);
-      for (let i = 0; i < frames; i++) target.advance(seconds / frames);
+      stepInFrames(seconds, target.advance);
       return hook.state();
     },
     state() {

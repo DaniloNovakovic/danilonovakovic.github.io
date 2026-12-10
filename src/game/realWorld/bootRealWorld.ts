@@ -1,4 +1,4 @@
-import { Color, Fog, Group, Mesh, Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Color, Fog, Group, Mesh, Object3D, PerspectiveCamera, Scene } from 'three';
 import {
   aimedDock,
   aimedUpstairs,
@@ -45,6 +45,7 @@ import {
   type StoryStopId,
   type View
 } from '@/game/core/realWorld';
+import { shipOutcome, type ShipOutcome } from '@/game/core/realWorld/flight';
 import { LOGGER_SCREEN_MESH } from './analysisProps';
 import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom, type BuiltRoom } from './buildRoom';
@@ -60,6 +61,7 @@ import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
 import { createHighAlert, type HighAlertText } from './highAlert';
 import { createHitHaze } from './hitHaze';
+import { startFrameLoop } from './frameLoop';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
 import { createLiftRide } from './liftRide';
@@ -67,6 +69,7 @@ import { wordLog } from './logWords';
 import { createThrowing } from './throwing';
 import { measureRender } from './renderStats';
 import { makeToon, NIGHT_LAB } from './toon';
+import { mountWebGLCanvas } from './webglCanvas';
 
 /** The logger upstairs (#233), stepped up to like a terminal: its screen prints this escape. */
 function loggerReadout(lab: BuiltRoom, text: ScreenText) {
@@ -80,8 +83,10 @@ export interface RealWorldCallbacks {
   onPausedChange(paused: boolean): void;
   /** An alien caught Danilo, or (armed) their bolts downed him: everything holds still until `retry()`. */
   onCaught(): void;
-  /** Danilo reached a story stop: the end of this stretch, behind the card `stop` names. */
-  onStoryStop(stop: StoryStopId): void;
+  /** Danilo is sitting down at a story stop: the beat before `onStoryStop`, time to load what comes next. */
+  onReachingStoryStop(stop: StoryStopId): void;
+  /** Danilo reached a story stop, the end of the ship: `outcome` is what it hands on (at the pilot seat, to the flight home). */
+  onStoryStop(stop: StoryStopId, outcome: ShipOutcome): void;
 }
 
 /** Words the real world shows, from the i18n messages. */
@@ -149,14 +154,9 @@ export function bootRealWorld(
 ): RealWorldHandle {
   const isTouch = matchMedia('(pointer: coarse)').matches;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const canvas = document.createElement('canvas');
   // At a screen (#202) the pointer is drawn on its glass instead.
-  canvas.className = 'block h-full w-full touch-none [[data-at-screen]_&]:cursor-none';
-  canvas.setAttribute('aria-hidden', 'true');
-  host.append(canvas);
-
-  const renderer = new WebGLRenderer({ canvas, antialias: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const gl = mountWebGLCanvas(host, 'block h-full w-full touch-none [[data-at-screen]_&]:cursor-none');
+  const { canvas, renderer } = gl;
   const scene = new Scene();
   scene.background = new Color(NIGHT_LAB.background);
   // The far end of the lab sinks into the dark.
@@ -367,7 +367,10 @@ export function bootRealWorld(
     releaseInput();
     input.unlockPointer();
     if (why === 'caught') callbacks.onCaught();
-    else storyBeat = setTimeout(() => callbacks.onStoryStop(why), STORY_BEAT_MS);
+    else {
+      callbacks.onReachingStoryStop(why);
+      storyBeat = setTimeout(() => callbacks.onStoryStop(why, shipOutcome(escape)), STORY_BEAT_MS);
+    }
   };
 
   /** Touch only, the same rule as the shot: the look slows only over an alien a shot would hit. */
@@ -561,10 +564,8 @@ export function bootRealWorld(
   showRooms();
 
   // ---- loop ----
-  let frame = 0;
-  let last = performance.now();
   /** The game clock, in seconds: runs only while the game does, for the rooms' and actors' motions. */
-  let clock = last / 1000;
+  let clock = performance.now() / 1000;
   /** Dev only: the debug hook stopped the game clock (no card; the view still renders). */
   let frozen = false;
   /** One frame of the game, `dt` seconds long, turning the view by `look`. */
@@ -638,11 +639,7 @@ export function bootRealWorld(
     cameras.project(camera, host.clientWidth, host.clientHeight);
     upstairsCameras.project(camera, host.clientWidth, host.clientHeight);
   };
-  const tick = (now: number) => {
-    frame = requestAnimationFrame(tick);
-    // The first frame's timestamp can come before the one taken at boot: never step backwards.
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
-    last = now;
+  const frame = (dt: number) => {
     // Frozen by the debug hook, the look waits for `step()`; behind the pause card it's dropped.
     if (!frozen) {
       const look = input.takeLook();
@@ -654,7 +651,7 @@ export function bootRealWorld(
     screens.renderFeeds(renderer, scene);
     ink.render(scene, camera);
   };
-  frame = requestAnimationFrame(tick);
+  const stopLoop = startFrameLoop(frame);
   input.lockPointer();
 
   // Dev only: `window.__realWorldDebug` for agents and Playwright (read, teleport, freeze and step).
@@ -698,7 +695,7 @@ export function bootRealWorld(
     },
     dispose() {
       uninstallDebugHook?.();
-      cancelAnimationFrame(frame);
+      stopLoop();
       clearTimeout(storyBeat);
       resizeObserver.disconnect();
       input.dispose();
@@ -719,9 +716,7 @@ export function bootRealWorld(
       haze.dispose();
       fixtures.dispose();
       ink.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      canvas.remove();
+      gl.unmount();
     }
   };
 }

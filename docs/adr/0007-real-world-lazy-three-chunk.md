@@ -70,3 +70,7 @@ a new `flight/` folder in `src/game/core/realWorld/`. What the ship hands the fl
 crew fled by pod, the log's record) passes through the story-stop callback and
 stays in takeover state (point 3). No stage manager and no renderer shared
 between stages: with two stages, a `switch` in the takeover is enough.
+With two stages loading it, Three.js gets a chunk of its own, `three`
+(`codeSplitting` in `vite.config.ts`), shared by the `realWorld` and
+`flight` chunks: check the build output for all three when changing the
+shell's imports.

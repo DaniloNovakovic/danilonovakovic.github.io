@@ -75,6 +75,14 @@ describe('Out of Bounds dev checkpoints', () => {
     expect(window.location.search).toBe('?mode=interactive');
   });
 
+  it('flight: black like unplugged, and leaves ?rw=flight for the takeover to wake into the flight home', () => {
+    window.history.replaceState({}, '', '/?mode=interactive&oob=flight');
+    applyOutOfBoundsCheckpointFromUrl();
+    const { screenDamage } = bridgeStore.getState();
+    expect(observeScreenDestroyer({ screenSmashes: screenDamage.smashes })?.blackout).toBe(true);
+    expect(window.location.search).toBe('?mode=interactive&rw=flight');
+  });
+
   it('ignores an unknown checkpoint', () => {
     window.history.replaceState({}, '', '/?mode=interactive&oob=nope');
     applyOutOfBoundsCheckpointFromUrl();

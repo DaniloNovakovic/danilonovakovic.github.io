@@ -66,6 +66,18 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   back `state`, `step`, `teleport`, `aimAt`, `renderStats`, `hold`, `click`, `waitFor` and
   `shot` (clipped JPEG). Pass `context: { hasTouch: true, isMobile: true }`
   or `{ reducedMotion: 'reduce' }` for the touch and reduced-motion runs.
+- **The flight home** (Act 5, #239): `?mode=interactive&oob=flight` opens on the
+  same black "Wake up" card, and waking boots straight into the flight,
+  skipping the ship (the checkpoint leaves `rw=flight` in the URL for the
+  takeover, parsed by `devStage`). The ship hands nothing over then: no stuns,
+  nobody fled. Drive it through `window.__flightDebug`
+  ([Flight Debug Hook](#flight-debug-hook)). `pnpm rw:flight`
+  (`scripts/flight-check.mjs`) is its smoke check, the whole way: it wakes
+  armed on the ship, sits in the pilot seat, waits for the flight to boot in
+  the ship's place, sits still until a bolt lands, then flies the wave until
+  it clears. Add `--touch` (drags steer) or `--reduced` (a hit doesn't roll
+  the view). Its `sitInThePilotSeat`, `takeAHit` and `flyTheWave` can be
+  imported into a scratch script.
 - Stopping a background `pnpm dev` on Windows leaves `vite` holding port 5173;
   free it with `Stop-Process` on the port's owner, or let the harness own vite.
 
@@ -182,6 +194,30 @@ is `null`). `Escape` isn't advertised: in fullscreen the browser takes it to
 leave fullscreen too. Stand lit under a camera (`teleport(13.5, 50)`) and step until its
 `meter` fills and `highAlert` is set. Shoot one from the dark down the
 corridor and its `state` is `dead` for good.
+
+### Flight Debug Hook
+
+Flight Home (Act 5, #239) has its own dev-only hook, `window.__flightDebug`,
+installed when the flight boots and removed on dispose. Source:
+`src/game/realWorld/flight/flightDebugHook.ts`. Coordinates are the field's
+own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
+
+- `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
+  (`flying`, `downed` behind the Try again card, `cleared` for the wave's
+  story stop), `wave` (`droneSweep`), `t` (seconds into the wave), `ship`,
+  `hurt` (`{ hits, level, sinceHit }`, OB4's meter), each drone's
+  `{ x, y, popped }` (`null` before it has come on), `dronesLeft`, `shots`,
+  `bolts`, `outcome` (what the ship handed over: `{ stuns, crewFled }`),
+  `roll` (the view's jolt from a fresh hit; always `0` under reduced motion)
+  and `paused`
+- `pause()` / `resume()`: freezes or restarts the game clock, no card
+- `step(seconds)`: runs the flight that long right now, in 1/60 s frames,
+  paused or not; returns `state()`
+
+As on the ship, pause first, then step. Held keys count during `step`
+(`ArrowLeft`/`ArrowRight`/`KeyW`… `keydown` before, `keyup` after), and so
+does a drag: `pointerdown`, then `pointermove` on the canvas's parent moves
+the ship by as far as the pointer went on the next frame.
 
 ## Transition Owners
 

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RealWorldCallbacks } from '@/game/realWorld';
+import type { FlightCallbacks, ShipOutcome } from '@/game/realWorld/flight';
 import { RealWorldTakeover } from './RealWorldTakeover';
-import { devOptions } from './realWorldBrowser';
+import { devOptions, devStage } from './realWorldBrowser';
 
 const realWorld = vi.hoisted(() => {
   const handle = { resume: vi.fn(), dispose: vi.fn() };
@@ -19,6 +20,33 @@ const realWorld = vi.hoisted(() => {
   };
 });
 vi.mock('@/game/realWorld', () => ({ bootRealWorld: realWorld.boot }));
+const flight = vi.hoisted(() => {
+  const handle = { resume: vi.fn(), retry: vi.fn(), dispose: vi.fn() };
+  let callbacks: FlightCallbacks | undefined;
+  return {
+    handle,
+    callbacks: () => callbacks!,
+    boot: vi.fn((_host: HTMLElement, given: FlightCallbacks, _options?: { outcome?: ShipOutcome }) => {
+      callbacks = given;
+      return handle;
+    })
+  };
+});
+vi.mock('@/game/realWorld/flight', () => ({ bootFlightHome: flight.boot }));
+
+const HANDED_OVER: ShipOutcome = {
+  stuns: 2,
+  crewFled: true,
+  record: { shots: 5, struck: [true], stunned: [true], alarms: 1 }
+};
+
+/** Booted on the ship, sit in the pilot seat: the beat, then the story stop hands over to the flight. */
+async function sitInThePilotSeat() {
+  await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
+  act(() => realWorld.callbacks().onReachingStoryStop('pilotSeat'));
+  act(() => realWorld.callbacks().onStoryStop('pilotSeat', HANDED_OVER));
+  await waitFor(() => expect(flight.boot).toHaveBeenCalledTimes(1));
+}
 
 function withWebGL(available: boolean) {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue((available ? {} : null) as never);
@@ -29,6 +57,9 @@ describe('RealWorldTakeover', () => {
     realWorld.boot.mockClear();
     realWorld.handle.resume.mockClear();
     realWorld.handle.dispose.mockClear();
+    flight.boot.mockClear();
+    flight.handle.retry.mockClear();
+    flight.handle.dispose.mockClear();
   });
   afterEach(() => {
     cleanup();
@@ -66,25 +97,78 @@ describe('RealWorldTakeover', () => {
   });
 
   // Every card that stops the game needs its own button: pause is off once it has stopped, and touch has no other way on.
-  it.each([
-    ['caught', /try again/i],
-    ['at a story stop', /back to the portfolio/i]
-  ] as const)('once %s, the card offers a way on', async (end, button) => {
+  it('once caught, the card offers a way on', async () => {
     withWebGL(true);
     render(<RealWorldTakeover onGiveUp={vi.fn()} />);
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
-    act(() => (end === 'caught' ? realWorld.callbacks().onCaught() : realWorld.callbacks().onStoryStop('pilotSeat')));
-    expect(screen.getByRole('button', { name: button })).toBeTruthy();
+    act(() => realWorld.callbacks().onCaught());
+    expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
   });
 
-  it('shows the story stop’s own cliffhanger', async () => {
-    withWebGL(true);
-    render(<RealWorldTakeover onGiveUp={vi.fn()} />);
-    await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
+  describe('the pilot seat swaps the ship for the flight home', () => {
+    it('disposes the ship before the flight boots, and hands the flight what the ship passed on', async () => {
+      withWebGL(true);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await sitInThePilotSeat();
 
-    act(() => realWorld.callbacks().onStoryStop('pilotSeat'));
-    expect(screen.getByRole('alert').textContent).toMatch(/pilot seat.*to be continued/i);
+      // One boot owns the GPU at a time: the ship's WebGL context is gone before the flight makes its own.
+      expect(realWorld.handle.dispose).toHaveBeenCalledTimes(1);
+      expect(realWorld.handle.dispose.mock.invocationCallOrder[0]).toBeLessThan(
+        flight.boot.mock.invocationCallOrder[0]
+      );
+      expect(realWorld.boot).toHaveBeenCalledTimes(1);
+      const [host, , options] = flight.boot.mock.calls[0];
+      expect(screen.getByTestId('real-world').contains(host)).toBe(true);
+      expect(options).toEqual({ outcome: HANDED_OVER });
+    });
+
+    it('holds the loading card over the swap, not the ship’s hint over an empty view', async () => {
+      withWebGL(true);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await waitFor(() => expect(screen.getByText(/wasd to walk/i)).toBeTruthy());
+
+      act(() => realWorld.callbacks().onStoryStop('pilotSeat', HANDED_OVER));
+      expect(screen.getByText(/opening your eyes/i)).toBeTruthy();
+      expect(screen.queryByText(/wasd to walk/i)).toBeNull();
+
+      await waitFor(() => expect(flight.boot).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.queryByText(/opening your eyes/i)).toBeNull());
+    });
+
+    it('steers by drag or keys in the flight, with no crosshair, and frees it on unmount', async () => {
+      withWebGL(true);
+      const { unmount } = render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await sitInThePilotSeat();
+
+      expect(screen.getByText(/to steer/i)).toBeTruthy();
+      unmount();
+      expect(flight.handle.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('downed in the flight, Try again restarts the wave', async () => {
+      withWebGL(true);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await sitInThePilotSeat();
+
+      act(() => flight.callbacks().onDowned());
+      expect(screen.getByRole('alert').textContent).toMatch(/start of the wave/i);
+      await userEvent.click(screen.getByRole('button', { name: /try again/i }));
+      expect(flight.handle.retry).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('the wave cleared is the story stop for now: to be continued, and the way back', async () => {
+      withWebGL(true);
+      const onGiveUp = vi.fn();
+      render(<RealWorldTakeover onGiveUp={onGiveUp} />);
+      await sitInThePilotSeat();
+
+      act(() => flight.callbacks().onCleared());
+      expect(screen.getByRole('alert').textContent).toMatch(/to be continued/i);
+      await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
+      expect(onGiveUp).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('without WebGL, says so and offers the only way back', async () => {
@@ -130,5 +214,11 @@ describe('dev start options', () => {
 
   it('wakes on the deck already armed with ?armed=1', () => {
     expect(devOptions('?armed=1', false)).toEqual({ start: 'deck', armed: true });
+  });
+
+  it('wakes straight into the flight home with ?rw=flight', () => {
+    expect(devStage('?mode=interactive&rw=flight')).toBe('flight');
+    expect(devStage('?rw=deck')).toBe('ship');
+    expect(devStage('')).toBe('ship');
   });
 });
