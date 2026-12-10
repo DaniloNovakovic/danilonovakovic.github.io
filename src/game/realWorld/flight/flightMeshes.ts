@@ -13,8 +13,10 @@ import {
   MeshBasicMaterial,
   Points,
   PointsMaterial,
+  RingGeometry,
   SphereGeometry,
   TetrahedronGeometry,
+  TorusGeometry,
   type Material,
   type Object3D
 } from 'three';
@@ -318,4 +320,62 @@ export function disposeAll(root: Object3D) {
   for (const material of materials) material.dispose();
   for (const material of glowMaterials.values()) material.dispose();
   glowMaterials.clear();
+}
+
+/** Each power-up's colour (#242), for its halo and its chip: but they read apart by shape first. */
+export const POWER_UP_COLOURS = {
+  coffee: 0xc8874a,
+  buddy: NIGHT_LAB.fluid,
+  wide: FLIGHT_COLOURS.shot,
+  patch: NIGHT_LAB.paper
+} as const;
+
+/** Coffee (#242): a mug from the break room's machine, a handle on its side, coffee to the brim. */
+export function coffeeCup(toon: Toon) {
+  const root = new Group();
+  root.add(new Mesh(new CylinderGeometry(0.2, 0.16, 0.38, 10), toon(NIGHT_LAB.paper)));
+  root.add(place(new Mesh(new CylinderGeometry(0.17, 0.17, 0.02, 10), toon(0x4a2a1a)), 0, 0.18));
+  const handle = place(new Mesh(new TorusGeometry(0.1, 0.035, 6, 10), toon(NIGHT_LAB.paper)), 0.21, 0);
+  root.add(handle);
+  return root;
+}
+
+/**
+ * The wide stun (#242): three of Danilo's shots side by side on a bar, the
+ * way the blaster fires while it's on: three abreast, straight up the field.
+ */
+export function wideStun(toon: Toon) {
+  const root = new Group();
+  for (const x of [-0.2, 0, 0.2]) {
+    const shot = place(new Mesh(new CapsuleGeometry(0.06, 0.34, 2, 6), glow(FLIGHT_COLOURS.shot)), x, 0, -0.05);
+    shot.rotation.x = -Math.PI / 2;
+    root.add(shot);
+  }
+  root.add(place(new Mesh(new BoxGeometry(0.56, 0.06, 0.08), toon(FLIGHT_COLOURS.hull)), 0, 0, 0.2));
+  return root;
+}
+
+/** The hull patch (#242): a square plate of Danilo's hull, riveted at the corners, a raised plus across it. */
+export function hullPatch(toon: Toon) {
+  const root = new Group();
+  root.add(new Mesh(new BoxGeometry(0.5, 0.06, 0.5), toon(FLIGHT_COLOURS.hull)));
+  const plus = toon(NIGHT_LAB.paper);
+  root.add(place(new Mesh(new BoxGeometry(0.36, 0.06, 0.1), plus), 0, 0.05));
+  root.add(place(new Mesh(new BoxGeometry(0.1, 0.06, 0.36), plus), 0, 0.05));
+  for (const x of [-0.19, 0.19])
+    for (const z of [-0.19, 0.19])
+      root.add(place(new Mesh(new SphereGeometry(0.03, 5, 4), toon(FLIGHT_COLOURS.wing)), x, 0.04, z));
+  return root;
+}
+
+/** A drop's halo (#242): a flat ring as wide as the drop really is, so what touches it is what picks it up. */
+export function dropHalo(radius: number, colour: number) {
+  const ring = noInk(
+    new Mesh(
+      new RingGeometry(radius * 0.8, radius, 24),
+      new MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.7, side: DoubleSide, fog: false })
+    )
+  );
+  ring.rotation.x = -Math.PI / 2;
+  return ring;
 }

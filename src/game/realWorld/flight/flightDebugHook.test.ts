@@ -23,6 +23,9 @@ function fakeFlight(flight: Flight = startFlight()) {
     advance(dt) {
       world.frames.push(dt);
       world.flight = stepFlight(FLIGHT_HOME, world.flight, STILL, dt).flight;
+    },
+    stage(flight) {
+      world.flight = flight;
     }
   };
   return { world, target };
@@ -91,6 +94,37 @@ describe('__flightDebug', () => {
     expect(state.searchlights[1].look).toEqual(expect.any(Number));
     expect(state.searchlights[2].beaming).toBe(true);
     expect(state.searchlightsLeft).toBe(2);
+  });
+
+  it('reads the power-ups: the drops, what’s on and the drone buddy', () => {
+    const start = startFlight();
+    expect(createFlightDebugHook(fakeFlight(start).target).state().powerUps).toEqual({
+      drops: [],
+      on: { coffee: 0, buddy: 0, wide: 0, patch: 0 },
+      buddy: null
+    });
+    const flight: Flight = {
+      ...start,
+      powerUps: {
+        ...start.powerUps,
+        drops: [{ kind: 'wide', from: { x: 2, y: 14 }, age: 1 }],
+        left: { ...start.powerUps.left, buddy: 3, coffee: 1.5 }
+      }
+    };
+    const { powerUps } = createFlightDebugHook(fakeFlight(flight).target).state();
+    expect(powerUps.drops).toEqual([{ kind: 'wide', x: 2, y: 14 - FLIGHT_HOME.powerUps.fall }]);
+    expect(powerUps.on).toMatchObject({ buddy: 3, coffee: 1.5, wide: 0 });
+    const { x, y } = powerUps.buddy!;
+    expect(Math.hypot(x - start.ship.x, y - start.ship.y)).toBeCloseTo(FLIGHT_HOME.powerUps.buddy.orbit, 5);
+  });
+
+  it('lets go one of each power-up across the far end, to see them side by side', () => {
+    const { target } = fakeFlight();
+    const { powerUps } = createFlightDebugHook(target).letGo(4);
+    expect(powerUps.drops.map(({ kind }) => kind)).toEqual(['coffee', 'buddy', 'wide', 'patch']);
+    expect(powerUps.drops.map(({ x }) => x)).toEqual([-6, -2, 2, 6]);
+    expect(new Set(powerUps.drops.map(({ y }) => y)).size).toBe(1);
+    expect(createFlightDebugHook(target).letGo(4, []).powerUps.drops).toEqual([]);
   });
 
   it('steps in 1/60 s frames and hands back the state', () => {

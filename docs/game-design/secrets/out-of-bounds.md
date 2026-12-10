@@ -840,6 +840,21 @@ power-ups and the boss are our own.
 - **Wide stun**: the beam spreads into three for a while.
 - **Hull patch**: repairs one hit.
 
+As built (#242): a popped drone, a knocked-out saucer or searchlight
+sometimes drops one where it went (a seeded random, so a run goes the same
+every time), at most one every few seconds; which kind is dealt from a
+shuffled bag of all four, so a run sees each. It drifts straight down and is
+picked up by touching it, inside a halo as wide as it really is. Each reads
+apart by shape: a mug, the freight lift's second drone, three shots abreast on a bar,
+a riveted hull plate with a plus. Coffee makes the blaster fire about two-thirds faster for
+six seconds; the wide stun fires three shots abreast for seven; the buddy
+circles Danilo for ten, sweeping up soft and spiky shots alike; the hull
+patch mends one hit over about a second through OB4's meter, so the blue
+fuzz fades. What's on shows as chips down the top-left, each with a bar of
+the time it has left. Nothing flashes; under reduced motion the drops stop
+turning and bobbing. Drops carry over from wave to wave; Try again starts
+the wave without any.
+
 **The mothership.** It comes to take Danilo back, not to kill him. It opens a
 pod-shaped hangar and sweeps **tractor beams** across the field. You shoot
 out its beam emitters, never the hull, while it launches small waves and

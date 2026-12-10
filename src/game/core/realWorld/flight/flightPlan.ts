@@ -103,6 +103,41 @@ export interface SearchlightPlan {
   beam: { seconds: number; pull: number };
 }
 
+/** The four power-ups (#242): a cup of coffee, the drone buddy, the wide stun, a hull patch. */
+export type PowerUpKind = 'coffee' | 'buddy' | 'wide' | 'patch';
+
+/**
+ * Power-ups (#242): a knocked-out ship sometimes drops one, which drifts down
+ * the field until Danilo touches it or it's gone past his end. Which kind
+ * comes is dealt from a shuffled bag of all four, so a run sees each one;
+ * whether a ship drops one at all is a seeded random, so a run goes the same every time.
+ */
+export interface PowerUpPlan {
+  /** Seeds the drops' random (each wave its own: this plus the wave). */
+  seed: number;
+  /** The chance a ship drops one as it goes: a popped drone, a knocked-out formation saucer, a knocked-out searchlight. */
+  chance: { drone: number; saucer: number; searchlight: number };
+  /** No drop until the last one is at least `spacing` seconds old: they come one at a time. */
+  spacing: number;
+  /** Drops drift down the field `fall` metres a second, and are gone once below `gone` (past Danilo's end). */
+  fall: number;
+  gone: number;
+  /** A drop's size: it's picked up when it touches the ship. */
+  radius: number;
+  /** Coffee: the blaster fires every `every` seconds, for `seconds`. */
+  coffee: { seconds: number; every: number };
+  /**
+   * The drone buddy: for `seconds`, the second drone circles Danilo `orbit`
+   * metres out, once round every `every` seconds, sweeping up any enemy shot
+   * that touches it (`radius`, its size).
+   */
+  buddy: { seconds: number; orbit: number; every: number; radius: number };
+  /** The wide stun: for `seconds`, the blaster fires three shots abreast, `spread` metres apart. */
+  wide: { seconds: number; spread: number };
+  /** The hull patch: repairs one hit, eased over `seconds` (the blue fuzz fades). */
+  patch: { seconds: number };
+}
+
 /**
  * The fled crew (#240): when the crew fled the ship by pod, their pods drift
  * across the field during `wave`, one after another, `from` one side `to` the other.
@@ -135,7 +170,7 @@ export interface FlightPlan {
   /** Danilo's blaster fires by itself, a shot every `every` seconds, straight up the field. */
   blaster: { every: number; speed: number; radius: number };
   /** The most of each on the field at once: the view draws this many, and no more fly. */
-  most: { shots: number; bolts: number; spikes: number; bubbles: number };
+  most: { shots: number; bolts: number; spikes: number; bubbles: number; drops: number };
   /**
    * The two kinds of enemy shot (#240): soft, round bolts the blaster can stun
    * out of the air, and hard, spiky ones it can only dodge. Their sizes, for hitting.
@@ -152,6 +187,7 @@ export interface FlightPlan {
   formation: FormationPlan;
   searchlight: SearchlightPlan;
   pods: PodsPlan;
+  powerUps: PowerUpPlan;
 }
 
 /** The corners of a sweep's line, in order, closing back on the first: across, down a row, back. */
@@ -255,7 +291,7 @@ export const FLIGHT_HOME: FlightPlan = {
     radius: 0.55
   },
   blaster: { every: 0.4, speed: 18, radius: 0.15 },
-  most: { shots: 12, bolts: 24, spikes: 24, bubbles: 8 },
+  most: { shots: 18, bolts: 24, spikes: 24, bubbles: 8, drops: 4 },
   bolt: { radius: 0.25 },
   spike: { radius: 0.3 },
   bubble: { drift: { x: 1.2, y: 1.6 }, radius: 0.45, gone: 2 },
@@ -309,5 +345,17 @@ export const FLIGHT_HOME: FlightPlan = {
     from: { x: -10, y: 8 },
     to: { x: 10, y: 11 },
     stagger: 0.7
+  },
+  powerUps: {
+    seed: 242,
+    chance: { drone: 0.2, saucer: 0.25, searchlight: 0.5 },
+    spacing: 3,
+    fall: 3,
+    gone: -1,
+    radius: 0.6,
+    coffee: { seconds: 6, every: 0.24 },
+    buddy: { seconds: 10, orbit: 1.4, every: 2.5, radius: 0.5 },
+    wide: { seconds: 7, spread: 0.55 },
+    patch: { seconds: 1.2 }
   }
 };

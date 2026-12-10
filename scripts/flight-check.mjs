@@ -1,4 +1,4 @@
-// Headless smoke check for Flight Home (OB5, #239, #240, #241), on top of `window.__flightDebug`.
+// Headless smoke check for Flight Home (OB5, #239, #240, #241, #242), on top of `window.__flightDebug`.
 // See docs/runtime-modes.md ("Flight Debug Hook"). Run directly:
 //
 //   node scripts/flight-check.mjs              # keys steer
@@ -7,9 +7,12 @@
 //
 // It wakes armed on the ship, stages the hull breach's end (the bridge crew fled by pod, the
 // pilot seat empty), sits in it, waits for the flight to boot in the ship's place, sits still
-// until a shot lands (the view jolts, except under reduced motion), then flies every wave,
+// until a shot lands (the view jolts, except under reduced motion), lets go one of each power-up
+// to save a JPEG of the four side by side (and a greyscale one: they must read apart by shape),
+// then flies every wave,
 // the drone sweep, the formation and the searchlights, steering under the nearest drone or
-// saucer, until the story stop (Try again if downed). On the way it checks the fled crew's
+// saucer (or under a power-up drifting down near him), until the story stop (Try again if downed).
+// On the way it checks at least one power-up is picked up, the fled crew's
 // pods drift by, a knocked-out pilot's bubble drifts off, both kinds of shot fly, and a
 // searchlight's "?" fills on screen and its tractor beam fires; it saves a greyscale
 // JPEG the first time soft and spiky shots are on screen together (they must read apart
@@ -63,8 +66,23 @@ export async function sitInThePilotSeat(world) {
   await page.evaluate(() => window.__flightDebug.pause());
 }
 
-/** Which way to steer to get under the nearest drone over the field, or saucer: -1, 0 or 1. */
-function wayToNearest({ drones, saucers, searchlights, ship }) {
+/** A power-up drifting down this near Danilo's end is worth going for first. */
+const GO_FOR_DROPS = 9;
+
+/** Which way to steer to get under `x`: -1, 0 (under it already) or 1. */
+const wayTo = (x, ship) => (Math.abs(x - ship.x) < 0.25 ? 0 : Math.sign(x - ship.x));
+
+/** The lowest power-up drifting down near Danilo, not yet past him; null if none. */
+function dropNear({ powerUps, ship }) {
+  const near = powerUps.drops.filter((drop) => drop.y < GO_FOR_DROPS && drop.y > ship.y - 0.5);
+  return near.length ? near.reduce((best, drop) => (drop.y < best.y ? drop : best)) : null;
+}
+
+/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer: -1, 0 or 1. */
+function wayToNearest(state) {
+  const { drones, saucers, searchlights, ship } = state;
+  const drop = dropNear(state);
+  if (drop) return wayTo(drop.x, ship);
   const over = [
     ...drones.filter((drone) => drone && drone.popped === null && Math.abs(drone.x) < 7.5),
     ...saucers.filter((saucer) => saucer.out === null),
@@ -72,8 +90,7 @@ function wayToNearest({ drones, saucers, searchlights, ship }) {
   ];
   if (!over.length) return 0;
   const nearest = over.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
-  const dx = nearest.x - ship.x;
-  return Math.abs(dx) < 0.25 ? 0 : Math.sign(dx);
+  return wayTo(nearest.x, ship);
 }
 
 /** Hold the arrow key for `way` (none for 0), then step the flight a tenth of a second. */
@@ -108,6 +125,27 @@ async function greyShot(world, out) {
   await canvas.evaluate((element) => (element.style.filter = 'grayscale(1)'));
   await world.shot(out);
   await canvas.evaluate((element) => (element.style.filter = ''));
+}
+
+/**
+ * Let go one of each power-up across the far end, let them drift down a
+ * little, and save what they look like (to `out`) and in greyscale (to
+ * `grey`): the four must read apart by shape. Then clears them away, so any
+ * picked up later dropped from a ship. Returns how many were on the field.
+ */
+export async function lookAtPowerUps(world, out, grey) {
+  await world.page.evaluate(() => {
+    window.__flightDebug.letGo();
+    window.__flightDebug.step(1.5);
+  });
+  await world.page.evaluate(() => new Promise(requestAnimationFrame));
+  await world.shot(out);
+  await greyShot(world, grey);
+  return world.page.evaluate(() => {
+    const shown = window.__flightDebug.state().powerUps.drops.length;
+    window.__flightDebug.letGo(0, []);
+    return shown;
+  });
 }
 
 /**
@@ -147,13 +185,43 @@ async function tryAgainIfDowned(page, { phase }) {
  * soft and spiky shots on the field at once, the fullest a searchlight's
  * "?" got, and the most tractor beams on at once (never more than one).
  */
+/** The power-ups whose time left jumped up since `before` (picked up): none the first time. */
+const risen = (on, before) => (before ? Object.keys(on).filter((kind) => on[kind] > before[kind] + 0.05) : []);
+
+/**
+ * A tally of the power-ups: each one picked up, in order; the kinds seen
+ * dropping; the most drops on the field at once.
+ */
+function powerUpsSeen() {
+  const picked = [];
+  const dropped = new Set();
+  let on = null;
+  let most = 0;
+  return {
+    picked,
+    dropped,
+    most: () => most,
+    note({ powerUps }) {
+      picked.push(...risen(powerUps.on, on));
+      on = powerUps.on;
+      powerUps.drops.forEach(({ kind }) => dropped.add(kind));
+      most = Math.max(most, powerUps.drops.length);
+    }
+  };
+}
+
 function flownBy() {
   const waves = [];
-  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0, meter: 0, beams: 0 };
+  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0, meter: 0, beams: 0, drops: 0 };
+  const powerUps = powerUpsSeen();
   return {
     waves,
     most,
+    picked: powerUps.picked,
+    dropped: powerUps.dropped,
     note(state) {
+      powerUps.note(state);
+      most.drops = powerUps.most();
       if (waves.at(-1) !== state.wave) waves.push(state.wave);
       most.pods = Math.max(most.pods, state.pods.filter(Boolean).length);
       most.bubbles = Math.max(most.bubbles, state.bubbles.length);
@@ -194,7 +262,16 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
     state = await steer(page, wayToNearest(state));
   }
   await keyStep(page, 0);
-  return { state, downs, waves: tally.waves, most: tally.most, greyed: greyed && !!grey, meterShown };
+  return {
+    state,
+    downs,
+    waves: tally.waves,
+    most: tally.most,
+    picked: tally.picked,
+    dropped: [...tally.dropped],
+    greyed: greyed && !!grey,
+    meterShown
+  };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -214,12 +291,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await sitInThePilotSeat(world);
     const start = await world.page.evaluate(() => window.__flightDebug.state());
     const canvases = await world.page.getByTestId('real-world').locator('canvas').count();
+    const temp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
+    const powerUpShot = path.join(temp, 'flight-power-ups.jpg');
+    const powerUpGrey = path.join(temp, 'flight-power-ups-grey.jpg');
+    const letGo = await lookAtPowerUps(world, powerUpShot, powerUpGrey);
     // Hit at least once, to see the jolt: a roll normally, none under reduced motion.
     const hit = await takeAHit(world);
-    const temp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
     const grey = path.join(temp, 'flight-shots-grey.jpg');
     const meter = path.join(temp, 'flight-searchlight.jpg');
-    const { state, downs, waves, most, greyed, meterShown } = await flyHome(world, { touch, grey, meter });
+    const { state, downs, waves, most, picked, dropped, greyed, meterShown } = await flyHome(world, {
+      touch,
+      grey,
+      meter
+    });
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
@@ -240,6 +324,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       most.soft > 0 &&
       most.spiky > 0 &&
       greyed &&
+      letGo === 4 &&
+      picked.length > 0 &&
       hit.hit &&
       (reduced ? hit.roll === 0 : hit.roll > 0) &&
       world.errors.length === 0;
@@ -253,12 +339,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         saucersLeft: state.saucersLeft,
         crewFled: state.outcome.crewFled,
         most,
+        picked,
+        dropped,
         downs,
         hit,
         errors: world.errors,
         screenshot: out,
         grey: greyed ? grey : null,
-        searchlight: meterShown ? meter : null
+        searchlight: meterShown ? meter : null,
+        powerUps: [powerUpShot, powerUpGrey]
       })
     );
     process.exitCode = ok ? 0 : 1;
