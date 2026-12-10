@@ -390,6 +390,12 @@ describe('real-world debug hook', () => {
     expect(hook.step(3).guards[1].state).toBe('reviving');
   });
 
+  it('stages a hull breach’s end (#240): the crew given gone, fled by pod', () => {
+    const hook = createRealWorldDebugHook(fakeWorld().target);
+    const staged = hook.stage({ fled: [2, 3] });
+    expect(staged.guards.map(({ state }) => state === 'gone')).toEqual(staged.guards.map((_, i) => i === 2 || i === 3));
+  });
+
   it('stages the logger’s record (#233): a body laid down counts as stunned, shots and alarms as given', () => {
     const hook = createRealWorldDebugHook(fakeWorld().target);
     const { record, log } = hook.stage({ stunned: { 0: { x: 13.5, z: 37 } }, shots: 3, alarms: 1 });

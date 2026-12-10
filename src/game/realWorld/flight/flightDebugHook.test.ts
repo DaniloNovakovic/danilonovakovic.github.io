@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLIGHT_HOME, startFlight, stepFlight, type Flight } from '@/game/core/realWorld/flight';
+import { FLIGHT_HOME, SHIP_SKIPPED, startFlight, stepFlight, type Flight } from '@/game/core/realWorld/flight';
 import {
   createFlightDebugHook,
   FLIGHT_DEBUG_GLOBAL,
@@ -42,9 +42,32 @@ describe('__flightDebug', () => {
       outcome: { stuns: 0, crewFled: false },
       paused: false
     });
-    // Only the first drone has come on.
+    // Only the first drone has come on; no saucers, bubbles or pods in the sweep.
     expect(state.drones[0]).not.toBeNull();
     expect(state.drones.slice(1).every((drone) => drone === null)).toBe(true);
+    expect(state).toMatchObject({ saucers: [], saucersLeft: 0, bubbles: [], spikes: [] });
+    expect(state.pods).toEqual(Array.from({ length: FLIGHT_HOME.pods.count }, () => null));
+  });
+
+  it('reads the formation: the saucers, the diver, the bubbles, the fled crew’s pods', () => {
+    const formation = FLIGHT_HOME.waves.indexOf('formation');
+    const start = startFlight({ ...SHIP_SKIPPED, crewFled: true }, FLIGHT_HOME, formation);
+    const flight: Flight = {
+      ...start,
+      t: FLIGHT_HOME.pods.start + 1,
+      dive: { saucer: 1, from: FLIGHT_HOME.pods.start, x: 0 },
+      saucers: start.saucers.map((saucer, s) => (s === 0 ? { hits: 3, out: { t: 4, at: { x: -3, y: 12 } } } : saucer)),
+      bubbles: [{ from: { x: -3, y: 12 }, t: 4 }]
+    };
+    const state = createFlightDebugHook(fakeFlight(flight).target).state();
+    expect(state.wave).toBe('formation');
+    expect(state.saucers[0]).toEqual({ x: -3, y: 12, hits: 3, diving: false, out: 4 });
+    expect(state.saucers[1]).toMatchObject({ hits: 0, diving: true, out: null });
+    expect(state.saucersLeft).toBe(state.saucers.length - 1);
+    expect(state.bubbles).toHaveLength(1);
+    expect(state.bubbles[0].x).toBeLessThan(-3);
+    expect(state.pods[0]).not.toBeNull();
+    expect(state.outcome.crewFled).toBe(true);
   });
 
   it('steps in 1/60 s frames and hands back the state', () => {

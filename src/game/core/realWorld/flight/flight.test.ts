@@ -139,23 +139,29 @@ describe('the drone sweep', () => {
     expect(again.y).toBeCloseTo(once.y, 5);
   });
 
-  it('clears once every drone is popped', () => {
+  it('is done once every drone is popped: the next wave comes on', () => {
     const { flight, events } = fly(startFlight(), 240, STILL, {
       plan: QUIET,
-      until: (now) => now.phase !== 'flying'
+      until: (now) => now.wave !== 0
     });
+    expect(flight.phase).toBe('flying');
+    expect(events.filter(({ type }) => type === 'popped')).toHaveLength(FLIGHT_HOME.sweep.count);
+    expect(events).toContainEqual({ type: 'wave', wave: 1 });
+  });
+
+  it('cleared after the last wave, it holds still', () => {
+    const last: Flight = { ...startFlight(SHIP_SKIPPED, QUIET, 1), saucers: [] };
+    const { flight, events } = stepFlight(QUIET, last, STILL, DT);
     expect(flight.phase).toBe('cleared');
-    expect(flight.drones.every((popped) => popped !== null)).toBe(true);
-    expect(events.filter(({ type }) => type === 'cleared')).toHaveLength(1);
-    // Cleared, it holds still.
+    expect(events).toContainEqual({ type: 'cleared' });
     expect(stepFlight(QUIET, flight, held(1, 0), DT).flight).toBe(flight);
   });
 
-  it('drones fire down the field, at where Danilo is', () => {
+  it('drones fire spiky shots down the field, at where Danilo is', () => {
     const offside = { ...startFlight(), ship: { x: 5, y: 2 } };
-    const { flight } = fly(offside, 8, STILL, { until: (now) => now.bolts.length > 0 });
-    expect(flight.bolts.length).toBeGreaterThan(0);
-    const [bolt] = flight.bolts;
+    const { flight } = fly(offside, 8, STILL, { until: (now) => now.spikes.length > 0 });
+    expect(flight.bolts).toHaveLength(0);
+    const [bolt] = flight.spikes;
     expect(bolt.vy).toBeLessThan(0);
     // Headed for the ship: where it crosses his row is near him.
     const along = (flight.ship.y - bolt.y) / bolt.vy;
@@ -170,15 +176,15 @@ describe('the drone sweep', () => {
 });
 
 describe('the field holds only so much', () => {
-  it('never more shots or bolts than the plan draws', () => {
-    const most = { shots: 2, bolts: 3 };
+  it('never more shots or spiky shots than the plan draws', () => {
+    const most = { ...FLIGHT_HOME.most, shots: 2, spikes: 3 };
     const plan: FlightPlan = { ...FLIGHT_HOME, most, sweep: { ...FLIGHT_HOME.sweep, fireEvery: 0.05 } };
     let now = startFlight(SHIP_SKIPPED, plan);
     for (let t = 0; t < 10; t += DT) {
       now = stepFlight(plan, now, held(Math.sign(Math.sin(t * 3)), 0), DT).flight;
       if (now.phase === 'downed') now = tryAgain(now, plan);
       expect(now.shots.length).toBeLessThanOrEqual(most.shots);
-      expect(now.bolts.length).toBeLessThanOrEqual(most.bolts);
+      expect(now.spikes.length).toBeLessThanOrEqual(most.spikes);
     }
   });
 });
