@@ -62,11 +62,11 @@ Act 5 (Flight Home, the invaders-style shooter) runs inside the same
 takeover, not as a new app mode or a Phaser scene. `RealWorldTakeover` holds
 which stage is running, the ship or the flight. The `pilotSeat` story stop
 disposes the ship's boot and starts `bootFlightHome` from
-`src/game/realWorld/flight/`, loaded by its own dynamic `import()` and
+a new `flight/` folder in `src/game/realWorld/`, loaded by its own dynamic `import()` and
 prefetched as Danilo sits down. Point 5 still holds: one boot owns the GPU at
 a time. The flight reuses the toon materials, the ink pass, the audio and the
 alien meshes, with its own input (drag to steer, keys). Its rules live in
-`src/game/core/realWorld/flight/`. What the ship hands the flight (stuns, the
+a new `flight/` folder in `src/game/core/realWorld/`. What the ship hands the flight (stuns, the
 crew fled by pod, the log's record) passes through the story-stop callback and
 stays in takeover state (point 3). No stage manager and no renderer shared
 between stages: with two stages, a `switch` in the takeover is enough.

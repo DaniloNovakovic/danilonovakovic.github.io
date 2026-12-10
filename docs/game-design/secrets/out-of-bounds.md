@@ -864,9 +864,9 @@ has to say it.
 **How it runs** (Architect, 2026-12-10; ADR-0007). Act 5 is a second stage of
 `RealWorldTakeover`, not a new app mode or a Phaser scene. Sitting in the
 pilot seat disposes the ship and boots the flight (`bootFlightHome`, in
-`src/game/realWorld/flight/`, its own lazy import, prefetched as Danilo sits).
+a new `flight/` folder in `src/game/realWorld/`, its own lazy import, prefetched as Danilo sits).
 It reuses the toon materials, ink pass, audio and alien meshes. Its rules are
-pure TypeScript in `src/game/core/realWorld/flight/`, headless-testable like
+pure TypeScript in a new `flight/` folder in `src/game/core/realWorld/`, headless-testable like
 `streetFightLogic.ts`. What carries over from the ship (stuns, the crew fled
 by pod, the log's record) is passed in at the swap and kept in the takeover,
 not the store.
