@@ -91,13 +91,16 @@ export interface Hurt {
 
 export const startHurt = (): Hurt => ({ hits: 0, sinceHit: Infinity });
 
-/** `dt` seconds on, taking `shots` hits: after a while unhit, the meter refills. */
-export function stepHurt(hurt: Hurt, shots: number, dt: number): Hurt {
-  if (shots > 0) return { hits: hurt.hits + shots, sinceHit: 0 };
+/**
+ * `dt` seconds on, taking `shots` hits: after a while unhit, the meter
+ * refills. `repaired`: hits mended this frame besides (the flight's hull patch, #242).
+ */
+export function stepHurt(hurt: Hurt, shots: number, dt: number, repaired = 0): Hurt {
+  if (shots > 0) return { hits: Math.max(0, hurt.hits - repaired) + shots, sinceHit: 0 };
   if (hurt.hits <= 0) return hurt;
   const sinceHit = hurt.sinceHit + dt;
   const refilling = Math.max(0, Math.min(dt, sinceHit - DANILO_HITS.refillDelay));
-  return { hits: Math.max(0, hurt.hits - refilling * DANILO_HITS.refillRate), sinceHit };
+  return { hits: Math.max(0, hurt.hits - refilling * DANILO_HITS.refillRate - repaired), sinceHit };
 }
 
 /** Taken enough hits: Danilo's down. */

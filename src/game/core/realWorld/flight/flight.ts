@@ -12,13 +12,15 @@ import {
   type FlightPlan,
   type Vec
 } from './flightPlan';
+import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps } from './powerUps';
 import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
 
 /**
  * Flight Home (OB5, Act 5; #239, the tracer): Danilo flies the alien ship home
  * across a flat field, his blaster firing by itself, through the plan's waves
  * in order (#240, #241): the drone sweep, the crewed formation, then the
- * searchlight saucers (`searchlight.ts`). Getting hit is
+ * searchlight saucers (`searchlight.ts`), knocked-out ships now and then dropping
+ * power-ups (`powerUps.ts`). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
  * Downed, everything holds still until Try again, from the start of the wave.
  */
@@ -97,6 +99,8 @@ export interface Flight {
   spikes: readonly Bolt[];
   /** Knocked-out pilots drifting off. Shots pass through them. */
   bubbles: readonly Bubble[];
+  /** Power-ups drifting down, and those Danilo has on (`powerUps.ts`). Kept from wave to wave. */
+  powerUps: PowerUps;
   hurt: Hurt;
 }
 
@@ -113,6 +117,7 @@ export type FlightEvent =
   | { type: 'knockedOut'; saucer: number; at: Vec }
   | { type: 'shotDown'; at: Vec }
   | SearchlightEvent
+  | PowerUpEvent
   | { type: 'wave'; wave: number }
   | { type: 'hit' }
   | { type: 'downed' }
@@ -163,6 +168,7 @@ export function startFlight(outcome: ShipOutcome = SHIP_SKIPPED, plan: FlightPla
     bolts: [],
     spikes: [],
     bubbles: [],
+    powerUps: startPowerUps(plan.powerUps, wave),
     hurt: startHurt()
   };
 }
@@ -261,7 +267,9 @@ function nextDiver(
 /**
  * One frame of the flight, `dt` seconds on: the ship steers, the blaster
  * fires, shots stun soft shots out of the air and hit the drones and saucers
- * they reach, the enemies fire and dive, shots that reach the ship hurt.
+ * they reach, the enemies fire and dive; then the power-ups (`stepPowerUps`)
+ * drop and are picked up, and say how the blaster fires, how much of a hit the
+ * hull patch mends and which enemy shots the buddy swept up; shots that reach the ship hurt.
  * A wave done, the next starts; after the last, it's cleared. Downed or
  * cleared, it holds still (the same flight back).
  */
@@ -360,11 +368,11 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     if (dive) dives += 1;
   }
 
-  // Every so often the blaster fires again.
+  const effects = stepPowerUps(plan, flight.powerUps, { dt, ship: swept.ship, bolts, spikes, events });
   let reload = flight.reload - dt;
-  if (reload <= EPSILON && shots.length < most.shots) {
-    shots.push({ x: ship.x, y: ship.y + NOSE });
-    reload = Math.max(reload, 0) + blaster.every;
+  if (reload <= EPSILON && shots.length + effects.muzzles.length <= most.shots) {
+    shots.push(...effects.muzzles.map((dx) => ({ x: ship.x + dx, y: ship.y + NOSE })));
+    reload = Math.max(reload, 0) + effects.every;
     events.push({ type: 'fired' });
   }
 
@@ -378,11 +386,11 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
 
   // Enemy shots that reach the ship hurt, and are gone.
   const missing = (list: Bolt[], radius: number) => list.filter((bolt) => !near(bolt, ship, plan.ship.radius + radius));
-  const missedBolts = missing(bolts, plan.bolt.radius);
-  const missedSpikes = missing(spikes, plan.spike.radius);
-  const hits = bolts.length - missedBolts.length + spikes.length - missedSpikes.length;
+  const missedBolts = missing(effects.bolts, plan.bolt.radius);
+  const missedSpikes = missing(effects.spikes, plan.spike.radius);
+  const hits = effects.bolts.length - missedBolts.length + effects.spikes.length - missedSpikes.length;
   for (let i = 0; i < hits + swept.beamed; i++) events.push({ type: 'hit' });
-  const hurt = stepHurt(flight.hurt, hits + swept.beamed, dt);
+  const hurt = stepHurt(flight.hurt, hits + swept.beamed, dt, effects.healing);
 
   const next: Flight = {
     ...flight,
@@ -399,6 +407,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     bolts: missedBolts,
     spikes: missedSpikes,
     bubbles: drifting,
+    powerUps: effects.powerUps,
     hurt
   };
   if (isDowned(hurt)) {

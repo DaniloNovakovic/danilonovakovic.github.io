@@ -10,6 +10,9 @@ const KNOCKED_OUT_GAIN = 0.2;
 const SHOT_DOWN_GAIN = 0.1;
 const WAVE_GAIN = 0.12;
 const BEAM_GAIN = 0.16;
+const DROPPED_GAIN = 0.1;
+const PICKED_UP_GAIN = 0.18;
+const SWEPT_GAIN = 0.08;
 /** At most one of each sound this often: a few drones popped (or saucers struck) in one frame are one sound. */
 const SOUND_GAP = 0.05;
 
@@ -19,11 +22,13 @@ export interface FlightSounds {
 }
 
 /**
- * Flight Home's one-shots (#239, #240, #241), on the real world's AudioContext: the
+ * Flight Home's one-shots (#239, #240, #241, #242), on the real world's AudioContext: the
  * blaster's soft tick, a drone popping, a saucer clanking as it's struck and
  * sputtering down as it's knocked out (a bubble's pop on top), a soft shot
  * puffing out, a new wave's rising call, a shot landing, and a searchlight's
- * tractor beam humming up (the hit's thud with it). Each is varied a
+ * tractor beam humming up (the hit's thud with it); a power-up's soft chime as it
+ * drops, a bright rising fifth as it's picked up, and the buddy's whisk as it
+ * sweeps up a shot (#242). Each is varied a
  * little; every one also shows on screen (audio rule 1).
  */
 export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
@@ -84,7 +89,14 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     }),
     shotDown: spaced(() => tone('sine', vary(700), 300, SHOT_DOWN_GAIN, 0.1)),
     wave: () => tone('triangle', 330, 660, WAVE_GAIN, 0.5),
-    hit: () => tone('sine', vary(160), 45, HIT_GAIN, 0.3)
+    hit: () => tone('sine', vary(160), 45, HIT_GAIN, 0.3),
+    dropped: spaced(() => tone('sine', vary(1100), 1300, DROPPED_GAIN, 0.25)),
+    pickedUp: spaced(() => {
+      const base = vary(520);
+      tone('triangle', base, base * 1.5, PICKED_UP_GAIN, 0.12);
+      tone('triangle', base * 1.5, base * 2.25, PICKED_UP_GAIN, 0.22);
+    }),
+    swept: spaced(() => tone('square', vary(2200), 900, SWEPT_GAIN, 0.05))
   };
 
   return {

@@ -1,22 +1,26 @@
 import {
   beamSeenAt,
   bubbleSeenAt,
+  buddySeenAt,
   coneSeenAt,
   droneSeenAt,
   hurtLevel,
   podSeenAt,
+  POWER_UP_KINDS,
+  powerUpSeenAt,
   saucerSeenAt,
   searchlightSeenAt,
   type Flight,
   type FlightPhase,
   type FlightPlan,
+  type PowerUpKind,
   type WaveName
 } from '@/game/core/realWorld/flight';
 import { stepInFrames } from '../frameLoop';
 
 /**
  * Dev-only window hook for agents and Playwright in the flight home (OB5,
- * #239, #240, #241), like `__realWorldDebug` on the ship: read the field, and freeze or
+ * #239, #240, #241, #242), like `__realWorldDebug` on the ship: read the field, and freeze or
  * step the game clock. Installed by bootFlightHome behind
  * `import.meta.env.DEV`; never shipped.
  *
@@ -36,6 +40,8 @@ export interface FlightDebugTarget {
   setFrozen(frozen: boolean): void;
   /** Run one frame of the flight, `dt` seconds long, with whatever's held and dragged. */
   advance(dt: number): void;
+  /** Put `flight` in place of the one flying, and draw it. */
+  stage(flight: Flight): void;
 }
 
 export interface FlightDebugState {
@@ -87,6 +93,16 @@ export interface FlightDebugState {
   shots: number;
   bolts: Array<{ x: number; y: number }>;
   spikes: Array<{ x: number; y: number }>;
+  /**
+   * Power-ups (#242): the drops drifting down (what each is, and where), the
+   * seconds left of each one Danilo has on (0: off), and where the drone
+   * buddy is (null while it isn't with him).
+   */
+  powerUps: {
+    drops: Array<{ kind: PowerUpKind; x: number; y: number }>;
+    on: Record<PowerUpKind, number>;
+    buddy: { x: number; y: number } | null;
+  };
   /** What the ship handed over at the pilot seat. */
   outcome: { stuns: number; crewFled: boolean };
   /** The view's roll from a fresh hit, in radians: always 0 under reduced motion (no shake). */
@@ -102,6 +118,12 @@ export interface FlightDebugHook {
   resume(): void;
   /** Run the flight `seconds` on right now, in 1/60 s frames, paused or not; returns `state()`. */
   step(seconds: number): FlightDebugState;
+  /**
+   * Let go one of each of `kinds` (all four, unless told) across the far end,
+   * `gap` metres apart, in place of any drifting down, to see them side by
+   * side; `[]` clears them away. Returns `state()`.
+   */
+  letGo(gap?: number, kinds?: readonly PowerUpKind[]): FlightDebugState;
 }
 
 export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHook {
@@ -110,6 +132,14 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
     resume: () => target.setFrozen(false),
     step(seconds) {
       stepInFrames(seconds, target.advance);
+      return hook.state();
+    },
+    letGo(gap = 3.5, kinds = POWER_UP_KINDS) {
+      const flight = target.flight();
+      const y = target.plan.field.depth - 4;
+      const middle = (kinds.length - 1) / 2;
+      const drops = kinds.map((kind, i) => ({ kind, from: { x: (i - middle) * gap, y }, age: 0 }));
+      target.stage({ ...flight, powerUps: { ...flight.powerUps, drops } });
       return hook.state();
     },
     state() {
@@ -156,6 +186,11 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
         shots: flight.shots.length,
         bolts: flight.bolts.map(point),
         spikes: flight.spikes.map(point),
+        powerUps: {
+          drops: flight.powerUps.drops.map((drop) => ({ kind: drop.kind, ...point(powerUpSeenAt(plan, drop)) })),
+          on: { ...flight.powerUps.left },
+          buddy: buddySeenAt(plan, flight)
+        },
         outcome: { stuns: outcome.stuns, crewFled: outcome.crewFled },
         roll: target.roll(),
         paused: target.paused()

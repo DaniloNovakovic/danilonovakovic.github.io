@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FlightPlan } from './FlightPlan';
 
 /**
- * Flight Home's waves drawn flat (#239, #240, #241): the core's own flight run to a chosen
+ * Flight Home's waves and power-ups drawn flat (#239, #240, #241, #242): the core's own flight run to a chosen
  * time, with the ship parked, so a wave's pattern and pressure can be judged
  * without WebGL. Drag `seconds` to watch it play out.
  */
@@ -13,7 +13,8 @@ const meta = {
   argTypes: {
     wave: { control: 'inline-radio', options: ['droneSweep', 'formation', 'searchlight'] },
     seconds: { control: { type: 'range', min: 0, max: 60, step: 0.25 } },
-    shipX: { control: { type: 'range', min: -7.2, max: 7.2, step: 0.1 } }
+    shipX: { control: { type: 'range', min: -7.2, max: 7.2, step: 0.1 } },
+    on: { control: 'inline-check', options: ['coffee', 'buddy', 'wide', 'patch'] }
   }
 } satisfies Meta<typeof FlightPlan>;
 
@@ -53,4 +54,34 @@ export const SearchlightMidSweep: Story = {
 export const SearchlightBeam: Story = {
   name: 'Wave 3 / A full "?": the tractor beam pulls Danilo up',
   args: { wave: 'searchlight', seconds: 4.7, shipX: -3 }
+};
+
+export const PowerUpsDrifting: Story = {
+  name: 'Power-ups / One of each drifting down: coffee, drone buddy, wide stun, hull patch',
+  args: { wave: 'formation', seconds: 1.2, shipX: -6, quiet: true, drops: true }
+};
+
+export const PowerUpsAllOn: Story = {
+  name: 'Power-ups / All four on: coffee’s rapid fire, three abreast, the buddy circling',
+  args: { wave: 'formation', seconds: 3, shipX: 0, on: ['coffee', 'buddy', 'wide', 'patch'] }
+};
+
+export const PowerUpCoffee: Story = {
+  name: 'Power-ups / Coffee: rapid fire',
+  args: { wave: 'formation', seconds: 1.5, shipX: 0, quiet: true, on: ['coffee'] }
+};
+
+export const PowerUpBuddy: Story = {
+  name: 'Power-ups / The drone buddy sweeping up shots beside Danilo',
+  args: { wave: 'formation', seconds: 6, shipX: 2, on: ['buddy'] }
+};
+
+export const PowerUpWide: Story = {
+  name: 'Power-ups / The wide stun: three shots abreast',
+  args: { wave: 'formation', seconds: 1.5, shipX: 0, quiet: true, on: ['wide'] }
+};
+
+export const PowerUpPatch: Story = {
+  name: 'Power-ups / The hull patch halfway through mending one of two hits',
+  args: { wave: 'formation', seconds: 0.6, shipX: 0, quiet: true, on: ['patch'], hits: 2 }
 };

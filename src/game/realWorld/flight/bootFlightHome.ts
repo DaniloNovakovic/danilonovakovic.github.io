@@ -50,6 +50,7 @@ import {
   STARS,
   sweepDrone
 } from './flightMeshes';
+import { createFlightPowerUps } from './flightPowerUps';
 import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
 
@@ -129,7 +130,8 @@ function flyApart(chunks: readonly Mesh[], since: number) {
  * Flight Home (OB5, Act 5; ADR-0007's Act 5 amendment): the second stage of
  * the real-world takeover. Danilo flies the ship he took home through the
  * drone sweep, the crewed formation (the fled crew's pods drifting by,
- * if they fled), then the searchlight saucers, seen tilted top-down, the stars streaming below. Its rules are
+ * if they fled), then the searchlight saucers, power-ups drifting down from what he knocks out,
+ * seen tilted top-down, the stars streaming below. Its rules are
  * `@/game/core/realWorld/flight`; this draws them and reads the controls.
  * Everything it creates goes away with `dispose()`.
  */
@@ -170,6 +172,8 @@ export function bootFlightHome(
   for (const bubble of bubbles) playfield.add(bubble.root);
   const searchlights = createFlightSearchlights(FLIGHT_HOME, toon, host, reducedMotion);
   playfield.add(searchlights.root);
+  const powerUps = createFlightPowerUps(kit, FLIGHT_HOME, host);
+  playfield.add(powerUps.root);
   scene.add(playfield);
 
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -319,6 +323,7 @@ export function bootFlightHome(
     saucers.forEach(showSaucer);
     showBubbles();
     searchlights.show(flight, dt, clock);
+    powerUps.show(flight, clock);
     pods.forEach((pod, i) => {
       showAt(pod, podSeenAt(FLIGHT_HOME, flight, i), POD_HEIGHT);
       pod.rotation.x = reducedMotion ? 0 : clock * POD_TUMBLE + i;
@@ -352,7 +357,11 @@ export function bootFlightHome(
         setFrozen(next) {
           frozen = next;
         },
-        advance
+        advance,
+        stage(next) {
+          flight = next;
+          show();
+        }
       })
     : undefined;
 
@@ -374,6 +383,7 @@ export function bootFlightHome(
       audio.dispose();
       haze.dispose();
       searchlights.dispose();
+      powerUps.dispose();
       ink.dispose();
       disposeAll(scene);
       gl.unmount();

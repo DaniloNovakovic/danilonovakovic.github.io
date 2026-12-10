@@ -2,11 +2,14 @@ import { useMemo } from 'react';
 import {
   beamSeenAt,
   bubbleSeenAt,
+  buddySeenAt,
   coneSeenAt,
   droneSeenAt,
   FLIGHT_HOME,
   hurtLevel,
   podSeenAt,
+  POWER_UP_KINDS,
+  powerUpSeenAt,
   saucerSeenAt,
   searchlightSeenAt,
   SHIP_SKIPPED,
@@ -16,15 +19,16 @@ import {
   sweepPath,
   type Flight,
   type FlightPlan as Plan,
+  type PowerUpKind,
   type Vec,
   type WaveName
 } from '@/game/core/realWorld/flight';
 
 /**
- * Flight Home's field drawn flat (#239, #240, #241), like `RoomPlan`: the core's own
+ * Flight Home's field drawn flat (#239, #240, #241, #242), like `RoomPlan`: the core's own
  * flight run to `seconds` into a wave with the ship parked at `shipX`, so a
  * wave can be judged without WebGL. Soft shots are round, spiky ones stars,
- * as in the game: they read apart by shape. Dev only: rendered by its
+ * as in the game: they read apart by shape, and so do the power-ups. Dev only: rendered by its
  * Storybook story, never by the game.
  */
 
@@ -33,10 +37,34 @@ const PAPER = '#fbfbf9';
 const SCALE = 26;
 const STEP = 1 / 60;
 
+/** How the flight starts, besides the wave: the power-ups on from the start, and whether one of each is let go across the far end. */
+interface Start {
+  crewFled: boolean;
+  on: readonly PowerUpKind[];
+  drops: boolean;
+  hits: number;
+}
+
+/** One of each power-up let go across the far end at the start, so they drift down side by side. */
+const LET_GO = (plan: Plan) =>
+  POWER_UP_KINDS.map((kind, i) => ({ kind, from: { x: (i - 1.5) * 3.5, y: plan.field.depth - 4 }, age: 0 }));
+
+/** The flight as `wave` starts, the ship at `shipX`, with `start`'s power-ups and hits. */
+function startAt(plan: Plan, wave: number, shipX: number, { crewFled, on, drops, hits }: Start): Flight {
+  const start = startFlight({ ...SHIP_SKIPPED, crewFled }, plan, wave);
+  const left = { ...start.powerUps.left };
+  for (const kind of on) left[kind] = plan.powerUps[kind].seconds;
+  return {
+    ...start,
+    ship: { ...plan.ship.start, x: shipX },
+    hurt: { hits, sinceHit: hits ? 0 : Infinity },
+    powerUps: { ...start.powerUps, left, drops: drops ? LET_GO(plan) : [] }
+  };
+}
+
 /** The core's flight, `seconds` into `wave`, the ship parked at `shipX` (the blaster still fires by itself). */
-function flightAt(plan: Plan, wave: number, seconds: number, shipX: number, crewFled: boolean): Flight {
-  const outcome = { ...SHIP_SKIPPED, crewFled };
-  let flight: Flight = { ...startFlight(outcome, plan, wave), ship: { ...plan.ship.start, x: shipX } };
+function flightAt(plan: Plan, wave: number, seconds: number, shipX: number, start: Start): Flight {
+  let flight = startAt(plan, wave, shipX, start);
   const still = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
   for (let t = 0; t < seconds - 1e-9 && flight.phase === 'flying' && flight.wave === wave; t += STEP)
     flight = stepFlight(plan, flight, still, STEP).flight;
@@ -295,6 +323,97 @@ function Drones({ plan, flight, sx, sy }: LayerProps) {
   );
 }
 
+/** Each power-up's mark, about `r` across: a mug, the second drone, three shots abreast, a riveted plate with a plus. */
+function PowerUpShape({ kind, x, y, r }: { kind: PowerUpKind; x: number; y: number; r: number }) {
+  const s = r * 0.7;
+  if (kind === 'coffee')
+    return (
+      <g stroke={INK} strokeWidth={1.2}>
+        <path d={`M ${x + s * 0.5} ${y - s * 0.3} a ${s * 0.35} ${s * 0.35} 0 1 1 0 ${s * 0.6}`} fill="none" />
+        <rect x={x - s * 0.6} y={y - s * 0.6} width={s * 1.1} height={s * 1.2} rx={2} fill={PAPER} />
+        <rect x={x - s * 0.6} y={y - s * 0.6} width={s * 1.1} height={s * 0.25} fill="#4a2a1a" />
+      </g>
+    );
+  if (kind === 'buddy')
+    return (
+      <g stroke={INK} strokeWidth={1.2}>
+        {[-1, 1].map((side) => (
+          <path key={side} d={`M ${x + side * s * 0.6} ${y + s * 0.1} l ${side * s * 0.4} ${s * 0.45}`} />
+        ))}
+        <path d={`M ${x - s * 0.8} ${y + s * 0.2} a ${s * 0.8} ${s * 0.7} 0 0 1 ${s * 1.6} 0 Z`} fill="#6f7d9e" />
+        <circle cx={x} cy={y - s * 0.1} r={s * 0.18} fill="#7fe0c8" />
+      </g>
+    );
+  if (kind === 'wide')
+    return (
+      <g stroke="#d9a63a" strokeWidth={3} strokeLinecap="round">
+        {[-0.6, 0, 0.6].map((dx) => (
+          <line key={dx} x1={x + dx * s} y1={y + s * 0.6} x2={x + dx * s} y2={y - s * 0.6} />
+        ))}
+      </g>
+    );
+  return (
+    <g stroke={INK} strokeWidth={1.2}>
+      <rect x={x - s * 0.7} y={y - s * 0.7} width={s * 1.4} height={s * 1.4} fill="#5468a8" />
+      <path
+        d={`M ${x - s * 0.45} ${y} h ${s * 0.9} M ${x} ${y - s * 0.45} v ${s * 0.9}`}
+        stroke={PAPER}
+        strokeWidth={3}
+      />
+    </g>
+  );
+}
+
+/** The game's halo colours, but the patch's paper-white wouldn't show on the page: grey here. */
+const POWER_UP_CSS: Record<PowerUpKind, string> = {
+  coffee: '#c8874a',
+  buddy: '#7fe0c8',
+  wide: '#ffd36e',
+  patch: '#8b8fa8'
+};
+
+/** The power-ups (#242): each drop over a halo as wide as it really is, and the drone buddy as big as it really is, circling the ship. */
+function PowerUps({ plan, flight, sx, sy }: LayerProps) {
+  const { radius, buddy } = plan.powerUps;
+  const r = radius * SCALE;
+  const buddyAt = buddySeenAt(plan, flight);
+  return (
+    <>
+      {flight.powerUps.drops.map((drop, i) => {
+        const at = powerUpSeenAt(plan, drop);
+        return (
+          <g key={i}>
+            <circle cx={sx(at.x)} cy={sy(at.y)} r={r} fill="none" stroke={POWER_UP_CSS[drop.kind]} strokeWidth={2} />
+            <PowerUpShape kind={drop.kind} x={sx(at.x)} y={sy(at.y)} r={r} />
+          </g>
+        );
+      })}
+      {buddyAt && (
+        <g>
+          <circle
+            cx={sx(flight.ship.x)}
+            cy={sy(flight.ship.y)}
+            r={buddy.orbit * SCALE}
+            fill="none"
+            stroke="#7fe0c8"
+            strokeDasharray="3 4"
+          />
+          <circle cx={sx(buddyAt.x)} cy={sy(buddyAt.y)} r={buddy.radius * SCALE} fill="#dff7ef" stroke="#7fe0c8" />
+          <PowerUpShape kind="buddy" x={sx(buddyAt.x)} y={sy(buddyAt.y)} r={buddy.radius * SCALE} />
+        </g>
+      )}
+    </>
+  );
+}
+
+/** What Danilo has on, with the seconds left of each, for the caption. */
+const whatsOn = ({ powerUps: { left } }: Flight) =>
+  POWER_UP_KINDS.filter((kind) => left[kind] > 0)
+    .map((kind) => `${kind} ${left[kind].toFixed(1)} s`)
+    .join(', ') || 'none';
+
+const NONE: readonly PowerUpKind[] = [];
+
 const WAVE_LABEL: Record<WaveName, string> = {
   droneSweep: 'The drone sweep',
   formation: 'The formation',
@@ -312,14 +431,29 @@ export interface FlightPlanProps {
   quiet?: boolean;
   /** As if the crew had fled the ship by pod: their pods drift by in the formation. */
   crewFled?: boolean;
+  /** Power-ups Danilo has on from the start, each for its full time (#242). */
+  on?: readonly PowerUpKind[];
+  /** One of each power-up let go across the far end at the start, to watch them drift down. */
+  drops?: boolean;
+  /** Hits already taken as it starts (just now): to watch the hull patch mend one. */
+  hits?: number;
 }
 
-export function FlightPlan({ wave = 'droneSweep', seconds, shipX, quiet = false, crewFled = false }: FlightPlanProps) {
+export function FlightPlan({
+  wave = 'droneSweep',
+  seconds,
+  shipX,
+  quiet = false,
+  crewFled = false,
+  on = NONE,
+  drops = false,
+  hits = 0
+}: FlightPlanProps) {
   const plan = useMemo<Plan>(() => (quiet ? quietPlan(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
   const index = plan.waves.indexOf(wave);
   const flight = useMemo(
-    () => flightAt(plan, index, seconds, shipX, crewFled),
-    [plan, index, seconds, shipX, crewFled]
+    () => flightAt(plan, index, seconds, shipX, { crewFled, on, drops, hits }),
+    [plan, index, seconds, shipX, crewFled, on, drops, hits]
   );
   const { field, ship, sweep } = plan;
   const margin = sweep.reach - field.width / 2 + 1;
@@ -363,6 +497,7 @@ export function FlightPlan({ wave = 'droneSweep', seconds, shipX, quiet = false,
         <Drones plan={plan} flight={flight} sx={sx} sy={sy} />
         <Formation plan={plan} flight={flight} sx={sx} sy={sy} />
         <Searchlights plan={plan} flight={flight} sx={sx} sy={sy} />
+        <PowerUps plan={plan} flight={flight} sx={sx} sy={sy} />
         {flight.shots.map(({ x, y }, i) => (
           <line key={i} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(y) + 10} stroke="#d9a63a" strokeWidth={3} />
         ))}
@@ -391,8 +526,9 @@ export function FlightPlan({ wave = 'droneSweep', seconds, shipX, quiet = false,
         />
       </svg>
       <figcaption style={{ marginTop: 8, fontSize: 12 }}>
-        {flight.t.toFixed(1)} s · {flight.phase} · {whatsLeft(plan, flight)} · hit meter {Math.round(hurt * 100)}% ·
-        shots {flight.shots.length} · soft {flight.bolts.length} · spiky {flight.spikes.length}
+        {flight.t.toFixed(1)} s · {flight.phase} · {whatsLeft(plan, flight)} · hit meter {Math.round(hurt * 100)}% (
+        {flight.hurt.hits.toFixed(2)} hits) · shots {flight.shots.length} · soft {flight.bolts.length} · spiky{' '}
+        {flight.spikes.length} · on: {whatsOn(flight)}
       </figcaption>
     </figure>
   );
