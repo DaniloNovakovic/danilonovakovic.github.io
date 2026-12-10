@@ -123,6 +123,19 @@ describe('RealWorldTakeover', () => {
       expect(options).toEqual({ outcome: HANDED_OVER });
     });
 
+    it('holds the loading card over the swap, not the ship’s hint over an empty view', async () => {
+      withWebGL(true);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await waitFor(() => expect(screen.getByText(/wasd to walk/i)).toBeTruthy());
+
+      act(() => realWorld.callbacks().onStoryStop('pilotSeat', HANDED_OVER));
+      expect(screen.getByText(/opening your eyes/i)).toBeTruthy();
+      expect(screen.queryByText(/wasd to walk/i)).toBeNull();
+
+      await waitFor(() => expect(flight.boot).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.queryByText(/opening your eyes/i)).toBeNull());
+    });
+
     it('steers by drag or keys in the flight, with no crosshair, and frees it on unmount', async () => {
       withWebGL(true);
       const { unmount } = render(<RealWorldTakeover onGiveUp={vi.fn()} />);

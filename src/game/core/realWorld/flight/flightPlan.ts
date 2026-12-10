@@ -22,13 +22,11 @@ export interface SweepPlan {
   rows: readonly number[];
   /** Each row runs from `-reach` to `reach`: a little past the field's sides, so they turn out of the way. */
   reach: number;
-  /** One time round the line, in metres (`sweepLap` works it out). */
-  lap: number;
   /** A drone's size, for being hit. */
   radius: number;
   /** Each drone over the field fires a bolt this often (staggered drone to drone). */
   fireEvery: number;
-  /** Bolts fall straight down the field this fast. */
+  /** Bolts fly at where Danilo is, this fast. */
   boltSpeed: number;
   boltRadius: number;
 }
@@ -45,6 +43,8 @@ export interface FlightPlan {
   };
   /** Danilo's blaster fires by itself, a shot every `every` seconds, straight up the field. */
   blaster: { every: number; speed: number; radius: number };
+  /** The most shots and bolts on the field at once: the view draws this many, and no more fly. */
+  most: { shots: number; bolts: number };
   sweep: SweepPlan;
 }
 
@@ -77,7 +77,7 @@ export function droneAt(sweep: SweepPlan, i: number, t: number): Vec | null {
   const along = sweep.speed * t - i * sweep.gap;
   if (along < 0) return null;
   const path = sweepPath(sweep);
-  let left = along % sweep.lap;
+  let left = along % sweepLap(sweep);
   for (let k = 0; k < path.length; k++) {
     const from = path[k];
     const to = path[(k + 1) % path.length];
@@ -91,9 +91,6 @@ export function droneAt(sweep: SweepPlan, i: number, t: number): Vec | null {
   return { ...path[0] };
 }
 
-const SWEEP_ROWS = [19, 16, 13, 10] as const;
-const SWEEP_REACH = 9.5;
-
 export const FLIGHT_HOME: FlightPlan = {
   field: { width: 16, depth: 22 },
   ship: {
@@ -103,13 +100,13 @@ export const FLIGHT_HOME: FlightPlan = {
     radius: 0.55
   },
   blaster: { every: 0.4, speed: 18, radius: 0.15 },
+  most: { shots: 12, bolts: 40 },
   sweep: {
     count: 12,
     speed: 6,
     gap: 1.8,
-    rows: SWEEP_ROWS,
-    reach: SWEEP_REACH,
-    lap: sweepLap({ rows: SWEEP_ROWS, reach: SWEEP_REACH }),
+    rows: [19, 16, 13, 10],
+    reach: 9.5,
     radius: 0.65,
     fireEvery: 8,
     boltSpeed: 6,

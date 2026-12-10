@@ -1,4 +1,4 @@
-import { droneAt, hurtLevel, type Flight, type FlightPhase, type FlightPlan } from '@/game/core/realWorld/flight';
+import { droneSeenAt, hurtLevel, type Flight, type FlightPhase, type FlightPlan } from '@/game/core/realWorld/flight';
 import { stepInFrames } from '../frameLoop';
 
 /**
@@ -82,7 +82,7 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
           sinceHit: Number.isFinite(hurt.sinceHit) ? hurt.sinceHit : null
         },
         drones: flight.drones.map((popped, i) => {
-          const at = droneAt(target.plan.sweep, i, popped ?? flight.t);
+          const at = droneSeenAt(target.plan, flight, i);
           return at && { x: at.x, y: at.y, popped };
         }),
         dronesLeft: flight.drones.filter((popped) => popped === null).length,

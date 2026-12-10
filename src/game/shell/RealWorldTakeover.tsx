@@ -122,6 +122,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
               onReachingStoryStop: () => void loadFlight().catch(() => {}),
               onStoryStop: (_pilotSeat, handedOver) => {
                 outcome.current = handedOver;
+                setStatus('loading');
                 setStage('flight');
               }
             },

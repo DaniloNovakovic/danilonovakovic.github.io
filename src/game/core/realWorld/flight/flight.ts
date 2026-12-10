@@ -102,6 +102,11 @@ export function startFlight(outcome: ShipOutcome = SHIP_SKIPPED, plan: FlightPla
   };
 }
 
+/** Where drone `i` is seen: on its line while it flies, or where it was popped (its scrap). */
+export function droneSeenAt({ sweep }: FlightPlan, flight: Flight, i: number): Vec | null {
+  return droneAt(sweep, i, flight.drones[i] ?? flight.t);
+}
+
 /** Downed: the wave again from its start, the ship's outcome kept. Anything else, as it was. */
 export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME): Flight {
   return flight.phase === 'downed' ? startFlight(flight.outcome, plan) : flight;
@@ -148,9 +153,9 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   // The blaster: the shots fly on, and every so often another leaves the nose.
   const shots = flight.shots.map(({ x, y }) => ({ x, y: y + blaster.speed * dt })).filter(({ y }) => y <= field.depth);
   let reload = flight.reload - dt;
-  if (reload <= EPSILON) {
+  if (reload <= EPSILON && shots.length < plan.most.shots) {
     shots.push({ x: ship.x, y: ship.y + NOSE });
-    reload += blaster.every;
+    reload = Math.max(reload, 0) + blaster.every;
     events.push({ type: 'fired' });
   }
 
@@ -169,7 +174,8 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
       return t;
     }
     const overField = Math.abs(at.x) < field.width / 2 && at.y <= field.depth;
-    if (overField && firesBetween(sweep.fireEvery, i, flight.t, t)) bolts.push(boltAt(sweep, at, ship));
+    const loaded = bolts.length < plan.most.bolts;
+    if (overField && loaded && firesBetween(sweep.fireEvery, i, flight.t, t)) bolts.push(boltAt(sweep, at, ship));
     return null;
   });
 

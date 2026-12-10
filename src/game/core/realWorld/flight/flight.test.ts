@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DECK_ESCAPE } from '../shipDeck';
 import { startEscape, type Escape } from '../escape';
 import {
+  droneSeenAt,
   shipOutcome,
   SHIP_SKIPPED,
   startFlight,
@@ -11,7 +12,7 @@ import {
   type FlightEvent,
   type FlightInput
 } from './flight';
-import { droneAt, FLIGHT_HOME, type FlightPlan } from './flightPlan';
+import { droneAt, FLIGHT_HOME, sweepPath, type FlightPlan } from './flightPlan';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
@@ -127,10 +128,15 @@ describe('the drone sweep', () => {
   });
 
   it('the line goes round and round until every drone is popped', () => {
-    const lap = droneAt(sweep, 0, 3)!;
-    const again = droneAt(sweep, 0, 3 + sweep.lap / sweep.speed)!;
-    expect(again.x).toBeCloseTo(lap.x, 5);
-    expect(again.y).toBeCloseTo(lap.y, 5);
+    const once = droneAt(sweep, 0, 3)!;
+    const path = sweepPath(sweep);
+    const lap = path.reduce((sum, point, i) => {
+      const next = path[(i + 1) % path.length];
+      return sum + Math.hypot(next.x - point.x, next.y - point.y);
+    }, 0);
+    const again = droneAt(sweep, 0, 3 + lap / sweep.speed)!;
+    expect(again.x).toBeCloseTo(once.x, 5);
+    expect(again.y).toBeCloseTo(once.y, 5);
   });
 
   it('clears once every drone is popped', () => {
@@ -154,6 +160,26 @@ describe('the drone sweep', () => {
     // Headed for the ship: where it crosses his row is near him.
     const along = (flight.ship.y - bolt.y) / bolt.vy;
     expect(bolt.x + bolt.vx * along).toBeCloseTo(flight.ship.x, 5);
+  });
+
+  it('a popped drone is seen where it was popped; one in flight, on its line', () => {
+    const flight: Flight = { ...startFlight(), t: 5, drones: startFlight().drones.map((_, i) => (i === 0 ? 2 : null)) };
+    expect(droneSeenAt(FLIGHT_HOME, flight, 0)).toEqual(droneAt(FLIGHT_HOME.sweep, 0, 2));
+    expect(droneSeenAt(FLIGHT_HOME, flight, 1)).toEqual(droneAt(FLIGHT_HOME.sweep, 1, 5));
+  });
+});
+
+describe('the field holds only so much', () => {
+  it('never more shots or bolts than the plan draws', () => {
+    const most = { shots: 2, bolts: 3 };
+    const plan: FlightPlan = { ...FLIGHT_HOME, most, sweep: { ...FLIGHT_HOME.sweep, fireEvery: 0.05 } };
+    let now = startFlight(SHIP_SKIPPED, plan);
+    for (let t = 0; t < 10; t += DT) {
+      now = stepFlight(plan, now, held(Math.sign(Math.sin(t * 3)), 0), DT).flight;
+      if (now.phase === 'downed') now = tryAgain(now, plan);
+      expect(now.shots.length).toBeLessThanOrEqual(most.shots);
+      expect(now.bolts.length).toBeLessThanOrEqual(most.bolts);
+    }
   });
 });
 

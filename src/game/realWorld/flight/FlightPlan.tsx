@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import {
-  droneAt,
+  droneSeenAt,
   FLIGHT_HOME,
   hurtLevel,
   startFlight,
@@ -85,7 +85,7 @@ export function FlightPlan({ seconds, shipX, quiet = false }: FlightPlanProps) {
         />
         <polyline points={line} fill="none" stroke="#9a9a9a" strokeDasharray="6 4" />
         {flight.drones.map((popped, i) => {
-          const at = droneAt(sweep, i, popped ?? flight.t);
+          const at = droneSeenAt(plan, flight, i);
           if (!at) return null;
           const r = sweep.radius * SCALE;
           return popped === null ? (

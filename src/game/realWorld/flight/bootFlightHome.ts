@@ -10,7 +10,7 @@ import {
   type Object3D
 } from 'three';
 import {
-  droneAt,
+  droneSeenAt,
   FLIGHT_HOME,
   SHIP_SKIPPED,
   startFlight,
@@ -65,8 +65,7 @@ export interface FlightOptions {
   outcome?: ShipOutcome;
 }
 
-const PLAN = FLIGHT_HOME;
-const { field } = PLAN;
+const { field } = FLIGHT_HOME;
 /** Tilted top-down: about 60° down, from a little behind the ship. */
 const TILT = (60 * Math.PI) / 180;
 /** The camera looks at this far up the field. */
@@ -85,8 +84,6 @@ const ROTOR_SPIN = 30;
 const BANK = { max: 0.5, perSpeed: 0.06 };
 /** Stars stream past this fast; slower under reduced motion. */
 const STAR_SPEED = { normal: 14, reduced: 4 };
-/** Most shots and bolts on the field at once: one mesh each, reused. */
-const POOL = { shots: 12, bolts: 40 };
 
 /** The field's flat ground to the world: `x` across, up the field is -z. */
 const toWorld = (object: Object3D, x: number, y: number, height = 0) => object.position.set(x, height, -y);
@@ -130,27 +127,27 @@ export function bootFlightHome(
 
   const toon = makeToon();
   const ship = danilosShip(toon);
-  const drones = Array.from({ length: PLAN.sweep.count }, (_, i) => ({
+  const drones = Array.from({ length: FLIGHT_HOME.sweep.count }, (_, i) => ({
     ...sweepDrone(toon),
     scrap: droneScrap(toon, i + 1)
   }));
-  const shots = Array.from({ length: POOL.shots }, shotMesh);
-  const bolts = Array.from({ length: POOL.bolts }, boltMesh);
+  const shots = Array.from({ length: FLIGHT_HOME.most.shots }, shotMesh);
+  const bolts = Array.from({ length: FLIGHT_HOME.most.bolts }, boltMesh);
   const stars = starField();
-  const things = new Group();
-  things.add(ship, stars, ...shots, ...bolts);
-  for (const drone of drones) things.add(drone.root, drone.scrap.root);
-  scene.add(things);
+  const playfield = new Group();
+  playfield.add(ship, stars, ...shots, ...bolts);
+  for (const drone of drones) playfield.add(drone.root, drone.scrap.root);
+  scene.add(playfield);
 
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
   const haze = createHitHaze(host, reducedMotion);
   const audio = createRealWorldAudio();
   const sounds = createFlightSounds(audio);
 
-  let flight: Flight = startFlight(options.outcome ?? SHIP_SKIPPED, PLAN);
+  let flight: Flight = startFlight(options.outcome ?? SHIP_SKIPPED, FLIGHT_HOME);
   let paused = false;
   /** Downed or past the wave: holding still behind a card until a click. */
-  let stopped: 'downed' | 'cleared' | null = null;
+  const stopped = () => flight.phase !== 'flying';
   let storyBeat: ReturnType<typeof setTimeout> | undefined;
   /** Metres on the field per CSS pixel, where the ship flies: a drag moves it as far as the thumb went. */
   let metresPerPixel = 0.05;
@@ -181,25 +178,23 @@ export function bootFlightHome(
   resize();
 
   const setPaused = (next: boolean) => {
-    if (paused === next || stopped) return;
+    if (paused === next || stopped()) return;
     paused = next;
     input.release();
     callbacks.onPausedChange(next);
   };
   const input = createFlightInput(host, {
-    isBlocked: () => paused || !!stopped,
+    isBlocked: () => paused || stopped(),
     pause: () => setPaused(true)
   });
 
-  const react = (events: readonly FlightEvent[]) => {
+  const onFlightEvents = (events: readonly FlightEvent[]) => {
     for (const event of events) {
       sounds.play(event);
       if (event.type === 'downed') {
-        stopped = 'downed';
         input.release();
         callbacks.onDowned();
       } else if (event.type === 'cleared') {
-        stopped = 'cleared';
         input.release();
         storyBeat = setTimeout(() => callbacks.onCleared(), STORY_BEAT_MS);
       }
@@ -212,9 +207,9 @@ export function bootFlightHome(
   const advance = (dt: number) => {
     clock += dt;
     const before = flight.ship.x;
-    const step = stepFlight(PLAN, flight, input.take(metresPerPixel), dt);
+    const step = stepFlight(FLIGHT_HOME, flight, input.take(metresPerPixel), dt);
     flight = step.flight;
-    react(step.events);
+    onFlightEvents(step.events);
     const sideways = dt ? (flight.ship.x - before) / dt : 0;
     bank += (Math.max(-BANK.max, Math.min(BANK.max, -sideways * BANK.perSpeed)) - bank) * Math.min(1, dt * 10);
     scrollStars(dt);
@@ -238,7 +233,7 @@ export function bootFlightHome(
   /** Drone `i` on its line while it flies (rotors spinning); popped, its scrap flying apart where it was hit. */
   const showDrone = ({ root, rotors, scrap }: (typeof drones)[number], i: number) => {
     const popped = flight.drones[i];
-    const at = droneAt(PLAN.sweep, i, popped ?? flight.t);
+    const at = droneSeenAt(FLIGHT_HOME, flight, i);
     root.visible = false;
     scrap.root.visible = false;
     if (popped === null) {
@@ -274,7 +269,7 @@ export function bootFlightHome(
   // Dev only: `window.__flightDebug` for agents and Playwright (read, freeze and step).
   const uninstallDebugHook = import.meta.env.DEV
     ? installFlightDebugHook(window as unknown as Record<string, unknown>, {
-        plan: PLAN,
+        plan: FLIGHT_HOME,
         flight: () => flight,
         paused: () => paused,
         roll: () => camera.rotation.z,
@@ -290,9 +285,8 @@ export function bootFlightHome(
       setPaused(false);
     },
     retry() {
-      if (stopped !== 'downed') return;
-      flight = tryAgain(flight, PLAN);
-      stopped = null;
+      if (flight.phase !== 'downed') return;
+      flight = tryAgain(flight, FLIGHT_HOME);
       show();
     },
     dispose() {
