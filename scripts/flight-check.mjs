@@ -308,30 +308,35 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
     await world.shot(out);
-    const ok =
-      start.phase === 'flying' &&
-      canvases === 1 &&
-      state.phase === 'cleared' &&
-      waves.join() === 'droneSweep,formation,searchlight' &&
-      state.searchlightsLeft === 0 &&
-      most.meter > 0.3 &&
-      most.beams === 1 &&
-      meterShown &&
-      state.saucersLeft === 0 &&
-      state.outcome.crewFled &&
-      most.pods > 0 &&
-      most.bubbles > 0 &&
-      most.soft > 0 &&
-      most.spiky > 0 &&
-      greyed &&
-      letGo === 4 &&
-      picked.length > 0 &&
-      hit.hit &&
-      (reduced ? hit.roll === 0 : hit.roll > 0) &&
-      world.errors.length === 0;
+    // Named, so a failed run says which part failed.
+    const checks = {
+      flying: start.phase === 'flying',
+      oneCanvas: canvases === 1,
+      cleared: state.phase === 'cleared',
+      waves: waves.join() === 'droneSweep,formation,searchlight',
+      searchlightsOut: state.searchlightsLeft === 0,
+      meterFilled: most.meter > 0.3,
+      beamedOnce: most.beams === 1,
+      meterShown,
+      saucersOut: state.saucersLeft === 0,
+      crewFled: state.outcome.crewFled,
+      pods: most.pods > 0,
+      bubbles: most.bubbles > 0,
+      softShots: most.soft > 0,
+      spikyShots: most.spiky > 0,
+      greyed,
+      letGoAll: letGo === 4,
+      pickedUp: picked.length > 0,
+      hit: hit.hit,
+      roll: reduced ? hit.roll === 0 : hit.roll > 0,
+      noErrors: world.errors.length === 0
+    };
+    const failed = Object.keys(checks).filter((name) => !checks[name]);
+    const ok = failed.length === 0;
     console.log(
       JSON.stringify({
         ok,
+        failed,
         canvases,
         phase: state.phase,
         seconds: Math.round(state.t),

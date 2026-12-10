@@ -29,6 +29,11 @@ Use these checks before adding modules, wrappers, interfaces, or cross-folder se
    (`src/game/core/console/`, `pnpm game:console`) for Overworld / Basement /
    discrete Potassium / Ridge orchestration. Do not invent a second headless
    store or browser-only smoke path when the console session can answer.
+9. **Keep functions under fallow's complexity limits as you go.** `pnpm check`
+   fails on complexity a change introduces. Run `pnpm fallow:audit` at
+   checkpoints: when a layer is done (the core rules, then the view, then the
+   scripts and stories), so a split costs a few functions, not a pass over the
+   whole branch.
 
 ## Folder Ownership
 
