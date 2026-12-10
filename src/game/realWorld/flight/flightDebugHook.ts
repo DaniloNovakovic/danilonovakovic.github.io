@@ -1,9 +1,12 @@
 import {
+  beamSeenAt,
   bubbleSeenAt,
+  coneSeenAt,
   droneSeenAt,
   hurtLevel,
   podSeenAt,
   saucerSeenAt,
+  searchlightSeenAt,
   type Flight,
   type FlightPhase,
   type FlightPlan,
@@ -13,7 +16,7 @@ import { stepInFrames } from '../frameLoop';
 
 /**
  * Dev-only window hook for agents and Playwright in the flight home (OB5,
- * #239, #240), like `__realWorldDebug` on the ship: read the field, and freeze or
+ * #239, #240, #241), like `__realWorldDebug` on the ship: read the field, and freeze or
  * step the game clock. Installed by bootFlightHome behind
  * `import.meta.env.DEV`; never shipped.
  *
@@ -38,7 +41,7 @@ export interface FlightDebugTarget {
 export interface FlightDebugState {
   /** `flying`, `downed` (behind the Try again card) or `cleared` (past the last wave: the story stop). */
   phase: FlightPhase;
-  /** Which wave is being flown: `droneSweep`, then `formation`. */
+  /** Which wave is being flown: `droneSweep`, `formation`, then `searchlight`. */
   wave: WaveName;
   /** Seconds into the wave. */
   t: number;
@@ -58,6 +61,24 @@ export interface FlightDebugState {
   saucers: Array<{ x: number; y: number; hits: number; diving: boolean; out: number | null }>;
   /** Saucers still flying. */
   saucersLeft: number;
+  /**
+   * Each searchlight saucer, in order (left to right): where it is, hits
+   * taken, when it was knocked out (null while it flies), its "?" meter
+   * (0..1), which way its cone looks (radians off straight down the field,
+   * toward +x; null once out), and whether its tractor beam is on.
+   * Empty outside the searchlight wave.
+   */
+  searchlights: Array<{
+    x: number;
+    y: number;
+    hits: number;
+    out: number | null;
+    alert: number;
+    look: number | null;
+    beaming: boolean;
+  }>;
+  /** Searchlight saucers still flying. */
+  searchlightsLeft: number;
   /** Knocked-out pilots drifting off in their bubbles. */
   bubbles: Array<{ x: number; y: number }>;
   /** The fled crew's pods, in order: where each is drifting by (null when it isn't on the field: always, unless the crew fled). */
@@ -118,6 +139,15 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
           out: out?.t ?? null
         })),
         saucersLeft: flight.saucers.filter(({ out }) => out === null).length,
+        searchlights: flight.searchlights.map(({ hits, out, alert }, i) => ({
+          ...point(searchlightSeenAt(plan, flight, i)),
+          hits,
+          out: out?.t ?? null,
+          alert,
+          look: coneSeenAt(plan, flight, i)?.look ?? null,
+          beaming: beamSeenAt(plan, flight, i) !== null
+        })),
+        searchlightsLeft: flight.searchlights.filter(({ out }) => out === null).length,
         bubbles: flight.bubbles.map((bubble) => point(bubbleSeenAt(plan, flight, bubble))),
         pods: Array.from({ length: plan.pods.count }, (_, i) => {
           const at = podSeenAt(plan, flight, i);

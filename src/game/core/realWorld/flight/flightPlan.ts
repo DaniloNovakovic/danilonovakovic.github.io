@@ -31,7 +31,7 @@ export interface SweepPlan {
 }
 
 /** The waves, in the order they're flown; the story stop comes after the last. */
-export type WaveName = 'droneSweep' | 'formation';
+export type WaveName = 'droneSweep' | 'formation' | 'searchlight';
 
 /**
  * The formation (#240): a tidy grid of crewed saucers that comes in from the
@@ -67,6 +67,40 @@ export interface FormationPlan {
   /** Soft and spiky shots fly at where Danilo is, this fast. */
   boltSpeed: number;
   spikeSpeed: number;
+}
+
+/**
+ * The searchlight saucers (#241): crewed saucers hovering across the far end,
+ * each sweeping the deck cameras' pink cone down the field. With Danilo in
+ * it, its "?" meter fills and the cone stops and stares, as a camera's does;
+ * out of it, the meter drains and the cone sweeps on once it's empty. Full,
+ * the saucer fires a tractor beam: a hit, and it pulls Danilo up the field a
+ * little. Saucer `i` hovers in place `i` of `count`, `gap` apart across the middle.
+ */
+export interface SearchlightPlan {
+  count: number;
+  gap: number;
+  /** How far up the field they hover, once they're in. */
+  y: number;
+  /** They come in from this far past where they hover, over `arrive` seconds; the cones only look once they're in. */
+  enter: number;
+  arrive: number;
+  /** They drift this far either side, there and back once every `every` seconds. */
+  drift: { reach: number; every: number };
+  /** A saucer's size, for being hit; hits that knock one out; how long it sputters down. */
+  radius: number;
+  toughness: number;
+  sputter: number;
+  /**
+   * Each cone looks down the field, turning `sweep` radians either side and
+   * back once every `every` seconds (each saucer its own share of the way
+   * in). It sees `range` metres, `halfAngle` radians either side.
+   */
+  cone: { range: number; halfAngle: number; sweep: number; every: number };
+  /** The "?" meter fills in `fills` seconds of Danilo in the cone, and empties in `empties` out of it. */
+  meter: { fills: number; empties: number };
+  /** The tractor beam holds `seconds`, pulling Danilo `pull` metres up the field over them. */
+  beam: { seconds: number; pull: number };
 }
 
 /**
@@ -116,6 +150,7 @@ export interface FlightPlan {
   waves: readonly WaveName[];
   sweep: SweepPlan;
   formation: FormationPlan;
+  searchlight: SearchlightPlan;
   pods: PodsPlan;
 }
 
@@ -177,6 +212,15 @@ export function slotAt(formation: FormationPlan, s: number, t: number): Vec {
   };
 }
 
+/** Where searchlight saucer `i` hovers, `t` seconds into its wave: coming in from the far end at first, then drifting side to side. */
+export function hoverAt({ count, gap, y, enter, arrive, drift }: SearchlightPlan, i: number, t: number): Vec {
+  const coming = Math.max(0, 1 - t / arrive) ** 2;
+  return {
+    x: (i - (count - 1) / 2) * gap + drift.reach * Math.sin((2 * Math.PI * t) / drift.every),
+    y: y + coming * enter
+  };
+}
+
 /** A dive: which saucer broke off, when (`from`, seconds into the wave), and the `x` it swoops down over. */
 export interface Dive {
   saucer: number;
@@ -215,7 +259,7 @@ export const FLIGHT_HOME: FlightPlan = {
   bolt: { radius: 0.25 },
   spike: { radius: 0.3 },
   bubble: { drift: { x: 1.2, y: 1.6 }, radius: 0.45, gone: 2 },
-  waves: ['droneSweep', 'formation'],
+  waves: ['droneSweep', 'formation', 'searchlight'],
   sweep: {
     count: 12,
     speed: 6,
@@ -241,6 +285,20 @@ export const FLIGHT_HOME: FlightPlan = {
     fireEvery: 28,
     boltSpeed: 5,
     spikeSpeed: 7
+  },
+  searchlight: {
+    count: 3,
+    gap: 5,
+    y: 15,
+    enter: 10,
+    arrive: 2.5,
+    drift: { reach: 1, every: 12 },
+    radius: 0.8,
+    toughness: 5,
+    sputter: 1.6,
+    cone: { range: 18, halfAngle: 0.2, sweep: 0.55, every: 7 },
+    meter: { fills: 1.5, empties: 2.5 },
+    beam: { seconds: 1, pull: 2.5 }
   },
   pods: {
     wave: 'formation',

@@ -50,6 +50,7 @@ import {
   STARS,
   sweepDrone
 } from './flightMeshes';
+import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
 
 export interface FlightCallbacks {
@@ -127,8 +128,8 @@ function flyApart(chunks: readonly Mesh[], since: number) {
 /**
  * Flight Home (OB5, Act 5; ADR-0007's Act 5 amendment): the second stage of
  * the real-world takeover. Danilo flies the ship he took home through the
- * drone sweep, then the crewed formation (the fled crew's pods drifting by,
- * if they fled), seen tilted top-down, the stars streaming below. Its rules are
+ * drone sweep, the crewed formation (the fled crew's pods drifting by,
+ * if they fled), then the searchlight saucers, seen tilted top-down, the stars streaming below. Its rules are
  * `@/game/core/realWorld/flight`; this draws them and reads the controls.
  * Everything it creates goes away with `dispose()`.
  */
@@ -167,6 +168,8 @@ export function bootFlightHome(
   for (const drone of drones) playfield.add(drone.root, drone.scrap.root);
   for (const saucer of saucers) playfield.add(saucer.root);
   for (const bubble of bubbles) playfield.add(bubble.root);
+  const searchlights = createFlightSearchlights(FLIGHT_HOME, toon, host, reducedMotion);
+  playfield.add(searchlights.root);
   scene.add(playfield);
 
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -244,7 +247,7 @@ export function bootFlightHome(
     const sideways = dt ? (flight.ship.x - before) / dt : 0;
     bank += (Math.max(-BANK.max, Math.min(BANK.max, -sideways * BANK.perSpeed)) - bank) * Math.min(1, dt * 10);
     scrollStars(dt);
-    show();
+    show(dt);
   };
 
   const starPositions = stars.geometry.getAttribute('position') as BufferAttribute;
@@ -309,12 +312,13 @@ export function bootFlightHome(
       root.position.y += Math.sin(clock * 3 + i) * BUBBLE_BOB;
       pilot.pose(0, 1, clock, 'panic');
     });
-  const show = () => {
+  const show = (dt = 0) => {
     toWorld(ship, flight.ship.x, flight.ship.y, 0.3);
     ship.rotation.z = bank;
     drones.forEach(showDrone);
     saucers.forEach(showSaucer);
     showBubbles();
+    searchlights.show(flight, dt, clock);
     pods.forEach((pod, i) => {
       showAt(pod, podSeenAt(FLIGHT_HOME, flight, i), POD_HEIGHT);
       pod.rotation.x = reducedMotion ? 0 : clock * POD_TUMBLE + i;
@@ -334,6 +338,7 @@ export function bootFlightHome(
   let frozen = false;
   const stopLoop = startFrameLoop((dt) => {
     if (!frozen && !paused) advance(dt);
+    searchlights.project(camera, host.clientWidth, host.clientHeight);
     ink.render(scene, camera);
   });
 
@@ -368,6 +373,7 @@ export function bootFlightHome(
       input.dispose();
       audio.dispose();
       haze.dispose();
+      searchlights.dispose();
       ink.dispose();
       disposeAll(scene);
       gl.unmount();

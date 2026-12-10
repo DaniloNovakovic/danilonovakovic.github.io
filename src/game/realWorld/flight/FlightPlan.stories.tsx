@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FlightPlan } from './FlightPlan';
 
 /**
- * Flight Home's waves drawn flat (#239, #240): the core's own flight run to a chosen
+ * Flight Home's waves drawn flat (#239, #240, #241): the core's own flight run to a chosen
  * time, with the ship parked, so a wave's pattern and pressure can be judged
  * without WebGL. Drag `seconds` to watch it play out.
  */
@@ -11,7 +11,7 @@ const meta = {
   component: FlightPlan,
   parameters: { layout: 'fullscreen' },
   argTypes: {
-    wave: { control: 'inline-radio', options: ['droneSweep', 'formation'] },
+    wave: { control: 'inline-radio', options: ['droneSweep', 'formation', 'searchlight'] },
     seconds: { control: { type: 'range', min: 0, max: 60, step: 0.25 } },
     shipX: { control: { type: 'range', min: -7.2, max: 7.2, step: 0.1 } }
   }
@@ -43,4 +43,14 @@ export const BubbleDriftingOff: Story = {
 export const PodsDriftingBy: Story = {
   name: 'Wave 2 / The fled crew’s pods drifting by',
   args: { wave: 'formation', seconds: 9.5, shipX: -6, quiet: true, crewFled: true }
+};
+
+export const SearchlightMidSweep: Story = {
+  name: 'Wave 3 / The searchlights mid-sweep, one cone staring, its "?" half full',
+  args: { wave: 'searchlight', seconds: 3.6, shipX: -3 }
+};
+
+export const SearchlightBeam: Story = {
+  name: 'Wave 3 / A full "?": the tractor beam pulls Danilo up',
+  args: { wave: 'searchlight', seconds: 4.7, shipX: -3 }
 };

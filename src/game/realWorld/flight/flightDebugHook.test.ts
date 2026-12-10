@@ -70,6 +70,29 @@ describe('__flightDebug', () => {
     expect(state.outcome.crewFled).toBe(true);
   });
 
+  it('reads the searchlights: their meters, cones and beams', () => {
+    const wave = FLIGHT_HOME.waves.indexOf('searchlight');
+    const start = startFlight(SHIP_SKIPPED, FLIGHT_HOME, wave);
+    const flight: Flight = {
+      ...start,
+      t: 5,
+      searchlights: start.searchlights.map((light, i) =>
+        i === 0
+          ? { ...light, hits: 5, out: { t: 4, at: { x: -5, y: 15 } } }
+          : i === 1
+            ? { ...light, alert: 0.4 }
+            : { ...light, beam: 4.5 }
+      )
+    };
+    const state = createFlightDebugHook(fakeFlight(flight).target).state();
+    expect(state.wave).toBe('searchlight');
+    expect(state.searchlights[0]).toMatchObject({ x: -5, y: 15, hits: 5, out: 4, look: null, beaming: false });
+    expect(state.searchlights[1]).toMatchObject({ alert: 0.4, out: null, beaming: false });
+    expect(state.searchlights[1].look).toEqual(expect.any(Number));
+    expect(state.searchlights[2].beaming).toBe(true);
+    expect(state.searchlightsLeft).toBe(2);
+  });
+
   it('steps in 1/60 s frames and hands back the state', () => {
     const { world, target } = fakeFlight();
     const state = createFlightDebugHook(target).step(0.5);

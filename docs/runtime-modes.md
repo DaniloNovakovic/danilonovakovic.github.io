@@ -66,7 +66,7 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   back `state`, `step`, `teleport`, `aimAt`, `renderStats`, `hold`, `click`, `waitFor` and
   `shot` (clipped JPEG). Pass `context: { hasTouch: true, isMobile: true }`
   or `{ reducedMotion: 'reduce' }` for the touch and reduced-motion runs.
-- **The flight home** (Act 5, #239, #240): `?mode=interactive&oob=flight` opens on the
+- **The flight home** (Act 5, #239, #240, #241): `?mode=interactive&oob=flight` opens on the
   same black "Wake up" card, and waking boots straight into the flight,
   skipping the ship (the checkpoint leaves `rw=flight` in the URL for the
   takeover, parsed by `devStage`). The ship hands nothing over then: no stuns,
@@ -76,10 +76,12 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   (`scripts/flight-check.mjs`) is its smoke check, the whole way: it wakes
   armed on the ship, stages the hull breach's end (`stage({ fled })`: the bridge
   crew gone by pod, the pilot seat empty), sits in it, waits for the flight
-  to boot in the ship's place, sits still until a shot lands, then flies both
-  waves, the drone sweep and the formation, to the story stop. It checks the
-  fled crew's pods drift by, a bubble drifts off and both kinds of shot fly,
-  and saves a greyscale JPEG (`flight-shots-grey.jpg` in the temp folder) the
+  to boot in the ship's place, sits still until a shot lands, then flies all
+  three waves, the drone sweep, the formation and the searchlights, to the
+  story stop. It checks the fled crew's pods drift by, a bubble drifts off,
+  both kinds of shot fly, a searchlight's "?" shows on screen and its tractor
+  beam fires (never two at once; `flight-searchlight.jpg` in the temp folder
+  shows the meter), and saves a greyscale JPEG (`flight-shots-grey.jpg` in the temp folder) the
   first time soft and spiky shots are out in the open together, to see they
   read apart by shape. Add `--touch` (drags steer) or `--reduced` (a hit
   doesn't roll the view). Its `sitInThePilotSeat`, `takeAHit` and `flyHome`
@@ -203,18 +205,21 @@ corridor and its `state` is `dead` for good.
 
 ### Flight Debug Hook
 
-Flight Home (Act 5, #239, #240) has its own dev-only hook, `window.__flightDebug`,
+Flight Home (Act 5, #239, #240, #241) has its own dev-only hook, `window.__flightDebug`,
 installed when the flight boots and removed on dispose. Source:
 `src/game/realWorld/flight/flightDebugHook.ts`. Coordinates are the field's
 own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 
 - `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
   (`flying`, `downed` behind the Try again card, `cleared` past the last
-  wave, the story stop), `wave` (`droneSweep`, then `formation`), `t`
+  wave, the story stop), `wave` (`droneSweep`, `formation`, then `searchlight`), `t`
   (seconds into the wave), `ship`, `hurt` (`{ hits, level, sinceHit }`,
   OB4's meter), each drone's `{ x, y, popped }` (`null` before it has come
   on) and `dronesLeft`, each saucer's `{ x, y, hits, diving, out }` (front
-  row first; `out` is when it was knocked out) and `saucersLeft`, the
+  row first; `out` is when it was knocked out) and `saucersLeft`, each
+  searchlight's `{ x, y, hits, out, alert, look, beaming }` (`alert` its "?"
+  meter, `look` its cone's angle off straight down the field, `null` once
+  out) and `searchlightsLeft`, the
   `bubbles` drifting off, the fled crew's `pods` (one per pod, `null` when it
   isn't on the field: always, unless the crew fled), `shots`, the soft
   `bolts` (shots stun them out of the air) and the `spikes` (they can't),

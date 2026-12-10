@@ -58,8 +58,8 @@ const outOfPlace = (plan: FlightPlan, flight: Flight) =>
     });
 
 describe('the waves', () => {
-  it('runs the drone sweep, then the formation, then stops for the story', () => {
-    expect(FLIGHT_HOME.waves).toEqual(['droneSweep', 'formation']);
+  it('runs the drone sweep, then the formation, then the searchlights', () => {
+    expect(FLIGHT_HOME.waves).toEqual(['droneSweep', 'formation', 'searchlight']);
     const start = startFlight();
     expect(start.wave).toBe(0);
     expect(start.drones).toHaveLength(FLIGHT_HOME.sweep.count);
@@ -73,10 +73,11 @@ describe('the waves', () => {
     expect(sweep.flight.saucers).toHaveLength(FLIGHT_HOME.formation.columns * FLIGHT_HOME.formation.rows);
     expect(sweep.events).toContainEqual({ type: 'wave', wave: FORMATION });
 
-    const all = fly(sweep.flight, 400, { plan: QUIET, until: (f) => f.phase !== 'flying' });
-    expect(all.flight.phase).toBe('cleared');
-    expect(all.flight.saucers.every(({ out }) => out !== null)).toBe(true);
-    expect(all.events.filter(({ type }) => type === 'cleared')).toHaveLength(1);
+    const all = fly(sweep.flight, 400, { plan: QUIET, until: (f) => f.wave !== FORMATION });
+    expect(all.flight.wave).toBe(FLIGHT_HOME.waves.indexOf('searchlight'));
+    expect(all.flight.phase).toBe('flying');
+    expect(all.flight.saucers).toHaveLength(0);
+    expect(all.flight.searchlights).toHaveLength(FLIGHT_HOME.searchlight.count);
   });
 
   it('downed in the formation, Try again starts the formation over, not the sweep', () => {

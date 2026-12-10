@@ -9,6 +9,7 @@ const STRUCK_GAIN = 0.12;
 const KNOCKED_OUT_GAIN = 0.2;
 const SHOT_DOWN_GAIN = 0.1;
 const WAVE_GAIN = 0.12;
+const BEAM_GAIN = 0.16;
 /** At most one of each sound this often: a few drones popped (or saucers struck) in one frame are one sound. */
 const SOUND_GAP = 0.05;
 
@@ -18,10 +19,11 @@ export interface FlightSounds {
 }
 
 /**
- * Flight Home's one-shots (#239, #240), on the real world's AudioContext: the
+ * Flight Home's one-shots (#239, #240, #241), on the real world's AudioContext: the
  * blaster's soft tick, a drone popping, a saucer clanking as it's struck and
  * sputtering down as it's knocked out (a bubble's pop on top), a soft shot
- * puffing out, a new wave's rising call, a shot landing. Each is varied a
+ * puffing out, a new wave's rising call, a shot landing, and a searchlight's
+ * tractor beam humming up (the hit's thud with it). Each is varied a
  * little; every one also shows on screen (audio rule 1).
  */
 export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
@@ -62,14 +64,23 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     };
   };
 
+  // A searchlight saucer is crewed like the formation's: it clanks and sputters the same, spaced together.
+  const struck = spaced(() => tone('square', vary(260), 200, STRUCK_GAIN, 0.08));
+  const knockedOut = spaced(() => {
+    tone('sawtooth', vary(300), 50, KNOCKED_OUT_GAIN, 0.7);
+    tone('sine', vary(900), 1500, KNOCKED_OUT_GAIN, 0.12);
+  });
   /** Each event's sound; one without a sound isn't here. */
   const sounds: Partial<Record<FlightEvent['type'], () => void>> = {
     fired: () => tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07),
     popped: spaced(() => tone('square', vary(420), 60, POP_GAIN, 0.18)),
-    struck: spaced(() => tone('square', vary(260), 200, STRUCK_GAIN, 0.08)),
-    knockedOut: spaced(() => {
-      tone('sawtooth', vary(300), 50, KNOCKED_OUT_GAIN, 0.7);
-      tone('sine', vary(900), 1500, KNOCKED_OUT_GAIN, 0.12);
+    struck,
+    knockedOut,
+    searchlightStruck: struck,
+    searchlightOut: knockedOut,
+    beamed: spaced(() => {
+      tone('sine', vary(180), 720, BEAM_GAIN, 0.9);
+      tone('triangle', vary(185), 740, BEAM_GAIN / 2, 0.9);
     }),
     shotDown: spaced(() => tone('sine', vary(700), 300, SHOT_DOWN_GAIN, 0.1)),
     wave: () => tone('triangle', 330, 660, WAVE_GAIN, 0.5),

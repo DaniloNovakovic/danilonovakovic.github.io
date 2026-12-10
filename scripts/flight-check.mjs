@@ -1,4 +1,4 @@
-// Headless smoke check for Flight Home (OB5, #239, #240), on top of `window.__flightDebug`.
+// Headless smoke check for Flight Home (OB5, #239, #240, #241), on top of `window.__flightDebug`.
 // See docs/runtime-modes.md ("Flight Debug Hook"). Run directly:
 //
 //   node scripts/flight-check.mjs              # keys steer
@@ -7,10 +7,11 @@
 //
 // It wakes armed on the ship, stages the hull breach's end (the bridge crew fled by pod, the
 // pilot seat empty), sits in it, waits for the flight to boot in the ship's place, sits still
-// until a shot lands (the view jolts, except under reduced motion), then flies both waves,
-// the drone sweep and the formation, steering under the nearest drone or saucer, until
-// the story stop (Try again if downed). On the way it checks the fled crew's pods drift by,
-// a knocked-out pilot's bubble drifts off, and both kinds of shot fly; it saves a greyscale
+// until a shot lands (the view jolts, except under reduced motion), then flies every wave,
+// the drone sweep, the formation and the searchlights, steering under the nearest drone or
+// saucer, until the story stop (Try again if downed). On the way it checks the fled crew's
+// pods drift by, a knocked-out pilot's bubble drifts off, both kinds of shot fly, and a
+// searchlight's "?" fills on screen and its tractor beam fires; it saves a greyscale
 // JPEG the first time soft and spiky shots are on screen together (they must read apart
 // by shape), and a clipped JPEG at the end.
 import { fileURLToPath } from 'node:url';
@@ -63,10 +64,11 @@ export async function sitInThePilotSeat(world) {
 }
 
 /** Which way to steer to get under the nearest drone over the field, or saucer: -1, 0 or 1. */
-function wayToNearest({ drones, saucers, ship }) {
+function wayToNearest({ drones, saucers, searchlights, ship }) {
   const over = [
     ...drones.filter((drone) => drone && drone.popped === null && Math.abs(drone.x) < 7.5),
-    ...saucers.filter((saucer) => saucer.out === null)
+    ...saucers.filter((saucer) => saucer.out === null),
+    ...searchlights.filter((light) => light.out === null)
   ];
   if (!over.length) return 0;
   const nearest = over.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
@@ -108,6 +110,31 @@ async function greyShot(world, out) {
   await canvas.evaluate((element) => (element.style.filter = ''));
 }
 
+/**
+ * A searchlight's "?" with its meter, shown over the field on screen: the
+ * marker is in the flight's host, displayed, and inside the view.
+ */
+const meterOnScreen = (page) =>
+  page.evaluate(() => {
+    const host = document.querySelector('[data-testid="real-world"] canvas').parentElement;
+    const box = host.getBoundingClientRect();
+    const inside = (at) =>
+      at.width > 0 && at.left >= box.left && at.right <= box.right && at.top >= box.top && at.bottom <= box.bottom;
+    const markers = [...host.querySelectorAll('div[aria-hidden="true"]')].filter(
+      (marker) => marker.style.display === 'flex' && /[?!]/.test(marker.firstChild?.textContent ?? '')
+    );
+    return markers.some((marker) => inside(marker.getBoundingClientRect()));
+  });
+
+/** With a searchlight's "?" filling, let a frame place it, then look for it on screen; seen, save what it looks like (to `out`). */
+async function lookForMeter(world, state, out) {
+  if (!state.searchlights.some(({ alert }) => alert > 0.3)) return false;
+  await world.page.evaluate(() => new Promise(requestAnimationFrame));
+  const seen = await meterOnScreen(world.page);
+  if (seen && out) await world.shot(out);
+  return seen;
+}
+
 /** Downed: click Try again (1); otherwise nothing (0). */
 async function tryAgainIfDowned(page, { phase }) {
   if (phase !== 'downed') return 0;
@@ -115,10 +142,14 @@ async function tryAgainIfDowned(page, { phase }) {
   return 1;
 }
 
-/** A tally of what flew by: the waves in order, and the most pods, bubbles, soft and spiky shots on the field at once. */
+/**
+ * A tally of what flew by: the waves in order, and the most pods, bubbles,
+ * soft and spiky shots on the field at once, the fullest a searchlight's
+ * "?" got, and the most tractor beams on at once (never more than one).
+ */
 function flownBy() {
   const waves = [];
-  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0 };
+  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0, meter: 0, beams: 0 };
   return {
     waves,
     most,
@@ -128,6 +159,8 @@ function flownBy() {
       most.bubbles = Math.max(most.bubbles, state.bubbles.length);
       most.soft = Math.max(most.soft, state.bolts.length);
       most.spiky = Math.max(most.spiky, state.spikes.length);
+      most.meter = Math.max(most.meter, ...state.searchlights.map(({ alert }) => alert), 0);
+      most.beams = Math.max(most.beams, state.searchlights.filter(({ beaming }) => beaming).length);
     },
     /** Both kinds of shot out in the open. */
     bothKinds: (state) => state.bolts.some(inTheOpen) && state.spikes.some(inTheOpen)
@@ -139,14 +172,16 @@ function flownBy() {
  * over the field or saucer (the arrow keys, or with `touch` a drag), until
  * the story stop. Downed, click Try again. Notes what flew by: the waves, the
  * most pods, bubbles, soft and spiky shots on the field at once; with `grey`,
- * saves a greyscale shot the first time both kinds of shot are, out in the open.
+ * saves a greyscale shot the first time both kinds of shot are, out in the open;
+ * `meterShown`: a searchlight's "?" showed on screen (with `meter`, saved as a shot).
  */
-export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey } = {}) {
+export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, meter } = {}) {
   const { page } = world;
   const steer = touch ? dragStep : keyStep;
   let downs = 0;
   const tally = flownBy();
   let greyed = !grey;
+  let meterShown = false;
   let state = await page.evaluate(() => window.__flightDebug.state());
   for (let t = 0; t < max && state.phase !== 'cleared'; t += 0.1) {
     downs += await tryAgainIfDowned(page, state);
@@ -155,10 +190,11 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey } 
       greyed = true;
       await greyShot(world, grey);
     }
+    if (!meterShown) meterShown = await lookForMeter(world, state, meter);
     state = await steer(page, wayToNearest(state));
   }
   await keyStep(page, 0);
-  return { state, downs, waves: tally.waves, most: tally.most, greyed: greyed && !!grey };
+  return { state, downs, waves: tally.waves, most: tally.most, greyed: greyed && !!grey, meterShown };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -182,7 +218,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const hit = await takeAHit(world);
     const temp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
     const grey = path.join(temp, 'flight-shots-grey.jpg');
-    const { state, downs, waves, most, greyed } = await flyHome(world, { touch, grey });
+    const meter = path.join(temp, 'flight-searchlight.jpg');
+    const { state, downs, waves, most, greyed, meterShown } = await flyHome(world, { touch, grey, meter });
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
@@ -191,7 +228,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       start.phase === 'flying' &&
       canvases === 1 &&
       state.phase === 'cleared' &&
-      waves.join() === 'droneSweep,formation' &&
+      waves.join() === 'droneSweep,formation,searchlight' &&
+      state.searchlightsLeft === 0 &&
+      most.meter > 0.3 &&
+      most.beams === 1 &&
+      meterShown &&
       state.saucersLeft === 0 &&
       state.outcome.crewFled &&
       most.pods > 0 &&
@@ -216,7 +257,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         hit,
         errors: world.errors,
         screenshot: out,
-        grey: greyed ? grey : null
+        grey: greyed ? grey : null,
+        searchlight: meterShown ? meter : null
       })
     );
     process.exitCode = ok ? 0 : 1;

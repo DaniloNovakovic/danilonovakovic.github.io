@@ -150,7 +150,7 @@ describe('the drone sweep', () => {
   });
 
   it('cleared after the last wave, it holds still', () => {
-    const last: Flight = { ...startFlight(SHIP_SKIPPED, QUIET, 1), saucers: [] };
+    const last: Flight = { ...startFlight(SHIP_SKIPPED, QUIET, QUIET.waves.length - 1), searchlights: [] };
     const { flight, events } = stepFlight(QUIET, last, STILL, DT);
     expect(flight.phase).toBe('cleared');
     expect(events).toContainEqual({ type: 'cleared' });

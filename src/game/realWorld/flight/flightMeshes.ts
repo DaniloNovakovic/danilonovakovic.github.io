@@ -2,8 +2,10 @@ import {
   BoxGeometry,
   BufferGeometry,
   CapsuleGeometry,
+  CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
@@ -219,6 +221,56 @@ export function crewedSaucer(toon: Toon) {
 /** A rim light gone dark. */
 export const saucerLightOut = () => glow(FLIGHT_COLOURS.saucerLightOut);
 export const saucerLightOn = () => glow(FLIGHT_COLOURS.saucerLight);
+
+/**
+ * The searchlight's lamp (#241): a pink glow under a crewed saucer, the pink
+ * of the deck cameras' cones (and the aliens), so it reads as one of theirs.
+ */
+export const searchlightLamp = () =>
+  noInk(place(new Mesh(new SphereGeometry(0.22, 10, 6), glow(NIGHT_LAB.brain)), 0, -0.3, 0));
+
+/** The searchlight's cone calm, and how much stronger it gets as its meter fills: the deck's cones' numbers. */
+export const CONE_OPACITY = 0.2;
+export const CONE_ALERT_OPACITY = 0.18;
+
+/**
+ * A searchlight's cone (#241): a flat pink fan `range` long, `halfAngle` either
+ * side of straight down the field (+z), its tip at the origin; turn it with
+ * `rotation.y`. It has its own material, to tint as its meter fills.
+ */
+export function coneFan(range: number, halfAngle: number) {
+  const geometry = new CircleGeometry(range, 24, -Math.PI / 2 - halfAngle, 2 * halfAngle);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new MeshBasicMaterial({
+    color: NIGHT_LAB.brain,
+    transparent: true,
+    opacity: CONE_OPACITY,
+    depthWrite: false,
+    side: DoubleSide,
+    fog: false
+  });
+  const fan = noInk(new Mesh(geometry, material));
+  fan.frustumCulled = false;
+  return { fan, material };
+}
+
+/**
+ * A tractor beam (#241): a see-through pink column, narrow at the saucer,
+ * wide at Danilo. One unit tall along +y, narrow end up: stretch and turn it
+ * to run from Danilo up to the saucer.
+ */
+export function tractorBeam() {
+  const geometry = new CylinderGeometry(0.3, 0.9, 1, 12, 1, true);
+  const material = new MeshBasicMaterial({
+    color: NIGHT_LAB.brain,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+    side: DoubleSide,
+    fog: false
+  });
+  return { beam: noInk(new Mesh(geometry, material)), material };
+}
 
 /** How big the pilot is in its bubble: the deck's aliens, shrunk to fit. */
 const BUBBLE_PILOT = 0.3;
