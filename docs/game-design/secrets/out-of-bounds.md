@@ -806,6 +806,10 @@ power-ups and the boss are our own.
 - **Shots come in two kinds** (NieR-inspired, see Inspiration Boundaries):
   soft, round ones the blaster can stun out of the air, and hard, spiky ones
   you can only dodge. They differ in **shape**, not just colour.
+  As built (#240): the drones fire spiky ones (machines fire hard, and the
+  sweep plays as it was tuned); the formation fires soft ones, and the ship
+  diving at you, spiky. Soft ones are smooth pink balls, spiky ones outlined
+  orange stars.
 
 **The waves** (any order the build finds fun; "whatever's fun", Danilo):
 

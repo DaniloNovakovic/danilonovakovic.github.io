@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import type { RealWorldCallbacks } from '@/game/realWorld';
 import type { FlightCallbacks, ShipOutcome } from '@/game/realWorld/flight';
 import { RealWorldTakeover } from './RealWorldTakeover';
-import { devOptions, devStage } from './realWorldBrowser';
+import { devFlightOptions, devOptions, devStage } from './realWorldBrowser';
 
 const realWorld = vi.hoisted(() => {
   const handle = { resume: vi.fn(), dispose: vi.fn() };
@@ -220,5 +220,10 @@ describe('dev start options', () => {
     expect(devStage('?mode=interactive&rw=flight')).toBe('flight');
     expect(devStage('?rw=deck')).toBe('ship');
     expect(devStage('')).toBe('ship');
+  });
+
+  it('flies as if the crew fled by pod with &fled=1', () => {
+    expect(devFlightOptions('?rw=flight&fled=1')).toEqual({ crewFled: true });
+    expect(devFlightOptions('?rw=flight')).toEqual({});
   });
 });

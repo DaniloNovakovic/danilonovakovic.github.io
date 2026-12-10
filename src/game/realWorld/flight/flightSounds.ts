@@ -5,6 +5,10 @@ import type { RealWorldAudio } from '../realWorldAudio';
 const FIRE_GAIN = 0.04;
 const POP_GAIN = 0.22;
 const HIT_GAIN = 0.3;
+const STRUCK_GAIN = 0.12;
+const KNOCKED_OUT_GAIN = 0.2;
+const SHOT_DOWN_GAIN = 0.1;
+const WAVE_GAIN = 0.12;
 /** At most one pop this often: a few drones popped in one frame are one pop. */
 const POP_GAP = 0.05;
 
@@ -14,8 +18,10 @@ export interface FlightSounds {
 }
 
 /**
- * Flight Home's one-shots (#239), on the real world's AudioContext: the
- * blaster's soft tick, a drone popping, a bolt landing. Each is varied a
+ * Flight Home's one-shots (#239, #240), on the real world's AudioContext: the
+ * blaster's soft tick, a drone popping, a saucer clanking as it's struck and
+ * sputtering down as it's knocked out (a bubble's pop on top), a soft shot
+ * puffing out, a new wave's rising call, a shot landing. Each is varied a
  * little; every one also shows on screen (audio rule 1).
  */
 export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
@@ -47,22 +53,28 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
   };
   const vary = (base: number) => base * (0.92 + Math.random() * 0.16);
 
+  /** Each event's sound; one without a sound isn't here. */
+  const sounds: Partial<Record<FlightEvent['type'], () => void>> = {
+    fired: () => tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07),
+    popped: () => {
+      const now = audio.context()?.currentTime ?? 0;
+      if (now - lastPop < POP_GAP) return;
+      lastPop = now;
+      tone('square', vary(420), 60, POP_GAIN, 0.18);
+    },
+    struck: () => tone('square', vary(260), 200, STRUCK_GAIN, 0.08),
+    knockedOut: () => {
+      tone('sawtooth', vary(300), 50, KNOCKED_OUT_GAIN, 0.7);
+      tone('sine', vary(900), 1500, KNOCKED_OUT_GAIN, 0.12);
+    },
+    shotDown: () => tone('sine', vary(700), 300, SHOT_DOWN_GAIN, 0.1),
+    wave: () => tone('triangle', 330, 660, WAVE_GAIN, 0.5),
+    hit: () => tone('sine', vary(160), 45, HIT_GAIN, 0.3)
+  };
+
   return {
     play(event) {
-      switch (event.type) {
-        case 'fired':
-          return tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07);
-        case 'popped': {
-          const now = audio.context()?.currentTime ?? 0;
-          if (now - lastPop < POP_GAP) return;
-          lastPop = now;
-          return tone('square', vary(420), 60, POP_GAIN, 0.18);
-        }
-        case 'hit':
-          return tone('sine', vary(160), 45, HIT_GAIN, 0.3);
-        default:
-          return;
-      }
+      sounds[event.type]?.();
     }
   };
 }

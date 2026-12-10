@@ -1,9 +1,19 @@
-import { droneSeenAt, hurtLevel, type Flight, type FlightPhase, type FlightPlan } from '@/game/core/realWorld/flight';
+import {
+  bubbleSeenAt,
+  droneSeenAt,
+  hurtLevel,
+  podSeenAt,
+  saucerSeenAt,
+  type Flight,
+  type FlightPhase,
+  type FlightPlan,
+  type WaveName
+} from '@/game/core/realWorld/flight';
 import { stepInFrames } from '../frameLoop';
 
 /**
  * Dev-only window hook for agents and Playwright in the flight home (OB5,
- * #239), like `__realWorldDebug` on the ship: read the field, and freeze or
+ * #239, #240), like `__realWorldDebug` on the ship: read the field, and freeze or
  * step the game clock. Installed by bootFlightHome behind
  * `import.meta.env.DEV`; never shipped.
  *
@@ -26,23 +36,36 @@ export interface FlightDebugTarget {
 }
 
 export interface FlightDebugState {
-  /** `flying`, `downed` (behind the Try again card) or `cleared` (the wave's story stop). */
+  /** `flying`, `downed` (behind the Try again card) or `cleared` (past the last wave: the story stop). */
   phase: FlightPhase;
-  /** Which wave: only `droneSweep` so far. */
-  wave: 'droneSweep';
+  /** Which wave is being flown: `droneSweep`, then `formation`. */
+  wave: WaveName;
   /** Seconds into the wave. */
   t: number;
   /** Danilo's ship, in field metres: `x` across (0 the middle), `y` up the field from his end. */
   ship: { x: number; y: number };
   /** His hit meter: hits taken (fractional while refilling), `level` 0..1 as the haze shows it, seconds since the last (null: never hit). */
   hurt: { hits: number; level: number; sinceHit: number | null };
-  /** Each drone of the sweep, in order: where it is (null before it's come on), and when it was popped (null while it flies). */
+  /** Each drone of the sweep, in order: where it is (null before it's come on), and when it was popped (null while it flies). Empty outside the sweep. */
   drones: Array<{ x: number; y: number; popped: number | null } | null>;
   /** Drones still flying. */
   dronesLeft: number;
-  /** Danilo's shots in the air, and the drones' bolts. */
+  /**
+   * Each saucer of the formation, in order (front row first, left to right):
+   * where it is, hits taken, whether it's the one diving, and when it was
+   * knocked out (null while it flies). Empty outside the formation.
+   */
+  saucers: Array<{ x: number; y: number; hits: number; diving: boolean; out: number | null }>;
+  /** Saucers still flying. */
+  saucersLeft: number;
+  /** Knocked-out pilots drifting off in their bubbles. */
+  bubbles: Array<{ x: number; y: number }>;
+  /** The fled crew's pods, in order: where each is drifting by (null when it isn't on the field: always, unless the crew fled). */
+  pods: Array<{ x: number; y: number } | null>;
+  /** Danilo's shots in the air; the soft shots, which they stun out of the air; and the spiky ones, which they can't. */
   shots: number;
   bolts: Array<{ x: number; y: number }>;
+  spikes: Array<{ x: number; y: number }>;
   /** What the ship handed over at the pilot seat. */
   outcome: { stuns: number; crewFled: boolean };
   /** The view's roll from a fresh hit, in radians: always 0 under reduced motion (no shake). */
@@ -70,10 +93,12 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
     },
     state() {
       const flight = target.flight();
+      const { plan } = target;
       const { hurt, outcome } = flight;
+      const point = ({ x, y }: { x: number; y: number }) => ({ x, y });
       return {
         phase: flight.phase,
-        wave: 'droneSweep',
+        wave: plan.waves[flight.wave],
         t: flight.t,
         ship: { ...flight.ship },
         hurt: {
@@ -82,12 +107,25 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
           sinceHit: Number.isFinite(hurt.sinceHit) ? hurt.sinceHit : null
         },
         drones: flight.drones.map((popped, i) => {
-          const at = droneSeenAt(target.plan, flight, i);
-          return at && { x: at.x, y: at.y, popped };
+          const at = droneSeenAt(plan, flight, i);
+          return at && { ...point(at), popped };
         }),
         dronesLeft: flight.drones.filter((popped) => popped === null).length,
+        saucers: flight.saucers.map(({ hits, out }, s) => ({
+          ...point(saucerSeenAt(plan, flight, s)),
+          hits,
+          diving: flight.dive?.saucer === s,
+          out: out?.t ?? null
+        })),
+        saucersLeft: flight.saucers.filter(({ out }) => out === null).length,
+        bubbles: flight.bubbles.map((bubble) => point(bubbleSeenAt(plan, flight, bubble))),
+        pods: Array.from({ length: plan.pods.count }, (_, i) => {
+          const at = podSeenAt(plan, flight, i);
+          return at && point(at);
+        }),
         shots: flight.shots.length,
-        bolts: flight.bolts.map(({ x, y }) => ({ x, y })),
+        bolts: flight.bolts.map(point),
+        spikes: flight.spikes.map(point),
         outcome: { stuns: outcome.stuns, crewFled: outcome.crewFled },
         roll: target.roll(),
         paused: target.paused()

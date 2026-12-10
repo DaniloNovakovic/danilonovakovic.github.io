@@ -168,6 +168,8 @@ export interface RealWorldStage {
   breakTime?: null;
   /** By guard index: laid down stunned here, as enough blaster hits would leave it (a body to find). */
   stunned?: Record<number, { x: number; z: number; yaw?: number }>;
+  /** By guard index: fled the ship by pod, as a hull breach would leave them (gone; their pods launch). */
+  fled?: readonly number[];
   /** For the logger (#233): shots fired, and times the ship went to high alert, so far. */
   shots?: number;
   alarms?: number;
@@ -250,6 +252,14 @@ function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): E
     next = {
       ...next,
       guards: next.guards.map((guard, i) => (stunned[i] ? layDown(plan, i, guard, stunned[i]) : guard))
+    };
+  const { fled } = stage;
+  if (fled)
+    next = {
+      ...next,
+      guards: next.guards.map((guard, i) =>
+        fled.includes(i) ? { ...guard, state: 'gone', patrol: { ...guard.patrol, moving: false } } : guard
+      )
     };
   return stageRecord(next, stage);
 }

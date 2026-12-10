@@ -1,4 +1,5 @@
 import type { RealWorldOptions } from '@/game/realWorld';
+import type { FlightOptions } from '@/game/realWorld/flight';
 /** Browser checks for the real-world takeover (ADR-0007), kept out of the Three.js chunk. */
 /**
  * Wake up takes the whole screen. Not for a browser an agent or test drives
@@ -51,4 +52,12 @@ export function devOptions(search: string, automated: boolean): RealWorldOptions
  */
 export function devStage(search: string): 'ship' | 'flight' {
   return new URLSearchParams(search).get('rw') === 'flight' ? 'flight' : 'ship';
+}
+
+/**
+ * Dev only: `&fled=1` on a flight start (`?oob=flight&fled=1`) flies as if the
+ * crew had fled the ship by pod, so their pods drift by in the formation.
+ */
+export function devFlightOptions(search: string): Pick<FlightOptions, 'crewFled'> {
+  return new URLSearchParams(search).get('fled') === '1' ? { crewFled: true } : {};
 }

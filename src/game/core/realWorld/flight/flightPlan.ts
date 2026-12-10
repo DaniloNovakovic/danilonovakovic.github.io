@@ -24,11 +24,66 @@ export interface SweepPlan {
   reach: number;
   /** A drone's size, for being hit. */
   radius: number;
-  /** Each drone over the field fires a bolt this often (staggered drone to drone). */
+  /** Each drone over the field fires a spiky shot this often (staggered drone to drone): machines fire hard. */
   fireEvery: number;
-  /** Bolts fly at where Danilo is, this fast. */
+  /** They fly at where Danilo is, this fast. */
+  spikeSpeed: number;
+}
+
+/** The waves, in the order they're flown; the story stop comes after the last. */
+export type WaveName = 'droneSweep' | 'formation';
+
+/**
+ * The formation (#240): a tidy grid of crewed saucers that comes in from the
+ * far end and sways side to side, breaking off one ship at a time to dive at
+ * Danilo. Saucer `s` sits in column `s % columns`, row `floor(s / columns)` (row 0 the front).
+ */
+export interface FormationPlan {
+  columns: number;
+  rows: number;
+  /** Between slots: across, and up the field. */
+  gap: Vec;
+  /** The front row's `y`, once it's in. */
+  front: number;
+  /** It comes in from this far past where it sits, over `arrive` seconds. */
+  enter: number;
+  arrive: number;
+  /** It sways this far either side, there and back once every `every` seconds. */
+  sway: { reach: number; every: number };
+  /** A saucer's size, for being hit. */
+  radius: number;
+  /** Hits that knock a saucer out. */
+  toughness: number;
+  /**
+   * One ship breaks off at a time: `every` seconds after the last one's back
+   * (or knocked out), for `seconds`, down to `low` over where Danilo was and back up.
+   * It fires `spikes` spiky shots on the way down.
+   */
+  dive: { every: number; seconds: number; low: number; spikes: number };
+  /** Each saucer still in the grid fires a soft shot this often (staggered). */
+  fireEvery: number;
+  /** Soft and spiky shots fly at where Danilo is, this fast. */
   boltSpeed: number;
-  boltRadius: number;
+  spikeSpeed: number;
+}
+
+/**
+ * The fled crew (#240): when the crew fled the ship by pod, their pods drift
+ * across the field during `wave`, one after another, `from` one side `to` the other.
+ * Nothing touches them. A callback, not a threat.
+ */
+export interface PodsPlan {
+  wave: WaveName;
+  count: number;
+  /** The first comes on this far into the wave, the rest `gap` seconds apart. */
+  start: number;
+  gap: number;
+  /** Seconds to cross. */
+  seconds: number;
+  from: Vec;
+  to: Vec;
+  /** Each pod a little further up the field than the last. */
+  stagger: number;
 }
 
 export interface FlightPlan {
@@ -43,9 +98,20 @@ export interface FlightPlan {
   };
   /** Danilo's blaster fires by itself, a shot every `every` seconds, straight up the field. */
   blaster: { every: number; speed: number; radius: number };
-  /** The most shots and bolts on the field at once: the view draws this many, and no more fly. */
-  most: { shots: number; bolts: number };
+  /** The most of each on the field at once: the view draws this many, and no more fly. */
+  most: { shots: number; bolts: number; spikes: number; bubbles: number };
+  /**
+   * The two kinds of enemy shot (#240): soft, round bolts the blaster can stun
+   * out of the air, and hard, spiky ones it can only dodge. Their sizes, for hitting.
+   */
+  bolt: { radius: number };
+  spike: { radius: number };
+  /** A knocked-out saucer's pilot drifts off in an escape bubble: outward and up the field, this fast. */
+  bubble: { drift: Vec; radius: number };
+  waves: readonly WaveName[];
   sweep: SweepPlan;
+  formation: FormationPlan;
+  pods: PodsPlan;
 }
 
 /** The corners of a sweep's line, in order, closing back on the first: across, down a row, back. */
@@ -91,6 +157,46 @@ export function droneAt(sweep: SweepPlan, i: number, t: number): Vec | null {
   return { ...path[0] };
 }
 
+/**
+ * Where saucer `s`'s place in the grid is, `t` seconds into the formation:
+ * coming in from the far end at first, then swaying side to side.
+ */
+export function slotAt(formation: FormationPlan, s: number, t: number): Vec {
+  const { columns, gap, front, enter, arrive, sway } = formation;
+  const column = s % columns;
+  const row = Math.floor(s / columns);
+  const coming = Math.max(0, 1 - t / arrive) ** 2;
+  return {
+    x: (column - (columns - 1) / 2) * gap.x + sway.reach * Math.sin((2 * Math.PI * t) / sway.every),
+    y: front + row * gap.y + coming * enter
+  };
+}
+
+/** A dive: which saucer broke off, when (`from`, seconds into the wave), and the `x` it swoops down over. */
+export interface Dive {
+  saucer: number;
+  from: number;
+  x: number;
+}
+
+/** How far through `dive` it is at `t`: 0 as it breaks off, 1 back in its place. */
+export const diveProgress = ({ dive }: FormationPlan, { from }: Dive, t: number) =>
+  Math.min(1, Math.max(0, (t - from) / dive.seconds));
+
+/** Where the diving saucer is at `t`: out of its place, down to `low` over `dive.x`, and back. */
+export function diverAt(formation: FormationPlan, dive: Dive, t: number): Vec {
+  const slot = slotAt(formation, dive.saucer, t);
+  const out = Math.sin(Math.PI * diveProgress(formation, dive, t));
+  return { x: slot.x + (dive.x - slot.x) * out, y: slot.y + (formation.dive.low - slot.y) * out };
+}
+
+/** Where pod `i` is, `t` seconds into its wave; null before it comes on or once it's across. */
+export function podAt({ start, gap, seconds, from, to, stagger }: PodsPlan, i: number, t: number): Vec | null {
+  const along = (t - start - i * gap) / seconds;
+  if (along < 0 || along > 1) return null;
+  return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along + i * stagger };
+}
+
 export const FLIGHT_HOME: FlightPlan = {
   field: { width: 16, depth: 22 },
   ship: {
@@ -100,7 +206,11 @@ export const FLIGHT_HOME: FlightPlan = {
     radius: 0.55
   },
   blaster: { every: 0.4, speed: 18, radius: 0.15 },
-  most: { shots: 12, bolts: 40 },
+  most: { shots: 12, bolts: 24, spikes: 24, bubbles: 6 },
+  bolt: { radius: 0.25 },
+  spike: { radius: 0.3 },
+  bubble: { drift: { x: 1.2, y: 1.6 }, radius: 0.45 },
+  waves: ['droneSweep', 'formation'],
   sweep: {
     count: 12,
     speed: 6,
@@ -109,7 +219,31 @@ export const FLIGHT_HOME: FlightPlan = {
     reach: 9.5,
     radius: 0.65,
     fireEvery: 8,
-    boltSpeed: 6,
-    boltRadius: 0.25
+    spikeSpeed: 6
+  },
+  formation: {
+    columns: 5,
+    rows: 3,
+    gap: { x: 2.4, y: 2 },
+    front: 13,
+    enter: 12,
+    arrive: 2.5,
+    sway: { reach: 2, every: 8 },
+    radius: 0.75,
+    toughness: 3,
+    dive: { every: 1.5, seconds: 4, low: 7.5, spikes: 1 },
+    fireEvery: 28,
+    boltSpeed: 5,
+    spikeSpeed: 7
+  },
+  pods: {
+    wave: 'formation',
+    count: 4,
+    start: 4,
+    gap: 1.6,
+    seconds: 9,
+    from: { x: -10, y: 8 },
+    to: { x: 10, y: 11 },
+    stagger: 0.7
   }
 };

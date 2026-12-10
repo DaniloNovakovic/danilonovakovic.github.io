@@ -66,18 +66,24 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   back `state`, `step`, `teleport`, `aimAt`, `renderStats`, `hold`, `click`, `waitFor` and
   `shot` (clipped JPEG). Pass `context: { hasTouch: true, isMobile: true }`
   or `{ reducedMotion: 'reduce' }` for the touch and reduced-motion runs.
-- **The flight home** (Act 5, #239): `?mode=interactive&oob=flight` opens on the
+- **The flight home** (Act 5, #239, #240): `?mode=interactive&oob=flight` opens on the
   same black "Wake up" card, and waking boots straight into the flight,
   skipping the ship (the checkpoint leaves `rw=flight` in the URL for the
   takeover, parsed by `devStage`). The ship hands nothing over then: no stuns,
-  nobody fled. Drive it through `window.__flightDebug`
+  nobody fled. Add `&fled=1` (`devFlightOptions`) to fly as if the crew fled by
+  pod, so their pods drift by in the formation. Drive it through `window.__flightDebug`
   ([Flight Debug Hook](#flight-debug-hook)). `pnpm rw:flight`
   (`scripts/flight-check.mjs`) is its smoke check, the whole way: it wakes
-  armed on the ship, sits in the pilot seat, waits for the flight to boot in
-  the ship's place, sits still until a bolt lands, then flies the wave until
-  it clears. Add `--touch` (drags steer) or `--reduced` (a hit doesn't roll
-  the view). Its `sitInThePilotSeat`, `takeAHit` and `flyTheWave` can be
-  imported into a scratch script.
+  armed on the ship, stages the hull breach's end (`stage({ fled })`: the bridge
+  crew gone by pod, the pilot seat empty), sits in it, waits for the flight
+  to boot in the ship's place, sits still until a shot lands, then flies both
+  waves, the drone sweep and the formation, to the story stop. It checks the
+  fled crew's pods drift by, a bubble drifts off and both kinds of shot fly,
+  and saves a greyscale JPEG (`flight-shots-grey.jpg` in the temp folder) the
+  first time soft and spiky shots are out in the open together, to see they
+  read apart by shape. Add `--touch` (drags steer) or `--reduced` (a hit
+  doesn't roll the view). Its `sitInThePilotSeat`, `takeAHit` and `flyHome`
+  can be imported into a scratch script.
 - Stopping a background `pnpm dev` on Windows leaves `vite` holding port 5173;
   free it with `Stop-Process` on the port's owner, or let the harness own vite.
 
@@ -130,7 +136,7 @@ hand only for a one-off look.
 - `pause()` / `resume()`: Freezes or restarts the game clock. No pause card; the view keeps rendering
 - `step(seconds)`: Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`
 - `screenPoint(choice)`: At a screen (#202): where `choice` (or `'back'`, the back button in its title bar) is on the page, in client pixels (`{ x, y }`), for `page.mouse.click` or `page.touchscreen.tap`; `null` away from one or for a choice it doesn't offer. Step a few frames after stepping up first: the view moves onto the glass over about 0.35 s (a cut under reduced motion)
-- `stage({ highAlert?, panels?, breakTime?, stunned? })`: Sets a scene up right now instead of playing up to it; only what's given changes, and the rules take it from the next `step`. `highAlert`: seconds left (`null`: calm). `panels`: `{ post: true }` hacks by id. `breakTime: null` calls the break off, each alien on an errand back where it left its round. `stunned`: `{ 1: { x, z, yaw? } }` lays guard 1 down stunned there, a body to find. Returns `state()`
+- `stage({ highAlert?, panels?, breakTime?, stunned?, fled? })`: Sets a scene up right now instead of playing up to it; only what's given changes, and the rules take it from the next `step`. `highAlert`: seconds left (`null`: calm). `panels`: `{ post: true }` hacks by id. `breakTime: null` calls the break off, each alien on an errand back where it left its round. `stunned`: `{ 1: { x, z, yaw? } }` lays guard 1 down stunned there, a body to find. `fled`: `[2, 3, 4, 5]` sends those guards off in their escape pods, as a hull breach leaves the crew (`gone`; the pilot seat is then free, and the flight gets `crewFled`). Returns `state()`
 - `renderStats(frames = 30)`: what one frame costs to draw where Danilo
   stands: `msPerFrame` (median, waiting for the GPU), `calls` and `triangles`
   summed over every pass (colour, normals, ink), `meshes` / `visibleMeshes`,
@@ -197,19 +203,23 @@ corridor and its `state` is `dead` for good.
 
 ### Flight Debug Hook
 
-Flight Home (Act 5, #239) has its own dev-only hook, `window.__flightDebug`,
+Flight Home (Act 5, #239, #240) has its own dev-only hook, `window.__flightDebug`,
 installed when the flight boots and removed on dispose. Source:
 `src/game/realWorld/flight/flightDebugHook.ts`. Coordinates are the field's
 own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 
 - `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
-  (`flying`, `downed` behind the Try again card, `cleared` for the wave's
-  story stop), `wave` (`droneSweep`), `t` (seconds into the wave), `ship`,
-  `hurt` (`{ hits, level, sinceHit }`, OB4's meter), each drone's
-  `{ x, y, popped }` (`null` before it has come on), `dronesLeft`, `shots`,
-  `bolts`, `outcome` (what the ship handed over: `{ stuns, crewFled }`),
-  `roll` (the view's jolt from a fresh hit; always `0` under reduced motion)
-  and `paused`
+  (`flying`, `downed` behind the Try again card, `cleared` past the last
+  wave, the story stop), `wave` (`droneSweep`, then `formation`), `t`
+  (seconds into the wave), `ship`, `hurt` (`{ hits, level, sinceHit }`,
+  OB4's meter), each drone's `{ x, y, popped }` (`null` before it has come
+  on) and `dronesLeft`, each saucer's `{ x, y, hits, diving, out }` (front
+  row first; `out` is when it was knocked out) and `saucersLeft`, the
+  `bubbles` drifting off, the fled crew's `pods` (one per pod, `null` when it
+  isn't on the field: always, unless the crew fled), `shots`, the soft
+  `bolts` (shots stun them out of the air) and the `spikes` (they can't),
+  `outcome` (what the ship handed over: `{ stuns, crewFled }`), `roll` (the
+  view's jolt from a fresh hit; always `0` under reduced motion) and `paused`
 - `pause()` / `resume()`: freezes or restarts the game clock, no card
 - `step(seconds)`: runs the flight that long right now, in 1/60 s frames,
   paused or not; returns `state()`

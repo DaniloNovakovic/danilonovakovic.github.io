@@ -10,8 +10,11 @@ import {
   type Object3D
 } from 'three';
 import {
+  bubbleSeenAt,
   droneSeenAt,
   FLIGHT_HOME,
+  podSeenAt,
+  saucerSeenAt,
   SHIP_SKIPPED,
   startFlight,
   stepFlight,
@@ -24,6 +27,7 @@ import {
 import { startFrameLoop } from '../frameLoop';
 import { createHitHaze } from '../hitHaze';
 import { createInkPass } from '../inkPass';
+import type { PropKit } from '../labProps';
 import { createRealWorldAudio } from '../realWorldAudio';
 import { makeToon, NIGHT_LAB } from '../toon';
 import { mountWebGLCanvas } from '../webglCanvas';
@@ -31,11 +35,17 @@ import { installFlightDebugHook } from './flightDebugHook';
 import { createFlightInput } from './flightInput';
 import {
   boltMesh,
+  crewedSaucer,
   danilosShip,
   disposeAll,
   droneScrap,
+  escapeBubble,
   FLIGHT_COLOURS,
+  fledPod,
+  saucerLightOn,
+  saucerLightOut,
   shotMesh,
+  spikeMesh,
   starField,
   STARS,
   sweepDrone
@@ -47,7 +57,7 @@ export interface FlightCallbacks {
   onPausedChange(paused: boolean): void;
   /** Bolts downed Danilo: everything holds still until `retry()`. */
   onDowned(): void;
-  /** The wave is cleared: the end of this stretch for now, behind the story stop's card. */
+  /** The last wave is cleared: the end of this stretch for now, behind the story stop's card. */
   onCleared(): void;
 }
 
@@ -63,9 +73,11 @@ export interface FlightHandle {
 export interface FlightOptions {
   /** What the ship handed over at the pilot seat; a dev start skips the ship. */
   outcome?: ShipOutcome;
+  /** Dev only: a dev start (no `outcome`) as if the crew had fled by pod, so their pods drift by. */
+  crewFled?: boolean;
 }
 
-const { field } = FLIGHT_HOME;
+const { field, formation, most } = FLIGHT_HOME;
 /** Tilted top-down: about 60° down, from a little behind the ship. */
 const TILT = (60 * Math.PI) / 180;
 /** The camera looks at this far up the field. */
@@ -80,6 +92,16 @@ const GRAVITY = 9;
 /** Drones fly a little above the ship's plane; their rotors spin this fast (radians a second). */
 const DRONE_HEIGHT = 0.4;
 const ROTOR_SPIN = 30;
+/** Saucers fly a little higher than the drones; bubbles and pods higher still, over everything. */
+const SAUCER_HEIGHT = 0.6;
+const BUBBLE_HEIGHT = 1;
+const POD_HEIGHT = 1.4;
+/** A knocked-out saucer sputters this long, wobbling and sinking away, before it's gone. */
+const SPUTTER = { seconds: 1.6, sink: 1.2, wobble: 0.25 };
+/** Spiky shots spin, bubbles bob and pods tumble (none of it under reduced motion). */
+const SPIKE_SPIN = 6;
+const BUBBLE_BOB = 0.12;
+const POD_TUMBLE = 0.5;
 /** Banking into a turn, at most this much (radians), for this much sideways speed (m/s). */
 const BANK = { max: 0.5, perSpeed: 0.06 };
 /** Stars stream past this fast; slower under reduced motion. */
@@ -105,7 +127,8 @@ function flyApart(chunks: readonly Mesh[], since: number) {
 /**
  * Flight Home (OB5, Act 5; ADR-0007's Act 5 amendment): the second stage of
  * the real-world takeover. Danilo flies the ship he took home through the
- * drone sweep, seen tilted top-down, the stars streaming below. Its rules are
+ * drone sweep, then the crewed formation (the fled crew's pods drifting by,
+ * if they fled), seen tilted top-down, the stars streaming below. Its rules are
  * `@/game/core/realWorld/flight`; this draws them and reads the controls.
  * Everything it creates goes away with `dispose()`.
  */
@@ -131,12 +154,19 @@ export function bootFlightHome(
     ...sweepDrone(toon),
     scrap: droneScrap(toon, i + 1)
   }));
-  const shots = Array.from({ length: FLIGHT_HOME.most.shots }, shotMesh);
-  const bolts = Array.from({ length: FLIGHT_HOME.most.bolts }, boltMesh);
+  const kit: PropKit = { toon, animate: () => {}, reducedMotion };
+  const saucers = Array.from({ length: formation.columns * formation.rows }, () => crewedSaucer(toon));
+  const bubbles = Array.from({ length: most.bubbles }, () => escapeBubble(kit, FLIGHT_HOME.bubble.radius));
+  const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => fledPod(kit));
+  const shots = Array.from({ length: most.shots }, shotMesh);
+  const bolts = Array.from({ length: most.bolts }, boltMesh);
+  const spikes = Array.from({ length: most.spikes }, spikeMesh);
   const stars = starField();
   const playfield = new Group();
-  playfield.add(ship, stars, ...shots, ...bolts);
+  playfield.add(ship, stars, ...shots, ...bolts, ...spikes, ...pods);
   for (const drone of drones) playfield.add(drone.root, drone.scrap.root);
+  for (const saucer of saucers) playfield.add(saucer.root);
+  for (const bubble of bubbles) playfield.add(bubble.root);
   scene.add(playfield);
 
   const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
@@ -144,7 +174,8 @@ export function bootFlightHome(
   const audio = createRealWorldAudio();
   const sounds = createFlightSounds(audio);
 
-  let flight: Flight = startFlight(options.outcome ?? SHIP_SKIPPED, FLIGHT_HOME);
+  const outcome = options.outcome ?? { ...SHIP_SKIPPED, crewFled: !!options.crewFled };
+  let flight: Flight = startFlight(outcome, FLIGHT_HOME);
   let paused = false;
   /** Downed or past the wave: holding still behind a card until a click. */
   const stopped = () => flight.phase !== 'flying';
@@ -246,12 +277,52 @@ export function bootFlightHome(
     showAt(scrap.root, at, DRONE_HEIGHT);
     flyApart(scrap.chunks, since);
   };
+  const lightOn = saucerLightOn();
+  const lightOut = saucerLightOut();
+  /**
+   * Saucer `s` in the grid or diving, its rim lights going dark hit by hit;
+   * knocked out, sputtering and sinking away where it was hit (none outside the formation).
+   */
+  const showSaucer = ({ root, body, lights }: (typeof saucers)[number], s: number) => {
+    const saucer = flight.saucers[s];
+    root.visible = false;
+    if (!saucer) return;
+    lights.forEach((light, i) => {
+      light.material = i % formation.toughness < saucer.hits ? lightOut : lightOn;
+    });
+    const at = saucerSeenAt(FLIGHT_HOME, flight, s);
+    const since = saucer.out ? flight.t - saucer.out.t : 0;
+    if (since >= SPUTTER.seconds) return;
+    showAt(root, at, SAUCER_HEIGHT - SPUTTER.sink * since * since);
+    const wobble = reducedMotion ? 0 : Math.sin(since * 25) * SPUTTER.wobble;
+    body.rotation.set(saucer.out ? 0.3 * since : 0, 0, saucer.out ? 0.5 * since + wobble : 0);
+  };
+  /** The bubbles drifting off, each pilot waving its claws (still under reduced motion). */
+  const showBubbles = () =>
+    bubbles.forEach(({ root, pilot }, i) => {
+      const bubble = flight.bubbles[i];
+      showAt(root, bubble ? bubbleSeenAt(FLIGHT_HOME, flight, bubble) : null, BUBBLE_HEIGHT);
+      if (!bubble || reducedMotion) {
+        pilot.pose(0, 0, 0, 'panic');
+        return;
+      }
+      root.position.y += Math.sin(clock * 3 + i) * BUBBLE_BOB;
+      pilot.pose(0, 1, clock, 'panic');
+    });
   const show = () => {
     toWorld(ship, flight.ship.x, flight.ship.y, 0.3);
     ship.rotation.z = bank;
     drones.forEach(showDrone);
+    saucers.forEach(showSaucer);
+    showBubbles();
+    pods.forEach((pod, i) => {
+      showAt(pod, podSeenAt(FLIGHT_HOME, flight, i), POD_HEIGHT);
+      pod.rotation.x = reducedMotion ? 0 : clock * POD_TUMBLE + i;
+    });
     showPool(shots, flight.shots, 0.3);
     showPool(bolts, flight.bolts, 0.4);
+    showPool(spikes, flight.spikes, 0.4);
+    if (!reducedMotion) for (const spike of spikes) spike.rotation.set(clock * SPIKE_SPIN, clock * SPIKE_SPIN * 0.7, 0);
     haze.show(flight.hurt, clock);
     // A fresh hit jolts the view (never under reduced motion: the jolt is 0).
     camera.rotation.z = haze.jolt;

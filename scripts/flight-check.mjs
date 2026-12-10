@@ -1,21 +1,24 @@
-// Headless smoke check for Flight Home (OB5, #239), on top of `window.__flightDebug`.
+// Headless smoke check for Flight Home (OB5, #239, #240), on top of `window.__flightDebug`.
 // See docs/runtime-modes.md ("Flight Debug Hook"). Run directly:
 //
 //   node scripts/flight-check.mjs              # keys steer
 //   node scripts/flight-check.mjs --touch      # a touch screen: drags steer
 //   node scripts/flight-check.mjs --reduced    # reduced motion: a hit doesn't roll the view
 //
-// It wakes armed on the ship, sits in the pilot seat (the pilot staged stunned and
-// tipped out), waits for the flight to boot in the ship's place, sits still until a bolt lands
-// (the view jolts, except under reduced motion), then steps the wave,
-// steering under the nearest drone, until it clears (Try again if downed), and saves a clipped JPEG.
+// It wakes armed on the ship, stages the hull breach's end (the bridge crew fled by pod, the
+// pilot seat empty), sits in it, waits for the flight to boot in the ship's place, sits still
+// until a shot lands (the view jolts, except under reduced motion), then flies both waves,
+// the drone sweep and the formation, steering under the nearest drone or saucer, until
+// the story stop (Try again if downed). On the way it checks the fled crew's pods drift by,
+// a knocked-out pilot's bubble drifts off, and both kinds of shot fly; it saves a greyscale
+// JPEG the first time soft and spiky shots are on screen together (they must read apart
+// by shape), and a clipped JPEG at the end.
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ensureDevServer, launch, openRealWorld } from './real-world-check.mjs';
 
-/** The pilot, in the deck's `guards` order, and where a tipped-out one lies. */
-const PILOT = 4;
-const TIPPED = { x: 61.6, z: 52 };
+/** The bridge crew, in the deck's `guards` order (the pilot among them), who flee by pod on a hull breach. */
+const CREW = [2, 3, 4, 5];
 /** Beside the pilot seat, facing it (east), looking down at it. */
 const BY_THE_SEAT = { x: 62.3, z: 49.5, yaw: -Math.PI / 2, pitch: -0.35 };
 /**
@@ -40,13 +43,10 @@ export async function takeAHit(world, max = 30) {
 /** Give up after this much game time. */
 const MAX_SECONDS = 240;
 
-/** Sit in the pilot seat: stun the pilot out of it, step up, press E, and let the ship hand over. */
+/** Sit in the pilot seat: the crew fled by pod (the seat's empty), step up, press E, and let the ship hand over. */
 export async function sitInThePilotSeat(world) {
   const { page } = world;
-  await page.evaluate(
-    ([pilot, tipped]) => window.__realWorldDebug.stage({ breakTime: null, stunned: { [pilot]: tipped } }),
-    [PILOT, TIPPED]
-  );
+  await page.evaluate((crew) => window.__realWorldDebug.stage({ breakTime: null, fled: crew }), CREW);
   await world.teleport(BY_THE_SEAT.x, BY_THE_SEAT.z, BY_THE_SEAT.yaw, BY_THE_SEAT.pitch);
   await world.step(0.1);
   const seated = await page.evaluate(() => {
@@ -62,9 +62,12 @@ export async function sitInThePilotSeat(world) {
   await page.evaluate(() => window.__flightDebug.pause());
 }
 
-/** Which way to steer to get under the nearest drone over the field: -1, 0 or 1. */
-function wayToNearest({ drones, ship }) {
-  const over = drones.filter((drone) => drone && drone.popped === null && Math.abs(drone.x) < 7.5);
+/** Which way to steer to get under the nearest drone over the field, or saucer: -1, 0 or 1. */
+function wayToNearest({ drones, saucers, ship }) {
+  const over = [
+    ...drones.filter((drone) => drone && drone.popped === null && Math.abs(drone.x) < 7.5),
+    ...saucers.filter((saucer) => saucer.out === null)
+  ];
   if (!over.length) return 0;
   const nearest = over.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
   const dx = nearest.x - ship.x;
@@ -94,24 +97,68 @@ const dragStep = (page, way) =>
     return window.__flightDebug.step(0.1);
   }, way);
 
+/** In the open, below the formation (not still inside the saucer that fired it). */
+const inTheOpen = ({ y }) => y < 10;
+
+/** Freeze-frame the field in greyscale, to see that soft and spiky shots read apart by shape alone. */
+async function greyShot(world, out) {
+  const canvas = world.page.getByTestId('real-world').locator('canvas');
+  await canvas.evaluate((element) => (element.style.filter = 'grayscale(1)'));
+  await world.shot(out);
+  await canvas.evaluate((element) => (element.style.filter = ''));
+}
+
+/** Downed: click Try again (1); otherwise nothing (0). */
+async function tryAgainIfDowned(page, { phase }) {
+  if (phase !== 'downed') return 0;
+  await page.getByRole('button', { name: /try again/i }).click();
+  return 1;
+}
+
+/** A tally of what flew by: the waves in order, and the most pods, bubbles, soft and spiky shots on the field at once. */
+function flownBy() {
+  const waves = [];
+  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0 };
+  return {
+    waves,
+    most,
+    note(state) {
+      if (waves.at(-1) !== state.wave) waves.push(state.wave);
+      most.pods = Math.max(most.pods, state.pods.filter(Boolean).length);
+      most.bubbles = Math.max(most.bubbles, state.bubbles.length);
+      most.soft = Math.max(most.soft, state.bolts.length);
+      most.spiky = Math.max(most.spiky, state.spikes.length);
+    },
+    /** Both kinds of shot out in the open. */
+    bothKinds: (state) => state.bolts.some(inTheOpen) && state.spikes.some(inTheOpen)
+  };
+}
+
 /**
- * Fly the wave out: every tenth of a second, steer under the nearest drone over
- * the field (the arrow keys, or with `touch` a drag), until it clears. Downed, click Try again.
+ * Fly every wave out: every tenth of a second, steer under the nearest drone
+ * over the field or saucer (the arrow keys, or with `touch` a drag), until
+ * the story stop. Downed, click Try again. Notes what flew by: the waves, the
+ * most pods, bubbles, soft and spiky shots on the field at once; with `grey`,
+ * saves a greyscale shot the first time both kinds of shot are, out in the open.
  */
-export async function flyTheWave(world, { touch = false, max = MAX_SECONDS } = {}) {
+export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey } = {}) {
   const { page } = world;
   const steer = touch ? dragStep : keyStep;
   let downs = 0;
+  const tally = flownBy();
+  let greyed = !grey;
   let state = await page.evaluate(() => window.__flightDebug.state());
   for (let t = 0; t < max && state.phase !== 'cleared'; t += 0.1) {
-    if (state.phase === 'downed') {
-      downs += 1;
-      await page.getByRole('button', { name: /try again/i }).click();
+    downs += await tryAgainIfDowned(page, state);
+    tally.note(state);
+    if (!greyed && tally.bothKinds(state)) {
+      greyed = true;
+      await greyShot(world, grey);
     }
     state = await steer(page, wayToNearest(state));
   }
   await keyStep(page, 0);
-  return { state, downs };
+  return { state, downs, waves: tally.waves, most: tally.most, greyed: greyed && !!grey };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -133,16 +180,25 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const canvases = await world.page.getByTestId('real-world').locator('canvas').count();
     // Hit at least once, to see the jolt: a roll normally, none under reduced motion.
     const hit = await takeAHit(world);
-    const { state, downs } = await flyTheWave(world, { touch });
+    const temp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
+    const grey = path.join(temp, 'flight-shots-grey.jpg');
+    const { state, downs, waves, most, greyed } = await flyHome(world, { touch, grey });
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
-    const out = path.join(process.env.TEMP ?? process.env.TMPDIR ?? '/tmp', 'flight-smoke.jpg');
+    const out = path.join(temp, 'flight-smoke.jpg');
     await world.shot(out);
     const ok =
       start.phase === 'flying' &&
       canvases === 1 &&
       state.phase === 'cleared' &&
-      state.dronesLeft === 0 &&
+      waves.join() === 'droneSweep,formation' &&
+      state.saucersLeft === 0 &&
+      state.outcome.crewFled &&
+      most.pods > 0 &&
+      most.bubbles > 0 &&
+      most.soft > 0 &&
+      most.spiky > 0 &&
+      greyed &&
       hit.hit &&
       (reduced ? hit.roll === 0 : hit.roll > 0) &&
       world.errors.length === 0;
@@ -152,11 +208,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         canvases,
         phase: state.phase,
         seconds: Math.round(state.t),
-        dronesLeft: state.dronesLeft,
+        waves,
+        saucersLeft: state.saucersLeft,
+        crewFled: state.outcome.crewFled,
+        most,
         downs,
         hit,
         errors: world.errors,
-        screenshot: out
+        screenshot: out,
+        grey: greyed ? grey : null
       })
     );
     process.exitCode = ok ? 0 : 1;

@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
 import type { FlightHandle, ShipOutcome } from '@/game/realWorld/flight';
 import { getMessages } from '@/shared/i18n';
-import { devOptions, devStage, exitFullscreenQuietly, hasWebGL, requestFullscreenQuietly } from './realWorldBrowser';
+import {
+  devFlightOptions,
+  devOptions,
+  devStage,
+  exitFullscreenQuietly,
+  hasWebGL,
+  requestFullscreenQuietly
+} from './realWorldBrowser';
 
 /** Which stage of the real world is running (ADR-0007, Act 5): the ship, then the flight home. */
 type Stage = 'ship' | 'flight';
@@ -12,6 +19,9 @@ const HINT_MS = 6000;
 
 const devStart = (): RealWorldOptions =>
   import.meta.env.DEV ? devOptions(window.location.search, !!navigator.webdriver) : {};
+
+/** Dev only: how a flight started without the ship flies (`&fled=1`: the crew fled). */
+const devFlight = () => (import.meta.env.DEV ? devFlightOptions(window.location.search) : {});
 
 const firstStage = (): Stage => (import.meta.env.DEV ? devStage(window.location.search) : 'ship');
 
@@ -137,7 +147,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           handle.current = bootFlightHome(
             element,
             { onPausedChange, onDowned: () => setStatus('caught'), onCleared: () => setStatus('toBeContinued') },
-            { outcome: outcome.current }
+            { outcome: outcome.current, ...devFlight() }
           );
           break;
         }
