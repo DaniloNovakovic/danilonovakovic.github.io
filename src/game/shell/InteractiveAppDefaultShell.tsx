@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { sceneUiSurfaceCapturesPointer } from '@/game/sceneUi/registry';
 import { ArrowLeft, BookOpen, Bug } from 'lucide-react';
 import Game from './Game';
@@ -49,8 +49,7 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
   const noTurningBack = isSimulationBroken(bridge.inventory.ownedItemIds);
   // Woken into the real world (ADR-0007): shell-local, so a reload is the only reset.
   const [awake, setAwake] = useState(false);
-  const headerRef = useRef<HTMLElement>(null);
-  useHeaderJumpGuard(headerRef, !isGameInputBlocked && !awake);
+  const headerRef = useHeaderJumpGuard(isGameInputBlocked, awake);
   // The footer hint is card chrome too: it goes with the card.
   const showFooter = shouldShowFooterHint && !card.cardGone;
   const wakeUp = () => {
