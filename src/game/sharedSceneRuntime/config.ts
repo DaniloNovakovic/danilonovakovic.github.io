@@ -51,6 +51,11 @@ export const getGameConfig = (container: HTMLElement): Phaser.Types.Core.GameCon
     default: 'arcade',
     arcade: {
       gravity: { x: 0, y: 1000 },
+      // Step with the real frame time, not a fixed 60 Hz clock. On a 144/165 Hz
+      // display a fixed 60 Hz step moves the player on some frames and not
+      // others, while the lerped camera glides every frame: the player and
+      // anything tracking it (thought text) judder, which reads as blur.
+      fixedStep: false,
       debug: false
     }
   }
