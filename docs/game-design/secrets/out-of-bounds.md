@@ -913,10 +913,13 @@ power-ups and the boss are our own.
   you can only dodge. They differ in **shape**, not just colour.
   As built (#240): the drones fire spiky ones (machines fire hard, and the
   sweep plays as it was tuned); the formation fires soft ones, and the ship
-  diving at you, spiky. Since #274 soft ones are hot-pink blots in a cream
+  diving at you, spiky. The searchlights fire soft ones too (#279, see
+  Bullet patterns below). Since #274 soft ones are hot-pink blots in a cream
   pen ring (a ring says you can shoot it down), spiky ones bare orange stars,
   and Danilo's own shots long thin strokes of the white pen: three shapes, so
-  they read apart in greyscale.
+  they read apart in greyscale. Since #279 the formation also **throws
+  things**, a crate or a spanner, tumbling and falling as they come; like
+  spiky shots they're dodge-only, hatched pen with an orange strap or tip.
 
 **The waves** (any order the build finds fun; "whatever's fun", Danilo):
 
@@ -971,6 +974,42 @@ away. **Earth rises into view**, and the "To be continued." card comes up.
 **Getting hit.** OB4's rules: about 3 hits, shown as the blue fuzz at the
 screen edges, refilling while unhit. Downed means the tractor beam takes
 you, then "Try again" from the start of the current wave (or the boss).
+As built (#279): after a hit, a second of grace (nothing else lands), and
+never more than one hit a frame, so a burst can't take all three at once.
+
+**Bullet patterns** (#279). Every enemy fires named patterns, written as data
+(`fire.patterns` in `flightPlan.ts`: each a wind-up time and a list of
+emitters, each an arc, a ring or a line of shots, aimed or straight down,
+with rounds, spin, a gap, homing). Who fires what:
+
+| Shooter           | Patterns                                                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Drone sweep       | rivet burst (3 spiky, aimed, in quick succession), sprinkler (a fan of 4 spiky)                                               |
+| Formation grid    | pink fan (3 soft, aimed), junk toss (a crate or a spanner), soft wall (a row of 9 soft with a gap)                            |
+| The saucer diving | dive spray (3 spiky, aimed, once per dive)                                                                                    |
+| Searchlights      | spiral (soft, sweeping an arc), pink ring (12 soft all round), seeker (one soft shot that homes in for a few seconds, gently) |
+
+- **Every volley is wound up first.** Round the shooter a pen ring closes in
+  while eight marks fill clockwise: pink dots for soft fire, orange points for
+  hard. A wall also shows its row where it'll come from, the gap left open.
+  A quiet rising breath plays with it. Under reduced motion the ring doesn't
+  close; the marks filling still count it down, and nothing flashes. What's
+  shown comes from the same timetable as the shots, so it can't lie.
+- **There's always a way through.** A gap-checker in the tests fires every
+  pattern, from where its shooters fire it, at every difficulty, at a ship
+  parked across the field, and checks that a lane at least `fire.lane` wide is
+  left open along Danilo's row.
+- **Seeded.** Who fires when, which pattern, a wall's gap and a toss's throw
+  are a seeded random (`fire.seed`), so a run plays the same every time.
+- **Difficulty** rises wave by wave (`fire.pace`: more often, faster; per wave
+  until #280's stages). **The gentler fire** is an accessibility option: once
+  downed, the card offers "Try again, gentler fire" beside Try again; it fires
+  less often and slower (`fire.gentle`) from then on.
+- **One projectile system** (`core/realWorld/flight/projectiles.ts`) flies
+  everything: Danilo's shots and the enemies', each kind with its own rule
+  (`projectiles`: radius, whether the blaster stuns it, gravity, a cap).
+  #278's weapons add kinds to it. Storybook: Real World/Flight/Bullet
+  patterns draws every pattern's paths and open lanes.
 
 **Camera.** Fixed during play, and it moves only between phases
 (NieR-inspired): **tilted top-down** (about 60° down, a little behind the

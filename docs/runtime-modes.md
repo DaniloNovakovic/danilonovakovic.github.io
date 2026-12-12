@@ -71,7 +71,8 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   skipping the ship (the checkpoint leaves `rw=flight` in the URL for the
   takeover, parsed by `devStage`). The ship hands nothing over then: no stuns,
   nobody fled. Add `&fled=1` (`devFlightOptions`) to fly as if the crew fled by
-  pod, so their pods drift by in the formation. Drive it through `window.__flightDebug`
+  pod, so their pods drift by in the formation; `&gentle=1` starts it with the
+  gentler fire (#279). Drive it through `window.__flightDebug`
   ([Flight Debug Hook](#flight-debug-hook)). `pnpm rw:flight`
   (`scripts/flight-check.mjs`) is its smoke check, the whole way: it wakes
   armed on the ship, stages the hull breach's end (`stage({ fled })`: the bridge
@@ -234,7 +235,11 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
   isn't on the field: always, unless the crew fled), `heat` (`{ level, locked }`:
   the blaster's heat 0..1 and the seconds left of an overheat's lockout, #276),
   `score` (#277), `shots`, the soft
-  `bolts` (shots stun them out of the air) and the `spikes` (they can't),
+  `bolts` (shots stun them out of the air), the `spikes` (they can't) and
+  the `thrown` crates and spanners (`{ kind, x, y }`, dodge-only, #279),
+  `windUps` (each shooter winding up a pattern: `{ shooter, index, pattern,
+  progress, hard, wall }`, `progress` 0..1 to the volley, `hard` if it can't be
+  stunned, `wall` the shots a wall will fire), `gentle` (the gentler fire is on),
   `powerUps` (`{ drops, on, buddy }`: each drop drifting down as `{ kind, x, y }`,
   the seconds left of each power-up Danilo has on, `0` when off, and where
   the drone buddy is, `null` while it isn't with him),
