@@ -145,6 +145,8 @@ export interface RealWorldOptions {
   armed?: boolean;
   /** Dev only: driven by a browser test, where pointer lock fails; never pause for it, and skip the slow wake. */
   automated?: boolean;
+  /** Dev only: draw every watcher's pink sight cone (#270), for tuning; in play there are none. */
+  cones?: boolean;
 }
 
 export function bootRealWorld(
@@ -197,6 +199,13 @@ export function bootRealWorld(
   const cameras = createDeckCameras(ship, DECK_ESCAPE, host);
   // The research floor's corridor cameras (#234), in the lab's built room: the floor's own.
   const upstairsCameras = createDeckCameras(lab, DECK_ESCAPE, host, 'upper');
+  /** Dev only (#270): the aliens' and cameras' pink sight cones, on or off. */
+  const setCones = (on: boolean) => {
+    actors.setCones(on);
+    cameras.setCones(on);
+    upstairsCameras.setCones(on);
+  };
+  setCones(!!options.cones);
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
   // The real world's sounds share one AudioContext, started by the player's clicks and keys.
   const audio = createRealWorldAudio();
@@ -692,6 +701,7 @@ export function bootRealWorld(
         },
         advance: (dt) => advance(dt, input.takeLook()),
         screenPoint: (choice) => screens.whereIs(choice),
+        setCones,
         renderStats: (frames) => measureRender(renderer, scene, draw, frames)
       })
     : undefined;

@@ -73,7 +73,7 @@ const ZOOM_SECONDS = 0.35;
 const ZOOM_MARGIN = 1.1;
 /** A feed's picture, in pixels, and how it looks: the cameras' lenses tip down at the corridor like their housings. */
 const FEED_PX = { w: 284, h: 150 } as const;
-const FEED_TILT = -0.35;
+const FEED_TILT = -0.75;
 /**
  * Side to side, a feed sees exactly the camera's sight cone (`SIGHT.camera`,
  * the core's rule, 14): nothing it shows is out of the camera's sight. As the

@@ -418,6 +418,8 @@ export interface DeckActors {
   showGlimpse(glimpse: Glimpse, seconds: number): void;
   /** Danilo is on the deck at `player` (room coordinates): everyone as the escape has them. */
   show(escape: Escape, player: { x: number; z: number }, seconds: number, dt: number): void;
+  /** Dev only: draw each watching alien's pink sight cone, for tuning (#270); off in play. */
+  setCones(on: boolean): void;
   /** Put the markers over the aliens' heads, on screen. Call after the camera has moved. */
   project(camera: Camera, width: number, height: number): void;
   wakeDrone(dock: number): void;
@@ -474,7 +476,7 @@ function noiseRings(rootAt: (x: number, z: number) => Group, reducedMotion: bool
 
 /**
  * The ship deck's moving parts (#145): the researcher and the officer with
- * their sight cones and alert markers, the cleaning drones, the light gem.
+ * their alert markers (and, dev only, their sight cones: `setCones`), the cleaning drones, the light gem.
  * Rendered from the core's `Escape`; no rules here.
  */
 export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement): DeckActors {
@@ -524,6 +526,35 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
   const rings = noiseRings(deck.rootAt, kit.reducedMotion);
   const heads = guards.map(() => new Vector3());
   const tint = new Color();
+  let cones = false;
+  /**
+   * A watching alien's pink cone (dev only, #270): how far it would make Danilo
+   * out where he stands, in `light`, the colour of its state.
+   */
+  const showCone = (
+    view: GuardView,
+    guard: Guard,
+    escape: Escape,
+    room: RealWorldRoom,
+    player: { x: number; z: number },
+    light: number,
+    dt: number
+  ) => {
+    view.cone.visible = cones;
+    if (!cones) return;
+    const { x, z, yaw } = guard.patrol;
+    const sight = sightOf(escape);
+    const sees = sightRange(view.kind, light, sight);
+    view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
+    view.cone.position.set(x, 0, z);
+    view.cone.rotation.y = yaw;
+    // Only Danilo opens a sliding door for the cone, as for the look itself: it never shows sight you're safe from.
+    const clear = sightFan(room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS, sight);
+    shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
+    tint.setHex(STAGE[guard.state].colour);
+    view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
+    view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
+  };
 
   /** Into whichever part of the deck (x, z) is in, to show and hide with it. */
   const moveIn = (view: GuardView, x: number, z: number) => {
@@ -716,18 +747,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
           view.cone.visible = false;
           return showMarker(view, guard, seconds, dt);
         }
-        const sight = sightOf(escape);
-        const sees = sightRange(view.kind, light, sight);
-        view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
-        view.cone.visible = true;
-        view.cone.position.set(x, 0, z);
-        view.cone.rotation.y = yaw;
-        // Only Danilo opens a sliding door for the cone, as for the look itself: it never shows sight you're safe from.
-        const clear = sightFan(room, escape.doorOpen, view.kind, guard.patrol, [player], CONE_RAYS, sight);
-        shapeFan(view.seesFan, SIGHT[view.kind].halfAngle, clear, view.sees);
-        tint.setHex(STAGE[guard.state].colour);
-        view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
-        view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
+        // Dev only (#270): in play, its attention reads from the alien itself and its marker.
+        showCone(view, guard, escape, room, player, light, dt);
         showMarker(view, guard, seconds, dt);
       });
       const drone = escape.drone;
@@ -753,6 +774,9 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         view.marker.style.left = `${((head.x + 1) / 2) * width}px`;
         view.marker.style.top = `${((1 - head.y) / 2) * height}px`;
       });
+    },
+    setCones(on) {
+      cones = on;
     },
     wakeDrone(dock) {
       drones[dock]?.wake();

@@ -228,6 +228,11 @@ describe('dev start options', () => {
     expect(devOptions('?armed=1', false)).toEqual({ start: 'deck', armed: true });
   });
 
+  it('draws the watchers’ sight cones only with &cones=1 (#270)', () => {
+    expect(devOptions('?rw=deck&cones=1', false)).toEqual({ start: 'deck', cones: true });
+    expect(devOptions('?rw=deck', false).cones).toBeUndefined();
+  });
+
   it('wakes straight into the flight home with ?rw=flight', () => {
     expect(devStage('?mode=interactive&rw=flight')).toBe('flight');
     expect(devStage('?rw=deck')).toBe('ship');

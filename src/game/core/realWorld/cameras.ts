@@ -1,12 +1,13 @@
 import { aimMiss, type Point3, type View } from './aim';
 import { BLASTER } from './blaster';
-import type { CellCenter, RealWorldRoom } from './labRoom';
-import { hasLineOfFire, noticeRate, STEALTH, type Eye } from './stealth';
+import { isSolidAt, type CellCenter, type RealWorldRoom } from './labRoom';
+import { angleBetween, yawTowards } from './patrol';
+import { hasLineOfFire, noticeRate, sightRange, STEALTH, type Eye } from './stealth';
 
 /**
  * Cameras (#188): high on a wall over a pool of light, sweeping slowly from
- * side to side. They see the way the aliens do, with the same pink cone and
- * "?" meter: far in the light, a few steps in the dark. Making Danilo out, a
+ * side to side. They see the way the aliens do, with the same "?" meter
+ * (and, in dev mode, pink cone): far in the light, a few steps in the dark. Making Danilo out, a
  * camera stops and stares; full, it raises the ship's alarm itself (`shipAlert`).
  * Hacked from a terminal, it's off for half a minute; shot, it's dead for good.
  */
@@ -137,6 +138,60 @@ export const camerasSee = (
     (camera, i) =>
       isWatching(camera) && noticeRate(room, doorsOpen, 'camera', cameraEye(plans[i], camera), player, sight) > 0
   );
+
+/** How finely a camera's coverage is worked out: a point every this many metres, each standing for the square round it. */
+export const COVERAGE_STEP = 0.5;
+
+/** The way, somewhere in its sweep, that camera `plan` faces most nearly towards (x, z). */
+function sweepYawTowards(plan: CameraPlan, x: number, z: number) {
+  const off = angleBetween(plan.look, yawTowards(plan.lens.x, plan.lens.z, x, z));
+  return plan.look + Math.max(-plan.sweep, Math.min(plan.sweep, off));
+}
+
+/**
+ * Whether camera `plan`, at some point in its sweep, sees someone standing at
+ * `at`: its look itself (`noticeRate`, rule 14), turned as near towards them
+ * as its sweep goes. The light where they'd stand, walls, glass, shut doors
+ * and anything tall all count, as they do for the look. `sight`: how much
+ * further than usual it sees (the ship's alert).
+ */
+export const covers = (room: RealWorldRoom, doorsOpen: boolean, plan: CameraPlan, at: CellCenter, sight = 1): boolean =>
+  noticeRate(
+    room,
+    doorsOpen,
+    'camera',
+    { x: plan.lens.x, z: plan.lens.z, yaw: sweepYawTowards(plan, at.x, at.z) },
+    at,
+    sight
+  ) > 0;
+
+/**
+ * A camera's coverage (#270): every point on the floor, `step` apart, where
+ * it would see someone standing at some point in its sweep (`covers`).
+ * What the terminal's screen and a hacked-off camera show in green hatching,
+ * each point the square round it. Not in a wall or a pane of glass: nobody
+ * stands there.
+ */
+export function cameraCoverage(
+  room: RealWorldRoom,
+  doorsOpen: boolean,
+  plan: CameraPlan,
+  sight = 1,
+  step = COVERAGE_STEP
+): CellCenter[] {
+  // Nobody is seen further off than in full light.
+  const reach = sightRange('camera', 1, sight);
+  const { x: lx, z: lz } = plan.lens;
+  const points: CellCenter[] = [];
+  for (let col = Math.floor((lx - reach) / step); col * step < lx + reach; col++) {
+    for (let row = Math.floor((lz - reach) / step); row * step < lz + reach; row++) {
+      const at = { x: (col + 0.5) * step, z: (row + 0.5) * step };
+      if (Math.hypot(at.x - lx, at.z - lz) >= reach || isSolidAt(room.walls, at.x, at.z, doorsOpen)) continue;
+      if (covers(room, doorsOpen, plan, at, sight)) points.push(at);
+    }
+  }
+  return points;
+}
 
 /** Back on after a Try again: a shot one stays dead; the rest sweep from the start. */
 export const restartCameras = (plans: readonly CameraPlan[], cameras: readonly Camera[]): Camera[] =>

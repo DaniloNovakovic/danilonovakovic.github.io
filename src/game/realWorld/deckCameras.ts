@@ -12,9 +12,11 @@ import {
   type Camera
 } from 'three';
 import {
+  cameraCoverage,
   cameraEye,
   cameraPlansOn,
   camerasOn,
+  COVERAGE_STEP,
   isWatching,
   lightAt,
   meterOf,
@@ -22,11 +24,15 @@ import {
   sightFan,
   sightOf,
   sightRange,
+  screenOf,
+  type Camera as CameraState,
   type Escape,
   type EscapePlan,
-  type Floor
+  type Floor,
+  type RealWorldRoom
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
+import { coverageHatches, HATCH_OPACITY, type CoverageHatch } from './coverageHatch';
 import { alertMarker, CONE_EASE, CONE_RAYS, meterStage, shapeFan, sightCone, STAGE } from './deckActors';
 import { CONE_ALERT_OPACITY, CONE_OPACITY, CONE_TINT } from './sightCone';
 import { securityCamera } from './deckProps';
@@ -48,6 +54,9 @@ const MARKER_LIFT = 0.45;
 interface CameraView {
   body: ReturnType<typeof securityCamera>;
   cone: ReturnType<typeof sightCone>;
+  /** Its coverage, hatched green (#270), and what it was worked out for: redone only when that changes. */
+  hatch: CoverageHatch;
+  hatchedFor: { room: RealWorldRoom; doorsOpen: boolean; sight: number } | null;
   marker: HTMLDivElement;
   fill: HTMLDivElement;
   /** How far it sees you where you stand now, eased. */
@@ -120,18 +129,37 @@ function sparkBurst(material: LineBasicMaterial, reducedMotion: boolean) {
 export interface DeckCameras {
   /** Danilo is on this floor at `player` (room coordinates): the cameras as the escape has them. */
   show(escape: Escape, player: { x: number; z: number }, dt: number): void;
+  /** Dev only: draw each watching camera's pink sight cone, for tuning (#270); off in play. */
+  setCones(on: boolean): void;
   /** Put the "?" over each lens, on screen. Call after the view has moved. */
   project(camera: Camera, width: number, height: number): void;
   dispose(): void;
 }
 
 /**
+ * How strong camera `camera`'s coverage shows (#270), 0 for not at all: at a
+ * terminal that switches the cameras (`switched`), each one not shot; and any
+ * one hacked off, dimmed, wherever Danilo is, so he can see what's open to him.
+ */
+function hatchOpacity(camera: CameraState, switched: boolean) {
+  if (camera.state === 'dead') return 0;
+  if (camera.state === 'hacked') return HATCH_OPACITY.off;
+  return switched ? HATCH_OPACITY.switched : 0;
+}
+
+/** Whether Danilo is at a screen that switches the deck's cameras (the corridor terminal). */
+const atCamerasTerminal = (plan: EscapePlan, escape: Escape) =>
+  !!screenOf(plan, escape.screen)?.choices.includes('cameras');
+
+/**
  * A floor's cameras, drawn: the camera corridor's on the deck (#188), or the
  * research floor's corridor's upstairs (#234), in `deck`, that floor's built
- * room. Each on its bracket, turning with its sweep, its pink cone on the
- * floor and its "?" meter, like the aliens'. Off from a terminal or shot, it
- * droops and its lens goes dark; shot, sparks fly. Rendered from the core's
- * `Escape`; no rules here. Its cones show from the first `show`.
+ * room. Each on its bracket, turning with its sweep, and its "?" meter, like
+ * the aliens'. Off from a terminal or shot, it droops and its lens goes dark;
+ * shot, sparks fly. At the terminal that switches them, and while one's
+ * hacked off (dimmed), its coverage shows on the floor in green hatching
+ * (#270): the core's `cameraCoverage`, the look itself. Its pink sight cone
+ * is dev only (`setCones`). Rendered from the core's `Escape`; no rules here.
  */
 export function createDeckCameras(
   deck: BuiltRoom,
@@ -144,52 +172,87 @@ export function createDeckCameras(
   const sparkMaterial = new LineBasicMaterial({ color: NIGHT_LAB.strip });
   const sparks = sparkBurst(sparkMaterial, kit.reducedMotion);
   deck.root.add(sparks.lines);
-  const views: CameraView[] = plans.map(({ lens, look }) => {
+  const hatching = coverageHatches(plans.length);
+  const views: CameraView[] = plans.map(({ lens, look }, i) => {
     const body = securityCamera(kit, look + Math.PI);
     body.root.position.set(lens.x, lens.y, lens.z);
     const cone = sightCone();
     cone.cone.position.set(lens.x, 0, lens.z);
     cone.cone.visible = false;
-    deck.root.add(body.root, cone.cone);
-    return { body, cone, ...alertMarker(overlay), sees: SIGHT.camera.darkSight, dead: false };
+    const hatch = hatching.hatches[i];
+    deck.root.add(body.root, cone.cone, hatch.mesh);
+    return { body, cone, hatch, hatchedFor: null, ...alertMarker(overlay), sees: SIGHT.camera.darkSight, dead: false };
   });
   const tint = new Color();
   const at = new Vector3();
+  let cones = false;
+
+  /** Camera `i`'s coverage hatched at `opacity` (0: hidden), worked out again only if the deck has changed since. */
+  const showHatch = (i: number, opacity: number, room: RealWorldRoom, doorsOpen: boolean, sight: number) => {
+    const view = views[i];
+    view.hatch.mesh.visible = opacity > 0;
+    if (!opacity) return;
+    view.hatch.setOpacity(opacity);
+    const was = view.hatchedFor;
+    if (was && was.room === room && was.doorsOpen === doorsOpen && was.sight === sight) return;
+    view.hatchedFor = { room, doorsOpen, sight };
+    view.hatch.setPoints(cameraCoverage(room, doorsOpen, plans[i], sight), COVERAGE_STEP);
+  };
+  /** Camera `i`'s "?" meter and (dev only) its pink cone, as it watches; Danilo at `player`, standing in `light`. */
+  const showWatching = (
+    i: number,
+    camera: CameraState,
+    escape: Escape,
+    player: { x: number; z: number },
+    light: number,
+    dt: number
+  ) => {
+    const view = views[i];
+    const meter = meterOf(camera);
+    const stage = STAGE[meterStage(meter)];
+    view.marker.style.color = stage.css;
+    view.fill.style.background = stage.css;
+    view.fill.style.transform = `scaleX(${meter})`;
+    if (!cones) return;
+    // The same look as the rule: what you see is what sets the alarm off.
+    const { room, doorsOpen } = camerasOn(plan, escape, floor);
+    const sight = sightOf(escape);
+    const eye = cameraEye(plans[i], camera);
+    const sees = sightRange('camera', light, sight);
+    view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
+    view.cone.cone.rotation.y = eye.yaw;
+    const clear = sightFan(room, doorsOpen, 'camera', eye, [player], CONE_RAYS, sight);
+    shapeFan(view.cone.sees, SIGHT.camera.halfAngle, clear, view.sees);
+    tint.setHex(stage.colour);
+    view.cone.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
+    view.cone.fan.opacity = CONE_OPACITY + meter * CONE_ALERT_OPACITY;
+  };
 
   return {
     show(escape, player, dt) {
       const { cameras, room, doorsOpen } = camerasOn(plan, escape, floor);
       const sight = sightOf(escape);
       const light = lightAt(room, player.x, player.z);
+      // The terminal switches the deck's cameras; nothing upstairs switches the research floor's.
+      const switched = floor === 'deck' && atCamerasTerminal(plan, escape);
       cameras.forEach((camera, i) => {
         const view = views[i];
-        const eye = cameraEye(plans[i], camera);
         const watching = isWatching(camera);
-        view.body.aim(eye.yaw, watching);
+        view.body.aim(cameraEye(plans[i], camera).yaw, watching);
         if (camera.state === 'dead' && !view.dead) {
           view.body.root.updateMatrixWorld();
           sparks.start(view.body.head.localToWorld(at.copy(view.body.lens)).sub(deck.root.position));
         }
         view.dead = camera.state === 'dead';
-        view.cone.cone.visible = watching;
-        const meter = meterOf(camera);
-        view.marker.style.display = watching && meter > 0.02 ? 'flex' : 'none';
-        if (!watching) return;
-        // The same look as the rule: what you see is what sets the alarm off.
-        const sees = sightRange('camera', light, sight);
-        view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
-        view.cone.cone.rotation.y = eye.yaw;
-        const clear = sightFan(room, doorsOpen, 'camera', eye, [player], CONE_RAYS, sight);
-        shapeFan(view.cone.sees, SIGHT.camera.halfAngle, clear, view.sees);
-        const stage = STAGE[meterStage(meter)];
-        tint.setHex(stage.colour);
-        view.cone.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
-        view.cone.fan.opacity = CONE_OPACITY + meter * CONE_ALERT_OPACITY;
-        view.marker.style.color = stage.css;
-        view.fill.style.background = stage.css;
-        view.fill.style.transform = `scaleX(${meter})`;
+        showHatch(i, hatchOpacity(camera, switched), room, doorsOpen, sight);
+        view.cone.cone.visible = watching && cones;
+        view.marker.style.display = watching && meterOf(camera) > 0.02 ? 'flex' : 'none';
+        if (watching) showWatching(i, camera, escape, player, light, dt);
       });
       sparks.step(dt);
+    },
+    setCones(on) {
+      cones = on;
     },
     project(camera, width, height) {
       plans.forEach(({ lens }, i) => {
@@ -207,6 +270,7 @@ export function createDeckCameras(
     },
     dispose() {
       sparkMaterial.dispose();
+      hatching.dispose();
       sparks.dispose();
       for (const view of views) {
         view.body.dispose();

@@ -68,6 +68,8 @@ export interface RealWorldDebugTarget {
   advance(dt: number): void;
   /** Where `choice` (or the screen's back button, `'back'`) is on the page, on the screen Danilo's at; null away from one, or if it doesn't offer it. */
   screenPoint(choice: HackChoice | 'back'): { x: number; y: number } | null;
+  /** Show or hide every watcher's pink sight cone (#270): dev only, for tuning. */
+  setCones(on: boolean): void;
   /** Draw `frames` full frames (every pass), timed to the GPU, and count the scene: see `measureRender`. */
   renderStats(frames: number): RenderStats;
 }
@@ -227,6 +229,8 @@ export interface RealWorldDebugHook {
    * lights. Compare before and after a change, at the same spot (`teleport`).
    */
   renderStats(frames?: number): RenderStats;
+  /** Show (or hide) every watcher's pink sight cone (#270), as `&cones=1` does from the start. In play there are none. */
+  setCones(on: boolean): void;
 }
 
 /** A floor's cameras as the debug state reports them. */
@@ -327,6 +331,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
     },
     screenPoint: (choice) => target.screenPoint(choice),
     renderStats: (frames = 30) => target.renderStats(frames),
+    setCones: (on) => target.setCones(on),
     step(seconds) {
       stepInFrames(seconds, target.advance);
       return hook.state();

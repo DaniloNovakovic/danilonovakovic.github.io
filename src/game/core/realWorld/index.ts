@@ -1,7 +1,16 @@
 export type { Point3, View } from './aim';
 export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, hit, type Charge } from './blaster';
-export { cameraEye, cameraYaw, isWatching, meterOf, type Camera, type CameraPlan } from './cameras';
+export {
+  cameraCoverage,
+  cameraEye,
+  cameraYaw,
+  COVERAGE_STEP,
+  isWatching,
+  meterOf,
+  type Camera,
+  type CameraPlan
+} from './cameras';
 export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
 export { eyeOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export {

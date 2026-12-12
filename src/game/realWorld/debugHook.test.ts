@@ -47,6 +47,7 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
     pitch: 0,
     frozen: false,
     waking: false,
+    cones: false,
     advanced: [] as number[],
     target: {} as RealWorldDebugTarget
   };
@@ -77,6 +78,9 @@ function fakeWorld(explorer: Explorer = startExplorer(SHIP_DECK), escape: Escape
             ? { x: 600, y: 20 }
             : null,
     renderStats: (frames) => ({ ...NO_STATS, msPerFrame: frames }),
+    setCones(on) {
+      world.cones = on;
+    },
     // One frame of the deck, Danilo out of the aliens' way (as if falling).
     advance(dt) {
       world.advanced.push(dt);
@@ -445,6 +449,16 @@ describe('real-world debug hook', () => {
 
     expect(hook.renderStats().msPerFrame).toBe(30);
     expect(hook.renderStats(5).msPerFrame).toBe(5);
+  });
+
+  it('shows and hides the watchers’ sight cones (#270)', () => {
+    const world = fakeWorld();
+    const hook = createRealWorldDebugHook(world.target);
+
+    hook.setCones(true);
+    expect(world.cones).toBe(true);
+    hook.setCones(false);
+    expect(world.cones).toBe(false);
   });
 
   it('removes only its own hook on uninstall, and lets the clock run again', () => {

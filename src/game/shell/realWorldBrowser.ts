@@ -32,6 +32,7 @@ export function hasWebGL(): boolean {
  * - `&at=x,z[,yaw]` wakes up there instead (room-local metres, yaw in radians).
  * - `?armed=1` wakes up on the deck already armed: break called, armoury open,
  *   blaster in hand, standing in the armoury (or `&at=`).
+ * - `&cones=1` draws every watcher's pink sight cone (#270), for tuning.
  * - Under Playwright (`navigator.webdriver`), losing the pointer lock doesn't pause.
  */
 export function devOptions(search: string, automated: boolean): RealWorldOptions {
@@ -42,7 +43,8 @@ export function devOptions(search: string, automated: boolean): RealWorldOptions
     start: armed || params.get('rw') === 'deck' ? 'deck' : 'lab',
     ...(armed ? { armed } : {}),
     ...(Number.isFinite(x) && Number.isFinite(z) && params.has('at') ? { at: { x, z, yaw: yaw || 0 } } : {}),
-    ...(automated ? { automated } : {})
+    ...(automated ? { automated } : {}),
+    ...(params.get('cones') === '1' ? { cones: true } : {})
   };
 }
 

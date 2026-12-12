@@ -41,6 +41,11 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
 - `?armed=1` wakes on the deck as the hack way leaves it (`startArmed`): break
   called over the PA, the armoury open, the blaster in hand, standing in the
   armoury by its empty pegs (or at `&at=`). Start every blaster check here.
+- `&cones=1` draws every watcher's pink sight cone (the aliens' and the
+  cameras', #270), for tuning sight. In play there are none: an alien's
+  attention reads from the alien and its marker, and a camera's coverage shows
+  in green hatching only at the terminal and while it's hacked off. The hook's
+  `setCones(on)` switches them mid-check.
 - **The camera corridor** (#188): `?armed=1&at=4.5,47,3.14` wakes armed at
   its checkpoint, in the dark just in from the post's corner door, facing
   south down into the corridor (the terminal is on the west wall at
@@ -150,6 +155,7 @@ hand only for a one-off look.
 - `step(seconds)`: Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`
 - `screenPoint(choice)`: At a screen (#202): where `choice` (or `'back'`, the back button in its title bar) is on the page, in client pixels (`{ x, y }`), for `page.mouse.click` or `page.touchscreen.tap`; `null` away from one or for a choice it doesn't offer. Step a few frames after stepping up first: the view moves onto the glass over about 0.35 s (a cut under reduced motion)
 - `stage({ shipAlert?, panels?, breakTime?, stunned?, fled? })`: Sets a scene up right now instead of playing up to it; only what's given changes, and the rules take it from the next `step`. `shipAlert`: `calm`, `alert` or `alarm`, its quiet spell just started (no source). `panels`: `{ post: true }` hacks by id. `breakTime: null` calls the break off, each alien on an errand back where it left its round. `stunned`: `{ 1: { x, z, yaw? } }` lays guard 1 down stunned there, a body to find. `fled`: `[2, 3, 4, 5]` sends those guards off in their escape pods, as a hull breach leaves the crew (`gone`; the pilot seat is then free, and the flight gets `crewFled`). Returns `state()`
+- `setCones(on)`: Shows or hides every watcher's pink sight cone (#270), as `&cones=1` does from the start; off in play
 - `renderStats(frames = 30)`: what one frame costs to draw where Danilo
   stands: `msPerFrame` (median, waiting for the GPU), `calls` and `triangles`
   summed over every pass (colour, normals, ink), `meshes` / `visibleMeshes`,
@@ -206,7 +212,7 @@ and so do `Digit1`–`Digit3`, or `ArrowUp`/`ArrowDown` to move the highlight (f
 the first pickable switch, past any that aren't, to BACK) and `Enter`/`Space` to
 pick it; the screen stays up, and each switch toggles: its `status` goes `off`,
 and picked again `on` (cameras back on early, the side door locked unless
-anyone's in its doorway, the alarm panels live again). The screen's top row shows each camera's live feed. Walking
+anyone's in its doorway, the alarm panels live again). The screen's top row shows each camera's live feed, its coverage hatched green on the floor (#270). Walking
 (`KeyS` held through a `step`), `KeyE` again, a click or tap at
 `screenPoint('back')`, a click off the screen, or `Escape` steps back (`screen`
 is `null`). `Escape` isn't advertised: in fullscreen the browser takes it to
