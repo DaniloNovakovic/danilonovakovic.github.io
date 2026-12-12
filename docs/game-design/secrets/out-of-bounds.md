@@ -838,9 +838,35 @@ sitting in the pilot seat.
 
 From the pilot seat the game becomes an **invaders-style arcade shooter**
 home to Earth: your ship along the bottom, waves of enemy ships coming down,
-power-ups, one boss. It stays in the real world's low-poly toon 3D with ink
-outlines, and reuses the 3D setup from Act 4. About **3–4 minutes**: three
-waves, then the mothership (Danilo's calls, 2026-12-10).
+power-ups, one boss. It reuses the 3D setup from Act 4, drawn in its own
+look (below). About **3–4 minutes**: three waves, then the mothership
+(Danilo's calls, 2026-12-10).
+
+**The look: white pen on black card** (#274; Danilo chose ink on black,
+2026-12-12, and the take below was picked from three mood frames). Out in
+space the sketchbook's ink comes back inverted, which ties the flight into
+the fourth-wall arc: everything is drawn in a warm cream pen on a black page
+and shaded the sketchbook's way, by hatching. A piece's grey decides it: light
+is solid pen, mid tones cross-hatched, dark ones single strokes or bare card.
+Danilo's hull is the one solid-white thing on the field, with a black keyline
+round it, so he's always findable, even inside a searchlight's cone. The
+lines and hatching boil, redrawn six times a second like hand-drawn
+animation, on the game clock, so they hold still when paused and through a
+hit-stop; under reduced motion they never boil. **Colour is a spot ink kept
+for danger**: the enemies' shots, their eyes and lenses, a tractor beam, a
+searchlight once its "?" runs orange (a calm cone is sparse pen strokes), the
+heat bar running hot. Power-ups are in the pen too, apart by shape and name.
+Stars are pen specks with a few hand-drawn asterisks. The HUD is the same
+pen: handwriting, cream boxes on black with the sketchbook's hard offset
+shadow, and a heat bar whose hatching gets denser as it heats.
+Its numbers live in `flight/flightLook.ts` (`FLIGHT_INK`, `INK_TONES`,
+`HUD_INK`) and the ink pass's `hatch` tone; anything new in space, such as
+#275's landmarks, is drawn in the same pen by giving it greys from
+`INK_TONES`. The style sheet is
+[`real-world.md`](../../../.agents/skills/visual-direction-artist/references/real-world.md).
+Not taken: neon line ink (dark fills, lines glowing in each ship's hue; it
+read cleanly but looked like any vector shooter) and a woodcut (engraved
+horizontal lines, one red; striking big, noise at the flight's scale).
 
 **Who's out there.** The same insect aliens, in chunky saucers and drones. No
 chickens or birds: that keeps us clearly away from _Chicken Invaders_, and
@@ -857,8 +883,10 @@ power-ups and the boss are our own.
   you can only dodge. They differ in **shape**, not just colour.
   As built (#240): the drones fire spiky ones (machines fire hard, and the
   sweep plays as it was tuned); the formation fires soft ones, and the ship
-  diving at you, spiky. Soft ones are smooth pink balls, spiky ones outlined
-  orange stars.
+  diving at you, spiky. Since #274 soft ones are hot-pink blots in a cream
+  pen ring (a ring says you can shoot it down), spiky ones bare orange stars,
+  and Danilo's own shots long thin strokes of the white pen: three shapes, so
+  they read apart in greyscale.
 
 **The waves** (any order the build finds fun; "whatever's fun", Danilo):
 
