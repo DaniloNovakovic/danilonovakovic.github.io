@@ -536,10 +536,12 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      can't catch him from there (#214): it goes round by a door to where it
      saw him, and catches him only if he's still there when it arrives.
      Noise carries through it as through a wall.
-     It's built as a thin wall under a pane on each room's face, open to the
-     floor between them under a header (#253): from either side, a window in a
-     wall, never glass behind a cell-deep shelf. The pane facing the brighter
-     room catches a faint sheen.
+     A `G` cell is one thin pane down its middle (#253), along the wall it's
+     set in, in a slim frame (sill, header, posts where a run ends); the rest
+     of the cell either side is floor, so each room comes right up to the
+     glass. Feet, throws and shots stop at the pane, not at the cell's edge;
+     sight passes through it, and routes reach either side of it. The face
+     towards the brighter room catches a faint sheen.
    - **Picking up.** Whatever's under the crosshair and within reach glows a
      little, so you know what you'd pick up. Held, it turns with your view.
    - **Caught.** "It saw you. A sting in the neck, then nothing…" and **Try
