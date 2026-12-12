@@ -8,6 +8,7 @@ import {
   Scene,
   ShaderMaterial,
   Vector2,
+  Vector3,
   WebGLRenderTarget,
   type Object3D,
   type PerspectiveCamera,
@@ -18,11 +19,40 @@ import {
 const LINE_CSS_PX = 1.8;
 const WOBBLE = 0.9;
 
+/**
+ * How the fills come out under the ink. `colour`: as lit (the ship). `hatch`
+ * (#274, the flight): on a black card, each fill's brightness becomes pen
+ * hatching in the ink's colour, light parts solid, mid tones cross-hatched,
+ * dark ones single strokes or bare card; strongly coloured pixels (shots,
+ * danger) keep their colour.
+ */
+export type InkTone = 'colour' | 'hatch';
+
+/** An ink look: everything optional, the ship's look by default. */
+export interface InkLook {
+  tone?: InkTone;
+  /** Line weight and wobble, in CSS pixels and a share of the weight. */
+  line?: number;
+  wobble?: number;
+  /** `hatch`: the card under the ink. */
+  paper?: number;
+  /** `hatch`: the gap between strokes, CSS pixels. */
+  spacing?: number;
+  /** `hatch`: the brightness (linear) where strokes start, cross-hatching starts, and it goes solid. */
+  levels?: readonly [number, number, number];
+  /** `hatch`: a pixel at least this colourful (max - min channel) keeps its colour. */
+  spot?: number;
+  /** `hatch`: paper grain on the card, 0..1. */
+  grain?: number;
+}
+
+const TONES: Record<InkTone, number> = { colour: 0, hatch: 1 };
+
 const FRAGMENT = /* glsl */ `
   uniform sampler2D tColor, tDepth, tNormal;
   uniform vec2 res;
-  uniform float thick, wobble, near, far;
-  uniform vec3 ink;
+  uniform float thick, wobble, near, far, boil, spacing, spot, grain;
+  uniform vec3 ink, paper, levels;
   varying vec2 vUv;
   float lin(float d) { float z = d * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -39,9 +69,27 @@ const FRAGMENT = /* glsl */ `
     float normalEdge = step(0.35, 1.0 - dot(n, n0));
     return max(depthEdge, normalEdge);
   }
+  #if TONE == 1
+  // A pen stroke every spacing pixels along u, w its share of the gap: 1 on the stroke.
+  float strokes(float u, float w) {
+    float d = abs(fract(u) - 0.5) * 2.0;
+    return 1.0 - smoothstep(w, w + 0.18, d);
+  }
+  // How much of the card the pen covers at this brightness: none, strokes, cross-hatching, solid.
+  float cover(float tone, vec2 p) {
+    if (tone >= levels.z) return 1.0;
+    if (tone < levels.x) return 0.0;
+    // The strokes wander a little, and are redrawn with the boil.
+    float n = (noise(p / 38.0 + boil * 5.3) - 0.5) * 0.6;
+    float a = strokes((p.x + p.y) / spacing + n, 0.22);
+    if (tone < levels.y) return a;
+    return max(a, strokes((p.x - p.y) / spacing - n, 0.22));
+  }
+  #endif
   void main() {
     vec2 px = 1.0 / res;
-    vec2 w = (vec2(noise(vUv * res / 55.0), noise(vUv * res / 55.0 + 17.0)) - 0.5) * wobble * thick * px;
+    vec2 seed = vec2(boil * 7.13, boil * 3.71);
+    vec2 w = (vec2(noise(vUv * res / 55.0 + seed), noise(vUv * res / 55.0 + 17.0 + seed)) - 0.5) * wobble * thick * px;
     vec2 uv = vUv + w;
     d0 = lin(texture2D(tDepth, uv).x);
     n0 = texture2D(tNormal, uv).xyz * 2.0 - 1.0;
@@ -54,6 +102,14 @@ const FRAGMENT = /* glsl */ `
     // The ink thins out with distance, like a pen lifting.
     float fade = clamp(1.15 - d0 / 34.0, 0.35, 1.0);
     vec3 c = texture2D(tColor, vUv).rgb;
+  #if TONE == 1
+    vec2 p = vUv * res;
+    float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    vec3 base = mix(paper, ink, cover(dot(c, vec3(0.299, 0.587, 0.114)), p));
+    base += (noise(p * 0.9 + boil * 13.0) - 0.5) * grain;
+    // Spot colour stays itself.
+    c = mix(base, c, step(spot, chroma));
+  #endif
     gl_FragColor = vec4(mix(c, ink, e * fade), 1.0);
     #include <colorspace_fragment>
   }
@@ -61,31 +117,51 @@ const FRAGMENT = /* glsl */ `
 
 export interface InkPass {
   resize(): void;
-  /** Draw `scene` with ink lines; objects tagged `userData.noInk` get no outline. */
-  render(scene: Scene, camera: PerspectiveCamera): void;
+  /**
+   * Draw `scene` with ink lines; objects tagged `userData.noInk` get no
+   * outline. `boil` reseeds the lines' wobble (and the hatching's): step it a
+   * few times a second for hand-drawn line boil; hold it still for none.
+   */
+  render(scene: Scene, camera: PerspectiveCamera, boil?: number): void;
   dispose(): void;
 }
 
 /**
  * Screen-space ink (ADR-0007): edges come from depth and normals, so the line
- * keeps one weight at any distance, with a slight hand-drawn wobble.
+ * keeps one weight at any distance, with a slight hand-drawn wobble. `look`
+ * turns the fills into pen hatching on a black card (#274);
+ * left out, it's the ship's look.
  */
-export function createInkPass(renderer: WebGLRenderer, camera: PerspectiveCamera, ink: number): InkPass {
+export function createInkPass(
+  renderer: WebGLRenderer,
+  camera: PerspectiveCamera,
+  ink: number,
+  look: InkLook = {}
+): InkPass {
   const size = new Vector2();
   const colorTarget = new WebGLRenderTarget(1, 1, { depthTexture: new DepthTexture(1, 1) });
   const normalTarget = new WebGLRenderTarget(1, 1);
   const normalMaterial = new MeshNormalMaterial();
+  const line = look.line ?? LINE_CSS_PX;
+  const spacing = look.spacing ?? 5;
   const material = new ShaderMaterial({
+    defines: { TONE: TONES[look.tone ?? 'colour'] },
     uniforms: {
       tColor: { value: colorTarget.texture },
       tDepth: { value: colorTarget.depthTexture },
       tNormal: { value: normalTarget.texture },
       res: { value: new Vector2() },
-      thick: { value: LINE_CSS_PX },
-      wobble: { value: WOBBLE },
+      thick: { value: line },
+      wobble: { value: look.wobble ?? WOBBLE },
       near: { value: camera.near },
       far: { value: camera.far },
-      ink: { value: new Color(ink) }
+      ink: { value: new Color(ink) },
+      paper: { value: new Color(look.paper ?? 0x000000) },
+      boil: { value: 0 },
+      spacing: { value: spacing },
+      levels: { value: new Vector3(...(look.levels ?? [0.05, 0.2, 0.6])) },
+      spot: { value: look.spot ?? 0.3 },
+      grain: { value: look.grain ?? 0 }
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: FRAGMENT
@@ -103,8 +179,10 @@ export function createInkPass(renderer: WebGLRenderer, camera: PerspectiveCamera
       normalTarget.setSize(size.x, size.y);
       material.uniforms.res.value.copy(size);
     },
-    render(scene, view) {
-      material.uniforms.thick.value = LINE_CSS_PX * renderer.getPixelRatio();
+    render(scene, view, boil = 0) {
+      material.uniforms.thick.value = line * renderer.getPixelRatio();
+      material.uniforms.spacing.value = spacing * renderer.getPixelRatio();
+      material.uniforms.boil.value = boil;
       renderer.setRenderTarget(colorTarget);
       renderer.render(scene, view);
 
