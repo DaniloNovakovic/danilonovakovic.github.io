@@ -79,9 +79,15 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   to boot in the ship's place, lets go one of each power-up (`letGo()`) and
   saves them side by side (`flight-power-ups.jpg` and `flight-power-ups-grey.jpg`
   in the temp folder: they must read apart by shape) before clearing them away,
-  sits still until a shot lands, then flies all three waves, the drone sweep,
+  on keys holds Space until the blaster overheats and fires again after its
+  lockout (#276), sits still until a shot lands (nothing fires meanwhile on
+  keys; on touch the blaster fires by itself), then flies all three waves, the drone sweep,
   the formation and the searchlights, to the story stop, going for any
-  power-up drifting down near him. It checks at least one power-up dropped by
+  power-up drifting down near him and holding Space like a player minding the
+  heat. It saves the first saucer knocked out and its pilot's bubble
+  (`flight-knock-out.jpg`, `flight-bubble.jpg`, #277) and checks the score went
+  up. `RW_ORIGIN=http://localhost:5199` runs it on another port when 5173 is
+  taken (another checkout's server). It checks at least one power-up dropped by
   a ship is picked up (`picked` in its output: each one, in order), the fled crew's pods drift by, a bubble drifts off,
   both kinds of shot fly, a searchlight's "?" shows on screen and its tractor
   beam fires (never two at once; `flight-searchlight.jpg` in the temp folder
@@ -225,7 +231,9 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
   meter, `look` its cone's angle off straight down the field, `null` once
   out) and `searchlightsLeft`, the
   `bubbles` drifting off, the fled crew's `pods` (one per pod, `null` when it
-  isn't on the field: always, unless the crew fled), `shots`, the soft
+  isn't on the field: always, unless the crew fled), `heat` (`{ level, locked }`:
+  the blaster's heat 0..1 and the seconds left of an overheat's lockout, #276),
+  `score` (#277), `shots`, the soft
   `bolts` (shots stun them out of the air) and the `spikes` (they can't),
   `powerUps` (`{ drops, on, buddy }`: each drop drifting down as `{ kind, x, y }`,
   the seconds left of each power-up Danilo has on, `0` when off, and where

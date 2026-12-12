@@ -11,6 +11,7 @@ import {
   footprintsOf,
   isSolidAt,
   LAB_ROOM,
+  PANE_HALF,
   unlocked,
   NEIGHBOURS,
   REAL_WORLD_CELL,
@@ -339,7 +340,9 @@ describe('the ops room’s glass and furniture (#214)', () => {
         walker = stepWalker(room, walker, { forward: 1, strafe: 0, yaw: Math.PI }, DT, OPEN);
       return walker.z;
     };
-    expect(walk(SHIP_DECK)).toBeLessThan(42);
+    // Up to the pane, down the middle of the glass cells (z 42–45), and no further.
+    expect(walk(SHIP_DECK)).toBeLessThan(43.5 - PANE_HALF);
+    expect(walk(SHIP_DECK)).toBeGreaterThan(42);
     expect(walk(glazed('.'))).toBeGreaterThan(44);
   });
 

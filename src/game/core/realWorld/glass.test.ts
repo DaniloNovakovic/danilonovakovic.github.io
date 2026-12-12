@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { aimedGuard } from './blaster';
 import { aimedCamera, startCamera, type CameraPlan } from './cameras';
-import { hears } from './hearing';
-import { isSolidAt, type RealWorldRoom } from './labRoom';
+import { hears, wayTo } from './hearing';
+import {
+  glassAxisIsClear,
+  isSolidAt,
+  LAB_ROOM,
+  PANE_HALF,
+  paneFacesZ,
+  REAL_WORLD_PLAYER_RADIUS,
+  seesThrough,
+  type RealWorldRoom
+} from './labRoom';
+import { SHIP_DECK } from './shipDeck';
+import { hasLineOfFire, hasLineOfSight, noticeRate, sightFan, sightRange } from './stealth';
 import { startGuard, stepGuard, type Guard, type GuardPlan } from './guardBehaviour';
-import { hasLineOfSight, noticeRate, sightFan, sightRange } from './stealth';
 import { draw, stepFight } from './shootBack';
 import { stepThrowable, type Throwable } from './throwables';
-import { stepWalker } from './walker';
+import { stepWalker, type Walker } from './walker';
 
 /**
  * Interior glass (#210): the ops room's wall onto the pod corridor. It stops
@@ -45,7 +55,9 @@ describe('interior glass', () => {
     expect(isSolidAt(GLASS.walls, 10.5, 10.5)).toBe(true);
     let walker = { x: 10.5, z: 14, vx: 0, vz: 0 };
     for (let t = 0; t < 3; t += DT) walker = stepWalker(GLASS, walker, { forward: 1, strafe: 0, yaw: NORTH }, DT);
-    expect(walker.z).toBeGreaterThan(12);
+    // Up to the pane, down the middle of the glass cells, from the floor either side of it.
+    expect(walker.z).toBeGreaterThan(10.5 + PANE_HALF);
+    expect(walker.z).toBeLessThan(12);
   });
 
   it('doesn’t stop sight, where a wall does', () => {
@@ -87,7 +99,7 @@ describe('interior glass', () => {
     let can: Throwable = { id: 'can', kind: 'can', x: 10.5, y: 1.4, z: 14, vx: 0, vy: 1, vz: -8 };
     for (let t = 0; t < 2; t += DT) {
       can = stepThrowable(GLASS, can, DT);
-      expect(can.z).toBeGreaterThan(12);
+      expect(can.z).toBeGreaterThan(10.5 + PANE_HALF);
     }
   });
 
@@ -170,12 +182,98 @@ describe('seen through interior glass (#214)', () => {
     // Round the glass by the doorway (glass stops feet) and up to him, it catches him: if he's still there.
     const round = watch(withWay('G'), 20);
     expect(round.guard.state).toBe('caught');
-    expect(round.guard.patrol.z).toBeGreaterThan(12);
+    expect(round.guard.patrol.z).toBeGreaterThan(10.5);
   });
 
   it('with no way round, it stands and stares through it', () => {
     const { guard } = watch(GLASS, 6);
     expect(guard.state).toBe('suspicious');
     expect(guard.patrol).toMatchObject({ x: EYE.x, z: EYE.z });
+  });
+});
+
+describe('a thin pane down the middle of its cell (#253)', () => {
+  /** The glass row's two halves: floor either side of the pane, at z 10.5. */
+  const NORTH_HALF = { x: 10.5, z: 9.6 };
+  const SOUTH_HALF = { x: 10.5, z: 11.4 };
+
+  it('is solid only in its pane; either side of it is floor', () => {
+    expect(isSolidAt(GLASS.walls, 10.5, 10.5)).toBe(true);
+    expect(isSolidAt(GLASS.walls, 10.5, 10.5 - PANE_HALF + 0.01)).toBe(true);
+    expect(isSolidAt(GLASS.walls, NORTH_HALF.x, NORTH_HALF.z)).toBe(false);
+    expect(isSolidAt(GLASS.walls, SOUTH_HALF.x, SOUTH_HALF.z)).toBe(false);
+    // Sight goes through the pane, and nothing else counts as glass.
+    expect(seesThrough(GLASS.walls, 10.5, 10.5)).toBe(true);
+    expect(seesThrough(GLASS.walls, NORTH_HALF.x, NORTH_HALF.z)).toBe(false);
+  });
+
+  it('runs along the wall it is set in, on every plan, without doubt', () => {
+    expect(paneFacesZ(GLASS.walls, 3, 3)).toBe(true);
+    expect(paneFacesZ(['#####', '#.G.#', '#####'], 2, 1)).toBe(false);
+    for (const room of [LAB_ROOM, SHIP_DECK, GLASS])
+      room.walls.forEach((row, r) =>
+        [...row].forEach((char, c) => {
+          if (char === 'G') expect(glassAxisIsClear(room.walls, c, r), `glass at col ${c}, row ${r}`).toBe(true);
+        })
+      );
+    // The lab's viewing window: the lab north of it, the corridor south.
+    expect(paneFacesZ(LAB_ROOM.walls, 5, 6)).toBe(true);
+  });
+
+  it('Danilo walks right up to it from either side, and never through', () => {
+    for (const [from, yaw, side] of [
+      [{ x: 10.5, z: 4.5 }, SOUTH, -1],
+      [{ x: 10.5, z: 16.5 }, NORTH, 1]
+    ] as const) {
+      let walker: Walker = { ...from, vx: 0, vz: 0 };
+      for (let t = 0; t < 4; t += DT) walker = stepWalker(GLASS, walker, { forward: 1, strafe: 0, yaw }, DT);
+      // Into the glass cell's own half, to a body's width from the pane.
+      expect(Math.abs(walker.z - 10.5)).toBeCloseTo(PANE_HALF + REAL_WORLD_PLAYER_RADIUS, 1);
+      expect(Math.sign(walker.z - 10.5)).toBe(side);
+    }
+  });
+
+  it('a thrown can stops at the pane, not at the cell’s edge', () => {
+    let can: Throwable = { id: 'can', kind: 'can', x: 10.5, y: 1.4, z: 14, vx: 0, vy: 1, vz: -8 };
+    let nearest = can.z;
+    for (let t = 0; t < 2; t += DT) {
+      can = stepThrowable(GLASS, can, DT);
+      nearest = Math.min(nearest, can.z);
+    }
+    expect(nearest).toBeLessThan(12);
+    expect(nearest).toBeGreaterThan(10.5 + PANE_HALF);
+  });
+
+  it('a shot stops at the pane: through it, nothing is hit; on the same side, in the glass cell, it is', () => {
+    expect(hasLineOfFire(GLASS, false, SOUTH_HALF, NORTH_HALF)).toBe(false);
+    expect(hasLineOfFire(GLASS, false, BEYOND, SOUTH_HALF)).toBe(true);
+    expect(hasLineOfFire(GLASS, false, EYE, NORTH_HALF)).toBe(true);
+  });
+
+  it('sight passes through it, whoever stands in the glass cell', () => {
+    expect(hasLineOfSight(GLASS, false, SOUTH_HALF, NORTH_HALF)).toBe(true);
+    expect(hasLineOfSight(GLASS, false, EYE, SOUTH_HALF)).toBe(true);
+    expect(hasLineOfSight(GLASS, false, NORTH_HALF, BEYOND)).toBe(true);
+    // A look from the same side, into the glass cell's half, isn't through glass: it sees him as in the open.
+    expect(noticeRate(GLASS, false, 'officer', EYE, NORTH_HALF)).toBe(
+      noticeRate(OPEN, false, 'officer', EYE, NORTH_HALF)
+    );
+  });
+
+  it('finds a way to and from the glass cell’s halves, never through the pane', () => {
+    const walls = [...GLASS.walls];
+    walls[3] = '#GGGG.#';
+    const room: RealWorldRoom = { ...GLASS, walls };
+    // From the north half, round by the doorway at the east end, to the corridor.
+    const way = wayTo(room, NORTH_HALF, BEYOND, false);
+    expect(way).not.toBeNull();
+    let at = NORTH_HALF;
+    for (const point of way!) {
+      expect(hasLineOfFire(room, false, at, point)).toBe(true);
+      at = point;
+    }
+    expect(way!.some(({ x }) => x > 15)).toBe(true);
+    // And into the south half from the corridor, straight there.
+    expect(wayTo(room, BEYOND, SOUTH_HALF, false)).toEqual([SOUTH_HALF]);
   });
 });

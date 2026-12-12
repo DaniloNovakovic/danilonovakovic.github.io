@@ -9,6 +9,7 @@ import {
   cameraPlansOn,
   aimedSwitch,
   deckRoom,
+  doorOpenersOn,
   hack,
   DECK_ESCAPE,
   DECK_THROWABLES,
@@ -48,7 +49,7 @@ import {
 import { shipOutcome, type ShipOutcome } from '@/game/core/realWorld/flight';
 import { LOGGER_SCREEN_MESH } from './analysisProps';
 import { createArmoury, type ArmouryText } from './armoury';
-import { buildRoom, type BuiltRoom } from './buildRoom';
+import { buildRoom, showAutoDoors, type BuiltRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
@@ -629,6 +630,9 @@ export function bootRealWorld(
     if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });
     fixtures.step(dt);
     stepDeck(dt, clock);
+    // Every floor's sliding doors, open for whoever's at them on that floor (#259).
+    showAutoDoors(ship, doorOpenersOn('deck', escape, explorer));
+    showAutoDoors(lab, doorOpenersOn('upper', escape, explorer));
     lab.update(clock);
     deck.update(clock);
     bridge.update(clock);

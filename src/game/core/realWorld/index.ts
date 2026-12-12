@@ -88,6 +88,7 @@ export {
   type GuardKind
 } from './stealth';
 export { callFor, isDozing, isFighting, SUSPICIOUS, type Guard, type GuardState } from './guardBehaviour';
+export { doorOpenersOn } from './slidingDoors';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';
 export type { Walker, WalkInput } from './walker';

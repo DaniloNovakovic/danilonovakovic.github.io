@@ -9,7 +9,16 @@ import {
 } from '@/game/core/realWorld/flight';
 import { CONE_ALERT_OPACITY, CONE_OPACITY, CONE_TINT } from '../sightCone';
 import { NIGHT_LAB, type Toon } from '../toon';
-import { coneFan, crewedSaucer, saucerLightOn, saucerLightOut, searchlightLamp, tractorBeam } from './flightMeshes';
+import { IMPACT_STYLE } from './flightImpacts';
+import {
+  coneFan,
+  crewedSaucer,
+  lostTo,
+  saucerLightOn,
+  saucerLightOut,
+  searchlightLamp,
+  tractorBeam
+} from './flightMeshes';
 
 /** Searchlight saucers hover as high as the formation's; their cones lie flat on the field, under everything. */
 const SAUCER_HEIGHT = 0.6;
@@ -36,8 +45,8 @@ const meterColour = (alert: number) => (alert >= 2 / 3 ? ORANGE : alert >= 1 / 3
 export interface FlightSearchlights {
   /** Everything in the field: add it to the playfield. */
   root: Group;
-  /** Draw the searchlights as `flight` has them, `dt` seconds on. */
-  show(flight: Flight, dt: number, clock: number): void;
+  /** Draw the searchlights as `flight` has them, `dt` seconds on; `flashOf('searchlight:i')`, how white a hit has left one (#277). */
+  show(flight: Flight, dt: number, clock: number, flashOf: (key: string) => number): void;
   /** Put each "?" over its saucer, on screen. Call after the camera has moved. */
   project(camera: Camera, width: number, height: number): void;
   dispose(): void;
@@ -91,15 +100,20 @@ export function createFlightSearchlights(
   const to = new Vector3();
   const head = new Vector3();
 
-  const showSaucer = (view: (typeof views)[number], flight: Flight, i: number) => {
+  const showSaucer = (view: (typeof views)[number], flight: Flight, i: number, white: number) => {
     const light = flight.searchlights[i];
-    const { root: saucer, body, lights } = view.saucer;
+    const { root: saucer, body, lights, plates, flash } = view.saucer;
     saucer.visible = false;
     view.at = null;
     if (!light) return;
     lights.forEach((rim, k) => {
-      rim.material = (k * searchlight.toughness) / lights.length < light.hits ? lightOut : lightOn;
+      rim.material = lostTo(k, lights.length, light.hits, searchlight.toughness) ? lightOut : lightOn;
     });
+    plates.forEach((plate, k) => {
+      plate.visible = !lostTo(k, plates.length, light.hits, searchlight.toughness);
+    });
+    flash.visible = white > 0;
+    flash.material.opacity = white * IMPACT_STYLE.flash.opacity;
     const since = light.out ? flight.t - light.out.t : 0;
     if (since >= searchlight.sputter) return;
     const at = searchlightSeenAt(plan, flight, i);
@@ -156,9 +170,9 @@ export function createFlightSearchlights(
 
   return {
     root,
-    show(flight, dt, clock) {
+    show(flight, dt, clock, flashOf) {
       views.forEach((view, i) => {
-        showSaucer(view, flight, i);
+        showSaucer(view, flight, i, flashOf(`searchlight:${i}`));
         showMarker(view, showCone(view, flight, i, dt), showBeam(view, flight, i, clock));
       });
     },
