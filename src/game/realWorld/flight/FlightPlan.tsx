@@ -65,7 +65,8 @@ function startAt(plan: Plan, wave: number, shipX: number, { crewFled, on, drops,
 /** The core's flight, `seconds` into `wave`, the ship parked at `shipX` (the blaster still fires by itself). */
 function flightAt(plan: Plan, wave: number, seconds: number, shipX: number, start: Start): Flight {
   let flight = startAt(plan, wave, shipX, start);
-  const still = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
+  // As on a touch screen: the blaster fires by itself.
+  const still = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
   for (let t = 0; t < seconds - 1e-9 && flight.phase === 'flying' && flight.wave === wave; t += STEP)
     flight = stepFlight(plan, flight, still, STEP).flight;
   return flight;

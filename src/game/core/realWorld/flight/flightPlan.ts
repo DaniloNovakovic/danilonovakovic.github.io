@@ -30,6 +30,9 @@ export interface SweepPlan {
   spikeSpeed: number;
 }
 
+/** What Danilo can knock out: the sweep's drones, the formation's saucers, the searchlight saucers. */
+export type Enemy = 'drone' | 'saucer' | 'searchlight';
+
 /** The waves, in the order they're flown; the story stop comes after the last. */
 export type WaveName = 'droneSweep' | 'formation' | 'searchlight';
 
@@ -124,8 +127,8 @@ export interface PowerUpPlan {
   gone: number;
   /** A drop's size: it's picked up when it touches the ship. */
   radius: number;
-  /** Coffee: the blaster fires every `every` seconds, for `seconds`. */
-  coffee: { seconds: number; every: number };
+  /** Coffee: the blaster fires every `every` seconds, for `seconds`, each shot `heat` hot (hotter than its own). */
+  coffee: { seconds: number; every: number; heat: number };
   /**
    * The drone buddy: for `seconds`, the second drone circles Danilo `orbit`
    * metres out, once round every `every` seconds, sweeping up any enemy shot
@@ -167,8 +170,19 @@ export interface FlightPlan {
     speed: number;
     radius: number;
   };
-  /** Danilo's blaster fires by itself, a shot every `every` seconds, straight up the field. */
-  blaster: { every: number; speed: number; radius: number };
+  /**
+   * Danilo's blaster: a shot every `every` seconds, straight up the field,
+   * while the fire button's held (on a touch screen, by itself). Held, each
+   * shot adds `heat.perShot` to its heat (0..1), which cools `heat.cools` a
+   * second while it isn't firing; full, it locks out for `heat.lockout`
+   * seconds, cooling meanwhile (#276). Firing by itself, it never heats.
+   */
+  blaster: {
+    every: number;
+    speed: number;
+    radius: number;
+    heat: { perShot: number; cools: number; lockout: number };
+  };
   /** The most of each on the field at once: the view draws this many, and no more fly. */
   most: { shots: number; bolts: number; spikes: number; bubbles: number; drops: number };
   /**
@@ -178,10 +192,25 @@ export interface FlightPlan {
   bolt: { radius: number };
   spike: { radius: number };
   /**
-   * A knocked-out saucer's pilot drifts off in an escape bubble: outward and up
-   * the field, this fast, until it's `gone` past the field's edge.
+   * A knocked-out saucer's pilot drifts off in an escape bubble (#277): popped
+   * `pop.reach` metres outward over about `pop.seconds`, then drifting
+   * outward and up the field about `drift` fast (each bubble a little faster
+   * or slower), wandering `wobble.reach` either way about once every
+   * `wobble.every` seconds, so no two drift together, until it's `gone` past
+   * the field's edge. Small, next to a saucer.
    */
-  bubble: { drift: Vec; radius: number; gone: number };
+  bubble: {
+    drift: Vec;
+    pop: { reach: number; seconds: number };
+    wobble: { reach: number; every: number };
+    radius: number;
+    gone: number;
+  };
+  /**
+   * What a knock-out is worth (#277): the score for each enemy, and how long
+   * the action holds still on it (the hit-stop), longer for the bigger ones.
+   */
+  knockOut: { points: Record<Enemy, number>; hitStop: Record<Enemy, number> };
   waves: readonly WaveName[];
   sweep: SweepPlan;
   formation: FormationPlan;
@@ -290,11 +319,21 @@ export const FLIGHT_HOME: FlightPlan = {
     speed: 9,
     radius: 0.55
   },
-  blaster: { every: 0.4, speed: 18, radius: 0.15 },
+  blaster: { every: 0.4, speed: 18, radius: 0.15, heat: { perShot: 0.08, cools: 0.6, lockout: 1.2 } },
   most: { shots: 18, bolts: 24, spikes: 24, bubbles: 8, drops: 4 },
   bolt: { radius: 0.25 },
   spike: { radius: 0.3 },
-  bubble: { drift: { x: 1.2, y: 1.6 }, radius: 0.45, gone: 2 },
+  bubble: {
+    drift: { x: 1.2, y: 1.6 },
+    pop: { reach: 0.8, seconds: 0.4 },
+    wobble: { reach: 0.35, every: 2.2 },
+    radius: 0.37,
+    gone: 2
+  },
+  knockOut: {
+    points: { drone: 100, saucer: 250, searchlight: 500 },
+    hitStop: { drone: 0.035, saucer: 0.06, searchlight: 0.09 }
+  },
   waves: ['droneSweep', 'formation', 'searchlight'],
   sweep: {
     count: 12,
@@ -353,7 +392,7 @@ export const FLIGHT_HOME: FlightPlan = {
     fall: 3,
     gone: -1,
     radius: 0.6,
-    coffee: { seconds: 6, every: 0.24 },
+    coffee: { seconds: 6, every: 0.24, heat: 0.1 },
     buddy: { seconds: 10, orbit: 1.4, every: 2.5, radius: 0.5 },
     wide: { seconds: 7, spread: 0.55 },
     patch: { seconds: 1.2 }

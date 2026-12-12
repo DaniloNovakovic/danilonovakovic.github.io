@@ -10,7 +10,8 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ORIGIN = 'http://localhost:5173';
+/** The dev server: `RW_ORIGIN` picks another port (a second checkout, say, while one already runs on 5173). */
+const ORIGIN = process.env.RW_ORIGIN ?? 'http://localhost:5173';
 
 const reachable = async (url) => {
   try {
@@ -35,10 +36,15 @@ async function cameUp(origin) {
  */
 export async function ensureDevServer(origin = ORIGIN) {
   if (await reachable(origin)) return { origin, stop() {} };
-  const vite = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--strictPort'], {
-    cwd: ROOT,
-    stdio: 'ignore'
-  });
+  const port = new URL(origin).port || '5173';
+  const vite = spawn(
+    process.execPath,
+    [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--strictPort', '--port', port],
+    {
+      cwd: ROOT,
+      stdio: 'ignore'
+    }
+  );
   if (await cameUp(origin)) return { origin, stop: () => vite.kill() };
   vite.kill();
   throw new Error(`dev server didn't come up at ${origin}`);

@@ -535,8 +535,9 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **The laundry's sliding doors.** The laundry opens off the break room
      through a sliding door that keeps the damp off the food, and out into
      the security post through another. They slide open for whoever comes up
-     to them, Danilo or an alien (their lamps are green: anyone may pass), and
-     while one's shut nobody sees through it. The break room has a galley to
+     to them, Danilo, an alien or a drone (their lamps are green: anyone may
+     pass), and while one's shut nobody sees through it. Every floor's sliding
+     doors work by this one rule, the research floor's included (#259). The break room has a galley to
      wash up in: sink, cupboards, plates drying.
    - **Interior glass** (#210, `G` on a room's plan). A glass wall between two
      rooms stops feet, thrown things and shots, but not sight: aliens and
@@ -546,8 +547,12 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      can't catch him from there (#214): it goes round by a door to where it
      saw him, and catches him only if he's still there when it arrives.
      Noise carries through it as through a wall.
-     It's built as a ledge and a header with a pane on each face; the pane
-     facing the brighter room catches a faint sheen.
+     A `G` cell is one thin pane down its middle (#253), along the wall it's
+     set in, in a slim frame (sill, header, posts where a run ends); the rest
+     of the cell either side is floor, so each room comes right up to the
+     glass. Feet, throws and shots stop at the pane, not at the cell's edge;
+     sight passes through it, and routes reach either side of it. The face
+     towards the brighter room catches a faint sheen.
    - **Picking up.** Whatever's under the crosshair and within reach glows a
      little, so you know what you'd pick up. Held, it turns with your view.
    - **Caught.** "It saw you. A sting in the neck, then nothing…" and **Try
@@ -888,11 +893,40 @@ Earth in view. Under reduced motion it cuts instead of swinging. It works in
 portrait and landscape.
 
 **Controls and comfort.** Desktop: WASD or the arrow keys to move. Touch: drag
-anywhere to steer (relative, so the thumb never covers the ship). The blaster
-**auto-fires** on both. Try auto-fire on desktop first; switch desktop to
-hold-to-fire (Space or mouse) if it feels annoying or too easy, or once a
-later act lets you choose whom to shoot. Reduced motion: no shake, no
-flashes, camera cuts, a slower starfield. `Esc` pauses, as in Act 4.
+anywhere to steer (relative, so the thumb never covers the ship). Reduced
+motion: no shake, no flashes, camera cuts, a slower starfield. `Esc` pauses,
+as in Act 4.
+
+**Hold to fire on desktop; touch auto-fires** (decided 2026-12-12, #276,
+settling #244). The auto-fire tracer felt too easy on desktop, so there the
+blaster fires only while **Space** or the **left mouse button** is held. The
+cost is **heat, not ammo**: each shot fills a heat bar, which cools while you
+don't fire; full, the blaster locks out for a moment. Coffee's rapid fire runs
+hotter. Touch keeps auto-fire and never heats, since a thumb is busy
+steering. As built: about 13 shots (5 s held) overheat it from cold, coffee's
+in about 10; it cools from full in under 2 s, and the lockout is 1.2 s. The
+bar sits along the bottom, yellow to orange to red, and reads "Overheated"
+while locked out, so it works without colour or motion; a hiss and a click
+say the same. The input follows the last thing used (a touch turns auto-fire
+on, the fire button off), and Space never presses a focused header button
+while flying (#251). Rebinding and a gamepad are out of scope.
+
+**Knock-outs feel great** (#277). In layers, each a named constant so a new
+visual direction (#274) restyles them in one place (`flightImpacts.ts`,
+`flightHud.ts`, `flightBubbles.ts`, `flightMeshes.ts`): each hit flashes the
+enemy white and chips its armour (a few pieces fly off; a saucer's dark top
+plates and rim lights go hit by hit); a knock-out holds the action still for a
+few frames (a hit-stop: 35 ms a drone, 60 a saucer, 90 a searchlight), bursts
+into chunky inked debris with a shock ring and a white spark, shakes the view
+a little, plays a layered sound (a thump, a crunch, the sputter, the bubble's
+bloop) and pops its points where it went, toward a score at the top right
+(100, 250, 500). The core says what happened, as events (`debris`, `hitStop`,
+`scored`); the renderer only draws them. Under reduced motion: no flash, spark
+or shake, and the hit-stop is at most 30 ms. Try again goes back to the score
+the wave began with. **Bubbles read as pilots, not ships:** half a saucer's
+size, thin glass with a bright rim and a glint, the pilot big inside,
+flailing and tumbling slowly, a "!" as it pops out; each floats up and away on
+its own lazy, wandering path, never in step with another. Still unshootable.
 
 **The stun count doesn't change OB5.** Everyone flies the same shooter. The
 only trace of OB4 is the fled crew's pods drifting by. **Later, its own

@@ -14,7 +14,7 @@ import {
 import { FLIGHT_HOME, slotAt, type FlightPlan } from './flightPlan';
 
 const DT = 1 / 60;
-const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
+const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
 const FLED = { ...SHIP_SKIPPED, crewFled: true };
 
@@ -205,6 +205,38 @@ describe('escape bubbles', () => {
     expect(Math.abs(to.x)).toBeGreaterThan(Math.abs(from.x));
     const gone = fly(flight, 20, { plan: HELD_FIRE, until: (f) => f.bubbles.length === 0 }).flight;
     expect(gone.bubbles).toHaveLength(0);
+  });
+
+  it('wander on their own: two let go together never drift in step (#277)', () => {
+    const flight = released();
+    const a = { from: { x: 2, y: 12 }, t: flight.t };
+    const b = { from: { x: 4.4, y: 12 }, t: flight.t };
+    const gaps = [0.5, 1, 1.5, 2, 2.5, 3].map((dt) => {
+      const later = { ...flight, t: flight.t + dt };
+      const [p, q] = [bubbleSeenAt(QUIET, later, a), bubbleSeenAt(QUIET, later, b)];
+      return { x: q.x - p.x, y: q.y - p.y };
+    });
+    // Saucers in formation keep their spacing; pilots in bubbles don't.
+    const spread = (values: number[]) => Math.max(...values) - Math.min(...values);
+    expect(spread(gaps.map(({ x }) => x)) + spread(gaps.map(({ y }) => y))).toBeGreaterThan(0.3);
+    // Each starts where its saucer was.
+    expect(bubbleSeenAt(QUIET, flight, a)).toEqual(a.from);
+  });
+
+  it('are smaller than the saucers they came out of', () => {
+    expect(FLIGHT_HOME.bubble.radius).toBeLessThan(FLIGHT_HOME.formation.radius / 2);
+  });
+
+  it('a struck saucer chips; a knocked-out one bursts, holds the action still and scores', () => {
+    const { events, flight } = fly(formation(SHIP_SKIPPED, QUIET), 30, {
+      plan: QUIET,
+      until: (f) => f.saucers.some(({ out }) => out !== null)
+    });
+    const chips = events.filter((event) => event.type === 'debris' && event.impact === 'chip');
+    expect(chips).toHaveLength(FLIGHT_HOME.formation.toughness - 1);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'debris', enemy: 'saucer', impact: 'burst' }));
+    expect(events).toContainEqual({ type: 'hitStop', seconds: FLIGHT_HOME.knockOut.hitStop.saucer });
+    expect(flight.score).toBe(FLIGHT_HOME.knockOut.points.saucer);
   });
 
   it('shots pass through bubbles', () => {

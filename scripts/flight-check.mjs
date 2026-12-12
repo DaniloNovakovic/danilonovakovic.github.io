@@ -7,11 +7,15 @@
 //
 // It wakes armed on the ship, stages the hull breach's end (the bridge crew fled by pod, the
 // pilot seat empty), sits in it, waits for the flight to boot in the ship's place, sits still
-// until a shot lands (the view jolts, except under reduced motion), lets go one of each power-up
+// until a shot lands (the view jolts, except under reduced motion; on keys nothing fires meanwhile,
+// on a touch screen the blaster fires by itself), on keys holds Space until the blaster overheats
+// and fires again after its lockout (#276), lets go one of each power-up
 // to save a JPEG of the four side by side (and a greyscale one: they must read apart by shape),
 // then flies every wave,
 // the drone sweep, the formation and the searchlights, steering under the nearest drone or
-// saucer (or under a power-up drifting down near him), until the story stop (Try again if downed).
+// saucer (or under a power-up drifting down near him), holding Space like a player minding the
+// heat (on keys), until the story stop (Try again if downed). It saves a JPEG of the first saucer
+// knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
 // pods drift by, a knocked-out pilot's bubble drifts off, both kinds of shot fly, and a
 // searchlight's "?" fills on screen and its tractor beam fires; it saves a greyscale
@@ -34,14 +38,54 @@ export async function takeAHit(world, max = 30) {
     const flight = window.__flightDebug;
     let s = flight.state();
     let roll = 0;
-    for (let t = 0; t < max && s.hurt.sinceHit === null; t += 0.05) {
+    let shots = 0;
+    // A fresh hit: not one from before.
+    const fresh = ({ hurt }) => hurt.sinceHit !== null && hurt.sinceHit < 0.06;
+    for (let t = 0; t < max && !fresh(s); t += 0.05) {
       s = flight.step(0.05);
       roll = Math.max(roll, Math.abs(s.roll));
+      shots = Math.max(shots, s.shots);
     }
     // The jolt follows the hit for a moment.
     for (let i = 0; i < 6; i++) roll = Math.max(roll, Math.abs(flight.step(0.05).roll));
-    return { hit: s.hurt.sinceHit !== null, roll };
+    return { hit: fresh(s), roll, shots };
   }, max);
+}
+
+/**
+ * Hold Space (#276) until the blaster overheats and locks out, then keep
+ * holding through the lockout until it fires again; let go. Whether it
+ * locked out, and fired again after.
+ */
+export async function overheat(world, max = 15) {
+  const { page } = world;
+  const press = (type, code) =>
+    page.evaluate(({ type, code }) => window.dispatchEvent(new KeyboardEvent(type, { code })), { type, code });
+  await press('keydown', 'Space');
+  // Weave side to side meanwhile, so the aimed shots miss.
+  let s = await page.evaluate(() => window.__flightDebug.state());
+  let t = 0;
+  for (; t < max && s.heat.locked === 0 && s.phase === 'flying'; t += 0.8)
+    s = await keyStep(page, Math.floor(t / 0.8) % 2 ? -1 : 1, true, 0.8);
+  await press('keyup', 'ArrowRight');
+  await press('keyup', 'ArrowLeft');
+  const locked = s.heat.locked > 0;
+  // Through the lockout, still held; then, held, it only heats while it fires: hotter half a second on, it fired again.
+  const firedAgain = await page.evaluate(() => {
+    const flight = window.__flightDebug;
+    let now = flight.state();
+    for (let i = 0; i < 60 && now.heat.locked > 0; i++) now = flight.step(0.05);
+    return flight.step(0.5).heat.level > now.heat.level;
+  });
+  await press('keyup', 'Space');
+  // Let the last shots fly off the field.
+  s = await page.evaluate(() => {
+    const flight = window.__flightDebug;
+    let now = flight.state();
+    for (let i = 0; i < 40 && now.shots > 0; i++) now = flight.step(0.05);
+    return now;
+  });
+  return { locked, seconds: Math.round(t * 10) / 10, firedAgain, phase: s.phase };
 }
 
 /** Give up after this much game time. */
@@ -93,14 +137,31 @@ function wayToNearest(state) {
   return wayTo(nearest.x, ship);
 }
 
-/** Hold the arrow key for `way` (none for 0), then step the flight a tenth of a second. */
-const keyStep = (page, way) =>
-  page.evaluate((way) => {
-    const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
-    key(way > 0 ? 'keydown' : 'keyup', 'ArrowRight');
-    key(way < 0 ? 'keydown' : 'keyup', 'ArrowLeft');
-    return window.__flightDebug.step(0.1);
-  }, way);
+/** Hold the arrow key for `way` (none for 0), and Space while `fire`, then step the flight `seconds` (a tenth of one). */
+const keyStep = (page, way, fire = false, seconds = 0.1) =>
+  page.evaluate(
+    ({ way, fire, seconds }) => {
+      const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+      key(way > 0 ? 'keydown' : 'keyup', 'ArrowRight');
+      key(way < 0 ? 'keydown' : 'keyup', 'ArrowLeft');
+      key(fire ? 'keydown' : 'keyup', 'Space');
+      return window.__flightDebug.step(seconds);
+    },
+    { way, fire, seconds }
+  );
+
+/**
+ * A player's trigger finger (#276): hold Space, let go once the heat's
+ * nearly full, hold again once it's cooled. Returns whether to hold now.
+ */
+function triggerFinger() {
+  let holding = true;
+  return ({ heat }) => {
+    if (holding && heat.level > 0.85) holding = false;
+    else if (!holding && heat.level < 0.25) holding = true;
+    return holding;
+  };
+}
 
 /** Drag a touch `way` (a little, sideways; none for 0) on the flight's host, then step a tenth of a second. */
 const dragStep = (page, way) =>
@@ -236,6 +297,21 @@ function flownBy() {
 }
 
 /**
+ * The first saucer knocked out (#277): each of `snaps` not yet taken is saved
+ * (to its `out`) once the knock-out is `after` to `until` seconds old: one as
+ * it goes, one as its pilot's bubble drifts off.
+ */
+async function snapKnockOut(world, { saucers, t }, snaps) {
+  const out = saucers.find((saucer) => saucer.out !== null);
+  if (!out) return;
+  const due = snaps.filter((snap) => !snap.taken && t - out.out >= snap.after && t - out.out < snap.until);
+  for (const snap of due) {
+    snap.taken = true;
+    await world.shot(snap.out);
+  }
+}
+
+/**
  * Fly every wave out: every tenth of a second, steer under the nearest drone
  * over the field or saucer (the arrow keys, or with `touch` a drag), until
  * the story stop. Downed, click Try again. Notes what flew by: the waves, the
@@ -243,9 +319,15 @@ function flownBy() {
  * saves a greyscale shot the first time both kinds of shot are, out in the open;
  * `meterShown`: a searchlight's "?" showed on screen (with `meter`, saved as a shot).
  */
-export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, meter } = {}) {
+export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble } = {}) {
   const { page } = world;
-  const steer = touch ? dragStep : keyStep;
+  const snaps = [
+    { out: knockOut, after: 0, until: 0.12 },
+    { out: bubble, after: 0.7, until: Infinity }
+  ].filter(({ out }) => out);
+  const finger = triggerFinger();
+  // A touch screen auto-fires; on keys, Space is held the way a player would.
+  const steer = touch ? dragStep : (page, way, state) => keyStep(page, way, finger(state));
   let downs = 0;
   const tally = flownBy();
   let greyed = !grey;
@@ -259,7 +341,8 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
       await greyShot(world, grey);
     }
     if (!meterShown) meterShown = await lookForMeter(world, state, meter);
-    state = await steer(page, wayToNearest(state));
+    await snapKnockOut(world, state, snaps);
+    state = await steer(page, wayToNearest(state), state);
   }
   await keyStep(page, 0);
   return {
@@ -295,14 +378,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const powerUpShot = path.join(temp, 'flight-power-ups.jpg');
     const powerUpGrey = path.join(temp, 'flight-power-ups-grey.jpg');
     const letGo = await lookAtPowerUps(world, powerUpShot, powerUpGrey);
+    // On keys, hold Space until it overheats (#276), first, while nothing much has shot back yet.
+    const heat = touch ? null : await overheat(world);
     // Hit at least once, to see the jolt: a roll normally, none under reduced motion.
+    // Sitting still, the blaster fires only on a touch screen (#276).
     const hit = await takeAHit(world);
     const grey = path.join(temp, 'flight-shots-grey.jpg');
     const meter = path.join(temp, 'flight-searchlight.jpg');
+    const knockOut = path.join(temp, 'flight-knock-out.jpg');
+    const bubble = path.join(temp, 'flight-bubble.jpg');
     const { state, downs, waves, most, picked, dropped, greyed, meterShown } = await flyHome(world, {
       touch,
       grey,
-      meter
+      meter,
+      knockOut,
+      bubble
     });
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
@@ -329,6 +419,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       pickedUp: picked.length > 0,
       hit: hit.hit,
       roll: reduced ? hit.roll === 0 : hit.roll > 0,
+      fireButton: touch ? hit.shots > 0 : hit.shots === 0,
+      overheated: touch || (heat.locked && heat.firedAgain),
+      scored: state.score > 0,
       noErrors: world.errors.length === 0
     };
     const failed = Object.keys(checks).filter((name) => !checks[name]);
@@ -348,7 +441,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         dropped,
         downs,
         hit,
+        heat,
+        score: state.score,
         errors: world.errors,
+        knockOut,
+        bubble,
         screenshot: out,
         grey: greyed ? grey : null,
         searchlight: meterShown ? meter : null,

@@ -98,6 +98,8 @@ export interface PowerUpStep<B extends Vec> {
   powerUps: PowerUps;
   /** Seconds between the blaster's shots. */
   every: number;
+  /** How much each volley heats the blaster, when the fire button fires it (coffee runs hotter). */
+  heat: number;
   /** Where each shot of a volley leaves, across from the nose. */
   muzzles: readonly number[];
   /** Hits the hull patch repairs this frame. */
@@ -199,6 +201,7 @@ export function stepPowerUps<B extends Vec>(
   return {
     powerUps: { seed, bag, drops, left },
     every: left.coffee > 0 ? rules.coffee.every : plan.blaster.every,
+    heat: left.coffee > 0 ? rules.coffee.heat : plan.blaster.heat.perShot,
     muzzles: left.wide > 0 ? [-spread, 0, spread] : ONE_MUZZLE,
     healing,
     bolts: sweep(plan, buddy, shots.bolts, plan.bolt.radius, events),

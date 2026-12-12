@@ -9,18 +9,21 @@ import {
   podAt,
   slotAt,
   type Dive,
+  type Enemy,
   type FlightPlan,
   type Vec
 } from './flightPlan';
-import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps } from './powerUps';
+import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps, type PowerUpStep } from './powerUps';
 import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
 
 /**
  * Flight Home (OB5, Act 5; #239, the tracer): Danilo flies the alien ship home
- * across a flat field, his blaster firing by itself, through the plan's waves
- * in order (#240, #241): the drone sweep, the crewed formation, then the
- * searchlight saucers (`searchlight.ts`), knocked-out ships now and then dropping
- * power-ups (`powerUps.ts`). Getting hit is
+ * across a flat field through the plan's waves in order (#240, #241): the
+ * drone sweep, the crewed formation, then the searchlight saucers
+ * (`searchlight.ts`), knocked-out ships now and then dropping power-ups
+ * (`powerUps.ts`). His blaster fires while the fire button's held, heating as
+ * it goes, or by itself on a touch screen (#276). Each hit and knock-out says
+ * how it should feel, as events: debris, a hit-stop, a score (#277). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
  * Downed, everything holds still until Try again, from the start of the wave.
  */
@@ -83,6 +86,13 @@ export interface Flight {
   shots: readonly Vec[];
   /** Seconds until the blaster fires again. */
   reload: number;
+  /** The blaster's heat, 0..1 (#276): fired from the fire button, it heats; full, it locks out. */
+  heat: number;
+  /** Seconds left of an overheat's lockout; 0, it fires. */
+  locked: number;
+  /** Points for what's been knocked out (#277), and what it was as the wave began: Try again goes back to that. */
+  score: number;
+  waveScore: number;
   /** Each drone of the sweep: when it was popped (`t`), or null while it flies. None outside the sweep. */
   drones: readonly (number | null)[];
   /** Each saucer of the formation; none outside it. */
@@ -104,19 +114,37 @@ export interface Flight {
   hurt: Hurt;
 }
 
-/** A frame's steering: the keys held (each -1..1, `y` up the field), and how far a drag moved, in metres. */
+/**
+ * A frame's controls: the keys held (each -1..1, `y` up the field), how far
+ * a drag moved, in metres, and the trigger (#276): `fire`, the fire button's
+ * held (Space or the left mouse button); `auto`, a touch screen, where the
+ * blaster fires by itself, as it always has, and never heats.
+ */
 export interface FlightInput {
   keys: Vec;
   drag: Vec;
+  fire: boolean;
+  auto: boolean;
 }
+
+/** How hard a shot landed: a `chip` off something it only struck, or the `burst` of a knock-out. */
+export type Impact = 'chip' | 'burst';
 
 export type FlightEvent =
   | { type: 'fired' }
+  | { type: 'overheated' }
+  | { type: 'cooled' }
   | { type: 'popped'; drone: number; at: Vec }
-  | { type: 'struck'; saucer: number }
+  | { type: 'struck'; saucer: number; at: Vec }
   | { type: 'knockedOut'; saucer: number; at: Vec }
   | { type: 'shotDown'; at: Vec }
   | SearchlightEvent
+  /** A shot landed on `enemy` at `at`: pieces fly off it (#277). */
+  | { type: 'debris'; enemy: Enemy; at: Vec; impact: Impact }
+  /** A knock-out: the action holds still this long (the biggest of the frame's, once a frame). */
+  | { type: 'hitStop'; seconds: number }
+  /** Points for a knock-out, where it went; `score`, the total after. */
+  | { type: 'scored'; at: Vec; points: number; score: number }
   | PowerUpEvent
   | { type: 'wave'; wave: number }
   | { type: 'hit' }
@@ -154,8 +182,13 @@ function waveEnemies(
   };
 }
 
-/** The flight from the start of wave `wave` (the first, unless a Try again says otherwise). */
-export function startFlight(outcome: ShipOutcome = SHIP_SKIPPED, plan: FlightPlan = FLIGHT_HOME, wave = 0): Flight {
+/** The flight from the start of wave `wave` (the first, unless a Try again says otherwise), `score` to its name. */
+export function startFlight(
+  outcome: ShipOutcome = SHIP_SKIPPED,
+  plan: FlightPlan = FLIGHT_HOME,
+  wave = 0,
+  score = 0
+): Flight {
   return {
     outcome,
     phase: 'flying',
@@ -164,6 +197,10 @@ export function startFlight(outcome: ShipOutcome = SHIP_SKIPPED, plan: FlightPla
     ship: { ...plan.ship.start },
     shots: [],
     reload: 0,
+    heat: 0,
+    locked: 0,
+    score,
+    waveScore: score,
     ...waveEnemies(plan, wave),
     bolts: [],
     spikes: [],
@@ -188,11 +225,29 @@ export function saucerSeenAt(plan: FlightPlan, flight: Flight, s: number): Vec {
   return flight.saucers[s]?.out?.at ?? saucerAt(plan, s, flight.dive, flight.t);
 }
 
-/** Where `bubble` is seen: drifting outward (the way its saucer was off the middle) and up the field. */
-export function bubbleSeenAt({ bubble: { drift } }: FlightPlan, flight: Flight, { from, t }: Bubble): Vec {
-  const since = flight.t - t;
-  const side = Math.sign(from.x) || 1;
-  return { x: from.x + side * drift.x * since, y: from.y + drift.y * since };
+/** A bubble's own number, 0..1, from where and when it was let go: no two drift alike, and a run goes the same every time. */
+function ownOf({ from, t }: Bubble) {
+  const n = Math.sin(from.x * 12.9898 + from.y * 78.233 + t * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+/**
+ * Where `bubble` is seen: popped out of its saucer outward (the way the
+ * saucer was off the middle), then drifting outward and up the field at its
+ * own pace, wandering side to side and back on its own beat. Lazy, never in step.
+ */
+export function bubbleSeenAt({ bubble: { drift, pop, wobble } }: FlightPlan, flight: Flight, bubble: Bubble): Vec {
+  const since = flight.t - bubble.t;
+  const side = Math.sign(bubble.from.x) || 1;
+  const own = ownOf(bubble);
+  const pace = 0.8 + 0.4 * own;
+  const out = pop.reach * (1 - Math.exp(-since / pop.seconds)) + drift.x * pace * since;
+  const angle = (2 * Math.PI * since) / (wobble.every * pace) + own * 2 * Math.PI;
+  const wander = wobble.reach * (Math.sin(angle) - Math.sin(own * 2 * Math.PI));
+  return {
+    x: bubble.from.x + side * out + wander,
+    y: bubble.from.y + drift.y * pace * since + (wobble.reach / 2) * (Math.cos(angle) - Math.cos(own * 2 * Math.PI))
+  };
 }
 
 /** Where the fled crew's pod `i` is seen: only if they fled, only in the pods' wave, while it's crossing. */
@@ -201,9 +256,9 @@ export function podSeenAt({ pods, waves }: FlightPlan, flight: Flight, i: number
   return podAt(pods, i, flight.t);
 }
 
-/** Downed: the wave again from its start, the ship's outcome kept. Anything else, as it was. */
+/** Downed: the wave again from its start, the ship's outcome and the score it began with kept. Anything else, as it was. */
 export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME): Flight {
-  return flight.phase === 'downed' ? startFlight(flight.outcome, plan, flight.wave) : flight;
+  return flight.phase === 'downed' ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore) : flight;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -264,10 +319,98 @@ function nextDiver(
   return null;
 }
 
+/** Which enemy each hit or knock-out was, by the event that says so, and whether it was knocked out. */
+const LANDED: Partial<Record<FlightEvent['type'], { enemy: Enemy; out: boolean }>> = {
+  popped: { enemy: 'drone', out: true },
+  struck: { enemy: 'saucer', out: false },
+  knockedOut: { enemy: 'saucer', out: true },
+  searchlightStruck: { enemy: 'searchlight', out: false },
+  searchlightOut: { enemy: 'searchlight', out: true }
+};
+
 /**
- * One frame of the flight, `dt` seconds on: the ship steers, the blaster
- * fires, shots stun soft shots out of the air and hit the drones and saucers
- * they reach, the enemies fire and dive; then the power-ups (`stepPowerUps`)
+ * How this frame's hits and knock-outs feel (#277), on the end of `events`:
+ * pieces off everything a shot landed on, points for each knock-out, and one
+ * hit-stop, the biggest of them. Returns the score after.
+ */
+function feelImpacts({ knockOut }: FlightPlan, events: FlightEvent[], score: number) {
+  let hitStop = 0;
+  for (const event of events.slice()) {
+    const landed = LANDED[event.type];
+    if (!landed || !('at' in event)) continue;
+    const at = { ...event.at };
+    events.push({ type: 'debris', enemy: landed.enemy, at, impact: landed.out ? 'burst' : 'chip' });
+    if (!landed.out) continue;
+    const points = knockOut.points[landed.enemy];
+    score += points;
+    events.push({ type: 'scored', at, points, score });
+    hitStop = Math.max(hitStop, knockOut.hitStop[landed.enemy]);
+  }
+  if (hitStop > 0) events.push({ type: 'hitStop', seconds: hitStop });
+  return score;
+}
+
+/** The blaster's trigger this frame (#276): whether it may fire, and its heat and lockout after cooling. */
+function cool(
+  { blaster: { heat: rules } }: FlightPlan,
+  flight: Flight,
+  input: FlightInput,
+  dt: number,
+  events: FlightEvent[]
+) {
+  let locked = flight.locked;
+  if (locked > 0) {
+    locked = Math.max(0, locked - dt);
+    if (locked <= EPSILON) {
+      locked = 0;
+      events.push({ type: 'cooled' });
+    }
+  }
+  // Held and not locked out, it's firing: it only cools while it isn't.
+  const heating = input.fire && !input.auto && locked <= 0;
+  const heat = heating ? flight.heat : Math.max(0, flight.heat - rules.cools * dt);
+  return { firing: locked <= 0 && (input.auto || input.fire), heat, locked };
+}
+
+/** What the trigger needs of the frame: the controls, the clock, the ship, its shots so far, what the power-ups make of the blaster. */
+interface TriggerFrame {
+  input: FlightInput;
+  dt: number;
+  ship: Vec;
+  shots: Vec[];
+  effects: Pick<PowerUpStep<Bolt>, 'every' | 'heat' | 'muzzles'>;
+  events: FlightEvent[];
+}
+
+/**
+ * The blaster (#276): it fires a volley onto `shots` while its trigger's
+ * held (or by itself), unless it's locked out or the field's full; fired
+ * from the fire button, each volley heats it, and full, it locks out. Let
+ * go, it's ready: the next press fires at once.
+ */
+function pullTrigger(plan: FlightPlan, flight: Flight, { input, dt, ship, shots, effects, events }: TriggerFrame) {
+  const trigger = cool(plan, flight, input, dt, events);
+  let { heat, locked } = trigger;
+  let reload = flight.reload - dt;
+  if (!trigger.firing) return { reload: Math.max(reload, 0), heat, locked };
+  if (reload > EPSILON || shots.length + effects.muzzles.length > plan.most.shots) return { reload, heat, locked };
+  shots.push(...effects.muzzles.map((dx) => ({ x: ship.x + dx, y: ship.y + NOSE })));
+  reload = Math.max(reload, 0) + effects.every;
+  events.push({ type: 'fired' });
+  if (!input.auto) heat += effects.heat;
+  if (heat >= 1 - EPSILON) {
+    heat = 1;
+    locked = plan.blaster.heat.lockout;
+    events.push({ type: 'overheated' });
+  }
+  return { reload, heat, locked };
+}
+
+/**
+ * One frame of the flight, `dt` seconds on: the ship steers, shots stun soft
+ * shots out of the air and hit the drones and saucers they reach (each hit
+ * and knock-out felt: `feelImpacts`), the enemies fire and dive; the blaster
+ * fires on its trigger, heating; then the power-ups (`stepPowerUps`)
  * drop and are picked up, and say how the blaster fires, how much of a hit the
  * hull patch mends and which enemy shots the buddy swept up; shots that reach the ship hurt.
  * A wave done, the next starts; after the last, it's cleared. Downed or
@@ -336,7 +479,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const bubbles = [...flight.bubbles];
   const strike = ({ hits }: Saucer, s: number, at: Vec): Saucer => {
     if (hits + 1 < formation.toughness) {
-      events.push({ type: 'struck', saucer: s });
+      events.push({ type: 'struck', saucer: s, at });
       return { hits: hits + 1, out: null };
     }
     events.push({ type: 'knockedOut', saucer: s, at });
@@ -368,13 +511,9 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     if (dive) dives += 1;
   }
 
+  const score = feelImpacts(plan, events, flight.score);
   const effects = stepPowerUps(plan, flight.powerUps, { dt, ship: swept.ship, bolts, spikes, events });
-  let reload = flight.reload - dt;
-  if (reload <= EPSILON && shots.length + effects.muzzles.length <= most.shots) {
-    shots.push(...effects.muzzles.map((dx) => ({ x: ship.x + dx, y: ship.y + NOSE })));
-    reload = Math.max(reload, 0) + effects.every;
-    events.push({ type: 'fired' });
-  }
+  const { reload, heat, locked } = pullTrigger(plan, flight, { input, dt, ship, shots, effects, events });
 
   // Bubbles drift off the field and are gone; never more than the view draws (the oldest goes first).
   const later = { ...flight, t };
@@ -398,6 +537,9 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     ship: swept.ship,
     shots,
     reload,
+    heat,
+    locked,
+    score,
     drones,
     saucers,
     searchlights: swept.searchlights,
@@ -422,8 +564,8 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     events.push({ type: 'cleared' });
     return { flight: { ...next, phase: 'cleared' }, events };
   }
-  // The next wave comes on: Danilo where he is, his meter as it is, the last wave's bubbles gone.
+  // The next wave comes on: Danilo where he is, his meter and blaster as they are, the last wave's bubbles gone.
   const wave = flight.wave + 1;
   events.push({ type: 'wave', wave });
-  return { flight: { ...next, wave, t: 0, ...waveEnemies(plan, wave), bubbles: [] }, events };
+  return { flight: { ...next, wave, t: 0, ...waveEnemies(plan, wave), bubbles: [], waveScore: score }, events };
 }
