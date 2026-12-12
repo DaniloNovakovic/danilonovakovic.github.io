@@ -540,7 +540,7 @@ export function paPanel(kit: PropKit, words: PaWords) {
   return { root, screen, show };
 }
 
-/** What an alarm panel's screen shows (#187): armed, being hacked (and how far), hacked off, high alert. */
+/** What an alarm panel's screen shows (#187): armed, being hacked (and how far), hacked off, the ship on alarm. */
 export type AlarmScreen = 'idle' | 'hacking' | 'hacked' | 'alert';
 
 /** Words on an alarm panel's screen, from the i18n messages. */
@@ -548,7 +548,7 @@ export type AlarmWords = Readonly<Record<AlarmScreen, string>>;
 
 /**
  * An alarm panel on a wall (+z out of the wall): hazard-striped, a red lamp
- * on top, a big red push-plate an alien slaps, a small screen. On high alert
+ * on top, a big red push-plate an alien slaps, a small screen. On alarm
  * the lamp flashes (lit steady under reduced motion); hacked, it's dark.
  */
 export function alarmPanel(kit: PropKit, words: AlarmWords) {

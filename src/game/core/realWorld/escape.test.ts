@@ -26,6 +26,10 @@ import { lightAt } from './stealth';
 import type { Noise } from './throwables';
 import type { HackChoice } from './hacking';
 import { stepWalker, type Walker } from './walker';
+import { CALM, isRaised, type ShipAlert } from './shipAlert';
+
+/** The ship on alarm, held there: it never comes down on its own. */
+const HELD_ALARM: ShipAlert = { ...CALM, level: 'alarm', quiet: -Infinity };
 
 const DT = 1 / 30;
 const SOUTH = Math.PI;
@@ -59,7 +63,7 @@ function sneak(
     escape = stepEscape(PLAN, escape, walker, DT, [...noises, ...bangs]);
     bangs = [];
     caughtEver ||= escape.caught;
-    alertEver ||= !!escape.highAlert;
+    alertEver ||= isRaised(escape.shipAlert);
   };
   const bot = {
     get escape() {
@@ -307,7 +311,7 @@ describe('sneaking on high alert (#187): every sneak route stays open', () => {
   /** The deck on high alert the whole way: it never dies down. */
   const onHighAlert = () => {
     const bot = sneak();
-    bot.set({ ...bot.escape, highAlert: { left: Infinity } });
+    bot.set({ ...bot.escape, shipAlert: HELD_ALARM });
     return bot;
   };
 
@@ -322,7 +326,7 @@ describe('sneaking on high alert (#187): every sneak route stays open', () => {
       (escape) => officerFacingAway(escape) && researcher(escape).z < 22 && researcher(escape).direction === -1
     );
     bot.walk([13.5, 33.5], [13.5, 37], [ARMOURY_FRONT.x, ARMOURY_FRONT.z]);
-    expect(bot.escape.highAlert).not.toBeNull();
+    expect(bot.escape.shipAlert.level).toBe('alarm');
     expect(bot.caughtEver).toBe(false);
     expect(bot.atArmoury).toBe(true);
   });
@@ -348,7 +352,7 @@ describe('sneaking on high alert (#187): every sneak route stays open', () => {
     );
     bot.waitUntil(officerFacingAway);
     bot.walk([4.5, 41], [ARMOURY_FRONT.x, ARMOURY_FRONT.z]);
-    expect(bot.escape.highAlert).not.toBeNull();
+    expect(bot.escape.shipAlert.level).toBe('alarm');
     expect(bot.caughtEver).toBe(false);
     expect(bot.atArmoury).toBe(true);
   });
@@ -556,8 +560,9 @@ describe('the camera corridor (#188)', () => {
   it('has a camera raise high alert itself once its meter fills', () => {
     let escape = startArmed(PLAN);
     expect(escape.cameras.map(({ state }) => state)).toEqual(['sweeping', 'sweeping']);
-    for (let t = 0; t < west.period && !escape.highAlert; t += DT) escape = stepEscape(PLAN, escape, underWest, DT);
-    expect(escape.highAlert).not.toBeNull();
+    for (let t = 0; t < west.period && !isRaised(escape.shipAlert); t += DT)
+      escape = stepEscape(PLAN, escape, underWest, DT);
+    expect(escape.shipAlert.level).toBe('alarm');
     expect(escape.caught).toBe(false);
   });
 });
@@ -622,7 +627,7 @@ describe('a terminal’s screen (#202)', () => {
   });
 
   it('stays up after a choice: every switch in one visit, each reading off', () => {
-    let escape: Escape = { ...atScreen(), highAlert: { left: 40 } };
+    let escape: Escape = { ...atScreen(), shipAlert: { ...CALM, level: 'alarm' } };
     expect(statuses(escape)).toEqual(['on', 'on', 'on']);
     escape = hack(PLAN, escape, 'cameras');
     expect(escape.screen).toBe(terminal.id);
@@ -631,7 +636,7 @@ describe('a terminal’s screen (#202)', () => {
     expect(statuses(escape)).toEqual(['off', 'off', 'off']);
     expect(escape.cameras.map(({ state }) => state)).toEqual(['hacked', 'hacked']);
     expect(escape.lockedDoorOpen).toBe(true);
-    expect(escape.highAlert).toBeNull();
+    expect(escape.shipAlert.level).toBe('calm');
   });
 
   it('cameras: off, every camera on the deck hacked off for a while; on again by itself, or early from the screen', () => {
@@ -695,17 +700,21 @@ describe('a terminal’s screen (#202)', () => {
     expect(canPick(PLAN, open, 'door', atTerminal)).toBe(true);
   });
 
-  it('the alarm system: off, high alert called off and every panel hacked; on again, the panels live (no high alert)', () => {
-    const alerted: Escape = { ...atScreen(), highAlert: { left: 40 } };
-    const off = hack(PLAN, alerted, 'alarm');
-    expect(off.highAlert).toBeNull();
-    expect(off.panelsHacked.every(Boolean)).toBe(true);
-    expect(choiceStatus(off, 'alarm')).toBe('off');
-    const on = hack(PLAN, off, 'alarm');
-    expect(on.panelsHacked.some(Boolean)).toBe(false);
-    expect(on.highAlert).toBeNull();
-    expect(choiceStatus(on, 'alarm')).toBe('on');
-  });
+  it.each(['alarm', 'alert'] as const)(
+    'the alarm system: off, the ship called back to calm from %s (logged) and every panel hacked; on again, the panels live (still calm)',
+    (level) => {
+      const alerted: Escape = { ...atScreen(), shipAlert: { ...CALM, level } };
+      const off = hack(PLAN, alerted, 'alarm');
+      expect(off.shipAlert).toEqual(CALM);
+      expect(off.record.standDowns).toBe(1);
+      expect(off.panelsHacked.every(Boolean)).toBe(true);
+      expect(choiceStatus(off, 'alarm')).toBe('off');
+      const on = hack(PLAN, off, 'alarm');
+      expect(on.panelsHacked.some(Boolean)).toBe(false);
+      expect(on.shipAlert.level).toBe('calm');
+      expect(choiceStatus(on, 'alarm')).toBe('on');
+    }
+  );
 
   it('steps back from the screen, walking off, or downed', () => {
     expect(leaveScreen(atScreen()).screen).toBeNull();
@@ -766,7 +775,7 @@ describe('through the camera corridor (#188): from its checkpoint to the bridge 
   const inCorridor = (highAlert = false) => {
     const escape = startArmed(PLAN);
     const at = PLAN.checkpoints[escape.checkpoint].spawn;
-    const bot = sneak({ escape: highAlert ? { ...escape, highAlert: { left: Infinity } } : escape, at });
+    const bot = sneak({ escape: highAlert ? { ...escape, shipAlert: HELD_ALARM } : escape, at });
     return bot.walk([4.8, 41], [4.5, 44], [4.5, 47], [4.5, 50.3]);
   };
   /** On through the bridge checkpoint's sliding door, into the dark just inside: its checkpoint. */
@@ -970,7 +979,7 @@ describe('the bridge checkpoint and the bridge (#189, #213)', () => {
   });
 
   it('works on high alert, too: the desk guard awake, round the dark seam between the lights', () => {
-    const bot = atTheScreen({ ...startEscape(PLAN), highAlert: { left: Infinity } }, true);
+    const bot = atTheScreen({ ...startEscape(PLAN), shipAlert: HELD_ALARM }, true);
     expect(bot.escape.guards[DESK_GUARD].state).not.toBe('dozing');
     expect(canPick(PLAN, bot.escape, 'breach')).toBe(true);
     bot.hack('breach').waitUntil((escape) => crewOf(escape).every(({ state }) => state === 'gone'), 60);

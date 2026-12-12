@@ -13,7 +13,7 @@ export interface Post {
   look?: number;
   /**
    * Dozing here (#209): a guard stood at this post sees nothing until a noise
-   * wakes it (or high alert does); then it stays awake until the next Try again.
+   * wakes it (or the ship going above calm does); then it stays awake until the next Try again.
    */
   doze?: boolean;
 }

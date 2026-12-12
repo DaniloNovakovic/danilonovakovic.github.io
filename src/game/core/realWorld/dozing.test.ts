@@ -4,6 +4,7 @@ import { retry, startEscape, stepEscape } from './escape';
 import type { RealWorldRoom } from './labRoom';
 import { DECK_ESCAPE } from './shipDeck';
 import { startGuard, stepGuard, type Guard, type GuardPlan } from './stealth';
+import { CALM } from './shipAlert';
 
 /**
  * A dozing post (#209): the desk guard late in a long shift. It sees nothing
@@ -111,7 +112,7 @@ describe('a dozing post on the deck', () => {
   it('wakes every dozing guard on high alert', () => {
     const calm = stepEscape(PLAN, startEscape(PLAN), null, DT);
     expect(calm.guards[0].state).toBe('dozing');
-    const alerted = stepEscape(PLAN, { ...calm, highAlert: { left: 40 } }, null, DT);
+    const alerted = stepEscape(PLAN, { ...calm, shipAlert: { ...CALM, level: 'alarm' } }, null, DT);
     expect(alerted.guards[0].state).not.toBe('dozing');
     expect(alerted.guards[0].woken).toBe(true);
   });
@@ -133,7 +134,7 @@ describe('a dozing post on the deck', () => {
   });
 
   it('dozes off again after a Try again', () => {
-    const woken = stepEscape(PLAN, { ...startEscape(PLAN), highAlert: { left: 40 } }, null, DT);
-    expect(retry(PLAN, { ...woken, highAlert: null }).escape.guards[0].state).toBe('dozing');
+    const woken = stepEscape(PLAN, { ...startEscape(PLAN), shipAlert: { ...CALM, level: 'alarm' } }, null, DT);
+    expect(retry(PLAN, { ...woken, shipAlert: CALM }).escape.guards[0].state).toBe('dozing');
   });
 });

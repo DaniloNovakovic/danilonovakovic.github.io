@@ -60,7 +60,7 @@ import { createRealWorldAudio } from './realWorldAudio';
 import { createSnores } from './snoring';
 import { createFixtures, isHoldPrompt, type PromptText } from './fixtures';
 import { createHeldBlaster } from './heldBlaster';
-import { createHighAlert, type HighAlertText } from './highAlert';
+import { createShipAlertView, type ShipAlertText } from './shipAlertView';
 import { createHitHaze } from './hitHaze';
 import { startFrameLoop } from './frameLoop';
 import { createInkPass } from './inkPass';
@@ -91,7 +91,7 @@ export interface RealWorldCallbacks {
 }
 
 /** Words the real world shows, from the i18n messages. */
-export type RealWorldText = PromptText & ArmouryText & HighAlertText & ScreenText;
+export type RealWorldText = PromptText & ArmouryText & ShipAlertText & ScreenText;
 
 export interface RealWorldHandle {
   /** Call from a click: unpauses and takes pointer lock back (desktop). */
@@ -198,7 +198,7 @@ export function bootRealWorld(
   // The research floor's corridor cameras (#234), in the lab's built room: the floor's own.
   const upstairsCameras = createDeckCameras(lab, DECK_ESCAPE, host, 'upper');
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
-  const highAlert = createHighAlert(ship, DECK_ESCAPE, host, text);
+  const shipAlert = createShipAlertView(ship, DECK_ESCAPE, host, text);
   // The real world's sounds share one AudioContext, started by the player's clicks and keys.
   const audio = createRealWorldAudio();
   const pods = createEscapePods(ship, DECK_ESCAPE, audio);
@@ -446,7 +446,7 @@ export function bootRealWorld(
       coffee.show(escape, explorer.walker, dt);
       snores.show(escape, explorer.walker);
     }
-    highAlert.show(escape, alarmHacking(), seconds);
+    shipAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
   };
@@ -715,7 +715,7 @@ export function bootRealWorld(
       upstairsCameras.dispose();
       screens.dispose();
       armoury.dispose();
-      highAlert.dispose();
+      shipAlert.dispose();
       held.dispose();
       haze.dispose();
       fixtures.dispose();

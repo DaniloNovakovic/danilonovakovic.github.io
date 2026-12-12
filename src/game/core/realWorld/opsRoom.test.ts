@@ -4,6 +4,7 @@ import { operate, shoot, startEscape, stepEscape, type Escape } from './escape';
 import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
 import { lightAt, noticeRate } from './stealth';
+import { isRaised } from './shipAlert';
 
 /**
  * The ops room's glass onto the pod corridor, and the corridor's emergency
@@ -68,8 +69,8 @@ describe('the ops room’s glass and the pod corridor (#214)', () => {
       const saw = witnessed(startEscape(PLAN));
       expect(navigator(saw).state).toBe('raising');
       expect(navigator(saw).task).toMatchObject({ kind: 'raise', panel: muster });
-      const raised = run(saw, null, 40, (now) => !!now.highAlert);
-      expect(raised.highAlert).not.toBeNull();
+      const raised = run(saw, null, 40, (now) => isRaised(now.shipAlert));
+      expect(raised.shipAlert.level).toBe('alarm');
       expect(Math.hypot(navigator(raised).patrol.x - stand.x, navigator(raised).patrol.z - stand.z)).toBeLessThan(0.6);
     });
 
@@ -77,7 +78,7 @@ describe('the ops room’s glass and the pod corridor (#214)', () => {
       const hacked = operate(PLAN, startEscape(PLAN), 'alarm:bridge');
       const after = run(witnessed(hacked), null, 40, (now) => navigator(now).state !== 'raising');
       expect(navigator(after).state).toBe('searching');
-      expect(run(after, null, 10).highAlert).toBeNull();
+      expect(run(after, null, 10).shipAlert.level).toBe('calm');
     });
   });
 });
