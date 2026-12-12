@@ -9,6 +9,7 @@ import {
 } from '@/game/core/realWorld/flight';
 import type { PropKit } from '../labProps';
 import { droneBody } from '../storeProps';
+import { HUD_INK } from './flightLook';
 import { coffeeCup, dropHalo, hullPatch, POWER_UP_COLOURS, wideStun } from './flightMeshes';
 
 /** Drops float a little over the field; the buddy flies as low as the ship. */
@@ -72,15 +73,16 @@ function tuckedDrone(kit: PropKit, radius: number) {
 function chips(overlay: HTMLElement) {
   const row = document.createElement('div');
   row.className =
-    'pointer-events-none absolute left-3 top-10 flex flex-col items-start gap-2 font-mono text-xs font-bold text-white [text-shadow:0_1px_2px_#000]';
+    'pointer-events-none absolute left-3 top-10 flex flex-col items-start gap-3 font-(family-name:--font-ui) text-sm font-bold';
+  row.style.color = HUD_INK.text;
   const each = {} as Record<PowerUpKind, { chip: HTMLElement; fill: HTMLElement }>;
   for (const kind of POWER_UP_KINDS) {
     const chip = document.createElement('div');
-    chip.className = 'flex flex-col items-center rounded border border-[#0b0e1c] bg-[#0b0e1c]/60 px-2 py-1';
+    chip.className = `flex flex-col items-center px-2 py-1 ${HUD_INK.box}`;
     chip.style.display = 'none';
     chip.append(LABEL[kind]);
     const bar = document.createElement('div');
-    bar.className = 'mt-1 h-1 w-14 overflow-hidden rounded-full bg-white/25';
+    bar.className = 'mt-1 h-1.5 w-14 overflow-hidden border border-current';
     const fill = document.createElement('div');
     fill.className = 'h-full origin-left';
     fill.style.background = css(POWER_UP_COLOURS[kind]);

@@ -1,6 +1,8 @@
 import {
+  BackSide,
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   CapsuleGeometry,
   CircleGeometry,
   ConeGeometry,
@@ -23,7 +25,7 @@ import { insectOfficer, type Alien } from '../insectAlien';
 import { glass, type PropKit } from '../labProps';
 import { CONE_OPACITY } from '../sightCone';
 import { NIGHT_LAB, seededRandom, type Toon } from '../toon';
-import { FLIGHT_LOOK } from './flightLook';
+import { FLIGHT_INK, INK_TONES } from './flightLook';
 
 /**
  * Flight Home's low-poly toon pieces (#239, #240): Danilo's ship, the drones,
@@ -32,8 +34,39 @@ import { FLIGHT_LOOK } from './flightLook';
  * (-z); the ink pass outlines everything but the glowing things and the stars.
  */
 
-/** The cleaning drones' enamel (their bigger siblings fly), Danilo's hull, space. */
-export const FLIGHT_COLOURS = FLIGHT_LOOK.colours;
+/**
+ * What each piece is drawn in (#274, white pen on black card): a grey the pen
+ * turns into solid ink, cross-hatching, strokes or bare card, or a spot colour
+ * kept for danger. Danilo's hull is the one solid-white thing on the field, so
+ * he's always the brightest; the enemies are hatched; their shots are the
+ * only big patches of colour.
+ */
+export const FLIGHT_COLOURS = {
+  space: 0x000000,
+  hull: INK_TONES.solid,
+  wing: INK_TONES.cross,
+  canopy: INK_TONES.strokes,
+  engine: INK_TONES.solid,
+  drone: INK_TONES.cross,
+  droneDark: INK_TONES.bare,
+  lens: 0xff3b30,
+  /** Danilo's shot: a stroke of the pen, no colour. */
+  shot: INK_TONES.solid,
+  /** Enemy shots, the spot inks: hot pink round ones, orange stars. */
+  bolt: 0xff2e88,
+  spike: 0xff6a00,
+  saucer: INK_TONES.cross,
+  saucerDark: INK_TONES.bare,
+  saucerLight: INK_TONES.solid,
+  saucerLightOut: INK_TONES.bare,
+  chitin: INK_TONES.strokes,
+  eye: 0xff4f8b,
+  star: FLIGHT_INK.ink,
+  /** A hit's flash over an enemy, and a knock-out's spark (#277). */
+  flash: INK_TONES.solid,
+  /** A bubble's rim and glint: what says "round glass" from above. */
+  bubbleRim: FLIGHT_INK.ink
+} as const;
 
 const noInk = <T extends Object3D>(object: T): T => {
   object.userData.noInk = true;
@@ -65,7 +98,28 @@ export function danilosShip(toon: Toon) {
   );
   engine.rotation.x = Math.PI / 2;
   root.add(engine);
+  root.add(...keyline(root));
   return root;
+}
+
+/**
+ * Danilo's keyline (#274): a black band round his ship's silhouette (each
+ * solid part again, `KEYLINE` times as big, only its far side drawn), so the
+ * white ship stays apart from anything hatched behind it, a searchlight's
+ * cone included. The pen still outlines its outer edge.
+ */
+const KEYLINE = 1.22;
+function keyline(root: Group) {
+  const black = new MeshBasicMaterial({ color: 0x000000, side: BackSide, fog: false });
+  return root.children
+    .filter((part): part is Mesh => part instanceof Mesh && !part.userData.noInk)
+    .map((part) => {
+      const band = noInk(new Mesh(part.geometry, black));
+      band.position.copy(part.position);
+      band.rotation.copy(part.rotation);
+      band.scale.copy(part.scale).multiplyScalar(KEYLINE);
+      return band;
+    });
 }
 
 const glowMaterials = new Map<number, MeshBasicMaterial>();
@@ -101,23 +155,48 @@ export function sweepDrone(toon: Toon) {
   return { root, rotors };
 }
 
-/** Danilo's shot: a short warm streak. */
+/**
+ * The shots' look (#274), in metres. Three ways apart besides colour:
+ * Danilo's are long thin pen strokes, white; a soft one is a round blot as
+ * wide as it really hits, ringed in pen a little way out (a ring says "you
+ * can shoot this down"); a spiky one is a bare star, no ring.
+ */
+const SHOT_SIZES = {
+  stroke: { radius: 0.05, length: 0.75 },
+  blot: 0.22,
+  /** The pen ring round a soft shot: from, to (radius). */
+  ring: [0.3, 0.37],
+  /** The spiky star's core; its points reach 2.6 times as far. */
+  star: 0.18
+} as const;
+
+/** Danilo's shot: a stroke of the white pen, up the field. */
 export const shotMesh = () => {
-  const shot = noInk(new Mesh(new CapsuleGeometry(0.07, 0.5, 2, 6), glow(FLIGHT_COLOURS.shot)));
+  const { radius, length } = SHOT_SIZES.stroke;
+  const shot = noInk(new Mesh(new CapsuleGeometry(radius, length, 2, 6), glow(FLIGHT_COLOURS.shot)));
   shot.rotation.x = Math.PI / 2;
   return shot;
 };
 
-/** A soft shot (#240): smooth, round and pink, no outline. The blaster stuns it out of the air. */
-export const boltMesh = () => noInk(new Mesh(new SphereGeometry(0.22, 12, 8), glow(FLIGHT_COLOURS.bolt)));
+/**
+ * A soft shot (#240): a smooth round blot of hot pink in a pen ring, the ring
+ * turned to face a camera tilted `tilt` radians down. The blaster stuns it out of the air.
+ */
+export function boltMesh(tilt: number) {
+  const blot = noInk(new Mesh(new SphereGeometry(SHOT_SIZES.blot, 12, 8), glow(FLIGHT_COLOURS.bolt)));
+  const ring = noInk(new Mesh(new RingGeometry(...SHOT_SIZES.ring, 20), glow(FLIGHT_INK.ink)));
+  ring.rotation.x = -tilt;
+  blot.add(ring);
+  return blot;
+}
 
 /**
- * A spiky shot (#240): hard and outlined, a burst of spikes in burnt orange,
- * the blaster can't touch it. Shape tells it from a soft one, even in greyscale:
+ * A spiky shot (#240): hard, a burst of spikes in solid orange, no ring: the
+ * blaster can't touch it. Shape tells it from a soft one, even in greyscale:
  * one geometry (each face of a small icosahedron raised into a point), one draw.
  */
 export function spikeMesh() {
-  const core = new IcosahedronGeometry(0.16, 0).toNonIndexed();
+  const core = new IcosahedronGeometry(SHOT_SIZES.star, 0).toNonIndexed();
   const corners = core.getAttribute('position');
   const positions: number[] = [];
   for (let i = 0; i < corners.count; i += 3) {
@@ -134,7 +213,8 @@ export function spikeMesh() {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.computeVertexNormals();
-  return new Mesh(geometry, glow(FLIGHT_COLOURS.spike));
+  // No pen over it: its facets' lines would wash the orange out.
+  return noInk(new Mesh(geometry, glow(FLIGHT_COLOURS.spike)));
 }
 
 /** How many rim lights a saucer has: they go dark a few at a time as it takes hits. */
@@ -170,7 +250,7 @@ export function crewedSaucer(toon: Toon) {
   body.add(
     noInk(
       place(
-        new Mesh(new SphereGeometry(0.38, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), glass(NIGHT_LAB.glass, 0.3)),
+        new Mesh(new SphereGeometry(0.38, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), glass(INK_TONES.solid, 0.3)),
         0,
         0.2
       )
@@ -299,7 +379,7 @@ export function escapeBubble(kit: PropKit, radius: number) {
   // Stood in the middle of the ball.
   pilot.root.position.y = -1.05 * scale;
   pivot.add(pilot.root);
-  const ball = noInk(new Mesh(new SphereGeometry(radius, 16, 10), glass(NIGHT_LAB.glass, BUBBLE_STYLE.glassOpacity)));
+  const ball = noInk(new Mesh(new SphereGeometry(radius, 16, 10), glass(INK_TONES.solid, BUBBLE_STYLE.glassOpacity)));
   const face = new Group();
   const shine = (opacity: number) =>
     new MeshBasicMaterial({
@@ -326,13 +406,25 @@ export function escapeBubble(kit: PropKit, radius: number) {
   return { root, pivot, pilot, face };
 }
 
-/** The stars far below the field: a wide box of points, scrolled toward Danilo to fly. */
-export const STARS = { count: 900, width: 120, below: { near: 6, far: 50 }, depth: 140 } as const;
+/**
+ * The stars far below the field: a wide box of pen specks, scrolled toward
+ * Danilo to fly, and among them a few bigger stars drawn as little pen
+ * asterisks (`sparkles`, each `size` CSS pixels across, of `strokes` lines).
+ */
+export const STARS = {
+  count: 900,
+  width: 120,
+  below: { near: 6, far: 50 },
+  depth: 140,
+  speck: 1.6,
+  sparkles: { count: 60, size: 9, strokes: 3 }
+} as const;
 
-export function starField() {
-  const random = seededRandom(239);
+/** `count` points scattered through the star box, seeded so they fall the same way every time. */
+function starPoints(seed: number, count: number) {
+  const random = seededRandom(seed);
   const positions: number[] = [];
-  for (let i = 0; i < STARS.count; i++) {
+  for (let i = 0; i < count; i++) {
     positions.push(
       (random() - 0.5) * STARS.width,
       -(STARS.below.near + random() * (STARS.below.far - STARS.below.near)),
@@ -341,14 +433,53 @@ export function starField() {
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  const material = new PointsMaterial({
-    color: FLIGHT_COLOURS.star,
-    size: 2,
-    sizeAttenuation: false,
-    fog: false,
-    depthWrite: false
-  });
-  return noInk(new Points(geometry, material));
+  return geometry;
+}
+
+/** A pen asterisk, drawn once on a small canvas, for the bigger stars. */
+function asterisk() {
+  const size = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const pen = canvas.getContext('2d');
+  if (pen) {
+    pen.strokeStyle = `#${FLIGHT_COLOURS.star.toString(16).padStart(6, '0')}`;
+    pen.lineWidth = 3;
+    pen.lineCap = 'round';
+    const { strokes } = STARS.sparkles;
+    for (let i = 0; i < strokes; i++) {
+      // A little off true, like a hand's.
+      const angle = (i / strokes) * Math.PI + 0.2 + (i % 2) * 0.12;
+      const [dx, dy] = [Math.cos(angle) * 13, Math.sin(angle) * 13];
+      pen.beginPath();
+      pen.moveTo(size / 2 - dx, size / 2 - dy);
+      pen.lineTo(size / 2 + dx, size / 2 + dy);
+      pen.stroke();
+    }
+  }
+  return new CanvasTexture(canvas);
+}
+
+/** The star field: the specks, with the asterisks as their child (scroll both). */
+export function starField() {
+  const points = (geometry: BufferGeometry, size: number, map?: CanvasTexture) =>
+    noInk(
+      new Points(
+        geometry,
+        new PointsMaterial({
+          color: map ? 0xffffff : FLIGHT_COLOURS.star,
+          size,
+          map,
+          transparent: !!map,
+          sizeAttenuation: false,
+          fog: false,
+          depthWrite: false
+        })
+      )
+    );
+  const specks = points(starPoints(239, STARS.count), STARS.speck);
+  specks.add(points(starPoints(274, STARS.sparkles.count), STARS.sparkles.size, asterisk()));
+  return specks;
 }
 
 /** Free every geometry and material under `root` (shared materials only once). */
@@ -361,17 +492,23 @@ export function disposeAll(root: Object3D) {
       for (const material of list) materials.add(material);
     }
   });
-  for (const material of materials) material.dispose();
+  for (const material of materials) {
+    if (material instanceof PointsMaterial) material.map?.dispose();
+    material.dispose();
+  }
   for (const material of glowMaterials.values()) material.dispose();
   glowMaterials.clear();
 }
 
-/** Each power-up's colour (#242), for its halo and its chip: but they read apart by shape first. */
+/**
+ * Each power-up's halo and chip colour (#242): all in the pen since #274
+ * (colour is kept for danger); they read apart by shape and by name.
+ */
 export const POWER_UP_COLOURS = {
-  coffee: 0xc8874a,
-  buddy: NIGHT_LAB.fluid,
-  wide: FLIGHT_COLOURS.shot,
-  patch: NIGHT_LAB.paper
+  coffee: FLIGHT_INK.ink,
+  buddy: FLIGHT_INK.ink,
+  wide: FLIGHT_INK.ink,
+  patch: FLIGHT_INK.ink
 } as const;
 
 /** Coffee (#242): a mug from the break room's machine, a handle on its side, coffee to the brim. */

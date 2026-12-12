@@ -8,7 +8,8 @@ import {
   Vector3,
   type BufferAttribute,
   type Mesh,
-  type Object3D
+  type Object3D,
+  type Points
 } from 'three';
 import {
   droneSeenAt,
@@ -30,7 +31,7 @@ import { createHitHaze } from '../hitHaze';
 import { createInkPass } from '../inkPass';
 import type { PropKit } from '../labProps';
 import { createRealWorldAudio } from '../realWorldAudio';
-import { makeToon, NIGHT_LAB } from '../toon';
+import { makeToon } from '../toon';
 import { mountWebGLCanvas } from '../webglCanvas';
 import { installFlightDebugHook } from './flightDebugHook';
 import { createFlightInput } from './flightInput';
@@ -52,7 +53,7 @@ import {
   STARS,
   sweepDrone
 } from './flightMeshes';
-import { FLIGHT_LOOK } from './flightLook';
+import { FLIGHT_INK } from './flightLook';
 import { createFlightPowerUps } from './flightPowerUps';
 import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
@@ -108,6 +109,8 @@ const POD_TUMBLE = 0.5;
 const BANK = { max: 0.5, perSpeed: 0.06 };
 /** Stars stream past this fast; slower under reduced motion. */
 const STAR_SPEED = { normal: 14, reduced: 4 };
+/** The line boil cycles through this many drawings of each line. */
+const BOIL_DRAWINGS = 64;
 
 /** The field's flat ground to the world: `x` across, up the field is -z. */
 const toWorld = (object: Object3D, x: number, y: number, height = 0) => object.position.set(x, height, -y);
@@ -139,7 +142,8 @@ export function bootFlightHome(
   const scene = new Scene();
   scene.background = new Color(FLIGHT_COLOURS.space);
   const camera = new PerspectiveCamera(50, 1, 0.5, 200);
-  const sky = new HemisphereLight(0xc8d4ff, 0x2a3566, 1.6);
+  // Neutral light (#274): a tinted one would turn the greys into colour, and the pen keeps colour for danger.
+  const sky = new HemisphereLight(0xffffff, 0x404040, 1.6);
   const sun = new DirectionalLight(0xffffff, 1.4);
   sun.position.set(-0.4, 1, 0.5);
   scene.add(sky, sun);
@@ -151,7 +155,7 @@ export function bootFlightHome(
   const saucers = Array.from({ length: formation.columns * formation.rows }, () => crewedSaucer(toon));
   const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => flyingPod(kit));
   const shots = Array.from({ length: most.shots }, shotMesh);
-  const bolts = Array.from({ length: most.bolts }, boltMesh);
+  const bolts = Array.from({ length: most.bolts }, () => boltMesh(TILT));
   const spikes = Array.from({ length: most.spikes }, spikeMesh);
   const stars = starField();
   const playfield = new Group();
@@ -166,7 +170,7 @@ export function bootFlightHome(
   scene.add(playfield);
   const hud = createFlightHud(host, reducedMotion);
 
-  const ink = createInkPass(renderer, camera, FLIGHT_LOOK.ink, FLIGHT_LOOK.pass);
+  const ink = createInkPass(renderer, camera, FLIGHT_INK.ink, FLIGHT_INK.pass);
   const haze = createHitHaze(host, reducedMotion);
   const audio = createRealWorldAudio();
   const sounds = createFlightSounds(audio);
@@ -271,16 +275,21 @@ export function bootFlightHome(
     show(dt);
   };
 
-  const starPositions = stars.geometry.getAttribute('position') as BufferAttribute;
+  // The specks and, their child, the pen asterisks.
+  const starPositions = [stars, ...stars.children].map(
+    (layer) => (layer as Points).geometry.getAttribute('position') as BufferAttribute
+  );
   const scrollStars = (dt: number) => {
     const speed = reducedMotion ? STAR_SPEED.reduced : STAR_SPEED.normal;
-    const array = starPositions.array as Float32Array;
     const back = STARS.depth * 0.3;
-    for (let i = 2; i < array.length; i += 3) {
-      array[i] += speed * dt;
-      if (array[i] > back) array[i] -= STARS.depth;
+    for (const positions of starPositions) {
+      const array = positions.array as Float32Array;
+      for (let i = 2; i < array.length; i += 3) {
+        array[i] += speed * dt;
+        if (array[i] > back) array[i] -= STARS.depth;
+      }
+      positions.needsUpdate = true;
     }
-    starPositions.needsUpdate = true;
   };
 
   const showPool = (pool: readonly Mesh[], points: readonly Vec[], height: number) =>
@@ -353,11 +362,8 @@ export function bootFlightHome(
     searchlights.project(camera, w, h);
     bubbles.project(camera, w, h);
     hud.project(camera, w, h);
-    ink.render(
-      scene,
-      camera,
-      reducedMotion || !FLIGHT_LOOK.boil ? 0 : Math.floor((performance.now() / 1000) * FLIGHT_LOOK.boil) % 64
-    );
+    // The pen redraws on the game clock: the lines hold still paused and through a hit-stop.
+    ink.render(scene, camera, reducedMotion ? 0 : Math.floor(clock * FLIGHT_INK.boil) % BOIL_DRAWINGS);
   });
 
   // Dev only: `window.__flightDebug` for agents and Playwright (read, freeze and step).

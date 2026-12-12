@@ -20,13 +20,13 @@ const LINE_CSS_PX = 1.8;
 const WOBBLE = 0.9;
 
 /**
- * How the fills come out under the ink. `colour`: as lit (the ship). The rest
- * draw on a black card (#274): `hatch`, each fill's brightness as diagonal
- * pen hatching; `glow`, dark fills with lines in each fill's own hue, glowing;
- * `gouge`, brightness as engraved horizontal lines, thicker where it's lighter.
- * In all three, strongly coloured pixels (shots, danger) keep their colour.
+ * How the fills come out under the ink. `colour`: as lit (the ship). `hatch`
+ * (#274, the flight): on a black card, each fill's brightness becomes pen
+ * hatching in the ink's colour, light parts solid, mid tones cross-hatched,
+ * dark ones single strokes or bare card; strongly coloured pixels (shots,
+ * danger) keep their colour.
  */
-export type InkTone = 'colour' | 'hatch' | 'glow' | 'gouge';
+export type InkTone = 'colour' | 'hatch';
 
 /** An ink look: everything optional, the ship's look by default. */
 export interface InkLook {
@@ -34,26 +34,24 @@ export interface InkLook {
   /** Line weight and wobble, in CSS pixels and a share of the weight. */
   line?: number;
   wobble?: number;
-  /** The card under the ink (the background's tone, darkest). */
+  /** `hatch`: the card under the ink. */
   paper?: number;
-  /** Hatch or gouge spacing, CSS pixels. */
+  /** `hatch`: the gap between strokes, CSS pixels. */
   spacing?: number;
-  /** Brightness (linear) where hatching starts, cross-hatching starts, and it goes solid. */
+  /** `hatch`: the brightness (linear) where strokes start, cross-hatching starts, and it goes solid. */
   levels?: readonly [number, number, number];
-  /** A pixel at least this colourful (max - min channel) keeps its colour. */
+  /** `hatch`: a pixel at least this colourful (max - min channel) keeps its colour. */
   spot?: number;
-  /** Paper grain on the card, 0..1. */
+  /** `hatch`: paper grain on the card, 0..1. */
   grain?: number;
-  /** A soft halo round each line, 0..1 (`glow` only). */
-  halo?: number;
 }
 
-const TONES: Record<InkTone, number> = { colour: 0, hatch: 1, glow: 2, gouge: 3 };
+const TONES: Record<InkTone, number> = { colour: 0, hatch: 1 };
 
 const FRAGMENT = /* glsl */ `
   uniform sampler2D tColor, tDepth, tNormal;
   uniform vec2 res;
-  uniform float thick, wobble, near, far, boil, spacing, spot, grain, halo;
+  uniform float thick, wobble, near, far, boil, spacing, spot, grain;
   uniform vec3 ink, paper, levels;
   varying vec2 vUv;
   float lin(float d) { float z = d * 2.0 - 1.0; return (2.0 * near * far) / (far + near - z * (far - near)); }
@@ -71,34 +69,23 @@ const FRAGMENT = /* glsl */ `
     float normalEdge = step(0.35, 1.0 - dot(n, n0));
     return max(depthEdge, normalEdge);
   }
-  float edgesAt(vec2 uv, vec2 o) {
-    float e = 0.0;
-    e = max(e, edgeAt(uv, vec2(o.x, 0.0))); e = max(e, edgeAt(uv, vec2(-o.x, 0.0)));
-    e = max(e, edgeAt(uv, vec2(0.0, o.y))); e = max(e, edgeAt(uv, vec2(0.0, -o.y)));
-    e = max(e, edgeAt(uv, o * 0.7)); e = max(e, edgeAt(uv, -o * 0.7));
-    e = max(e, edgeAt(uv, vec2(o.x, -o.y) * 0.7)); e = max(e, edgeAt(uv, vec2(-o.x, o.y) * 0.7));
-    return e;
-  }
-  // A pen line every spacing pixels along u, w its share of the gap: 1 on the line.
+  #if TONE == 1
+  // A pen stroke every spacing pixels along u, w its share of the gap: 1 on the stroke.
   float strokes(float u, float w) {
     float d = abs(fract(u) - 0.5) * 2.0;
     return 1.0 - smoothstep(w, w + 0.18, d);
   }
+  // How much of the card the pen covers at this brightness: none, strokes, cross-hatching, solid.
   float cover(float tone, vec2 p) {
-    float n = (noise(p / 38.0 + boil * 5.3) - 0.5) * 0.6;
-  #if TONE == 1
     if (tone >= levels.z) return 1.0;
     if (tone < levels.x) return 0.0;
+    // The strokes wander a little, and are redrawn with the boil.
+    float n = (noise(p / 38.0 + boil * 5.3) - 0.5) * 0.6;
     float a = strokes((p.x + p.y) / spacing + n, 0.22);
     if (tone < levels.y) return a;
     return max(a, strokes((p.x - p.y) / spacing - n, 0.22));
-  #else
-    if (tone >= levels.z) return 1.0;
-    if (tone < levels.x) return 0.0;
-    float t = smoothstep(levels.x, levels.z, tone);
-    return strokes(p.y / spacing + n * 0.5, t * 0.95);
-  #endif
   }
+  #endif
   void main() {
     vec2 px = 1.0 / res;
     vec2 seed = vec2(boil * 7.13, boil * 3.71);
@@ -107,34 +94,23 @@ const FRAGMENT = /* glsl */ `
     d0 = lin(texture2D(tDepth, uv).x);
     n0 = texture2D(tNormal, uv).xyz * 2.0 - 1.0;
     vec2 o = thick * px;
-    float e = edgesAt(uv, o);
+    float e = 0.0;
+    e = max(e, edgeAt(uv, vec2(o.x, 0.0))); e = max(e, edgeAt(uv, vec2(-o.x, 0.0)));
+    e = max(e, edgeAt(uv, vec2(0.0, o.y))); e = max(e, edgeAt(uv, vec2(0.0, -o.y)));
+    e = max(e, edgeAt(uv, o * 0.7)); e = max(e, edgeAt(uv, -o * 0.7));
+    e = max(e, edgeAt(uv, vec2(o.x, -o.y) * 0.7)); e = max(e, edgeAt(uv, vec2(-o.x, o.y) * 0.7));
     // The ink thins out with distance, like a pen lifting.
     float fade = clamp(1.15 - d0 / 34.0, 0.35, 1.0);
     vec3 c = texture2D(tColor, vUv).rgb;
-  #if TONE == 0
-    gl_FragColor = vec4(mix(c, ink, e * fade), 1.0);
-  #else
+  #if TONE == 1
     vec2 p = vUv * res;
     float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-    vec3 line = ink;
-    #if TONE == 2
-      vec3 base = c;
-      // Each line in the hue of what it outlines: the brightest fill beside it, at full strength.
-      vec3 near1 = max(max(texture2D(tColor, uv + vec2(o.x, 0.0)).rgb, texture2D(tColor, uv - vec2(o.x, 0.0)).rgb),
-        max(texture2D(tColor, uv + vec2(0.0, o.y)).rgb, texture2D(tColor, uv - vec2(0.0, o.y)).rgb));
-      near1 = max(near1, c);
-      float peak = max(near1.r, max(near1.g, near1.b));
-      line = peak > 0.02 ? mix(ink, near1 / peak, 0.85) : ink;
-      float soft = edgesAt(uv, o * 2.6);
-      base = mix(base, line, soft * halo * (1.0 - e));
-    #else
-      float tone = dot(c, vec3(0.299, 0.587, 0.114));
-      vec3 base = mix(paper, ink, cover(tone, p));
-    #endif
+    vec3 base = mix(paper, ink, cover(dot(c, vec3(0.299, 0.587, 0.114)), p));
     base += (noise(p * 0.9 + boil * 13.0) - 0.5) * grain;
-    base = mix(base, c, step(spot, chroma));
-    gl_FragColor = vec4(mix(base, line, e * fade), 1.0);
+    // Spot colour stays itself.
+    c = mix(base, c, step(spot, chroma));
   #endif
+    gl_FragColor = vec4(mix(c, ink, e * fade), 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -153,7 +129,7 @@ export interface InkPass {
 /**
  * Screen-space ink (ADR-0007): edges come from depth and normals, so the line
  * keeps one weight at any distance, with a slight hand-drawn wobble. `look`
- * turns the fills into hatching, glow or engraving on a black card (#274);
+ * turns the fills into pen hatching on a black card (#274);
  * left out, it's the ship's look.
  */
 export function createInkPass(
@@ -185,8 +161,7 @@ export function createInkPass(
       spacing: { value: spacing },
       levels: { value: new Vector3(...(look.levels ?? [0.05, 0.2, 0.6])) },
       spot: { value: look.spot ?? 0.3 },
-      grain: { value: look.grain ?? 0 },
-      halo: { value: look.halo ?? 0 }
+      grain: { value: look.grain ?? 0 }
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: FRAGMENT
