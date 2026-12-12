@@ -518,8 +518,19 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      goes to look like any alien that heard one; the ship going above calm wakes it too.
      Woken, it stays awake until the next Try again.
    - **The eye.** At the bottom of the screen, an eye shows how visible you
-     are where you stand: shut and dark in the shadows, wide open and glowing
-     yellow in a pool of light. Hidden in the dark, the view says so too: its
+     are where you stand (`exposure`): shut and dark in the shadows, where
+     every alien makes you out only within its dark sight, wide open and
+     glowing yellow in a pool of light.
+   - **One visibility rule** (#266, decision (c)). `clarity` in
+     `core/realWorld/stealth.ts` decides how clearly anyone makes out someone
+     at a distance, from how lit the one being seen stands: an alien looking
+     for Danilo, and Danilo looking at an alien. The renderer draws each alien
+     by it (`alienShade.ts`): unlit and out of Danilo's dark sight it fades
+     into the dark, its eye glints and a cold rim showing first as it gets
+     close. Sight is mostly even (Danilo 12 m into full light, 4 m in the
+     dark; the aliens 8–10 m and 3 m): they see a little worse in the dark.
+     The research note that explains why goes in with #260. All numbers in
+     `STEALTH` and `SIGHT`. Hidden in the dark, the view says so too: its
      edges darken and the colour drains (a fade, no movement).
    - **The laundry's sliding doors.** The laundry opens off the break room
      through a sliding door that keeps the damp off the food, and out into
@@ -729,7 +740,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      cameras on the corridor's north wall, the existing camera rules
      unchanged: `gowning` looks west down the corridor at the gowning room's
      door, `office` east at the office's. Draft 3 had one night light
-     mid-corridor; a camera sees only `darkSight` (3 m) into the dark, so
+     mid-corridor; a camera sees only its `darkSight` (3 m) into the dark, so
      Danilo moved it to the doors: a night light over each door they keep,
      the middle of the corridor dark between them. Their sweeps (12 s, out of
      step) leave a clear way from the landing to the gowning room about half

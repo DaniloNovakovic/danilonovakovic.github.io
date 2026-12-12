@@ -16,7 +16,9 @@ import {
 import {
   autoDoorOpen,
   BLASTER,
+  clarity,
   deckRoom,
+  exposure,
   GLIMPSE,
   inSeat,
   isDozing,
@@ -34,8 +36,10 @@ import {
   type EscapePlan,
   type GuardKind,
   type Glimpse,
-  type Noise
+  type Noise,
+  type RealWorldRoom
 } from '@/game/core/realWorld';
+import { shadeAlien, type AlienShade } from './alienShade';
 import type { BuiltRoom } from './buildRoom';
 import { SEAT_HEIGHT } from './bridgeProps';
 import { insectOfficer, insectResearcher, type Alien, type AlienPose } from './insectAlien';
@@ -130,6 +134,8 @@ const TELL_SCALE = '1.6';
 interface GuardView {
   kind: GuardKind;
   alien: Alien;
+  /** How it's drawn for Danilo: faded into the dark when he can't make it out (#266). */
+  shade: AlienShade;
   cone: Group;
   /** How far it would make you out where you stand: what you see is what catches you. */
   seesFan: Mesh;
@@ -265,9 +271,9 @@ export function alertMarker(overlay: HTMLElement) {
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** Fully hidden at or under this light, not at all from `SHADE_FROM` up. */
-const SHADE_FULL = 0.2;
-const SHADE_FROM = 0.45;
+/** Fully hidden at or under this exposure (in the dark), not at all from `SHADE_FROM` up. */
+const SHADE_FULL = 0;
+const SHADE_FROM = 0.2;
 
 /**
  * Hidden in the dark, your view says so too: the edges close in and the
@@ -294,8 +300,9 @@ const eyeShape = (open: number) => {
 };
 
 /**
- * The light gem, as an eye: how visible you are where you stand, so the dark
- * is something you can read on a phone. Shut and navy in the dark (and the
+ * The light gem, as an eye: how visible you are where you stand (the core's
+ * `exposure`, #266), so the dark is something you can read on a phone. Shut
+ * and navy in the dark, where the aliens make you out only up close (and the
  * view shaded round its edges); wide open, warm yellow and glowing in the light.
  */
 function lightGem(overlay: HTMLElement) {
@@ -343,17 +350,17 @@ function lightGem(overlay: HTMLElement) {
   return {
     gem,
     shade,
-    show(light: number | null) {
-      gem.classList.toggle('hidden', light === null);
-      if (light === null) {
+    show(exposed: number | null) {
+      gem.classList.toggle('hidden', exposed === null);
+      if (exposed === null) {
         shade.style.opacity = '0';
         return;
       }
       // Steps of a few percent: no need to redraw every frame.
-      const step = Math.round(light * 40) / 40;
+      const step = Math.round(exposed * 40) / 40;
       if (step === shown) return;
       shown = step;
-      const open = Math.max(0, (step - 0.12) / 0.88);
+      const open = step;
       const shape = eyeShape(open);
       for (const path of [clipShape, white, outline]) path.setAttribute('d', shape);
       colour.copy(dark).lerp(lit, step);
@@ -366,6 +373,13 @@ function lightGem(overlay: HTMLElement) {
       gem.style.filter = `drop-shadow(0 0 ${Math.round(step * 8)}px rgba(255,211,110,${(step * 0.8).toFixed(2)})) drop-shadow(0 0 1.5px rgba(255,255,255,.9))`;
     }
   };
+}
+
+/** Drawn as Danilo makes it out from `player`: the same rule as its look at him, the other way round (#266). */
+function shadeAsSeen(view: GuardView, guard: Guard, room: RealWorldRoom, player: { x: number; z: number }) {
+  const { x, z } = guard.patrol;
+  const lit = lightAt(room, x, z);
+  view.shade.show(clarity('danilo', lit, Math.hypot(x - player.x, z - player.z)), exposure(lit));
 }
 
 export interface DeckActors {
@@ -452,13 +466,14 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     return {
       kind,
       alien,
+      shade: shadeAlien(alien.root),
       cone,
       seesFan: sees,
       fan,
       ...alertMarker(overlay),
       stride: 0,
       last: null,
-      sees: STEALTH.darkSight,
+      sees: SIGHT[kind].darkSight,
       hits: 0,
       buzzing: 0,
       down: -1,
@@ -619,13 +634,16 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       for (const view of guards) {
         view.cone.visible = false;
         view.marker.style.display = 'none';
+        // Looked down on through the grate, lit by its skylight: drawn as built.
+        view.shade.show(1, 1);
       }
       gem.show(null);
     },
     show(escape, player, seconds, dt) {
-      const light = lightAt(plan.room, player.x, player.z);
-      // The deck as it stands: the service passage's door open once it's been hacked, for the cones as for the look.
+      // The deck as it stands: the service passage's door open once it's been hacked, for the cones as for the look;
+      // the armoury's light on once its door is open.
       const room = deckRoom(plan, escape);
+      const light = lightAt(room, player.x, player.z);
       const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
@@ -638,6 +656,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         }
         buzz(view, guard, seconds, dt);
         fireBolts(view, guard, player, dt);
+        shadeAsSeen(view, guard, room, player);
         if (guard.state === 'stunned')
           return sitter === i ? slump(view, guard, seconds) : flop(view, guard, seconds, dt);
         view.down = -1;
@@ -678,7 +697,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       const near = [player, ...escape.guards.map((guard) => guard.patrol)];
       for (const { door, view } of deck.autoDoors) view.setOpen(autoDoorOpen(door, near));
       rings.step(dt);
-      gem.show(light);
+      gem.show(exposure(light));
     },
     project(camera, width, height) {
       guards.forEach((view, i) => {
@@ -707,6 +726,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       for (const view of guards) view.buzz.geometry.dispose();
       for (const view of guards) view.bolt.geometry.dispose();
       for (const view of guards) view.marker.remove();
+      for (const view of guards) view.shade.dispose();
       gem.gem.remove();
       gem.shade.remove();
     }

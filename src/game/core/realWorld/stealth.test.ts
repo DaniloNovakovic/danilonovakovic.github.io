@@ -11,6 +11,8 @@ import {
 } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
 import {
+  clarity,
+  exposure,
   hasLineOfSight,
   lightAt,
   noticeRate,
@@ -81,16 +83,24 @@ describe('being seen', () => {
 
   it('sees you far off in the light, only a few steps in the dark', () => {
     expect(noticeRate(SHIP_DECK, false, 'researcher', eye, { x: 13.5, z: 26.7 })).toBeGreaterThan(0);
-    expect(noticeRate(SHIP_DECK, false, 'researcher', eye, { x: 13.5, z: 20.6 + STEALTH.darkSight + 0.5 })).toBe(0);
     expect(
-      noticeRate(SHIP_DECK, false, 'researcher', { ...eye, z: 29.5 - STEALTH.darkSight + 0.3 }, { x: 13.5, z: 29.5 })
+      noticeRate(SHIP_DECK, false, 'researcher', eye, { x: 13.5, z: 20.6 + SIGHT.researcher.darkSight + 0.5 })
+    ).toBe(0);
+    expect(
+      noticeRate(
+        SHIP_DECK,
+        false,
+        'researcher',
+        { ...eye, z: 29.5 - SIGHT.researcher.darkSight + 0.3 },
+        { x: 13.5, z: 29.5 }
+      )
     ).toBeGreaterThan(0);
   });
 
   it('makes you out in the dark if you stand right in front of it, but slowly', () => {
     const dark = { x: 13.5, z: 29.5 };
     expect(lightAt(SHIP_DECK, dark.x, dark.z)).toBeLessThan(0.3);
-    expect(sightRange('officer', STEALTH.ambient)).toBe(STEALTH.darkSight);
+    expect(sightRange('officer', STEALTH.ambient)).toBe(SIGHT.officer.darkSight);
     const inDark = noticeRate(SHIP_DECK, false, 'researcher', { ...eye, z: dark.z - 2 }, dark);
     const inLight = noticeRate(SHIP_DECK, false, 'researcher', { ...eye, z: 26.7 - 2 }, { x: 13.5, z: 26.7 });
     expect(inDark).toBeGreaterThan(0);
@@ -117,6 +127,75 @@ describe('being seen', () => {
     expect(hasLineOfSight(SHIP_DECK, true, outside, { x: 6, z: serviceDoor.z })).toBe(false);
     // The coat rack in the laundry.
     expect(hasLineOfSight(SHIP_DECK, true, { x: 6, z: 20 }, { x: 10.5, z: 20 })).toBe(false);
+  });
+});
+
+describe('one visibility rule, both ways (#266)', () => {
+  /** A long, bare hall, east–west: an officer at its west end, facing east down it. */
+  const HALL: RealWorldRoom = {
+    walls: ['############', '#..........#', '#..........#', '#..........#', '############'],
+    furniture: [],
+    wake: { x: 4.5, z: 7.5, yaw: 0 }
+  };
+  const EAST = -Math.PI / 2;
+  const officer = { x: 6, z: 7.5, yaw: EAST };
+  const lightOver = (...at: Array<{ x: number; z: number }>): RealWorldRoom => ({ ...HALL, strips: at });
+  /** Each side's look at the other: the officer's at Danilo, Danilo's at the officer (how clearly he's drawn). */
+  function looks(room: RealWorldRoom, danilo: { x: number; z: number }) {
+    const apart = Math.hypot(danilo.x - officer.x, danilo.z - officer.z);
+    return {
+      officerSees: noticeRate(room, false, 'officer', officer, danilo) > 0,
+      daniloSees: clarity('danilo', lightAt(room, officer.x, officer.z), apart) > 0
+    };
+  }
+
+  it('a lit alien, Danilo in the dark: he sees it, it doesn’t see him (the stealth game)', () => {
+    const danilo = { x: 11, z: 7.5 };
+    const room = lightOver(officer);
+    expect(lightAt(room, danilo.x, danilo.z)).toBeCloseTo(STEALTH.ambient);
+    expect(looks(room, danilo)).toEqual({ officerSees: false, daniloSees: true });
+    expect(clarity('danilo', lightAt(room, officer.x, officer.z), 5)).toBe(1);
+  });
+
+  it('both lit: each sees the other', () => {
+    const danilo = { x: 11, z: 7.5 };
+    expect(looks(lightOver(officer, danilo), danilo)).toEqual({ officerSees: true, daniloSees: true });
+  });
+
+  it('both dark: each makes the other out close up, and neither from across the room', () => {
+    expect(looks(HALL, { x: 8, z: 7.5 })).toEqual({ officerSees: true, daniloSees: true });
+    expect(looks(HALL, { x: 11, z: 7.5 })).toEqual({ officerSees: false, daniloSees: false });
+  });
+
+  it('is mostly even: about as far in the light, the aliens a little worse in the dark', () => {
+    for (const kind of ['researcher', 'officer', 'camera'] as const) {
+      expect(SIGHT[kind].darkSight).toBeLessThan(SIGHT.danilo.darkSight);
+      expect(SIGHT.danilo.darkSight - SIGHT[kind].darkSight).toBeLessThanOrEqual(1.5);
+      expect(SIGHT.danilo.range / SIGHT[kind].range).toBeLessThanOrEqual(1.5);
+    }
+  });
+
+  it('fades someone in at the edge of sight: nothing past it, clear well inside it', () => {
+    const range = sightRange('danilo', STEALTH.ambient);
+    expect(clarity('danilo', STEALTH.ambient, range + 0.1)).toBe(0);
+    expect(clarity('danilo', STEALTH.ambient, range - STEALTH.edgeFade / 2)).toBeCloseTo(0.5);
+    expect(clarity('danilo', STEALTH.ambient, 0.5)).toBe(1);
+    // The closer, the clearer.
+    const steps = [3.5, 3, 2.5].map((d) => clarity('danilo', STEALTH.ambient, d));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1]);
+  });
+
+  it('the eye agrees: shut exactly where everyone sees you only within their dark sight, open in full light', () => {
+    const viewers = ['researcher', 'officer', 'camera', 'danilo'] as const;
+    for (let light = STEALTH.ambient; light <= 1; light += 0.01) {
+      const onlyDarkSight = viewers.every((viewer) => sightRange(viewer, light) === SIGHT[viewer].darkSight);
+      const watchersOnlyDark = (['researcher', 'officer', 'camera'] as const).every(
+        (kind) => sightRange(kind, light) === SIGHT[kind].darkSight
+      );
+      if (exposure(light) === 0) expect(onlyDarkSight).toBe(true);
+      else expect(watchersOnlyDark).toBe(false);
+    }
+    expect(exposure(1)).toBe(1);
   });
 });
 

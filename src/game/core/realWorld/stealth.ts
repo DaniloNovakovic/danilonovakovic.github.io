@@ -25,7 +25,12 @@ import type { Noise } from './throwables';
 
 /**
  * Light and shadow (#145): the light strips throw pools of light, the dark
- * between them is where you hide. An alien sees you from far off in a pool,
+ * between them is where you hide. One visibility rule (#266) for both sides:
+ * how far anyone makes someone out depends on how lit the one being seen
+ * stands (`clarity`). It decides when an alien sees Danilo, and the renderer
+ * draws each alien by it, as Danilo would see it: an alien in the dark is
+ * drawn dark, made out only up close. Sight is mostly even; the aliens see a
+ * little worse in the dark than a human does. An alien sees you from far off in a pool,
  * and only a few steps in the dark: stand right in front of one and it will
  * make you out, slowly. Seeing you fills its alert meter, quickly when you're
  * near and lit; out of sight, the meter drains. Like the
@@ -43,8 +48,13 @@ export const STEALTH = {
    */
   poolCore: 0.5,
   poolReach: 2.6,
-  /** However dark it is, an alien sees this far ahead of it. */
-  darkSight: 3,
+  /**
+   * At or under this light you're in the dark: whoever looks makes you out
+   * only within its dark sight (`SIGHT`). The eye shows how far over it you stand.
+   */
+  darkLight: 0.3,
+  /** Someone at the edge of sight fades in over this many metres, from not made out to clear. */
+  edgeFade: 2,
   /** How much slower the meter fills on someone in the dark than in full light. */
   darkFill: 0.4,
   /** Alert per second at the far edge of its sight, and right up close. */
@@ -69,15 +79,33 @@ export type GuardKind = 'researcher' | 'officer';
 /** Whoever watches for Danilo: an alien, or a camera on a wall (#188), which sees the same way. */
 export type WatcherKind = GuardKind | 'camera';
 
+/** Whoever looks: a watcher, or Danilo himself, looking at the aliens (#266). */
+export type Viewer = WatcherKind | 'danilo';
+
+/** How far one sees someone in full light (it scales down with the light), and however dark it is. */
+export interface Sight {
+  range: number;
+  darkSight: number;
+}
+
+/** A watcher's sight: how wide, too, and how quickly it makes up its mind. */
+export interface WatcherSight extends Sight {
+  halfAngle: number;
+  alertness: number;
+}
+
 /**
- * How far each sees into full light (it scales down with the light), how
- * wide, and how quickly it makes up its mind: the officer is trained for it;
- * a camera's narrow, and slow to make out what it's looking at.
+ * How far each sees into full light (it scales down with the light) and in
+ * the dark, how wide, and how quickly it makes up its mind: the officer is
+ * trained for it; a camera's narrow, and slow to make out what it's looking
+ * at. Danilo sees about as far as they do (#266), a step further in the dark:
+ * human night sight is good.
  */
-export const SIGHT: Readonly<Record<WatcherKind, { range: number; halfAngle: number; alertness: number }>> = {
-  researcher: { range: 8, halfAngle: 0.75, alertness: 1 },
-  officer: { range: 10, halfAngle: 0.65, alertness: 1.5 },
-  camera: { range: 10, halfAngle: 0.35, alertness: 2 }
+export const SIGHT: Readonly<Record<WatcherKind, WatcherSight> & Record<'danilo', Sight>> = {
+  researcher: { range: 8, darkSight: 3, halfAngle: 0.75, alertness: 1 },
+  officer: { range: 10, darkSight: 3, halfAngle: 0.65, alertness: 1.5 },
+  camera: { range: 10, darkSight: 3, halfAngle: 0.35, alertness: 2 },
+  danilo: { range: 12, darkSight: 4 }
 };
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -124,11 +152,31 @@ export function lightAt(room: RealWorldRoom, x: number, z: number): number {
 }
 
 /**
- * How far `kind` sees someone standing in `light`: never less than a few
- * steps. `sight`: how much further than usual (the ship's alert, #265).
+ * How far `viewer` sees someone standing in `light`: never less than its
+ * dark sight. `sight`: how much further than usual (the ship's alert, #265).
  */
-export const sightRange = (kind: WatcherKind, light: number, sight = 1) =>
-  Math.max(STEALTH.darkSight, SIGHT[kind].range * sight * light);
+export const sightRange = (viewer: Viewer, light: number, sight = 1) =>
+  Math.max(SIGHT[viewer].darkSight, SIGHT[viewer].range * sight * light);
+
+/**
+ * The visibility rule (#266): how clearly `viewer` makes out someone
+ * `distance` away standing in `light`, 0..1. Nothing past its sight range
+ * for that light, fading in over `STEALTH.edgeFade`, clear inside that. The
+ * same rule both ways: an alien looking for Danilo (`noticeRate`), and how
+ * each alien is drawn for Danilo.
+ */
+export function clarity(viewer: Viewer, light: number, distance: number, sight = 1): number {
+  const range = sightRange(viewer, light, sight);
+  return distance >= range ? 0 : Math.min(1, (range - distance) / STEALTH.edgeFade);
+}
+
+/**
+ * How exposed someone standing in `light` is, 0..1, as the eye on screen
+ * shows it: 0 in the dark (anyone makes them out only within its dark sight),
+ * 1 in full light (seen to the edge of anyone's range).
+ */
+export const exposure = (light: number) =>
+  Math.min(1, Math.max(0, (light - STEALTH.darkLight) / (1 - STEALTH.darkLight)));
 
 const tallByRoom = new WeakMap<RealWorldRoom, Footprint[]>();
 /** The furniture nobody sees over, worked out once per room. */
@@ -235,8 +283,8 @@ export function noticeRate(
   if (distance < STEALTH.touch)
     return hasLineOfSight(room, doorsOpen, eye, player) ? STEALTH.fillUpClose * alertness : 0;
   const light = lightAt(room, player.x, player.z);
+  if (!clarity(kind, light, distance, sight)) return 0;
   const range = sightRange(kind, light, sight);
-  if (distance > range) return 0;
   const off = Math.abs(angleBetween(eye.yaw, yawTowards(eye.x, eye.z, player.x, player.z)));
   if (off > SIGHT[kind].halfAngle) return 0;
   if (!hasLineOfSight(room, doorsOpen, eye, player)) return 0;
