@@ -137,12 +137,12 @@ hand only for a one-off look.
   `RealWorldDebugState` in `src/game/realWorld/debugHook.ts`):
   - Danilo's room (`lab`/`deck`), `x`, `z`, `yaw`, `pitch`
   - each guard's `kind`, position, `alert` (0..1), `state`, `onBreak` (`going`/`back`/`null`), blaster `hits`, `stunned`, and `fight` (armed: `{ phase: 'drawing'/'firing', seconds, shots }`, else `null`), `raising` (saw Danilo shoot: `{ panel, progress }`, the panel's id and how far it's pressed 0..1, `0` while still running; else `null`) and `reviving` (found a body: `{ body, progress }`, the body's index in `guards` and how far it's shaken awake 0..1; else `null`)
-  - `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `charge` (`{ heat, overheated, pips }`), `hurt` (Danilo's hit meter: `{ hits, level, sinceHit }`), `downed`, `stuns`, `breakTime` (`{ left }`), `highAlert` (`{ left }`, seconds until it dies down; `null` when calm), `panels` (each alarm panel's `{ id, hacked }`, in plan order: `post`, `breakRoom`, `bridge`), `cameras` (#188, each camera's `{ id, state, yaw, meter, hackLeft }` in plan order, `west`, `east`: `state` is `sweeping`/`noticing`/`hacked`/`dead`, `meter` its "?" 0..1 (full raises high alert), `hackLeft` seconds until a hacked one is back on, else `null`), `upstairsCameras` (#234, the research floor's corridor cameras, the same shape, in plan order `gowning`, `office`; never hacked), `screen` (#202, the screen Danilo is at: `{ id, choices }`, `id` the terminal's (`corridor`, `antechamber`) or `pa`, the PA panel's, and each switch's `{ choice, status, pickable }` in order, `status` `on`/`off` (on: cameras watching, the side door locked, the alarm system live, break time called) and `pickable` whether picking it does anything now, as the screen shows it; else `null`), `lockedDoorOpen` (the side room's door, unlocked from the terminal, and locked again), `caught`, `storyStop` (`pilotSeat`, #189), `paused`, `waking`
+  - `checkpoint`, `doorOpen`, `cageOpen`, `armed`, `charge` (`{ heat, overheated, pips }`), `hurt` (Danilo's hit meter: `{ hits, level, sinceHit }`), `downed`, `stuns`, `breakTime` (`{ left }`), `shipAlert` (#265, the ship's alert, the same on every floor: `{ level, quiet, quietLeft, source, lastSeen }`, `level` `calm`/`alert`/`alarm`, `quiet` seconds nobody has seen Danilo, `quietLeft` seconds until it comes down a level (`null` when calm), `source` what raised it (`{ cause: 'camera' | 'panel', id, spot: { floor, at } }`, else `null`), `lastSeen` where Danilo was last seen since (`{ floor, x, z }`, else `null`)), `panels` (each alarm panel's `{ id, hacked }`, in plan order: `post`, `breakRoom`, `bridge`), `cameras` (#188, each camera's `{ id, state, yaw, meter, hackLeft }` in plan order, `west`, `east`: `state` is `sweeping`/`noticing`/`hacked`/`dead`, `meter` its "?" 0..1 (full raises the ship to `alarm`), `hackLeft` seconds until a hacked one is back on, else `null`), `upstairsCameras` (#234, the research floor's corridor cameras, the same shape, in plan order `gowning`, `office`; never hacked), `screen` (#202, the screen Danilo is at: `{ id, choices }`, `id` the terminal's (`corridor`, `antechamber`) or `pa`, the PA panel's, and each switch's `{ choice, status, pickable }` in order, `status` `on`/`off` (on: cameras watching, the side door locked, the alarm system live, break time called) and `pickable` whether picking it does anything now, as the screen shows it; else `null`), `lockedDoorOpen` (the side room's door, unlocked from the terminal, and locked again), `caught`, `storyStop` (`pilotSeat`, #189), `paused`, `waking`
 - `teleport(x, z, yaw?, pitch?)`: Moves Danilo in his room, standing still; keeps his facing when `yaw` / `pitch` (up is +) are omitted. Under automation the mouse can't look: this is how a check aims
 - `pause()` / `resume()`: Freezes or restarts the game clock. No pause card; the view keeps rendering
 - `step(seconds)`: Runs the game that long right now, in 1/60 s frames, paused or not; returns `state()`
 - `screenPoint(choice)`: At a screen (#202): where `choice` (or `'back'`, the back button in its title bar) is on the page, in client pixels (`{ x, y }`), for `page.mouse.click` or `page.touchscreen.tap`; `null` away from one or for a choice it doesn't offer. Step a few frames after stepping up first: the view moves onto the glass over about 0.35 s (a cut under reduced motion)
-- `stage({ highAlert?, panels?, breakTime?, stunned?, fled? })`: Sets a scene up right now instead of playing up to it; only what's given changes, and the rules take it from the next `step`. `highAlert`: seconds left (`null`: calm). `panels`: `{ post: true }` hacks by id. `breakTime: null` calls the break off, each alien on an errand back where it left its round. `stunned`: `{ 1: { x, z, yaw? } }` lays guard 1 down stunned there, a body to find. `fled`: `[2, 3, 4, 5]` sends those guards off in their escape pods, as a hull breach leaves the crew (`gone`; the pilot seat is then free, and the flight gets `crewFled`). Returns `state()`
+- `stage({ shipAlert?, panels?, breakTime?, stunned?, fled? })`: Sets a scene up right now instead of playing up to it; only what's given changes, and the rules take it from the next `step`. `shipAlert`: `calm`, `alert` or `alarm`, its quiet spell just started (no source). `panels`: `{ post: true }` hacks by id. `breakTime: null` calls the break off, each alien on an errand back where it left its round. `stunned`: `{ 1: { x, z, yaw? } }` lays guard 1 down stunned there, a body to find. `fled`: `[2, 3, 4, 5]` sends those guards off in their escape pods, as a hull breach leaves the crew (`gone`; the pilot seat is then free, and the flight gets `crewFled`). Returns `state()`
 - `renderStats(frames = 30)`: what one frame costs to draw where Danilo
   stands: `msPerFrame` (median, waiting for the GPU), `calls` and `triangles`
   summed over every pass (colour, normals, ink), `meshes` / `visibleMeshes`,
@@ -180,14 +180,14 @@ const after = await page.evaluate(() => window.__realWorldDebug.step(45));
 // after.breakTime === null, every guard back on 'patrol' with onBreak === null
 ```
 
-High alert (#187) from `?armed=1`: `stage({ breakTime: null, highAlert: 60 })`
+The ship on alarm (#187, #265) from `?armed=1`: `stage({ breakTime: null, shipAlert: 'alarm' })`
 sets it straight away, and `stage({ panels: { post: true } })` hacks a panel.
 To watch it raised in play, stand in the officer's eye inside the corridor door
 (13.5, 36.5) and fire at the east wall: it goes `raising` to the `post` panel,
-and `state().highAlert` is set once it has pressed it. A found body:
+and `state().shipAlert.level` is `alarm` once it has pressed it (`source.cause` `panel`). Out of everyone's sight it comes down to `alert` after `SHIP_ALERT.alarmQuietSeconds`, then `calm` after `alertQuietSeconds` (`step` through them). A found body:
 `stage({ breakTime: null, stunned: { 0: { x: 13.5, z: 37 } } })`, then `step`
-until the officer is `reviving`. The high-alert frame is a
-`[data-high-alert="on"]` element over the canvas.
+until the officer is `reviving`. The alert frame is a
+`[data-ship-alert]` element over the canvas, its value the level (hidden while `calm`).
 
 The camera corridor (#188) from `?armed=1&at=4.5,47,3.14`: `teleport(4.3, 49.5,
 1.57, -0.15)` faces the terminal; hold `E` about a second (`step(1.2)` between
@@ -204,7 +204,7 @@ anyone's in its doorway, the alarm panels live again). The screen's top row show
 `screenPoint('back')`, a click off the screen, or `Escape` steps back (`screen`
 is `null`). `Escape` isn't advertised: in fullscreen the browser takes it to
 leave fullscreen too. Stand lit under a camera (`teleport(13.5, 50)`) and step until its
-`meter` fills and `highAlert` is set. Shoot one from the dark down the
+`meter` fills and `shipAlert.level` is `alarm`. Shoot one from the dark down the
 corridor and its `state` is `dead` for good.
 
 ### Flight Debug Hook

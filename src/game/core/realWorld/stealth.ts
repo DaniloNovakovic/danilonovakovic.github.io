@@ -125,7 +125,7 @@ export function lightAt(room: RealWorldRoom, x: number, z: number): number {
 
 /**
  * How far `kind` sees someone standing in `light`: never less than a few
- * steps. `sight`: how much further than usual (on high alert, #187).
+ * steps. `sight`: how much further than usual (the ship's alert, #265).
  */
 export const sightRange = (kind: WatcherKind, light: number, sight = 1) =>
   Math.max(STEALTH.darkSight, SIGHT[kind].range * sight * light);
@@ -258,7 +258,7 @@ export interface GuardPlan {
  * stunned by the blaster, flopped over and out of it. Once Danilo is armed
  * (#186), a full "!" doesn't catch him: it's drawing on him (the alert-red
  * tell), then firing at him (`shootBack`). Saw him shoot (#187): running to
- * an alarm panel to raise high alert. Found a stunned one: kneeling to shake
+ * an alarm panel to raise the alarm. Found a stunned one: kneeling to shake
  * it awake (`alarm`). A hull breach (#189): fleeing for its escape pod, then
  * gone in it. Dozing at its post (#209): sees nothing until a noise wakes it.
  */
@@ -332,7 +332,7 @@ export function startGuard(plan: GuardPlan): Guard {
   };
 }
 
-/** Woken up for good (on high alert, #209): a dozing guard carries on its round, awake. */
+/** Woken up for good (the ship above calm, #209): a dozing guard carries on its round, awake. */
 export const wake = (guard: Guard): Guard =>
   guard.woken ? guard : { ...guard, woken: true, state: guard.state === 'dozing' ? 'patrol' : guard.state };
 

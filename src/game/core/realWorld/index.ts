@@ -62,6 +62,17 @@ export { escapeLog, type EscapeRecord, type LogLine, type Subject } from './esca
 export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { inSeat, type BridgePlan } from './hullBreach';
 export { machineRunning, type LoudMachine } from './loudMachines';
+export {
+  CALM,
+  isRaised,
+  quietLeft,
+  SHIP_ALERT,
+  type AlertCause,
+  type AlertEffect,
+  type AlertLevel,
+  type AlertSource,
+  type ShipAlert
+} from './shipAlert';
 export { ARMOURY_CAMERA, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export {
   isDozing,

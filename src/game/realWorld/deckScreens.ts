@@ -18,6 +18,7 @@ import {
   cameraEye,
   canPick,
   choiceStatus,
+  isRaised,
   isSolidAt,
   isWatching,
   NEIGHBOURS,
@@ -273,8 +274,8 @@ export function createDeckScreens(
     const at = pointer && { x: Math.round(pointer.x), y: Math.round(pointer.y) };
     const choices = view.screen.choices.map((choice, i): ChoicePicture => {
       const status = choiceStatus(escape, choice);
-      // Break time can't be called on high alert: the screen says why.
-      const alert = choice === 'break' && status === 'off' && !!escape.highAlert;
+      // Break time can't be called while the ship is on alert: the screen says why.
+      const alert = choice === 'break' && status === 'off' && isRaised(escape.shipAlert);
       return {
         label: text.screen[choice].toUpperCase(),
         reading: alert ? text.screen.locked : readingOf(choice, status, escape),

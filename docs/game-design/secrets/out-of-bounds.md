@@ -515,7 +515,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      shift. While it dozes at that post it sees nothing: not Danilo stood in
      the light in front of it, not a body, not the armoury standing open. It
      shows a calm "z" and no cone. Any noise it would hear wakes it, and it
-     goes to look like any alien that heard one; high alert wakes it too.
+     goes to look like any alien that heard one; the ship going above calm wakes it too.
      Woken, it stays awake until the next Try again.
    - **The eye.** At the bottom of the screen, an eye shows how visible you
      are where you stand: shut and dark in the shadows, wide open and glowing
@@ -590,11 +590,16 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      the area. No alarm for a body. No ammo pickups: the charge overheats
      after ~4 quick shots and cools down, shown as pips on the gun.
    - **Noise and alert.** Every shot makes a big noise ring (like a can).
-     The ship goes on **high alert** only when an alien that saw you shoot
-     reaches an alarm panel (stun it or hack the panel first), or a camera
-     catches you. High alert: faster patrols, longer sight, no break-time
-     hack; it dies down after ~60 s quiet. Every sneak route must still be
-     possible on high alert.
+     The ship has one **alert state** (#265, `core/realWorld/shipAlert.ts`),
+     the same on every floor: `calm`, `alert` (searching) or `alarm`
+     (intruder confirmed). It goes to `alarm` only when an alien that saw you
+     shoot reaches an alarm panel (stun it or hack the panel first), or a
+     camera catches you; it remembers what raised it and where you were last
+     seen. `alarm` holds while anyone can see you, comes down to `alert`
+     after ~45 s with nobody seeing you, and to `calm` after ~60 s more; never
+     straight from `alarm` to `calm`, except by hacking the alarm system. Above
+     calm: faster patrols, longer sight (more on `alarm`), dozers woken, no
+     break-time hack. Every sneak route must still be possible on alarm.
    - **Aliens once you're armed.** A full red "!" means it draws and fires
      after a ~0.7 s alert-red tell. Unarmed, a full "!" is still caught.
    - **Danilo.** About 3 hits down him; the meter refills after a few seconds
@@ -703,10 +708,10 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      log is `escapeLog` (`core/realWorld/escapeLog.ts`), built from the
      escape's state plus its `record`: shots fired, who was hit and who was
      stunned (once stunned, always on record, even revived), and how many
-     times the ship went to high alert. A Try again keeps the record. Lines:
+     times the ship went up to alarm, came down to a search, and stood down. A Try again keeps the record. Lines:
      the wake, the vent, the deck; the blaster taken; discharges; each alien
-     stunned, or struck and standing; each camera destroyed; high alert
-     raised; each alien "not engaged"; "no crew incapacitated" when nobody
+     stunned, or struck and standing; each camera destroyed; alarms
+     raised, searches, stand-downs; each alien "not engaged"; "no crew incapacitated" when nobody
      was stunned; "logging continues". Clinical, never judging; wording in the
      i18n messages, for Danilo's sign-off. The **reference store** (dark): the
      scanning bench by the door (a hammer and a sketchbook, tagged subject
@@ -728,7 +733,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      Danilo moved it to the doors: a night light over each door they keep,
      the middle of the corridor dark between them. Their sweeps (12 s, out of
      step) leave a clear way from the landing to the gowning room about half
-     the time. Full, one raises high alert for the whole ship (logged); shot
+     the time. Full, one raises the alarm for the whole ship (logged), and it's still on when you ride the lift down; shot
      (the blaster now fires upstairs, at cameras only: the aliens a floor
      down don't hear it), one is dead for good and the log lists it. No
      terminal up here. In the core: `Escape.upstairsCameras`, stepped with
@@ -752,7 +757,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **The hull breach**: the PA wails, and the four of them scurry for the
      pods in a goofy panic (claws up, a yellow "!"), minding nobody; each pod
      launches with a thunk as its alien gets in and drifts off past the
-     window. A stunned one stays where it fell. It works on high alert.
+     window. A stunned one stays where it fell. It works on alarm.
      Across a Try again, the ones gone stay gone and the rest keep running.
    - **The stun way**: stunned in the seat, the pilot slumps; hold on the
      seat to tip it out onto the floor. Nobody sits on an awake pilot.

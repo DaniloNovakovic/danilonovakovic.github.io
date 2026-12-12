@@ -47,7 +47,7 @@ export function shipOutcome(escape: Escape): ShipOutcome {
 export const SHIP_SKIPPED: ShipOutcome = {
   stuns: 0,
   crewFled: false,
-  record: { shots: 0, struck: [], stunned: [], alarms: 0 }
+  record: { shots: 0, struck: [], stunned: [], alarms: 0, searches: 0, standDowns: 0 }
 };
 
 /** An enemy shot, soft or spiky, and its velocity: fired at where Danilo was. */

@@ -14,6 +14,7 @@ import {
 import { escapeLog, type LogLine } from './escapeLog';
 import { REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
+import { CALM, isRaised, SHIP_ALERT } from './shipAlert';
 
 const DT = 1 / 30;
 const NORTH = 0;
@@ -143,15 +144,27 @@ describe('the logger’s log of this escape (#233)', () => {
     const [west] = PLAN.hack.cameras;
     const underWest = { x: west.lens.x, z: west.lens.z + 1.6 };
     let escape = startArmed(PLAN);
-    for (let t = 0; t < west.period && !escape.highAlert; t += DT) escape = stepEscape(PLAN, escape, underWest, DT);
-    expect(escape.highAlert).not.toBeNull();
+    for (let t = 0; t < west.period && !isRaised(escape.shipAlert); t += DT)
+      escape = stepEscape(PLAN, escape, underWest, DT);
+    expect(escape.shipAlert.level).toBe('alarm');
     for (let t = 0; t < 3; t += DT) escape = stepEscape(PLAN, escape, underWest, DT);
     expect(escape.record.alarms).toBe(1);
     expect(read(escape)).toContain('alarms 1');
     // Died down, then raised again: a second alarm.
-    escape = { ...escape, highAlert: null };
-    for (let t = 0; t < west.period && !escape.highAlert; t += DT) escape = stepEscape(PLAN, escape, underWest, DT);
+    escape = { ...escape, shipAlert: CALM };
+    for (let t = 0; t < west.period && !isRaised(escape.shipAlert); t += DT)
+      escape = stepEscape(PLAN, escape, underWest, DT);
     expect(escape.record.alarms).toBe(2);
+  });
+
+  it('logs the ship coming down after an alarm: each search and each stand-down (#265)', () => {
+    const raised = { ...startEscape(PLAN), shipAlert: { ...CALM, level: 'alarm' as const } };
+    let escape: Escape = { ...raised, record: { ...raised.record, alarms: 1 } };
+    for (let t = 0; t < SHIP_ALERT.alarmQuietSeconds + SHIP_ALERT.alertQuietSeconds + 1; t += DT)
+      escape = stepEscape(PLAN, escape, null, DT);
+    expect(escape.shipAlert).toEqual(CALM);
+    expect(escape.record).toMatchObject({ alarms: 1, searches: 1, standDowns: 1 });
+    expect(read(escape)).toEqual(expect.arrayContaining(['alarms 1', 'searches 1', 'standDowns 1']));
   });
 
   it('stands across a Try again: the logger saw it happen', () => {

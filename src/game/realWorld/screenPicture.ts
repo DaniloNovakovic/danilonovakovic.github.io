@@ -64,11 +64,11 @@ export interface FeedPicture {
 export interface ChoicePicture {
   /** The thing it switches ("SIDE DOOR"). */
   label: string;
-  /** Down its right side: how it stands ("LOCKED", "OFF 27s"), or why it can't be picked ("HIGH ALERT"). */
+  /** Down its right side: how it stands ("LOCKED", "OFF 27s"), or why it can't be picked ("ON ALERT"). */
   reading: string;
   /** Picking it does something now; otherwise it's dimmed. */
   pickable: boolean;
-  /** The reading is a warning (break time on high alert): red. */
+  /** The reading is a warning (break time while the ship is on alert): red. */
   alert: boolean;
   /** Highlighted: under the pointer, or picked out with the arrow keys. */
   selected: boolean;
