@@ -1,8 +1,13 @@
 import type { FlightEvent } from '@/game/core/realWorld/flight';
 import type { RealWorldAudio } from '../realWorldAudio';
 
-/** The blaster fires by itself, all the time: its tick stays soft, under everything else. */
+/** The blaster fires most of the time: its tick stays soft, under everything else. */
 const FIRE_GAIN = 0.04;
+/** Overheating and cooling down (#276): heard, and shown on the heat bar. */
+const HEAT_GAIN = 0.1;
+/** The noise the crunches are cut from, and how long after a knock-out's crunch its bubble pops. */
+const NOISE_SECONDS = 0.6;
+const BLOOP_DELAY = 0.12;
 const POP_GAIN = 0.22;
 const HIT_GAIN = 0.3;
 const STRUCK_GAIN = 0.12;
@@ -28,23 +33,26 @@ export interface FlightSounds {
  * puffing out, a new wave's rising call, a shot landing, and a searchlight's
  * tractor beam humming up (the hit's thud with it); a power-up's soft chime as it
  * drops, a bright rising fifth as it's picked up, and the buddy's whisk as it
- * sweeps up a shot (#242). Each is varied a
+ * sweeps up a shot (#242). Knock-outs are layered (#277): a thump, a crunch of
+ * noise, the sputter, the bubble's bloop; the blaster hisses as it overheats
+ * and clicks ready again (#276). Each is varied a
  * little; every one also shows on screen (audio rule 1).
  */
 export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
-  const envelope = (context: AudioContext, gain: number, seconds: number) => {
+  /** A level that starts at `gain` at `now` (on the audio clock) and dies away over `seconds`. */
+  const envelope = (context: AudioContext, gain: number, seconds: number, now: number) => {
     const level = context.createGain();
-    const now = context.currentTime;
     level.gain.setValueAtTime(gain, now);
     level.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
     level.connect(context.destination);
     return level;
   };
-  const tone = (type: OscillatorType, from: number, to: number, gain: number, seconds: number) => {
+  /** A tone sliding `from` one pitch `to` another, `delay` seconds from now on the audio clock. */
+  const tone = (type: OscillatorType, from: number, to: number, gain: number, seconds: number, delay = 0) => {
     const context = audio.context();
     if (!context || context.state !== 'running') return;
-    const now = context.currentTime;
-    const level = envelope(context, gain, seconds);
+    const now = context.currentTime + delay;
+    const level = envelope(context, gain, seconds, now);
     const osc = context.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(from, now);
@@ -69,16 +77,67 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     };
   };
 
+  /** A short burst of noise through a band-pass: the crunch of metal giving way. One buffer, made once. */
+  let noiseBuffer: AudioBuffer | null = null;
+  const crunch = (centre: number, gain: number, seconds: number) => {
+    const context = audio.context();
+    if (!context || context.state !== 'running') return;
+    if (!noiseBuffer || noiseBuffer.sampleRate !== context.sampleRate) {
+      noiseBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * NOISE_SECONDS), context.sampleRate);
+      const samples = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const start = context.currentTime;
+    const level = envelope(context, gain, seconds, start);
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.setValueAtTime(centre, start);
+    band.Q.value = 1.2;
+    band.connect(level);
+    const noise = context.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.connect(band);
+    noise.onended = () => {
+      noise.disconnect();
+      band.disconnect();
+      level.disconnect();
+    };
+    noise.start(start);
+    noise.stop(start + seconds);
+  };
   // A searchlight saucer is crewed like the formation's: it clanks and sputters the same, spaced together.
-  const struck = spaced(() => tone('square', vary(260), 200, STRUCK_GAIN, 0.08));
+  // A hit: a clank with a scrape of chips on it (#277).
+  const struck = spaced(() => {
+    tone('square', vary(260), 200, STRUCK_GAIN, 0.08);
+    crunch(vary(3200), STRUCK_GAIN * 0.8, 0.06);
+  });
+  /**
+   * A knock-out (#277), in layers: a low thump you feel, the crunch of the
+   * hull giving way, the sputter down, and a beat later the bubble's "bloop"
+   * as the pilot pops out (goofy, never a scream).
+   */
   const knockedOut = spaced(() => {
-    tone('sawtooth', vary(300), 50, KNOCKED_OUT_GAIN, 0.7);
-    tone('sine', vary(900), 1500, KNOCKED_OUT_GAIN, 0.12);
+    tone('sine', vary(140), 40, KNOCKED_OUT_GAIN * 1.4, 0.22);
+    crunch(vary(1400), KNOCKED_OUT_GAIN * 1.2, 0.18);
+    tone('sawtooth', vary(300), 50, KNOCKED_OUT_GAIN * 0.7, 0.7);
+    tone('sine', vary(600), 1400, KNOCKED_OUT_GAIN * 0.8, 0.12, BLOOP_DELAY);
+  });
+  /** A drone: the thump and a sharper, brighter crunch than a saucer's, then its square pop. */
+  const popped = spaced(() => {
+    tone('sine', vary(180), 50, POP_GAIN, 0.14);
+    crunch(vary(2400), POP_GAIN, 0.12);
+    tone('square', vary(420), 60, POP_GAIN * 0.7, 0.18);
   });
   /** Each event's sound; one without a sound isn't here. */
   const sounds: Partial<Record<FlightEvent['type'], () => void>> = {
     fired: () => tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07),
-    popped: spaced(() => tone('square', vary(420), 60, POP_GAIN, 0.18)),
+    // Overheated: a falling hiss and a dull clunk; cooled, a small rising click, ready again (#276).
+    overheated: () => {
+      crunch(5000, HEAT_GAIN, 0.5);
+      tone('square', 220, 110, HEAT_GAIN, 0.12);
+    },
+    cooled: () => tone('triangle', 900, 1350, HEAT_GAIN, 0.06),
+    popped,
     struck,
     knockedOut,
     searchlightStruck: struck,

@@ -15,7 +15,6 @@ import {
   PointsMaterial,
   RingGeometry,
   SphereGeometry,
-  TetrahedronGeometry,
   TorusGeometry,
   type Material,
   type Object3D
@@ -26,8 +25,8 @@ import { CONE_OPACITY } from '../sightCone';
 import { NIGHT_LAB, seededRandom, type Toon } from '../toon';
 
 /**
- * Flight Home's low-poly toon pieces (#239, #240): Danilo's ship, the drones, their
- * scrap, the crewed saucers, the escape bubbles, the fled crew's pods, the
+ * Flight Home's low-poly toon pieces (#239, #240): Danilo's ship, the drones,
+ * the crewed saucers, the escape bubbles, the fled crew's pods, the
  * shots of both kinds, and the stars. Every piece faces up the field
  * (-z); the ink pass outlines everything but the glowing things and the stars.
  */
@@ -51,7 +50,11 @@ export const FLIGHT_COLOURS = {
   saucerLightOut: 0x1d2440,
   chitin: 0x3b2440,
   eye: 0xe0306a,
-  star: 0xe9e4cf
+  star: 0xe9e4cf,
+  /** A hit's flash over an enemy, and a knock-out's spark (#277). */
+  flash: 0xffffff,
+  /** A bubble's rim and glint: what says "round glass" from above. */
+  bubbleRim: 0xe8f0ff
 } as const;
 
 const noInk = <T extends Object3D>(object: T): T => {
@@ -120,25 +123,6 @@ export function sweepDrone(toon: Toon) {
   return { root, rotors };
 }
 
-/** A popped drone's scrap: a few chunks that fly apart and fall away. */
-export function droneScrap(toon: Toon, seed: number) {
-  const random = seededRandom(seed);
-  const root = new Group();
-  const chunks = Array.from({ length: 6 }, (_, i) => {
-    const chunk = new Mesh(
-      new TetrahedronGeometry(0.12 + random() * 0.12),
-      toon(i % 2 ? FLIGHT_COLOURS.drone : FLIGHT_COLOURS.droneDark)
-    );
-    const angle = random() * Math.PI * 2;
-    const speed = 2 + random() * 2.5;
-    chunk.userData.velocity = { x: Math.cos(angle) * speed, y: 1 + random() * 2, z: Math.sin(angle) * speed };
-    chunk.userData.spin = { x: random() * 9, y: random() * 9 };
-    root.add(chunk);
-    return chunk;
-  });
-  return { root, chunks };
-}
-
 /** Danilo's shot: a short warm streak. */
 export const shotMesh = () => {
   const shot = noInk(new Mesh(new CapsuleGeometry(0.07, 0.5, 2, 6), glow(FLIGHT_COLOURS.shot)));
@@ -177,11 +161,20 @@ export function spikeMesh() {
 
 /** How many rim lights a saucer has: they go dark a few at a time as it takes hits. */
 const SAUCER_LIGHTS = 6;
+/** Armour plates round its top (#277): they chip off a few at a time as it takes hits. */
+const SAUCER_PLATES = 4;
+
+/**
+ * Which of `count` pieces (rim lights, armour plates) a saucer with `hits`
+ * of its `toughness` has lost: the first `hits / toughness` share of them.
+ */
+export const lostTo = (k: number, count: number, hits: number, toughness: number) => (k * toughness) / count < hits;
 
 /**
  * A crewed saucer (#240): a chunky disc with a dark rim, a ring of green rim
- * lights, and under a glass dome its pilot, an insect head with glowing eyes
- * (the whole alien is too many meshes for a grid of them).
+ * lights, armour plates round its top, and under a glass dome its pilot, an
+ * insect head with glowing eyes (the whole alien is too many meshes for a
+ * grid of them). `flash`, a white shell over it, its own material, shows a hit (#277).
  */
 export function crewedSaucer(toon: Toon) {
   const root = new Group();
@@ -218,7 +211,34 @@ export function crewedSaucer(toon: Toon) {
     body.add(light);
     return light;
   });
-  return { root, body, lights };
+  const plates = Array.from({ length: SAUCER_PLATES }, (_, i) => {
+    const angle = ((i + 0.25) / SAUCER_PLATES) * Math.PI * 2;
+    const plate = place(
+      new Mesh(new BoxGeometry(0.34, 0.07, 0.2), toon(FLIGHT_COLOURS.saucerDark)),
+      Math.cos(angle) * 0.56,
+      0.17,
+      Math.sin(angle) * 0.56
+    );
+    plate.rotation.set(0, -angle + Math.PI / 2, 0.28);
+    body.add(plate);
+    return plate;
+  });
+  const flash = noInk(
+    new Mesh(
+      new SphereGeometry(0.9, 14, 6),
+      new MeshBasicMaterial({
+        color: FLIGHT_COLOURS.flash,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        fog: false
+      })
+    )
+  );
+  flash.scale.y = 0.42;
+  flash.visible = false;
+  body.add(flash);
+  return { root, body, lights, plates, flash };
 }
 
 /** A rim light gone dark. */
@@ -271,21 +291,61 @@ export function tractorBeam() {
   return { beam: noInk(new Mesh(geometry, material)), material };
 }
 
-/** How big the pilot is in its bubble: the deck's aliens, shrunk to fit. */
-const BUBBLE_PILOT = 0.3;
+/**
+ * An escape bubble's look (#240, #277): small and clearly a ball of thin
+ * glass, the pilot big inside it. Named, to restyle (#274).
+ */
+export const BUBBLE_STYLE = {
+  /** The pilot fills this much of the ball's height (the deck's officer is about 2.1 tall). */
+  pilotFill: 1.6,
+  /** The glass: barely there, so the pilot shows through. */
+  glassOpacity: 0.16,
+  /** A bright rim facing the view, this share of the radius thick: it reads round from any angle. */
+  rim: { thickness: 0.12, opacity: 0.75 },
+  /** A glint up and to the left on the glass. */
+  glint: { size: 0.16, opacity: 0.9 }
+} as const;
 
 /**
- * An escape bubble (#240): a knocked-out saucer's pilot, the deck's own
- * insect officer shrunk inside a glass ball, claws up. Nobody's hurt.
+ * An escape bubble (#240, #277): a knocked-out saucer's pilot, the deck's own
+ * insect officer shrunk inside a ball of thin glass, claws up. A bright rim
+ * and a glint, turned to face the view (`face`), make it read round. The
+ * pilot sits on a `pivot` in the middle, to tumble. Nobody's hurt.
  */
-export function escapeBubble(kit: PropKit, radius: number): { root: Group; pilot: Alien } {
+export function escapeBubble(kit: PropKit, radius: number) {
   const root = new Group();
-  const pilot = insectOfficer(kit);
-  pilot.root.scale.setScalar(BUBBLE_PILOT);
-  // Stood in the middle of the ball (about 2.1 tall, shrunk).
-  pilot.root.position.y = -1.05 * BUBBLE_PILOT;
-  root.add(pilot.root, noInk(new Mesh(new SphereGeometry(radius, 16, 10), glass(NIGHT_LAB.glass, 0.35))));
-  return { root, pilot };
+  const pivot = new Group();
+  const pilot: Alien = insectOfficer(kit);
+  const scale = (radius * BUBBLE_STYLE.pilotFill) / 2.1;
+  pilot.root.scale.setScalar(scale);
+  // Stood in the middle of the ball.
+  pilot.root.position.y = -1.05 * scale;
+  pivot.add(pilot.root);
+  const ball = noInk(new Mesh(new SphereGeometry(radius, 16, 10), glass(NIGHT_LAB.glass, BUBBLE_STYLE.glassOpacity)));
+  const face = new Group();
+  const shine = (opacity: number) =>
+    new MeshBasicMaterial({
+      color: FLIGHT_COLOURS.bubbleRim,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      side: DoubleSide,
+      fog: false
+    });
+  const rim = noInk(
+    new Mesh(new RingGeometry(radius * (1 - BUBBLE_STYLE.rim.thickness), radius, 24), shine(BUBBLE_STYLE.rim.opacity))
+  );
+  const glint = noInk(
+    place(
+      new Mesh(new CircleGeometry(radius * BUBBLE_STYLE.glint.size, 10), shine(BUBBLE_STYLE.glint.opacity)),
+      -radius * 0.42,
+      radius * 0.45,
+      0.01
+    )
+  );
+  face.add(rim, glint);
+  root.add(pivot, ball, face);
+  return { root, pivot, pilot, face };
 }
 
 /** The stars far below the field: a wide box of points, scrolled toward Danilo to fly. */

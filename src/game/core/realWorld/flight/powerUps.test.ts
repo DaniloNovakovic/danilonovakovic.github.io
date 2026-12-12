@@ -17,7 +17,7 @@ import { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, startPowerUps, stepPowerUps
 import { searchlightSeenAt } from './searchlight';
 
 const DT = 1 / 60;
-const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
+const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 const P = FLIGHT_HOME.powerUps;
 const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
 
@@ -83,7 +83,11 @@ describe('dropping', () => {
   it('nothing drops at a chance of 0, nor from anything else that happens', () => {
     const none = stepPowerUps(CALM, startPowerUps(CALM.powerUps, 0), frame([popped({ x: 1, y: 15 })]));
     expect(none.powerUps.drops).toEqual([]);
-    const other = stepPowerUps(SURE, startPowerUps(SURE.powerUps, 0), frame([{ type: 'struck', saucer: 0 }]));
+    const other = stepPowerUps(
+      SURE,
+      startPowerUps(SURE.powerUps, 0),
+      frame([{ type: 'struck', saucer: 0, at: { x: 1, y: 15 } }])
+    );
     expect(other.powerUps.drops).toEqual([]);
   });
 

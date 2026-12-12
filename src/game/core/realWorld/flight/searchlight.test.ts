@@ -12,7 +12,7 @@ import { FLIGHT_HOME, hoverAt, type FlightPlan } from './flightPlan';
 import { beamSeenAt, coneSeenAt, searchlightSeenAt } from './searchlight';
 
 const DT = 1 / 60;
-const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
+const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 const SEARCHLIGHT = FLIGHT_HOME.waves.indexOf('searchlight');
 
 /**
