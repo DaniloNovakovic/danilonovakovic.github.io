@@ -79,6 +79,10 @@ export interface RealWorldDebugGuard {
   /** 0..1; full is caught. */
   alert: number;
   state: GuardState;
+  /** Where its attention is (#267): where it last saw Danilo, the noise, the clue, the alarm; null on its round. */
+  lookAt: { x: number; z: number } | null;
+  /** Seconds it stays wary after a search (#267): it makes Danilo out quicker; 0 when it isn't. */
+  wary: number;
   /** Called over the PA: on its way to the break room, or back. */
   onBreak: 'going' | 'back' | null;
   /** Blaster hits taken. */
@@ -343,6 +347,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           yaw: guard.patrol.yaw,
           alert: guard.alert,
           state: guard.state,
+          lookAt: guard.lookAt && { x: guard.lookAt.x, z: guard.lookAt.z },
+          wary: guard.wary,
           onBreak: escape.breakTime?.errands[i]?.phase ?? null,
           hits: guard.hits,
           stunned: guard.state === 'stunned',

@@ -1,7 +1,8 @@
 import type { Point3 } from './aim';
 import type { Escape, EscapePlan } from './escape';
 import type { AlertLevel } from './shipAlert';
-import type { GuardKind, GuardPlan } from './stealth';
+import type { GuardPlan } from './guardBehaviour';
+import type { GuardKind } from './stealth';
 
 /**
  * The logger in the research floor's analysis room (#233): it takes in what
@@ -21,7 +22,7 @@ export interface EscapeRecord {
   stunned: readonly boolean[];
   /** Times the ship's alert went up to `alarm` (#265). */
   alarms: number;
-  /** Times it came down from `alarm` to `alert`: the crew searching. */
+  /** Times it went to `alert` (down from `alarm`, or up on a body found): the crew searching. */
   searches: number;
   /** Times it went back to `calm`, coming down on its own or called off from a terminal. */
   standDowns: number;
@@ -53,12 +54,16 @@ export function recordShot(record: EscapeRecord, target: number | null, stunned:
   };
 }
 
-/** The ship's alert going from `before` to `after` (#265): up to `alarm`, down to `alert`, back to `calm` each count. */
+/**
+ * The ship's alert going from `before` to `after` (#265): up to `alarm`, to
+ * `alert` (down from `alarm`, or up from `calm` when a body is found, #267),
+ * back to `calm` each count.
+ */
 export function recordAlert(record: EscapeRecord, before: AlertLevel, after: AlertLevel): EscapeRecord {
   if (before === after) return record;
   if (after === 'alarm') return { ...record, alarms: record.alarms + 1 };
   if (after === 'calm') return { ...record, standDowns: record.standDowns + 1 };
-  return before === 'alarm' ? { ...record, searches: record.searches + 1 } : record;
+  return { ...record, searches: record.searches + 1 };
 }
 
 /** An alien as the log names it: its kind, and which of that kind (from 1, in the plan's order). */

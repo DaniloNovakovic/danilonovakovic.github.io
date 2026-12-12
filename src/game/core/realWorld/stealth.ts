@@ -9,19 +9,8 @@ import {
   seesThrough,
   stripsOn
 } from './labRoom';
-import { clearAlong, hears, wayTo } from './hearing';
-import {
-  angleBetween,
-  atDozingPost,
-  startPatrol,
-  stepPatrol,
-  turnTowards,
-  walkToward,
-  yawTowards,
-  type Patrol,
-  type Route
-} from './patrol';
-import type { Noise } from './throwables';
+import { clearAlong } from './hearing';
+import { angleBetween, yawTowards } from './patrol';
 
 /**
  * Light and shadow (#145): the light strips throw pools of light, the dark
@@ -33,10 +22,9 @@ import type { Noise } from './throwables';
  * little worse in the dark than a human does. An alien sees you from far off in a pool,
  * and only a few steps in the dark: stand right in front of one and it will
  * make you out, slowly. Seeing you fills its alert meter, quickly when you're
- * near and lit; out of sight, the meter drains. Like the
- * stealth games it borrows from, it makes up its mind in stages: past
- * `suspicious` it stops and stares; past `searching` it walks to where it
- * last saw you and looks round; full is caught.
+ * near and lit; out of sight, the meter drains. What it does about it (stop
+ * and stare, come and look, search) is the guard's state machine's to decide
+ * (`guardBehaviour.ts`, #267): this file is only what anyone can see.
  */
 export const STEALTH = {
   /** How lit the darkest corner is, 0..1. */
@@ -62,10 +50,6 @@ export const STEALTH = {
   fillUpClose: 2.2,
   /** Alert lost per second out of sight. */
   drain: 0.4,
-  /** Past this, it stops and turns to look. */
-  suspicious: 0.3,
-  /** Past this, once it loses sight of you, it goes to where it last saw you. */
-  searching: 0.6,
   /** This close, it notices you whichever way it faces: you're in its way. */
   touch: 0.9,
   /** Furniture taller than this blocks a line of sight. */
@@ -218,15 +202,9 @@ export function hasLineOfFire(room: RealWorldRoom, doorsOpen: boolean, from: Cel
   return hasLineOfSight(room, doorsOpen, from, to) && !throughGlass(room, from, to);
 }
 
-/** Interior glass somewhere between the two. */
-const throughGlass = (room: RealWorldRoom, from: CellCenter, to: CellCenter) =>
+/** Interior glass somewhere between the two: seen through it, but not reached through it. */
+export const throughGlass = (room: RealWorldRoom, from: CellCenter, to: CellCenter) =>
   !clearAlong(from, to, STEALTH.sightStep, (x, z) => seesThrough(room.walls, x, z));
-
-/**
- * Through glass a look can't catch him (#214): the alert tops out here, and
- * that full look sends it round by the way through to where it saw him.
- */
-const FULL_THROUGH_GLASS = 0.99;
 
 /**
  * The shape of `kind`'s sight, for its cone: how far it sees along each of
@@ -292,315 +270,4 @@ export function noticeRate(
   // In the dark it's a shape it has to make out: it takes longer.
   const dim = STEALTH.darkFill + (1 - STEALTH.darkFill) * light;
   return (STEALTH.fillAtEdge + (STEALTH.fillUpClose - STEALTH.fillAtEdge) * closeness) * alertness * dim;
-}
-
-/** An alien on the deck: who it is and its round. */
-export interface GuardPlan {
-  kind: GuardKind;
-  route: Route;
-}
-
-/**
- * Walking its round; gone to look at a noise; stopped and turned to look
- * (something's there); gone to look where it last saw you; caught you;
- * stunned by the blaster, flopped over and out of it. Once Danilo is armed
- * (#186), a full "!" doesn't catch him: it's drawing on him (the alert-red
- * tell), then firing at him (`shootBack`). Saw him shoot (#187): running to
- * an alarm panel to raise the alarm. Found a stunned one: kneeling to shake
- * it awake (`alarm`). A hull breach (#189): fleeing for its escape pod, then
- * gone in it. Dozing at its post (#209): sees nothing until a noise wakes it.
- */
-export type GuardState =
-  | 'patrol'
-  | 'dozing'
-  | 'investigating'
-  | 'suspicious'
-  | 'searching'
-  | 'caught'
-  | 'stunned'
-  | 'drawing'
-  | 'firing'
-  | 'raising'
-  | 'reviving'
-  | 'fleeing'
-  | 'gone';
-
-/**
- * What a `raising` or `reviving` alien is doing (#187): the way still to walk,
- * then pressing the alarm on `panel` (in the plan's order) for `pressed`
- * seconds, or shaking `body` (another alien, in `guards` order) for `shaken`.
- */
-export type GuardTask =
-  | { kind: 'raise'; panel: number; way: CellCenter[]; pressed: number; seen: CellCenter }
-  | { kind: 'revive'; body: number; way: CellCenter[]; shaken: number };
-
-/** Off its round to look at something (a noise, or where it last saw you): there, a look round, and back. */
-export interface Investigation {
-  /** What it's going to look at. */
-  noise: CellCenter;
-  phase: 'going' | 'looking' | 'returning';
-  /** The points still to walk, there or back. */
-  way: CellCenter[];
-  /** Seconds spent looking round. */
-  looked: number;
-  /** Where it left its round, and which way it faced. */
-  left: Eye;
-}
-
-export interface Guard {
-  patrol: Patrol;
-  /** 0..1; full is caught. */
-  alert: number;
-  state: GuardState;
-  /** Where it last saw you. */
-  lookAt: CellCenter | null;
-  investigation: Investigation | null;
-  /** Blaster hits taken: enough for its kind and it's stunned. */
-  hits: number;
-  /** Seconds since it drew on Danilo, drawing or firing; 0 otherwise. */
-  fight: number;
-  /** Raising the alarm or reviving a body; null otherwise. */
-  task: GuardTask | null;
-  /** Woken from dozing (#209): it won't doze off again until the next Try again. */
-  woken: boolean;
-}
-
-export function startGuard(plan: GuardPlan): Guard {
-  const patrol = startPatrol(plan.route);
-  return {
-    patrol,
-    alert: 0,
-    state: atDozingPost(plan.route, patrol) ? 'dozing' : 'patrol',
-    lookAt: null,
-    investigation: null,
-    hits: 0,
-    fight: 0,
-    task: null,
-    woken: false
-  };
-}
-
-/** Woken up for good (the ship above calm, #209): a dozing guard carries on its round, awake. */
-export const wake = (guard: Guard): Guard =>
-  guard.woken ? guard : { ...guard, woken: true, state: guard.state === 'dozing' ? 'patrol' : guard.state };
-
-/** Dozing at its post: it sees nothing (no Danilo, no body, no open cage) and shows no cone. */
-export const isDozing = (guard: Guard) => guard.state === 'dozing';
-
-/** Caught you, stunned, or gone in an escape pod: it does nothing more (until the deck starts again, if caught). */
-export const isOutOfIt = (guard: Guard) =>
-  guard.state === 'caught' || guard.state === 'stunned' || guard.state === 'gone';
-
-/** Drawing on Danilo or firing at him: `shootBack` steps it, not its round. */
-export const isFighting = (guard: Guard) => guard.state === 'drawing' || guard.state === 'firing';
-
-/**
- * Free to notice what Danilo's up to (him shooting, a body, the cage standing
- * open): not out of it, fighting, fleeing, on a task, or dozing.
- */
-export const isFree = (guard: Guard) =>
-  !isOutOfIt(guard) && !isFighting(guard) && !guard.task && guard.state !== 'fleeing' && !isDozing(guard);
-
-/**
- * Going to look at a noise, it hurries a little; it stops this short of it,
- * and looks round this long. Noises within `sameSpot` of the one it's after
- * are the same one.
- */
-const INVESTIGATE = { hurry: 1.3, stopShort: 1, lookSeconds: 4.5, sweep: 0.9, sameSpot: 1.5 } as const;
-
-function nextState(guard: Guard, alert: number, investigating: boolean): GuardState {
-  if (alert >= 1) return 'caught';
-  // A search goes on until it's looked and is back on its round.
-  if (alert >= STEALTH.searching || (guard.state === 'searching' && guard.investigation)) return 'searching';
-  if (alert >= STEALTH.suspicious || (guard.state === 'suspicious' && alert > 0)) return 'suspicious';
-  return investigating ? 'investigating' : 'patrol';
-}
-
-/** Off its round (or the look it's on) to look at `spot`; null if there's no way there. */
-function goLook(room: RealWorldRoom, guard: Guard, spot: CellCenter, doorsOpen: boolean): Investigation | null {
-  const { patrol } = guard;
-  const way = wayTo(room, patrol, spot, doorsOpen);
-  if (!way) return null;
-  const left = guard.investigation?.left ?? { x: patrol.x, z: patrol.z, yaw: patrol.yaw };
-  return { noise: { x: spot.x, z: spot.z }, phase: 'going', way: shortOf(way, patrol), looked: 0, left };
-}
-
-/**
- * It saw something wrong at `spot` (the armoury cage standing open): it starts
- * searching, off to look there as if it had seen you.
- */
-export function startSearch(room: RealWorldRoom, guard: Guard, spot: CellCenter, doorsOpen: boolean): Guard {
-  return {
-    ...guard,
-    alert: Math.max(guard.alert, STEALTH.searching),
-    state: 'searching',
-    lookAt: { x: spot.x, z: spot.z },
-    investigation: goLook(room, guard, spot, doorsOpen) ?? guard.investigation
-  };
-}
-
-/** Whether `investigation` is a look at `spot` (or near enough). */
-const lookingAt = (investigation: Investigation | null, spot: CellCenter): investigation is Investigation =>
-  !!investigation && Math.hypot(spot.x - investigation.noise.x, spot.z - investigation.noise.z) < INVESTIGATE.sameSpot;
-
-/** Already headed to (or looking round) `spot`: a fresh look there would only start it over. */
-const alreadyAt = (investigation: Investigation | null, spot: CellCenter) =>
-  lookingAt(investigation, spot) && investigation.phase !== 'returning';
-
-/** Short of the noise (or whatever it's going to) by `INVESTIGATE.stopShort`, along the last stretch of the way. */
-export function shortOf(way: CellCenter[], from: CellCenter): CellCenter[] {
-  const end = way[way.length - 1];
-  const before = way[way.length - 2] ?? from;
-  const length = Math.hypot(end.x - before.x, end.z - before.z);
-  if (length <= INVESTIGATE.stopShort) return way.length > 1 ? way.slice(0, -1) : [before];
-  const keep = (length - INVESTIGATE.stopShort) / length;
-  return [...way.slice(0, -1), { x: before.x + (end.x - before.x) * keep, z: before.z + (end.z - before.z) * keep }];
-}
-
-/** The noise it hears, if any (the last one, if more than one): it goes to look, from wherever it is. */
-function hearNoise(room: RealWorldRoom, guard: Guard, noises: readonly Noise[], doorsOpen: boolean) {
-  const heard = noises.filter((noise) => hears(room.walls, guard.patrol, noise, doorsOpen)).pop();
-  // A can still rattling where it's already headed (or looking) is the same noise, not a new one.
-  if (!heard || alreadyAt(guard.investigation, heard)) return guard.investigation;
-  return goLook(room, guard, heard, doorsOpen) ?? guard.investigation;
-}
-
-/**
- * Searching: the look it's on, if that's where it last saw you (even on its
- * way back: it's looked there); otherwise off to look there.
- */
-function searchFor(room: RealWorldRoom, guard: Guard, lastSeen: CellCenter | null, doorsOpen: boolean) {
-  if (!lastSeen || lookingAt(guard.investigation, lastSeen)) return guard.investigation;
-  return goLook(room, guard, lastSeen, doorsOpen) ?? guard.investigation;
-}
-
-/** One frame off its round: walk there, look round, walk back; null once it's back where it left off. */
-function investigate(
-  room: RealWorldRoom,
-  route: Route,
-  patrol: Patrol,
-  investigation: Investigation,
-  doorsOpen: boolean,
-  dt: number
-): { patrol: Patrol; investigation: Investigation | null } {
-  const pace = { speed: route.speed * INVESTIGATE.hurry, turnSpeed: route.turnSpeed * INVESTIGATE.hurry };
-  if (investigation.phase === 'looking') {
-    const looked = investigation.looked + dt;
-    const towards = yawTowards(patrol.x, patrol.z, investigation.noise.x, investigation.noise.z);
-    const yaw = towards + Math.sin(looked * 1.4) * INVESTIGATE.sweep;
-    const turned = { ...patrol, yaw: turnTowards(patrol.yaw, yaw, pace.turnSpeed * dt), moving: false };
-    if (looked < INVESTIGATE.lookSeconds) return { patrol: turned, investigation: { ...investigation, looked } };
-    const way = wayTo(room, patrol, investigation.left, doorsOpen) ?? [investigation.left];
-    return { patrol: turned, investigation: { ...investigation, phase: 'returning', way } };
-  }
-  const [next, ...rest] = investigation.way;
-  if (next) {
-    const walked = walkToward(patrol, next, pace, dt);
-    return { patrol: walked ?? patrol, investigation: walked ? investigation : { ...investigation, way: rest } };
-  }
-  if (investigation.phase === 'going') return { patrol, investigation: { ...investigation, phase: 'looking' } };
-  // Back where it left off: face the way it was facing, then carry on.
-  const yaw = turnTowards(patrol.yaw, investigation.left.yaw, route.turnSpeed * dt);
-  const settled = Math.abs(angleBetween(yaw, investigation.left.yaw)) < 1e-3;
-  return { patrol: { ...patrol, yaw, moving: false }, investigation: settled ? null : investigation };
-}
-
-/** At its dozing post, on its round, and never woken: blind to everything. */
-const isAsleep = (route: Route, guard: Guard) =>
-  !guard.woken && (guard.state === 'patrol' || isDozing(guard)) && atDozingPost(route, guard.patrol);
-
-/**
- * Woken for good: before, or asleep and it heard something just now (even a
- * noise it has no way to, which it can't go and look at).
- */
-const wokenBy = (room: RealWorldRoom, route: Route, guard: Guard, noises: readonly Noise[], doorsOpen: boolean) =>
-  guard.woken || (isAsleep(route, guard) && noises.some((noise) => hears(room.walls, guard.patrol, noise, doorsOpen)));
-
-/** One frame of its round; back at (or still at) its dozing post and never woken, it nods off. */
-function walkRound(route: Route, patrol: Patrol, woken: boolean, dt: number) {
-  const walked = stepPatrol(route, patrol, dt);
-  return { patrol: walked, state: !woken && atDozingPost(route, walked) ? ('dozing' as const) : ('patrol' as const) };
-}
-
-/**
- * One frame's look for the player (null: not on this deck): how fast it's
- * filling its alert, the alert now, where it last saw them, and whether it's
- * had a full look through glass (#214), which sends it round to them.
- */
-function look(
-  room: RealWorldRoom,
-  plan: GuardPlan,
-  guard: Guard,
-  player: CellCenter | null,
-  doorsOpen: boolean,
-  dt: number,
-  sight: number
-) {
-  const seen = player && !isAsleep(plan.route, guard) ? player : null;
-  const rate = seen ? noticeRate(room, doorsOpen, plan.kind, guard.patrol, seen, sight) : 0;
-  if (!seen || !rate)
-    return { rate, alert: Math.max(0, guard.alert - STEALTH.drain * dt), lookAt: guard.lookAt, goesRound: false };
-  const full = throughGlass(room, guard.patrol, seen) ? FULL_THROUGH_GLASS : 1;
-  const alert = Math.min(full, guard.alert + rate * dt);
-  return { rate, alert, lookAt: { x: seen.x, z: seen.z }, goesRound: full < 1 && alert >= full };
-}
-
-/**
- * One frame: look for the player (null: not on this deck), fill or drain the
- * alert, listen for `noises`, and walk the round, go and look at a noise, or
- * stand and turn towards where it saw them. Caught stays caught. `sight`: how
- * much further than usual it sees. At a dozing post it sees nothing, and the
- * first noise it hears wakes it for good: it goes to look like any other.
- */
-export function stepGuard(
-  room: RealWorldRoom,
-  plan: GuardPlan,
-  guard: Guard,
-  player: CellCenter | null,
-  doorsOpen: boolean,
-  dt: number,
-  noises: readonly Noise[] = [],
-  sight = 1
-): Guard {
-  if (isOutOfIt(guard)) return guard;
-  const { rate, alert, lookAt, goesRound } = look(room, plan, guard, player, doorsOpen, dt, sight);
-  const heard = hearNoise(room, guard, noises, doorsOpen);
-  const woken = wokenBy(room, plan.route, guard, noises, doorsOpen);
-  const state = nextState(guard, alert, !!heard);
-  const { patrol } = guard;
-  const { hits } = guard;
-  const fight = 0;
-  const task = null;
-  if (state === 'patrol')
-    return {
-      ...walkRound(plan.route, patrol, woken, dt),
-      alert,
-      lookAt,
-      investigation: null,
-      hits,
-      fight,
-      task,
-      woken
-    };
-  // Searching and it's lost you, or it's had a full look through glass: off to where it last saw you (otherwise
-  // it stands and stares while it can see you).
-  const search = state === 'searching' && (!rate || goesRound) ? searchFor(room, guard, lookAt, doorsOpen) : null;
-  const going = state === 'investigating' ? heard : search;
-  if (going) {
-    const next = investigate(room, plan.route, patrol, going, doorsOpen, dt);
-    return { ...next, alert, state: next.investigation ? state : 'patrol', lookAt, hits, fight, task, woken };
-  }
-  const towards = lookAt ? yawTowards(patrol.x, patrol.z, lookAt.x, lookAt.z) : patrol.yaw;
-  const turn = state === 'caught' ? Math.PI : plan.route.turnSpeed * dt;
-  return {
-    patrol: { ...patrol, yaw: turnTowards(patrol.yaw, towards, turn), moving: false },
-    alert,
-    state,
-    lookAt,
-    investigation: heard,
-    hits,
-    fight,
-    task,
-    woken
-  };
 }

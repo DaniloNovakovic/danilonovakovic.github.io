@@ -50,8 +50,8 @@ describe('the ops room’s glass and the pod corridor (#214)', () => {
   it('can’t catch him through it: a full look sends the navigator round to him, and only there does it catch him', () => {
     const seen = run(startEscape(PLAN), AGAINST_THE_GLASS, 4);
     expect(seen.caught).toBe(false);
-    expect(navigator(seen).state).toBe('searching');
-    expect(navigator(seen).investigation?.phase).toBe('going');
+    expect(navigator(seen).state).toBe('investigating');
+    expect(navigator(seen).way.length).toBeGreaterThan(0);
     // He waits there: it comes round by a door, out into the corridor, and catches him.
     const found = run(seen, AGAINST_THE_GLASS, 60);
     expect(found.caught).toBe(true);

@@ -2,7 +2,8 @@ import type { Point3 } from './aim';
 import { wayTo } from './hearing';
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { turnTowards, walkToward, yawTowards, type Route } from './patrol';
-import { isFree, noticeRate, shortOf, startSearch, type Guard, type GuardPlan } from './stealth';
+import { isFree, shortOf, startSearch, type Guard, type GuardPlan } from './guardBehaviour';
+import { noticeRate } from './stealth';
 
 /**
  * Shots have consequences (#187). Every shot is a big noise. An alien that
@@ -79,7 +80,8 @@ export function startRaise(
     state: 'raising',
     alert: 1,
     lookAt: { x: seen.x, z: seen.z },
-    investigation: null,
+    way: [],
+    search: null,
     fight: 0,
     task: { kind: 'raise', panel, way, pressed: 0, seen: { x: seen.x, z: seen.z } }
   };
@@ -126,8 +128,9 @@ export function stepRaise(
 
 /**
  * A free alien that sees a stunned one nobody's seeing to goes over to it
- * (orange: it's found a body) to shake it awake. No alarm for a body. Writes
- * the finders into `guards`.
+ * (orange: it's found a body) to shake it awake, calling it in: the ship goes
+ * to `alert` (#267; never `alarm`: a body isn't an intruder seen). Writes the
+ * finders into `guards`; returns the bodies found this frame (in `guards` order).
  */
 export function spotBodies(
   room: RealWorldRoom,
@@ -135,7 +138,8 @@ export function spotBodies(
   guards: Guard[],
   doorsOpen: boolean,
   sight: number
-): void {
+): number[] {
+  const found: number[] = [];
   guards.forEach((body, j) => {
     if (body.state !== 'stunned') return;
     if (guards.some(({ task }) => task?.kind === 'revive' && task.body === j)) return;
@@ -150,10 +154,13 @@ export function spotBodies(
       ...guard,
       state: 'reviving',
       lookAt: { x: body.patrol.x, z: body.patrol.z },
-      investigation: null,
+      way: [],
+      search: null,
       task: { kind: 'revive', body: j, way: shortOf(way, guard.patrol), shaken: 0 }
     };
+    found.push(j);
   });
+  return found;
 }
 
 /**

@@ -147,6 +147,34 @@ export function wayTo(room: RealWorldRoom, from: CellCenter, to: CellCenter, doo
 }
 
 /**
+ * The floor someone at `from` could walk to within `reach` metres of walking,
+ * round the walls and the furniture and through open doorways: walking-grid
+ * points, nearest first (`from`'s own first). What a search looks round for
+ * places to hide (#267): the room, and the rooms next door if they're close.
+ */
+export function floorAround(room: RealWorldRoom, from: CellCenter, reach: number, doorsOpen: boolean): CellCenter[] {
+  const start = nodeOf(from);
+  const most = Math.floor(reach / STEP);
+  const depth = new Map<string, number>([[`${start[0]},${start[1]}`, 0]]);
+  const queue: Node[] = [start];
+  for (let head = 0; head < queue.length; head++) {
+    const [nx, nz] = queue[head];
+    const steps = depth.get(`${nx},${nz}`)!;
+    if (steps >= most) continue;
+    for (const [dx, dz] of NEIGHBOURS) {
+      const next = [nx + dx, nz + dz] as const;
+      const key = `${next[0]},${next[1]}`;
+      if (depth.has(key)) continue;
+      const { x, z } = pointOf(next);
+      if (!standable(room, x, z, doorsOpen, true)) continue;
+      depth.set(key, steps + 1);
+      queue.push(next);
+    }
+  }
+  return queue.map(pointOf);
+}
+
+/**
  * Whether someone at `ear` hears `noise`: in its reach in the open, less of it
  * through walls and shut sliding doors (a sliding door is open only while the
  * ear or the noise is up at it, as for a look).

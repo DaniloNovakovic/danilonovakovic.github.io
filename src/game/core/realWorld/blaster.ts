@@ -1,6 +1,7 @@
 import { aimMissUpright, type View } from './aim';
 import type { RealWorldRoom } from './labRoom';
-import { hasLineOfFire, isOutOfIt, type Guard, type GuardKind } from './stealth';
+import { isOutOfIt, type Guard } from './guardBehaviour';
+import { hasLineOfFire, type GuardKind } from './stealth';
 
 /**
  * The stun blaster (#185): stun only. A researcher goes down in one hit, an
@@ -96,7 +97,8 @@ export function hit(kind: GuardKind, guard: Guard): Guard {
     hits,
     state: 'stunned',
     alert: 0,
-    investigation: null,
+    way: [],
+    search: null,
     task: null,
     patrol: { ...guard.patrol, moving: false }
   };

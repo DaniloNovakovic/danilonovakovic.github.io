@@ -1,7 +1,7 @@
 import { errand } from './breakTime';
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { stepPatrol, type Post, type Route } from './patrol';
-import { isOutOfIt, type Guard, type GuardPlan } from './stealth';
+import { isOutOfIt, type Guard, type GuardPlan } from './guardBehaviour';
 
 /**
  * The bridge (#189, #213), where OB4 ends: the pilot seat, the escape pods,
@@ -58,7 +58,10 @@ export function callBreach(
       state: 'fleeing',
       alert: 0,
       lookAt: null,
-      investigation: null,
+      lead: null,
+      way: [],
+      search: null,
+      left: null,
       task: null,
       fight: 0,
       patrol: going.patrol

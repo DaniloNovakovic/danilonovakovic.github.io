@@ -5,9 +5,8 @@ import type { Spot } from './freightLift';
  * camera, light and sound reads from here. It replaces the old high-alert timer.
  *
  * - `calm`: normal rounds.
- * - `alert`: something's wrong and the crew are searching. For now the ship
- *   gets here only by coming down from `alarm`, but the level is open to
- *   anything that should start a search (#267, #269).
+ * - `alert`: something's wrong and the crew are searching: an alien found a
+ *   stunned crewmate (#267), or the ship came down from `alarm`.
  * - `alarm`: an intruder confirmed (a camera made Danilo out, or an alien
  *   slapped a panel): lockdown.
  *
@@ -43,13 +42,16 @@ export const SHIP_ALERT = {
   } satisfies Record<AlertLevel, AlertEffect>
 } as const;
 
-/** What raised the ship's level: a camera that made Danilo out, or an alien that slapped an alarm panel. */
-export type AlertCause = 'camera' | 'panel';
+/**
+ * What raised the ship's level: a camera that made Danilo out, an alien that
+ * slapped an alarm panel, or one that found a stunned crewmate (#267).
+ */
+export type AlertCause = 'camera' | 'panel' | 'body';
 
 /** Where the level was raised: by what, and where that stands. */
 export interface AlertSource {
   cause: AlertCause;
-  /** Which camera or panel, by its plan id. */
+  /** Which camera or panel, by its plan id; for a body, `alien:` and its index in the plan. */
   id: string;
   spot: Spot;
 }

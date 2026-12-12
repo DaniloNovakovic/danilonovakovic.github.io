@@ -2,7 +2,7 @@ import type { Point3 } from './aim';
 import { wayTo } from './hearing';
 import type { RealWorldRoom } from './labRoom';
 import { startPatrol, type Patrol, type Post } from './patrol';
-import { isOutOfIt, type Guard, type GuardPlan } from './stealth';
+import { isOutOfIt, offToBreak, type Guard, type GuardPlan } from './guardBehaviour';
 
 /**
  * Break time (#184): hijack the PA panel by the galley sink and it calls the
@@ -80,7 +80,7 @@ export function callBreak(
     // Stood at its spot until the chime.
     const going = errand(room, plans[i], guard.patrol, { ...spot, wait: Infinity }, doorsOpen);
     errands.push({ phase: 'going', plan: going.plan, resume: guard.patrol });
-    return { ...guard, patrol: going.patrol, investigation: null };
+    return { ...offToBreak(guard), patrol: going.patrol };
   });
   return { guards: called, breakTime: { left: breakTime.seconds, errands } };
 }
@@ -116,7 +116,7 @@ export function stepBreak(
       guards[i] = { ...guard, patrol: back.patrol };
       return { ...errandOf, phase: 'back' as const, plan: back.plan };
     }
-    if (errandOf.phase === 'back' && guard.patrol.done && !guard.investigation) {
+    if (errandOf.phase === 'back' && guard.patrol.done && guard.state === 'patrol') {
       guards[i] = { ...guard, patrol: errandOf.resume };
       return null;
     }
