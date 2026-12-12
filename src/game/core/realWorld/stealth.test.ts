@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { ARMOURY_DOOR, findCells, isSolidAt, unlocked, type RealWorldRoom, type Strip } from './labRoom';
-import { SHIP_DECK } from './shipDeck';
+import { camerasOn, deckRoom, floorRoom, startEscape, type Escape } from './escape';
 import {
+  ARMOURY_DOOR,
+  autoDoorsOf,
+  findCells,
+  isSolidAt,
+  LAB_ROOM,
+  unlocked,
+  type RealWorldRoom,
+  type Strip
+} from './labRoom';
+import { CALM, type AlertLevel } from './shipAlert';
+import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
+import {
+  beaconsOf,
   clarity,
+  underAlarm,
   exposure,
   hasLineOfSight,
   lightAt,
@@ -61,6 +74,63 @@ describe('light and shadow on the deck', () => {
   it('keeps the storeroom’s doorway and the corridor’s nook in the dark: places to hide', () => {
     expect(lightAt(SHIP_DECK, serviceDoor.x, serviceDoor.z)).toBeLessThan(0.2);
     expect(lightAt(SHIP_DECK, 16.6, 31.5)).toBeLessThan(0.2);
+  });
+});
+
+describe('the alarm’s emergency light (#268)', () => {
+  const ALARM = underAlarm(SHIP_DECK);
+  /** The washroom's doorway off the corridor, a step in from its sliding door. */
+  const WASHROOM_DOOR = { x: 19.5, z: 31.5 };
+  const BY_THE_DOOR = { x: WASHROOM_DOOR.x - 1.2, z: WASHROOM_DOOR.z };
+
+  it('puts a beacon over every sliding door, on both floors', () => {
+    expect(beaconsOf(SHIP_DECK)).toEqual(autoDoorsOf(SHIP_DECK.walls));
+    expect(beaconsOf(SHIP_DECK)).toContainEqual(expect.objectContaining(WASHROOM_DOOR));
+    expect(beaconsOf(LAB_ROOM).length).toBeGreaterThan(0);
+  });
+
+  it('lights a doorway that is dark when calm: the beacons light it for whoever looks, not only as drawn', () => {
+    const darkDoorways = beaconsOf(SHIP_DECK).filter(({ x, z }) => lightAt(SHIP_DECK, x, z) <= STEALTH.darkLight);
+    expect(darkDoorways.length).toBeGreaterThan(3);
+    for (const { x, z } of darkDoorways) expect(lightAt(ALARM, x, z)).toBe(1);
+    expect(lightAt(SHIP_DECK, BY_THE_DOOR.x, BY_THE_DOOR.z)).toBeLessThan(STEALTH.darkLight);
+    expect(lightAt(ALARM, BY_THE_DOOR.x, BY_THE_DOOR.z)).toBe(1);
+  });
+
+  it('leaves fewer shadows, not none: the corridor between the doors stays dark', () => {
+    for (const [x, z] of [
+      [13.5, 17.5],
+      [13.5, 29.5]
+    ])
+      expect(lightAt(ALARM, x, z)).toBeCloseTo(lightAt(SHIP_DECK, x, z));
+    expect(lightAt(ALARM, 13.5, 29.5)).toBeLessThan(STEALTH.darkLight);
+  });
+
+  it('is what an alien sees by: past its dark sight, a doorway hides you when calm and gives you away on alarm', () => {
+    const eye = { x: 13.5, z: WASHROOM_DOOR.z, yaw: -Math.PI / 2 };
+    expect(BY_THE_DOOR.x - eye.x).toBeGreaterThan(SIGHT.researcher.darkSight);
+    expect(noticeRate(SHIP_DECK, false, 'researcher', eye, BY_THE_DOOR)).toBe(0);
+    expect(noticeRate(ALARM, false, 'researcher', eye, BY_THE_DOOR)).toBeGreaterThan(0);
+  });
+
+  it('is one room each time, its doors as they stand', () => {
+    expect(underAlarm(SHIP_DECK)).toBe(ALARM);
+    expect(underAlarm(ALARM)).toBe(ALARM);
+    expect(unlocked(ALARM, ARMOURY_DOOR).alarmLit).toBe(true);
+  });
+});
+
+describe('the ship as it stands, by its alert (#268)', () => {
+  const at = (level: AlertLevel): Escape => ({ ...startEscape(DECK_ESCAPE), shipAlert: { ...CALM, level } });
+
+  it('has the beacons on, on both floors, only on alarm', () => {
+    for (const level of ['calm', 'alert'] as const) {
+      expect(deckRoom(DECK_ESCAPE, at(level)).alarmLit).toBeFalsy();
+      expect(floorRoom(DECK_ESCAPE, at(level), 'upper').alarmLit).toBeFalsy();
+    }
+    expect(deckRoom(DECK_ESCAPE, at('alarm')).alarmLit).toBe(true);
+    expect(floorRoom(DECK_ESCAPE, at('alarm'), 'upper').alarmLit).toBe(true);
+    expect(camerasOn(DECK_ESCAPE, at('alarm'), 'upper').room.alarmLit).toBe(true);
   });
 });
 

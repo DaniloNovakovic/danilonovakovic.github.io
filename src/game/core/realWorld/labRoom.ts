@@ -332,6 +332,12 @@ export interface RealWorldRoom {
    * place: the floor cells inside `area` get `finish` on the walls round them.
    */
   finishes?: ReadonlyArray<{ area: Area; finish: WallFinish }>;
+  /**
+   * The ship's alarm is on (#268): its emergency beacons, one over each
+   * sliding door (`P`), light the doorways. Never in a plan: the room as it
+   * stands on alarm (`underAlarm` in `stealth.ts`) has it.
+   */
+  alarmLit?: boolean;
 }
 
 /** A light strip in the ceiling, over (x, z). */

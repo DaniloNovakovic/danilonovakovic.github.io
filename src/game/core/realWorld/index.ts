@@ -35,6 +35,7 @@ export {
   cameraPlansOn,
   camerasOn,
   deckRoom,
+  floorRoom,
   hack,
   leaveScreen,
   isAlarmSwitch,
@@ -85,6 +86,8 @@ export {
   lightShapeOf,
   STRIP,
   stripLight,
+  BEACON,
+  beaconsOf,
   type GuardKind
 } from './stealth';
 export { callFor, isDozing, isFighting, SUSPICIOUS, type Guard, type GuardState } from './guardBehaviour';
