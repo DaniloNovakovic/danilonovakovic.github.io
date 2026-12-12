@@ -29,9 +29,15 @@ const SHIP_HEIGHT = 0.3;
 const MARKER_LIFT = 1.1;
 /** Knocked out, it sputters down like the formation's saucers. */
 const SPUTTER = { sink: 1.2, wobble: 0.25 };
-/** The beam shimmers a little (steady under reduced motion: no flashing). */
 /** A cone that isn't looking shows this share of its calm opacity. */
 const IDLE_CONE = 0.35;
+/**
+ * The pen (#274) hatches a cone by how bright it is: this share of the deck's
+ * opacities keeps a calm one to sparse strokes, so Danilo's ship reads inside
+ * it; as the "?" fills it warms to orange and turns from hatching to spot colour.
+ */
+const CONE_INK = 0.6;
+/** The beam shimmers a little (steady under reduced motion: no flashing). */
 const BEAM = { opacity: 0.35, shimmer: 0.08, rate: 5 };
 
 const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
@@ -57,9 +63,9 @@ function meterMarker(overlay: HTMLElement) {
   const marker = document.createElement('div');
   marker.setAttribute('aria-hidden', 'true');
   marker.className =
-    'pointer-events-none absolute -translate-x-1/2 -translate-y-full flex-col items-center font-mono text-2xl font-bold leading-none [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
+    'pointer-events-none absolute -translate-x-1/2 -translate-y-full flex-col items-center font-(family-name:--font-ui) text-2xl font-bold leading-none [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
   const bar = document.createElement('div');
-  bar.className = 'relative mt-1 h-1.5 w-10 overflow-hidden rounded-full border border-[#0b0e1c] bg-white/30';
+  bar.className = 'relative mt-1 h-1.5 w-10 overflow-hidden border border-current bg-black';
   const fill = document.createElement('div');
   fill.className = 'h-full origin-left';
   bar.append(fill);
@@ -134,9 +140,8 @@ export function createFlightSearchlights(
     tint.setHex(meterColour(cone.alert));
     view.cone.material.color.lerp(tint, Math.min(1, dt * CONE_TINT));
     // Not looking (still flying in, or a beam holds): faint, so it reads as harmless.
-    view.cone.material.opacity = cone.looking
-      ? CONE_OPACITY + cone.alert * CONE_ALERT_OPACITY
-      : CONE_OPACITY * IDLE_CONE;
+    view.cone.material.opacity =
+      CONE_INK * (cone.looking ? CONE_OPACITY + cone.alert * CONE_ALERT_OPACITY : CONE_OPACITY * IDLE_CONE);
     return cone.alert;
   };
 
