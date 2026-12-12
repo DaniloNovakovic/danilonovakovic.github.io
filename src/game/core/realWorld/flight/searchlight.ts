@@ -26,7 +26,7 @@ export interface Searchlight {
 }
 
 export type SearchlightEvent =
-  | { type: 'searchlightStruck'; searchlight: number }
+  | { type: 'searchlightStruck'; searchlight: number; at: Vec }
   | { type: 'searchlightOut'; searchlight: number; at: Vec }
   | { type: 'beamed'; searchlight: number };
 
@@ -126,7 +126,7 @@ export function stepSearchlights(
   const strike = (light: Searchlight, i: number, at: Vec): Searchlight => {
     const hits = light.hits + 1;
     if (hits < plan.toughness) {
-      events.push({ type: 'searchlightStruck', searchlight: i });
+      events.push({ type: 'searchlightStruck', searchlight: i, at });
       return { ...light, hits };
     }
     events.push({ type: 'searchlightOut', searchlight: i, at });

@@ -15,6 +15,7 @@ export {
   type FlightEvent,
   type FlightInput,
   type FlightPhase,
+  type Impact,
   type Saucer,
   type ShipOutcome
 } from './flight';
@@ -23,6 +24,7 @@ export {
   slotAt,
   sweepPath,
   type Dive,
+  type Enemy,
   type FlightPlan,
   type PowerUpKind,
   type SearchlightPlan,

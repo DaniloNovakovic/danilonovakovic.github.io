@@ -12,12 +12,13 @@ import {
   type FlightEvent,
   type FlightInput
 } from './flight';
-import { droneAt, FLIGHT_HOME, sweepPath, type FlightPlan } from './flightPlan';
+import { droneAt, FLIGHT_HOME, slotAt, sweepPath, type FlightPlan } from './flightPlan';
 
 const DT = 1 / 60;
-const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
-const held = (x: number, y: number): FlightInput => ({ keys: { x, y }, drag: { x: 0, y: 0 } });
-const dragged = (x: number, y: number): FlightInput => ({ keys: { x: 0, y: 0 }, drag: { x, y } });
+/** A touch screen's: the blaster fires by itself. */
+const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
+const held = (x: number, y: number): FlightInput => ({ ...STILL, keys: { x, y } });
+const dragged = (x: number, y: number): FlightInput => ({ ...STILL, drag: { x, y } });
 
 /** The drone sweep with its drones' guns off: nothing shoots back. */
 const QUIET: FlightPlan = { ...FLIGHT_HOME, sweep: { ...FLIGHT_HOME.sweep, fireEvery: Infinity } };
@@ -74,7 +75,7 @@ describe('the ship', () => {
 });
 
 describe('the blaster', () => {
-  it('fires by itself, a shot every so often, straight up the field', () => {
+  it('on a touch screen, fires by itself, a shot every so often, straight up the field', () => {
     const { flight, events } = fly(startFlight(), 1, STILL, { plan: QUIET });
     const fired = events.filter(({ type }) => type === 'fired').length;
     // One right away, then one every `every` seconds.
@@ -111,6 +112,125 @@ describe('the blaster', () => {
     const flight: Flight = { ...startFlight(), drones: startFlight().drones.map((_, i) => (i === 0 ? 0 : null)) };
     const { events } = fly(flight, 2, STILL, { plan });
     expect(events.some((event) => event.type === 'popped' && event.drone === 0)).toBe(false);
+  });
+});
+
+describe('the fire button and its heat (#276)', () => {
+  const { blaster } = FLIGHT_HOME;
+  const { perShot, cools, lockout } = blaster.heat;
+  /** A desktop's: nothing fires unless the fire button's held. */
+  const LET_GO: FlightInput = { ...STILL, auto: false };
+  const FIRING: FlightInput = { ...LET_GO, fire: true };
+  const count = (events: FlightEvent[], type: FlightEvent['type']) => events.filter((e) => e.type === type).length;
+  /** Shots that overheat it from cold: its heat full. */
+  const toFull = Math.ceil(1 / perShot - 1e-9);
+
+  it('on a desktop, nothing fires while the fire button is let go', () => {
+    const { flight, events } = fly(startFlight(), 3, LET_GO, { plan: QUIET });
+    expect(count(events, 'fired')).toBe(0);
+    expect(flight.shots).toHaveLength(0);
+    expect(flight.heat).toBe(0);
+  });
+
+  it('held, it fires at once and then every `every` seconds, each shot heating it', () => {
+    const first = stepFlight(QUIET, startFlight(), FIRING, DT);
+    expect(first.events).toContainEqual({ type: 'fired' });
+    expect(first.flight.heat).toBeCloseTo(perShot);
+    const { flight, events } = fly(first.flight, 1, FIRING, { plan: QUIET });
+    const fired = count(events, 'fired');
+    expect(fired).toBe(Math.floor(1 / blaster.every + 1e-9));
+    expect(flight.heat).toBeCloseTo((fired + 1) * perShot);
+  });
+
+  it('full, it locks out: no shots until it has cooled a while, then it fires again', () => {
+    const { flight, events } = fly(startFlight(), 30, FIRING, { plan: QUIET, until: (now) => now.locked > 0 });
+    expect(count(events, 'fired')).toBe(toFull);
+    expect(events.at(-1)).toEqual({ type: 'overheated' });
+    expect(flight.heat).toBe(1);
+    expect(flight.locked).toBe(lockout);
+    // Still held, through the lockout: not a shot, and it cools.
+    const locked = fly(flight, lockout - 0.05, FIRING, { plan: QUIET });
+    expect(count(locked.events, 'fired')).toBe(0);
+    expect(locked.flight.heat).toBeLessThan(1 - cools * (lockout - 0.1));
+    const after = fly(locked.flight, 0.2, FIRING, { plan: QUIET });
+    expect(count(after.events, 'cooled')).toBe(1);
+    expect(count(after.events, 'fired')).toBeGreaterThan(0);
+  });
+
+  it('let go, it cools back down to nothing', () => {
+    const warm = fly(startFlight(), 2, FIRING, { plan: QUIET }).flight;
+    expect(warm.heat).toBeGreaterThan(0.3);
+    const cooling = fly(warm, 0.5, LET_GO, { plan: QUIET }).flight;
+    expect(cooling.heat).toBeCloseTo(warm.heat - cools * 0.5, 1);
+    expect(fly(warm, 1 / cools + 0.1, LET_GO, { plan: QUIET }).flight.heat).toBe(0);
+  });
+
+  it('coffee’s rapid fire runs hotter: it overheats in fewer shots', () => {
+    const coffee = (flight: Flight): Flight => ({
+      ...flight,
+      powerUps: { ...flight.powerUps, left: { ...flight.powerUps.left, coffee: 30 } }
+    });
+    const { events } = fly(coffee(startFlight()), 30, FIRING, { plan: QUIET, until: (now) => now.locked > 0 });
+    expect(FLIGHT_HOME.powerUps.coffee.heat).toBeGreaterThan(perShot);
+    expect(count(events, 'fired')).toBe(Math.ceil(1 / FLIGHT_HOME.powerUps.coffee.heat - 1e-9));
+    expect(count(events, 'fired')).toBeLessThan(toFull);
+  });
+
+  it('on a touch screen it fires by itself, and never heats', () => {
+    const { flight, events } = fly(startFlight(), 10, STILL, { plan: QUIET });
+    expect(count(events, 'fired')).toBeGreaterThan(toFull);
+    expect(count(events, 'overheated')).toBe(0);
+    expect(flight.heat).toBe(0);
+  });
+});
+
+describe('knock-outs, felt (#277)', () => {
+  const { knockOut } = FLIGHT_HOME;
+  const firstPop = () =>
+    fly(startFlight(), 20, STILL, { plan: QUIET, until: (now) => now.drones.some((p) => p !== null) });
+
+  it('a popped drone bursts into debris, holds the action still a moment, and scores where it went', () => {
+    const { flight, events } = firstPop();
+    const popped = events.find((event) => event.type === 'popped');
+    if (popped?.type !== 'popped') throw new Error('no drone popped');
+    expect(events).toContainEqual({ type: 'debris', enemy: 'drone', at: popped.at, impact: 'burst' });
+    expect(events).toContainEqual({ type: 'hitStop', seconds: knockOut.hitStop.drone });
+    expect(events).toContainEqual({
+      type: 'scored',
+      at: popped.at,
+      points: knockOut.points.drone,
+      score: flight.score
+    });
+    expect(flight.score).toBe(knockOut.points.drone);
+  });
+
+  it('one hit-stop a frame, however many went, the biggest of them', () => {
+    const { flight } = firstPop();
+    const shotAt = (at: { x: number; y: number }) => ({ x: at.x, y: at.y - 0.05 });
+    // Two drones and a saucer's last hit in one frame (a staged field: both at once): one hit-stop, the saucer's.
+    const { formation } = QUIET;
+    const staged: Flight = {
+      ...flight,
+      drones: flight.drones.map(() => null),
+      saucers: [{ hits: formation.toughness - 1, out: null }],
+      nextDive: Infinity
+    };
+    const next = staged.t + DT;
+    const drones = [0, 1].map((i) => droneSeenAt(QUIET, { ...staged, t: next }, i)!);
+    const saucer = slotAt(formation, 0, next);
+    const shots = [...drones, saucer].map(shotAt);
+    const { events } = stepFlight(QUIET, { ...staged, shots }, { ...STILL, auto: false }, DT);
+    expect(events.filter((e) => e.type === 'hitStop')).toEqual([{ type: 'hitStop', seconds: knockOut.hitStop.saucer }]);
+    expect(events.filter((e) => e.type === 'debris')).toHaveLength(3);
+    expect(events.filter((e) => e.type === 'scored')).toHaveLength(3);
+  });
+
+  it('Try again goes back to the score the wave began with', () => {
+    const { flight } = firstPop();
+    const downed: Flight = { ...flight, phase: 'downed' };
+    expect(tryAgain(downed).score).toBe(0);
+    const later: Flight = { ...downed, waveScore: 700, score: 900 };
+    expect(tryAgain(later)).toMatchObject({ score: 700, waveScore: 700 });
   });
 });
 

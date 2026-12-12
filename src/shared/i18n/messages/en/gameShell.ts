@@ -152,7 +152,7 @@ export const gameShellMessages = {
     tryAgain: 'Try again',
     /** Flight Home (OB5): the second stage, from the pilot seat. */
     flight: {
-      hintKeys: 'WASD or arrows to steer · it fires by itself · Esc pauses',
+      hintKeys: 'WASD or arrows to steer · hold Space or click to fire · Esc pauses',
       hintTouch: 'Drag anywhere to steer · it fires by itself',
       downed: 'Too many hits. The ship shudders, the stars swim… You pull it back together at the start of the wave.',
       /** The cliffhanger, for now: the drone sweep is cleared. */

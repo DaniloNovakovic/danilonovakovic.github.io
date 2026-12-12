@@ -89,6 +89,10 @@ export interface FlightDebugState {
   bubbles: Array<{ x: number; y: number }>;
   /** The fled crew's pods, in order: where each is drifting by (null when it isn't on the field: always, unless the crew fled). */
   pods: Array<{ x: number; y: number } | null>;
+  /** The blaster's heat, 0..1, and seconds left of an overheat's lockout (0: it fires) (#276). */
+  heat: { level: number; locked: number };
+  /** Points for what's been knocked out (#277). */
+  score: number;
   /** Danilo's shots in the air; the soft shots, which they stun out of the air; and the spiky ones, which they can't. */
   shots: number;
   bolts: Array<{ x: number; y: number }>;
@@ -183,6 +187,8 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
           const at = podSeenAt(plan, flight, i);
           return at && point(at);
         }),
+        heat: { level: flight.heat, locked: flight.locked },
+        score: flight.score,
         shots: flight.shots.length,
         bolts: flight.bolts.map(point),
         spikes: flight.spikes.map(point),

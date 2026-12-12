@@ -7,7 +7,7 @@ import {
   type FlightDebugTarget
 } from './flightDebugHook';
 
-const STILL = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 } };
+const STILL = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 
 /** A stand-in for the booted flight: the wave from its start, nothing held. */
 function fakeFlight(flight: Flight = startFlight()) {
