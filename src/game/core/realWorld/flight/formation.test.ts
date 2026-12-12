@@ -11,7 +11,9 @@ import {
   type FlightEvent,
   type FlightInput
 } from './flight';
-import { FLIGHT_HOME, slotAt, type FlightPlan } from './flightPlan';
+import { FLIGHT_HOME, slotAt, type EnemyShot, type FlightPlan } from './flightPlan';
+import { holdFire } from './patterns';
+import { launch } from './projectiles';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
@@ -19,11 +21,11 @@ const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
 const FLED = { ...SHIP_SKIPPED, crewFled: true };
 
 /** Nothing shoots back: the sweep's drones and the formation's saucers hold their fire. */
-const QUIET: FlightPlan = {
-  ...FLIGHT_HOME,
-  sweep: { ...FLIGHT_HOME.sweep, fireEvery: Infinity },
-  formation: { ...FLIGHT_HOME.formation, fireEvery: Infinity, dive: { ...FLIGHT_HOME.formation.dive, spikes: 0 } }
-};
+const QUIET: FlightPlan = holdFire(FLIGHT_HOME);
+/** One of Danilo's shots at (`x`, `y`), flying up the field. */
+const shotAt = (x: number, y: number) => launch('stroke', { x, y }, { x: 0, y: FLIGHT_HOME.blaster.speed });
+/** An enemy shot of `kind` at (`x`, `y`), drifting down. */
+const incomingAt = (kind: EnemyShot, x: number, y: number) => launch(kind, { x, y }, { x: 0, y: -1 });
 /** And Danilo's blaster never fires: nothing gets hit. */
 const HELD_FIRE: FlightPlan = { ...QUIET, blaster: { ...QUIET.blaster, every: Infinity } };
 
@@ -242,7 +244,7 @@ describe('escape bubbles', () => {
   it('shots pass through bubbles', () => {
     const flight = released();
     const at = bubbleSeenAt(QUIET, flight, flight.bubbles[0]);
-    const onIt: Flight = { ...flight, shots: [{ x: at.x, y: at.y - 0.1 }] };
+    const onIt: Flight = { ...flight, shots: [shotAt(at.x, at.y - 0.1)] };
     const after = stepFlight(HELD_FIRE, onIt, STILL, DT).flight;
     expect(after.shots).toHaveLength(1);
     expect(after.bubbles).toHaveLength(1);
@@ -254,29 +256,32 @@ describe('two kinds of shot', () => {
   const quietFlight = { ...formation(SHIP_SKIPPED, HELD_FIRE), t: 1, reload: Infinity };
 
   it('the blaster stuns a soft one out of the air: both are gone', () => {
-    const flight: Flight = { ...quietFlight, shots: [{ x: 3, y: 8 }], bolts: [{ x: 3, y: 8.2, vx: 0, vy: -1 }] };
+    const flight: Flight = { ...quietFlight, shots: [shotAt(3, 8)], incoming: [incomingAt('soft', 3, 8.2)] };
     const { flight: after, events } = stepFlight(HELD_FIRE, flight, STILL, DT);
-    expect(after.bolts).toHaveLength(0);
+    expect(after.incoming).toHaveLength(0);
     expect(after.shots).toHaveLength(0);
     expect(events).toContainEqual({ type: 'shotDown', at: expect.objectContaining({ x: 3 }) });
   });
 
-  it('a spiky one it can only dodge: the shot flies on through it', () => {
-    const flight: Flight = { ...quietFlight, shots: [{ x: 3, y: 8 }], spikes: [{ x: 3, y: 8.2, vx: 0, vy: -1 }] };
-    const after = stepFlight(HELD_FIRE, flight, STILL, DT).flight;
-    expect(after.spikes).toHaveLength(1);
-    expect(after.shots).toHaveLength(1);
-  });
+  it.each(['spiky', 'crate', 'spanner'] as const)(
+    'a %s one it can only dodge: the shot flies on through it',
+    (kind) => {
+      const flight: Flight = { ...quietFlight, shots: [shotAt(3, 8)], incoming: [incomingAt(kind, 3, 8.2)] };
+      const after = stepFlight(HELD_FIRE, flight, STILL, DT).flight;
+      expect(after.incoming).toHaveLength(1);
+      expect(after.shots).toHaveLength(1);
+    }
+  );
 
-  it('either hurts Danilo', () => {
-    const on = (flight: Flight): Flight => ({ ...flight, spikes: [{ ...flight.ship, vx: 0, vy: -1 }] });
+  it.each(['soft', 'spiky', 'crate', 'spanner'] as const)('a %s one hurts Danilo', (kind) => {
+    const on = (flight: Flight): Flight => ({ ...flight, incoming: [incomingAt(kind, flight.ship.x, flight.ship.y)] });
     const { flight, events } = stepFlight(HELD_FIRE, on(quietFlight), STILL, DT);
     expect(flight.hurt.hits).toBe(1);
-    expect(flight.spikes).toHaveLength(0);
+    expect(flight.incoming).toHaveLength(0);
     expect(events).toContainEqual({ type: 'hit' });
   });
 
-  it('the grid fires soft ones; the diver, spiky ones, at where Danilo is', () => {
+  it('the grid leans soft (and throws things); the diver fires spiky ones, at where Danilo is', () => {
     /** Fly the formation with Danilo's blaster off and `formation` changed, until `until`. */
     const watch = (change: Partial<FlightPlan['formation']>, until: (f: Flight) => boolean) => {
       const plan: FlightPlan = {
@@ -286,14 +291,15 @@ describe('two kinds of shot', () => {
       };
       return fly({ ...formation(SHIP_SKIPPED, plan), ship: { x: 4, y: 2 } }, 30, { plan, until }).flight;
     };
-    const noDivers = { dive: { ...FLIGHT_HOME.formation.dive, spikes: 0 } };
-    const soft = watch(noDivers, (f) => f.bolts.length > 0);
-    expect(soft.bolts.length).toBeGreaterThan(0);
-    expect(soft.spikes).toHaveLength(0);
+    const noDivers = { dive: { ...FLIGHT_HOME.formation.dive, pattern: null } };
+    const grid = watch(noDivers, (f) => f.incoming.length > 0);
+    expect(grid.incoming.map(({ kind }) => kind)).not.toContain('spiky');
 
-    const spiky = watch({ fireEvery: Infinity }, (f) => f.spikes.length > 0);
-    expect(spiky.bolts).toHaveLength(0);
-    const [spike] = spiky.spikes;
+    const grounded = { attack: { ...FLIGHT_HOME.formation.attack, every: Infinity } };
+    const spiky = watch(grounded, (f) => f.incoming.length > 0);
+    expect(spiky.incoming.every(({ kind }) => kind === 'spiky')).toBe(true);
+    // The middle of the diver's fan is aimed at him.
+    const spike = spiky.incoming[Math.floor(spiky.incoming.length / 2)];
     expect(spike.vy).toBeLessThan(0);
     const along = (spiky.ship.y - spike.y) / spike.vy;
     expect(spike.x + spike.vx * along).toBeCloseTo(spiky.ship.x, 5);
@@ -331,35 +337,43 @@ describe('the fled crew’s pods', () => {
     const at = podSeenAt(HELD_FIRE, flight, 0)!;
     const shot: Flight = {
       ...flight,
-      shots: [{ x: at.x, y: at.y - 0.1 }],
-      spikes: [{ x: at.x, y: at.y + 0.1, vx: 0, vy: -1 }]
+      shots: [shotAt(at.x, at.y - 0.1)],
+      incoming: [incomingAt('spiky', at.x, at.y + 0.1)]
     };
     const after = stepFlight(HELD_FIRE, shot, STILL, DT).flight;
     expect(after.shots).toHaveLength(1);
-    expect(after.spikes).toHaveLength(1);
+    expect(after.incoming).toHaveLength(1);
     expect(podSeenAt(HELD_FIRE, after, 0)).not.toBeNull();
   });
 });
 
 describe('the field holds only so much', () => {
   it('never more soft shots, spiky shots or bubbles than the plan draws', () => {
-    const most = { ...FLIGHT_HOME.most, bolts: 2, spikes: 2, bubbles: 1 };
+    const { projectiles } = FLIGHT_HOME;
+    const most = { soft: 2, spiky: 2, crate: 1, spanner: 1, bubbles: 1 };
     const plan: FlightPlan = {
       ...FLIGHT_HOME,
-      most,
+      most: { ...FLIGHT_HOME.most, bubbles: most.bubbles },
+      projectiles: {
+        ...projectiles,
+        soft: { ...projectiles.soft, most: most.soft },
+        spiky: { ...projectiles.spiky, most: most.spiky },
+        crate: { ...projectiles.crate, most: most.crate },
+        spanner: { ...projectiles.spanner, most: most.spanner }
+      },
       formation: {
         ...FLIGHT_HOME.formation,
         toughness: 1,
-        fireEvery: 0.05,
-        dive: { ...FLIGHT_HOME.formation.dive, every: 0, spikes: 6 }
+        attack: { ...FLIGHT_HOME.formation.attack, every: 0.05 },
+        dive: { ...FLIGHT_HOME.formation.dive, every: 0 }
       }
     };
     let now = formation(SHIP_SKIPPED, plan);
     for (let t = 0; t < 20 && now.phase !== 'cleared'; t += DT) {
       now = stepFlight(plan, now, STILL, DT).flight;
       if (now.phase === 'downed') now = tryAgain(now, plan);
-      expect(now.bolts.length).toBeLessThanOrEqual(most.bolts);
-      expect(now.spikes.length).toBeLessThanOrEqual(most.spikes);
+      for (const kind of ['soft', 'spiky', 'crate', 'spanner'] as const)
+        expect(now.incoming.filter((p) => p.kind === kind).length).toBeLessThanOrEqual(most[kind]);
       expect(now.bubbles.length).toBeLessThanOrEqual(most.bubbles);
     }
   });

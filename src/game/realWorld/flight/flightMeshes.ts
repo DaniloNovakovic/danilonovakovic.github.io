@@ -217,6 +217,110 @@ export function spikeMesh() {
   return noInk(new Mesh(geometry, glow(FLIGHT_COLOURS.spike)));
 }
 
+/**
+ * Things thrown that aren't bullets (#279), in the pen: hatched like the
+ * enemies, with the spiky shots' orange on them (they hurt, and the blaster
+ * can't stop them), and no pen ring (it can't shoot them). Each about as wide
+ * as it really hits (`radius`), on a pivot to tumble.
+ *
+ * A crate from the ship's hold: a hatched box strapped in orange.
+ */
+export function thrownCrate(toon: Toon, radius: number) {
+  const side = radius * 1.35;
+  const root = new Group();
+  root.add(new Mesh(new BoxGeometry(side, side, side), toon(INK_TONES.cross)));
+  const strap = glow(FLIGHT_COLOURS.spike);
+  root.add(noInk(new Mesh(new BoxGeometry(side * 1.04, side * 0.16, side * 1.04), strap)));
+  root.add(noInk(new Mesh(new BoxGeometry(side * 0.16, side * 1.04, side * 1.04), strap)));
+  return root;
+}
+
+/** A spanner from the crew's toolbox: a hatched handle, an open jaw at one end, its jaw tipped in orange. */
+export function thrownSpanner(toon: Toon, radius: number) {
+  const root = new Group();
+  const length = radius * 2;
+  const metal = toon(INK_TONES.cross);
+  root.add(new Mesh(new BoxGeometry(radius * 0.32, radius * 0.18, length * 0.78), metal));
+  const jaw = place(
+    new Mesh(new TorusGeometry(radius * 0.32, radius * 0.12, 6, 12, Math.PI * 1.45), metal),
+    0,
+    0,
+    -length * 0.45
+  );
+  jaw.rotation.set(Math.PI / 2, 0, Math.PI * 0.27);
+  const tip = noInk(
+    place(new Mesh(new SphereGeometry(radius * 0.2, 8, 6), glow(FLIGHT_COLOURS.spike)), 0, 0, length * 0.42)
+  );
+  root.add(jaw, tip);
+  return root;
+}
+
+/**
+ * A wind-up's look (#279): a pen ring round the shooter that closes in as it
+ * winds up (still under reduced motion), and round it `marks` marks that fill
+ * in one by one, like a clock: soft-shot blots in their pink for soft fire,
+ * bare orange points for anything the blaster can't stop. Nothing blinks.
+ */
+export const TELEGRAPH_STYLE = {
+  marks: 8,
+  /** The marks sit this far out (a little past the biggest enemy). */
+  reach: 1.15,
+  blot: 0.1,
+  point: 0.16,
+  /** The ring closes in from this many times `reach` to once it (reduced motion: holds at `reducedRing`). */
+  ring: { from: 2, width: 0.05, opacity: 0.85 },
+  reducedRing: 1.25,
+  /** A wall's row, previewed: a blot where each shot will be. */
+  wallBlot: 0.14
+} as const;
+
+/** One wind-up: the closing ring, and its marks in both kinds (show one set). */
+export function telegraphMeshes() {
+  const root = new Group();
+  const ring = noInk(
+    new Mesh(
+      new RingGeometry(1 - TELEGRAPH_STYLE.ring.width, 1, 32),
+      new MeshBasicMaterial({
+        color: FLIGHT_INK.ink,
+        transparent: true,
+        opacity: TELEGRAPH_STYLE.ring.opacity,
+        depthWrite: false,
+        side: DoubleSide,
+        fog: false
+      })
+    )
+  );
+  const markSet = (geometry: () => BufferGeometry, colour: number) =>
+    Array.from({ length: TELEGRAPH_STYLE.marks }, (_, i) => {
+      // From the top, clockwise, like a clock.
+      const angle = Math.PI / 2 - (i / TELEGRAPH_STYLE.marks) * Math.PI * 2;
+      const mark = noInk(
+        place(
+          new Mesh(geometry(), glow(colour)),
+          Math.cos(angle) * TELEGRAPH_STYLE.reach,
+          Math.sin(angle) * TELEGRAPH_STYLE.reach
+        )
+      );
+      mark.rotation.z = angle;
+      root.add(mark);
+      return mark;
+    });
+  const soft = markSet(() => new CircleGeometry(TELEGRAPH_STYLE.blot, 10), FLIGHT_COLOURS.bolt);
+  const hard = markSet(() => new CircleGeometry(TELEGRAPH_STYLE.point, 3), FLIGHT_COLOURS.spike);
+  root.add(ring);
+  return { root, ring, soft, hard };
+}
+
+/** The spot ink a wind-up warns in: the soft shots' pink, or the orange of what the blaster can't stop. */
+export const warningInk = (hard: boolean) => glow(hard ? FLIGHT_COLOURS.spike : FLIGHT_COLOURS.bolt);
+
+/** A wall's row, previewed (#279): a flat blot on the field where one of its shots will be. */
+export function wallBlot() {
+  const blot = noInk(new Mesh(new CircleGeometry(TELEGRAPH_STYLE.wallBlot, 12), warningInk(false)));
+  blot.rotation.x = -Math.PI / 2;
+  return blot;
+}
+
 /** How many rim lights a saucer has: they go dark a few at a time as it takes hits. */
 const SAUCER_LIGHTS = 6;
 /** Armour plates round its top (#277): they chip off a few at a time as it takes hits. */

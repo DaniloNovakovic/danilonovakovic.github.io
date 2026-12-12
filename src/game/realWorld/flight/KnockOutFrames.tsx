@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   bubbleSeenAt,
   FLIGHT_HOME,
+  holdFire,
   SHIP_SKIPPED,
   startFlight,
   stepFlight,
@@ -36,10 +37,7 @@ const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
 
 /** The core's formation, quiet, flown until a saucer's knocked out: the flight then, and that frame's events. */
 function firstKnockOut(plan: Plan): { flight: Flight; events: FlightEvent[] } {
-  const quiet: Plan = {
-    ...plan,
-    formation: { ...plan.formation, fireEvery: Infinity, dive: { ...plan.formation.dive, spikes: 0 } }
-  };
+  const quiet = holdFire(plan);
   let flight = startFlight(SHIP_SKIPPED, quiet, quiet.waves.indexOf('formation'));
   const still = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
   for (let t = 0; t < 60; t += STEP) {

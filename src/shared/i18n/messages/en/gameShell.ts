@@ -158,6 +158,8 @@ export const gameShellMessages = {
       hintKeys: 'WASD or arrows to steer · hold Space or click to fire · Esc pauses',
       hintTouch: 'Drag anywhere to steer · it fires by itself',
       downed: 'Too many hits. The ship shudders, the stars swim… You pull it back together at the start of the wave.',
+      /** The accessibility option (#279), offered once downed: fewer enemy shots, slower, from now on. */
+      tryGentler: 'Try again, gentler fire',
       /** The cliffhanger, for now: the drone sweep is cleared. */
       toBeContinued: 'The last drone pops into scrap. Ahead, stars, and somewhere past them, home. To be continued.'
     }

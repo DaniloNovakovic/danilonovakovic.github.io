@@ -185,6 +185,7 @@ describe('real-world debug hook', () => {
       screen: null,
       lockedDoorOpen: false,
       lift: { floor: 'deck', doors: 'shut', called: false },
+      drone: null,
       errand: null,
       labDoorOpen: false,
       caught: false,

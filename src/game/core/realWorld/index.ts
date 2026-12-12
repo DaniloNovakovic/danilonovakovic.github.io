@@ -62,6 +62,7 @@ export {
   wakeDrone,
   type AlarmSwitch,
   type DeckSwitch,
+  type Drone,
   type Escape,
   type EscapePlan,
   type StoryStopId,
@@ -94,9 +95,12 @@ export {
   lightShapeOf,
   STRIP,
   stripLight,
+  BEACON,
+  beaconsOf,
   type GuardKind
 } from './stealth';
 export { callFor, isDozing, isFighting, SUSPICIOUS, type Guard, type GuardState } from './guardBehaviour';
+export { clearLine } from './hearing';
 export { doorOpenersOn } from './slidingDoors';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';

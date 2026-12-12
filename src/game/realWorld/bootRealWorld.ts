@@ -207,9 +207,16 @@ export function bootRealWorld(
   };
   setCones(!!options.cones);
   const armoury = createArmoury(ship, DECK_ESCAPE, host, text);
-  const shipAlert = createShipAlertView(ship, DECK_ESCAPE, host, text);
   // The real world's sounds share one AudioContext, started by the player's clicks and keys.
   const audio = createRealWorldAudio();
+  // The alarm's beacons on both floors (#268): the deck's in whichever part builds each door.
+  const shipAlert = createShipAlertView(ship, DECK_ESCAPE, host, text, {
+    floors: [
+      { room: SHIP_DECK, parts: [deck, bridge] },
+      { room: LAB_ROOM, parts: [lab] }
+    ],
+    audio
+  });
   const pods = createEscapePods(ship, DECK_ESCAPE, audio);
   const coffee = createCoffeeMachine(ship, DECK_ESCAPE, audio);
   const snores = createSnores(audio);
@@ -342,6 +349,7 @@ export function bootRealWorld(
     if (next) {
       coffee.hush();
       snores.hush();
+      shipAlert.hush();
     }
     releaseInput();
     callbacks.onPausedChange(next);
@@ -430,7 +438,11 @@ export function bootRealWorld(
       actors.showGlimpse(glimpse, seconds);
     }
     if (reachedDeck && !stopped) sneak(dt);
-    if (reachedDeck) lift.show(escape, seconds, dt);
+    if (reachedDeck) {
+      lift.show(escape, seconds, dt);
+      // The ship's alert, on whichever floor he's on: seen, and heard unless he's been caught.
+      shipAlert.show(escape, alarmHacking(), seconds, listener());
+    }
     // Upstairs, the logger's screen (#233).
     if (upstairs()) {
       screens.show(escape, null, explorer.walker);
@@ -455,10 +467,11 @@ export function bootRealWorld(
       coffee.show(escape, explorer.walker, dt);
       snores.show(escape, explorer.walker);
     }
-    shipAlert.show(escape, alarmHacking(), seconds);
     held.show(escape.charge, dt, seconds);
     haze.show(escape.hurt, seconds);
   };
+  /** Where Danilo hears the ship from: his floor, where he stands on it; caught, nowhere. */
+  const listener = () => (stopped ? null : { room: explorer.room, x: explorer.walker.x, z: explorer.walker.z });
   /** The alarm panel being hacked (in the plan's order) and how far it's got, if any. */
   const alarmHacking = () => {
     const hacking = fixtures.alarmHacking;

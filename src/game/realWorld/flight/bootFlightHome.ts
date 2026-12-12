@@ -7,7 +7,6 @@ import {
   Scene,
   Vector3,
   type BufferAttribute,
-  type Mesh,
   type Object3D,
   type Points
 } from 'three';
@@ -39,7 +38,6 @@ import { createFlightBubbles } from './flightBubbles';
 import { createFlightHud } from './flightHud';
 import { createFlightImpacts, IMPACT_STYLE } from './flightImpacts';
 import {
-  boltMesh,
   crewedSaucer,
   danilosShip,
   disposeAll,
@@ -47,16 +45,16 @@ import {
   lostTo,
   saucerLightOn,
   saucerLightOut,
-  shotMesh,
-  spikeMesh,
   starField,
   STARS,
   sweepDrone
 } from './flightMeshes';
 import { FLIGHT_INK } from './flightLook';
 import { createFlightPowerUps } from './flightPowerUps';
+import { createFlightProjectiles } from './flightProjectiles';
 import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
+import { createFlightTelegraphs } from './flightTelegraphs';
 
 export interface FlightCallbacks {
   /** The flight paused itself (`Esc`, focus lost, tab hidden) or resumed. */
@@ -70,8 +68,8 @@ export interface FlightCallbacks {
 export interface FlightHandle {
   /** Call from a click: unpauses. */
   resume(): void;
-  /** Call from a click once downed: the wave again from its start. */
-  retry(): void;
+  /** Call from a click once downed: the wave again from its start; `gentle`, with the gentler fire from now on (#279). */
+  retry(gentle?: boolean): void;
   /** Frees the WebGL context and every listener. */
   dispose(): void;
 }
@@ -81,9 +79,11 @@ export interface FlightOptions {
   outcome?: ShipOutcome;
   /** Dev only: a dev start (no `outcome`) as if the crew had fled by pod, so their pods drift by. */
   crewFled?: boolean;
+  /** Start with the gentler fire (#279): fewer enemy shots, slower. */
+  gentle?: boolean;
 }
 
-const { field, formation, most } = FLIGHT_HOME;
+const { field, formation } = FLIGHT_HOME;
 /** Tilted top-down: about 60° down, from a little behind the ship. */
 const TILT = (60 * Math.PI) / 180;
 /** The camera looks at this far up the field. */
@@ -100,10 +100,11 @@ const SAUCER_HEIGHT = 0.6;
 const POD_HEIGHT = 1.4;
 /** Where each enemy flies, for what flies off it. */
 const ENEMY_HEIGHT = { drone: DRONE_HEIGHT, saucer: SAUCER_HEIGHT, searchlight: SAUCER_HEIGHT } as const;
+/** Where each shooter winds up (#279). */
+const SHOOTER_HEIGHT = { ...ENEMY_HEIGHT, diver: SAUCER_HEIGHT } as const;
 /** A knocked-out saucer sputters this long, wobbling and sinking away, before it's gone. */
 const SPUTTER = { sink: 1.2, wobble: 0.25 };
-/** Spiky shots spin and pods tumble (neither under reduced motion). */
-const SPIKE_SPIN = 6;
+/** Pods tumble (not under reduced motion). */
 const POD_TUMBLE = 0.5;
 /** Banking into a turn, at most this much (radians), for this much sideways speed (m/s). */
 const BANK = { max: 0.5, perSpeed: 0.06 };
@@ -154,12 +155,11 @@ export function bootFlightHome(
   const kit: PropKit = { toon, animate: () => {}, reducedMotion };
   const saucers = Array.from({ length: formation.columns * formation.rows }, () => crewedSaucer(toon));
   const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => flyingPod(kit));
-  const shots = Array.from({ length: most.shots }, shotMesh);
-  const bolts = Array.from({ length: most.bolts }, () => boltMesh(TILT));
-  const spikes = Array.from({ length: most.spikes }, spikeMesh);
+  const projectiles = createFlightProjectiles(FLIGHT_HOME, toon, TILT, reducedMotion);
+  const telegraphs = createFlightTelegraphs(FLIGHT_HOME, SHOOTER_HEIGHT, TILT, reducedMotion);
   const stars = starField();
   const playfield = new Group();
-  playfield.add(ship, stars, ...shots, ...bolts, ...spikes, ...pods);
+  playfield.add(ship, stars, projectiles.root, telegraphs.root, ...pods);
   for (const drone of drones) playfield.add(drone.root);
   for (const saucer of saucers) playfield.add(saucer.root);
   const bubbles = createFlightBubbles(kit, FLIGHT_HOME, host);
@@ -176,7 +176,7 @@ export function bootFlightHome(
   const sounds = createFlightSounds(audio);
 
   const outcome = options.outcome ?? { ...SHIP_SKIPPED, crewFled: !!options.crewFled };
-  let flight: Flight = startFlight(outcome, FLIGHT_HOME);
+  let flight: Flight = startFlight(outcome, FLIGHT_HOME, 0, 0, !!options.gentle);
   let paused = false;
   /** Downed or past the wave: holding still behind a card until a click. */
   const stopped = () => flight.phase !== 'flying';
@@ -292,8 +292,6 @@ export function bootFlightHome(
     }
   };
 
-  const showPool = (pool: readonly Mesh[], points: readonly Vec[], height: number) =>
-    pool.forEach((mesh, i) => showAt(mesh, points[i] ?? null, height));
   /** Drone `i` on its line while it flies (rotors spinning); popped, gone (its pieces are the impacts'). */
   const showDrone = ({ root, rotors }: (typeof drones)[number], i: number) => {
     const flying = flight.drones[i] === null;
@@ -341,10 +339,8 @@ export function bootFlightHome(
       showAt(pod, podSeenAt(FLIGHT_HOME, flight, i), POD_HEIGHT);
       pod.rotation.x = reducedMotion ? 0 : clock * POD_TUMBLE + i;
     });
-    showPool(shots, flight.shots, 0.3);
-    showPool(bolts, flight.bolts, 0.4);
-    showPool(spikes, flight.spikes, 0.4);
-    if (!reducedMotion) for (const spike of spikes) spike.rotation.set(clock * SPIKE_SPIN, clock * SPIKE_SPIN * 0.7, 0);
+    projectiles.show(flight, clock);
+    telegraphs.show(flight);
     haze.show(flight.hurt, clock);
     // A fresh hit jolts the view, a knock-out shakes it (neither under reduced motion: both are 0).
     camera.rotation.z = haze.jolt;
@@ -388,9 +384,9 @@ export function bootFlightHome(
     resume() {
       setPaused(false);
     },
-    retry() {
+    retry(gentle) {
       if (flight.phase !== 'downed') return;
-      flight = tryAgain(flight, FLIGHT_HOME);
+      flight = tryAgain(flight, FLIGHT_HOME, gentle ?? flight.gentle);
       holding = 0;
       impacts.clear();
       show();

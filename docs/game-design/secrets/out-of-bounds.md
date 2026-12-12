@@ -452,8 +452,24 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **Out of the storeroom: wake a drone.** Aim at a sleeping drone and hold
      (click / `E` / the touch **Wake** button). Its lens lights up, it rolls
      off its dock to the door, the door slides open for it (lamp red to
-     green), and it trundles out on its cleaning beat up and down the
-     corridor. The door stays open; the other drone sleeps on.
+     green), and it trundles out on its round. The door stays open; the
+     other drone sleeps on.
+   - **The drones' own ways, and giving way** (#255). Each drone has its own
+     way round, and they don't cross. The first goes **left** out of the
+     door: down the corridor, across the security post, in by the laundry's
+     far door, up the laundry weaving round the drying sheets, out into the
+     break room, where it rests ~10 s by the end of the mess table, then
+     back down the corridor to its dock. It rests there ~8 s, charging, and
+     goes round again. The second (the lift's, below) goes **right**, up the
+     corridor to the lift lobby. Where their ways share the deck (the
+     storeroom's aisle, the service door, and the corridor from the break
+     room's doorway down past the lobby), one rule keeps them apart: one
+     drone in that stretch at a time. The other stops where its way meets the
+     stretch, waits until it's clear, holds a beat, and rolls on. Whoever's in
+     the stretch has right of way; reaching it together, the lift drone goes
+     first. The rule is `droneTraffic.ts`; long headless runs, with both
+     drones' timings varied, check their bodies never overlap and neither
+     waits for ever.
    - **The rooms.** The corridor runs north–south past the storeroom. North:
      the crew's **break room** (mess table, drinks machine, lockers, a notice
      board with the crew's mascot). West, alongside the corridor: the
@@ -646,6 +662,20 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      straight from `alarm` to `calm`, except by hacking the alarm system. Above
      calm: faster patrols, longer sight (more on `alarm`), dozers woken, no
      break-time hack. Every sneak route must still be possible on alarm.
+   - **The alarm, seen and heard** (#268). A beacon over every sliding door
+     (`P`), on both floors, a lamp each side of it. `calm`: dark. `alert`: a
+     steady amber glow, the light a little warmer, the PA's two falling
+     chimes; it lights nothing more. `alarm`: red, two beams sweeping round
+     each lamp (1.2 Hz, never past 3 Hz), the strips and all-over light
+     shifted to red, three falling chimes and then a klaxon whooping through
+     the ship, louder by a beacon, muffled through walls. Back to `calm`: two
+     rising chimes. **Fewer shadows, by the rule:** on alarm each beacon
+     throws a pool (`BEACON` in `stealth.ts`) that `lightAt` counts, for the
+     aliens and cameras as well as on screen: the ship as it stands on alarm
+     is `underAlarm(room)`, so a dark doorway gives you away. The corridors
+     between the doors stay dark. Reduced motion: no beams, steady pools,
+     the same red, and the klaxon held quieter. The PA's lines caption
+     every change, so it all reads with the sound off.
    - **Aliens once you're armed.** A full red "!" means it draws and fires
      after a ~0.7 s alert-red tell. Unarmed, a full "!" is still caught.
    - **Danilo.** About 3 hits down him; the meter refills after a few seconds
@@ -894,10 +924,13 @@ power-ups and the boss are our own.
   you can only dodge. They differ in **shape**, not just colour.
   As built (#240): the drones fire spiky ones (machines fire hard, and the
   sweep plays as it was tuned); the formation fires soft ones, and the ship
-  diving at you, spiky. Since #274 soft ones are hot-pink blots in a cream
+  diving at you, spiky. The searchlights fire soft ones too (#279, see
+  Bullet patterns below). Since #274 soft ones are hot-pink blots in a cream
   pen ring (a ring says you can shoot it down), spiky ones bare orange stars,
   and Danilo's own shots long thin strokes of the white pen: three shapes, so
-  they read apart in greyscale.
+  they read apart in greyscale. Since #279 the formation also **throws
+  things**, a crate or a spanner, tumbling and falling as they come; like
+  spiky shots they're dodge-only, hatched pen with an orange strap or tip.
 
 **The waves** (any order the build finds fun; "whatever's fun", Danilo):
 
@@ -952,6 +985,42 @@ away. **Earth rises into view**, and the "To be continued." card comes up.
 **Getting hit.** OB4's rules: about 3 hits, shown as the blue fuzz at the
 screen edges, refilling while unhit. Downed means the tractor beam takes
 you, then "Try again" from the start of the current wave (or the boss).
+As built (#279): after a hit, a second of grace (nothing else lands), and
+never more than one hit a frame, so a burst can't take all three at once.
+
+**Bullet patterns** (#279). Every enemy fires named patterns, written as data
+(`fire.patterns` in `flightPlan.ts`: each a wind-up time and a list of
+emitters, each an arc, a ring or a line of shots, aimed or straight down,
+with rounds, spin, a gap, homing). Who fires what:
+
+| Shooter           | Patterns                                                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Drone sweep       | rivet burst (3 spiky, aimed, in quick succession), sprinkler (a fan of 4 spiky)                                               |
+| Formation grid    | pink fan (3 soft, aimed), junk toss (a crate or a spanner), soft wall (a row of 9 soft with a gap)                            |
+| The saucer diving | dive spray (3 spiky, aimed, once per dive)                                                                                    |
+| Searchlights      | spiral (soft, sweeping an arc), pink ring (12 soft all round), seeker (one soft shot that homes in for a few seconds, gently) |
+
+- **Every volley is wound up first.** Round the shooter a pen ring closes in
+  while eight marks fill clockwise: pink dots for soft fire, orange points for
+  hard. A wall also shows its row where it'll come from, the gap left open.
+  A quiet rising breath plays with it. Under reduced motion the ring doesn't
+  close; the marks filling still count it down, and nothing flashes. What's
+  shown comes from the same timetable as the shots, so it can't lie.
+- **There's always a way through.** A gap-checker in the tests fires every
+  pattern, from where its shooters fire it, at every difficulty, at a ship
+  parked across the field, and checks that a lane at least `fire.lane` wide is
+  left open along Danilo's row.
+- **Seeded.** Who fires when, which pattern, a wall's gap and a toss's throw
+  are a seeded random (`fire.seed`), so a run plays the same every time.
+- **Difficulty** rises wave by wave (`fire.pace`: more often, faster; per wave
+  until #280's stages). **The gentler fire** is an accessibility option: once
+  downed, the card offers "Try again, gentler fire" beside Try again; it fires
+  less often and slower (`fire.gentle`) from then on.
+- **One projectile system** (`core/realWorld/flight/projectiles.ts`) flies
+  everything: Danilo's shots and the enemies', each kind with its own rule
+  (`projectiles`: radius, whether the blaster stuns it, gravity, a cap).
+  #278's weapons add kinds to it. Storybook: Real World/Flight/Bullet
+  patterns draws every pattern's paths and open lanes.
 
 **Camera.** Fixed during play, and it moves only between phases
 (NieR-inspired): **tilted top-down** (about 60° down, a little behind the

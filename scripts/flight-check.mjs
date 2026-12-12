@@ -234,11 +234,23 @@ async function lookForMeter(world, state, out) {
   return seen;
 }
 
-/** Downed: click Try again (1); otherwise nothing (0). */
+/**
+ * Downed: click Try again (1); otherwise nothing (0). The first time, the
+ * gentler fire is on offer (#279): take it, as a player struggling would.
+ */
 async function tryAgainIfDowned(page, { phase }) {
   if (phase !== 'downed') return 0;
-  await page.getByRole('button', { name: /try again/i }).click();
+  const gentler = page.getByRole('button', { name: /gentler/i });
+  if (await gentler.count()) await gentler.click();
+  else await page.getByRole('button', { name: /^try again$/i }).click();
   return 1;
+}
+
+/** The first wind-up well under way (#279), its marks half filled: saved to `out`. */
+async function lookForWindUp(world, { windUps }, out) {
+  if (!windUps.some(({ progress }) => progress > 0.5)) return false;
+  if (out) await world.shot(out);
+  return true;
 }
 
 /**
@@ -273,7 +285,7 @@ function powerUpsSeen() {
 
 function flownBy() {
   const waves = [];
-  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0, meter: 0, beams: 0, drops: 0 };
+  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0, thrown: 0, windUps: 0, meter: 0, beams: 0, drops: 0 };
   const powerUps = powerUpsSeen();
   return {
     waves,
@@ -288,11 +300,13 @@ function flownBy() {
       most.bubbles = Math.max(most.bubbles, state.bubbles.length);
       most.soft = Math.max(most.soft, state.bolts.length);
       most.spiky = Math.max(most.spiky, state.spikes.length);
+      most.thrown = Math.max(most.thrown, state.thrown.length);
+      most.windUps = Math.max(most.windUps, state.windUps.length);
       most.meter = Math.max(most.meter, ...state.searchlights.map(({ alert }) => alert), 0);
       most.beams = Math.max(most.beams, state.searchlights.filter(({ beaming }) => beaming).length);
     },
-    /** Both kinds of shot out in the open. */
-    bothKinds: (state) => state.bolts.some(inTheOpen) && state.spikes.some(inTheOpen)
+    /** Soft fire and hard (spiky shots, or things thrown, #279) out in the open together. */
+    bothKinds: (state) => state.bolts.some(inTheOpen) && [...state.spikes, ...state.thrown].some(inTheOpen)
   };
 }
 
@@ -319,7 +333,7 @@ async function snapKnockOut(world, { saucers, t }, snaps) {
  * saves a greyscale shot the first time both kinds of shot are, out in the open;
  * `meterShown`: a searchlight's "?" showed on screen (with `meter`, saved as a shot).
  */
-export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble } = {}) {
+export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp } = {}) {
   const { page } = world;
   const snaps = [
     { out: knockOut, after: 0, until: 0.12 },
@@ -332,6 +346,7 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
   const tally = flownBy();
   let greyed = !grey;
   let meterShown = false;
+  let windUpShown = false;
   let state = await page.evaluate(() => window.__flightDebug.state());
   for (let t = 0; t < max && state.phase !== 'cleared'; t += 0.1) {
     downs += await tryAgainIfDowned(page, state);
@@ -341,6 +356,7 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
       await greyShot(world, grey);
     }
     if (!meterShown) meterShown = await lookForMeter(world, state, meter);
+    if (!windUpShown) windUpShown = await lookForWindUp(world, state, windUp);
     await snapKnockOut(world, state, snaps);
     state = await steer(page, wayToNearest(state), state);
   }
@@ -353,7 +369,9 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
     picked: tally.picked,
     dropped: [...tally.dropped],
     greyed: greyed && !!grey,
-    meterShown
+    meterShown,
+    windUpShown,
+    gentle: state.gentle
   };
 }
 
@@ -387,13 +405,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const meter = path.join(temp, 'flight-searchlight.jpg');
     const knockOut = path.join(temp, 'flight-knock-out.jpg');
     const bubble = path.join(temp, 'flight-bubble.jpg');
-    const { state, downs, waves, most, picked, dropped, greyed, meterShown } = await flyHome(world, {
-      touch,
-      grey,
-      meter,
-      knockOut,
-      bubble
-    });
+    const windUp = path.join(temp, 'flight-wind-up.jpg');
+    const { state, downs, waves, most, picked, dropped, greyed, meterShown, windUpShown, gentle } = await flyHome(
+      world,
+      { touch, grey, meter, knockOut, bubble, windUp }
+    );
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
@@ -414,6 +430,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       bubbles: most.bubbles > 0,
       softShots: most.soft > 0,
       spikyShots: most.spiky > 0,
+      thrown: most.thrown > 0,
+      windUps: most.windUps > 0 && windUpShown,
+      // Downed once, the gentler fire was taken (#279).
+      gentlerTaken: downs === 0 || gentle,
       greyed,
       letGoAll: letGo === 4,
       pickedUp: picked.length > 0,
@@ -449,6 +469,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         screenshot: out,
         grey: greyed ? grey : null,
         searchlight: meterShown ? meter : null,
+        windUp: windUpShown ? windUp : null,
+        gentle,
         powerUps: [powerUpShot, powerUpGrey]
       })
     );

@@ -131,6 +131,7 @@ export function blockoutOf(plan: EscapePlan, names: readonly string[] = []): Blo
     name: names[index] ?? `${guard.kind} ${index + 1}`,
     posts: guard.route.posts
   }));
-  actors.push({ name: 'drone round', posts: plan.drones.beat.posts });
+  actors.push({ name: 'drone round', posts: [plan.drones.corridor, ...plan.drones.round, plan.drones.corridor] });
+  actors.push({ name: 'drone to the lift', posts: [plan.drones.corridor, ...plan.drones.errand.toLift] });
   return { room: plan.room, actors, marks };
 }

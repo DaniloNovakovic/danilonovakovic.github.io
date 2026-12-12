@@ -21,6 +21,7 @@ import {
   type CameraPlan,
   type CellCenter,
   type ChoiceStatus,
+  type Drone,
   type Errand,
   type Escape,
   type EscapePlan,
@@ -163,8 +164,10 @@ export interface RealWorldDebugState {
   lockedDoorOpen: boolean;
   /** The freight lift (#232): where the car is (or is going), its doors, and whether the landing called it. */
   lift: { floor: Floor; doors: LiftDoors; called: boolean };
-  /** The second drone on its errand upstairs, where it is (on its floor); null asleep on its dock. */
-  errand: { leg: Errand['leg']; floor: Floor; x: number; z: number } | null;
+  /** The first drone out (#255): on its round or resting on its dock, where it is, giving way or not; null asleep. */
+  drone: { leg: Drone['leg']; x: number; z: number; givingWay: boolean } | null;
+  /** The second drone on its errand upstairs, where it is (on its floor), giving way or not; null asleep on its dock. */
+  errand: { leg: Errand['leg']; floor: Floor; x: number; z: number; givingWay: boolean } | null;
   /** The lab's door, opened from the gowning room by the drone. */
   labDoorOpen: boolean;
   caught: boolean;
@@ -397,11 +400,18 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         screen: screenState(plan, escape, walker),
         lockedDoorOpen: escape.lockedDoorOpen,
         lift: { floor: escape.lift.floor, doors: escape.lift.doors, called: escape.lift.called },
+        drone: escape.drone && {
+          leg: escape.drone.leg,
+          x: escape.drone.patrol.x,
+          z: escape.drone.patrol.z,
+          givingWay: escape.drone.givingWay !== null
+        },
         errand: escape.errand && {
           leg: escape.errand.leg,
           floor: escape.errand.floor,
           x: escape.errand.patrol.x,
-          z: escape.errand.patrol.z
+          z: escape.errand.patrol.z,
+          givingWay: escape.errand.givingWay !== null
         },
         labDoorOpen: escape.labDoorOpen,
         caught: escape.caught,
