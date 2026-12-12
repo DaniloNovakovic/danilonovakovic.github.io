@@ -491,7 +491,8 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      cart (the first thing you find), empty cans in the break room and on the
      laundry's folding table. Thrown, they clatter where they land: a ring
      spreads on the floor out to how far the noise carries (through open
-     doorways, hardly through walls). An alien inside it shows a "?", walks
+     doorways, hardly through walls). An alien inside it shows a "?", stops and
+     turns its head to the sound first, then walks
      over the way anyone would (round the walls and the furniture), looks
      round for a few seconds, and walks back to where it left off; a can
      still rattling where it's looking doesn't start it over. It still sees
@@ -506,11 +507,36 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      it you're not seen; inside it you are. It stops where its sight does, at walls, shut doors and anything tall
      (the sheets, the racks), so it never shows through a wall.
      Seen, a "?" fills over its head with a meter under it. Past a third it
-     goes yellow, stops and stares. Past the notch (60%) it goes orange: once
-     it loses sight of you, it walks to where it last saw you, looks round,
-     and walks back. Full is a red "!", caught. Under that, out of sight, it
-     calms down and goes back to its round. The cone takes the stage's
-     colour.
+     goes yellow, stops and stares. Past the notch (60%), once it loses sight
+     of you, it walks to where it last saw you and searches: a long look round
+     the spot, then up to three hiding spots near it (dark corners, anywhere
+     out of sight of the spot, within ~6 m' walk, rooms next door included),
+     a shorter look at each, then back to its round. Full is a red "!",
+     caught. Under the notch, out of sight, it calms down and goes back to its
+     round. The cone takes the state's colour.
+   - **The guard state machine** (#267, `core/realWorld/guardBehaviour.ts`).
+     Every alien runs one explicit machine, stepped by `dt`: `patrol` /
+     `dozing` → `suspicious` (stop, turn, stare; a noise: turn to it, a
+     beat, then go) → `investigating` (walk to the noise or the last
+     sighting) → `searching` (the spot, then its hiding spots; a noise gets
+     the look round only) → `returning` (back where it left its round).
+     When a panel or a camera raises the alarm, every free alien on the deck
+     goes `hunting` (an orange "!", running) to where Danilo was last seen
+     (or what raised it), then searches there; an alarm raised upstairs
+     sends nobody (they can't get there). A hunter that finds him goes to
+     `combat`: for now it stands, turns on him and makes him out quicker
+     (caught, or armed: it draws); losing him, it searches. #269 fills
+     `combat` in (arming up, shooting on sight). After any search an alien
+     stays **wary** for ~45 s: it makes you out 1.4× quicker, and a faint
+     "?" hangs over it. Every change of state has a cue: the head turn, the
+     "?" or "!" and its colour, and a short call over its marker ("Hm?",
+     "Who's there?", "I'll take a look.", "Where are you…", "Must've been
+     nothing.", "On my way!", "There!", "Got you!", "Man down!",
+     "Intruder!"), readable muted. All of it goes through `clarity`: no
+     sight through walls, or out of the dark further than it allows, and a
+     search picks hiding spots from the room, never from where Danilo is.
+     Each state's numbers are named constants there (`SUSPICIOUS`,
+     `INVESTIGATE`, `SEARCH`, `HUNT`, `COMBAT`, `WARY`).
    - **A dozing post** (#209). An alien can be posted dozing, late in a long
      shift. While it dozes at that post it sees nothing: not Danilo stood in
      the light in front of it, not a body, not the armoury standing open. It
@@ -602,15 +628,17 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      standing open starts searching.
    - **The blaster.** Stun only. A researcher goes down in 1 hit, an officer
      in 2. A stunned alien stays down until another alien finds it: the
-     finder goes orange, kneels and shakes it awake (~5 s), then both search
-     the area. No alarm for a body. No ammo pickups: the charge overheats
+     finder goes orange, calls it in (the ship goes to `alert`, never
+     `alarm`: a body isn't an intruder seen, #267), kneels and shakes it
+     awake (~5 s), then both search the area. No ammo pickups: the charge overheats
      after ~4 quick shots and cools down, shown as pips on the gun.
    - **Noise and alert.** Every shot makes a big noise ring (like a can).
      The ship has one **alert state** (#265, `core/realWorld/shipAlert.ts`),
      the same on every floor: `calm`, `alert` (searching) or `alarm`
      (intruder confirmed). It goes to `alarm` only when an alien that saw you
      shoot reaches an alarm panel (stun it or hack the panel first), or a
-     camera catches you; it remembers what raised it and where you were last
+     camera catches you, and up to `alert` when an alien finds a stunned
+     crewmate (#267); it remembers what raised it and where you were last
      seen. `alarm` holds while anyone can see you, comes down to `alert`
      after ~45 s with nobody seeing you, and to `calm` after ~60 s more; never
      straight from `alarm` to `calm`, except by hacking the alarm system. Above
@@ -724,7 +752,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      log is `escapeLog` (`core/realWorld/escapeLog.ts`), built from the
      escape's state plus its `record`: shots fired, who was hit and who was
      stunned (once stunned, always on record, even revived), and how many
-     times the ship went up to alarm, came down to a search, and stood down. A Try again keeps the record. Lines:
+     times the ship went up to alarm, went to a search (down from alarm, or on a body found), and stood down. A Try again keeps the record. Lines:
      the wake, the vent, the deck; the blaster taken; discharges; each alien
      stunned, or struck and standing; each camera destroyed; alarms
      raised, searches, stand-downs; each alien "not engaged"; "no crew incapacitated" when nobody
