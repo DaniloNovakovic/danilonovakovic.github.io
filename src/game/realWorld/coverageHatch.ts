@@ -17,13 +17,13 @@ import type { CellCenter } from '@/game/core/realWorld';
  */
 
 /** The hatching's green: the terminals' own screen green, brighter. */
-const HATCH_GREEN = 0x5cff9d;
+const HATCH_GREEN = 0x1fe87a;
 /** The hatching repeats every this many metres along x and z: a stripe every half of it. */
 const HATCH_PERIOD = 0.6;
 /** Just over the floor, under the cones (0.03). */
-const HATCH_LIFT = 0.02;
+const HATCH_LIFT = 0.04;
 /** How strong it shows: a terminal's own cameras, and one hacked off (dimmed: it's off, for now). */
-export const HATCH_OPACITY = { switched: 0.75, off: 0.3 } as const;
+export const HATCH_OPACITY = { switched: 0.75, off: 0.6 } as const;
 /** The tile's size, in pixels. */
 const TILE = 64;
 
@@ -34,7 +34,7 @@ function hatchTexture() {
   const g = canvas.getContext('2d');
   if (g) {
     g.strokeStyle = '#ffffff';
-    g.lineWidth = TILE * 0.14;
+    g.lineWidth = TILE * 0.2;
     g.lineCap = 'square';
     // Two stripes per tile, and their ends at the corners, so the tiles join up.
     for (const k of [-1, -0.5, 0, 0.5, 1]) {
