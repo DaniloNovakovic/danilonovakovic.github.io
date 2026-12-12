@@ -6,6 +6,7 @@ import {
   coneSeenAt,
   droneSeenAt,
   FLIGHT_HOME,
+  holdFire,
   hurtLevel,
   podSeenAt,
   POWER_UP_KINDS,
@@ -17,9 +18,11 @@ import {
   startFlight,
   stepFlight,
   sweepPath,
+  windUpsSeen,
   type Flight,
   type FlightPlan as Plan,
   type PowerUpKind,
+  type Projectile,
   type Vec,
   type WaveName
 } from '@/game/core/realWorld/flight';
@@ -80,12 +83,94 @@ const star = (cx: number, cy: number, r: number) =>
     return `${cx + Math.cos(angle) * reach},${cy + Math.sin(angle) * reach}`;
   }).join(' ');
 
-/** Nothing shoots back: the drones and saucers hold their fire, and divers fire no spikes. */
-const quietPlan = (plan: Plan): Plan => ({
-  ...plan,
-  sweep: { ...plan.sweep, fireEvery: Infinity },
-  formation: { ...plan.formation, fireEvery: Infinity, dive: { ...plan.formation.dive, spikes: 0 } }
-});
+/** The enemy shots' spot inks, as in the game: soft pink, and orange for anything the blaster can't stop. */
+export const SOFT_CSS = '#ff2e88';
+export const HARD_CSS = '#ff6a00';
+
+/**
+ * An enemy shot (#279), drawn the game's way, about `r` across, with a tail
+ * the way it's flying: a soft one, a pink blot in a pen ring; a spiky one, a
+ * bare orange star; a crate, a box strapped in orange; a spanner, a bar with an orange tip.
+ */
+export function ShotMark({ p, r, sx, sy }: { p: Projectile; r: number } & Pick<LayerProps, 'sx' | 'sy'>) {
+  const { x, y, vx, vy, kind } = p;
+  const cx = sx(x);
+  const cy = sy(y);
+  const hard = kind !== 'soft';
+  const tail = <line x1={cx} y1={cy} x2={sx(x - vx * 0.3)} y2={sy(y - vy * 0.3)} stroke={hard ? HARD_CSS : SOFT_CSS} strokeOpacity={0.5} />;
+  if (kind === 'soft')
+    return (
+      <g>
+        {tail}
+        <circle cx={cx} cy={cy} r={r * 0.9} fill={SOFT_CSS} />
+        <circle cx={cx} cy={cy} r={r * 1.35} fill="none" stroke={INK} strokeWidth={1.5} />
+      </g>
+    );
+  if (kind === 'spiky')
+    return (
+      <g>
+        {tail}
+        <polygon points={star(cx, cy, r * 1.4)} fill={HARD_CSS} />
+      </g>
+    );
+  if (kind === 'crate')
+    return (
+      <g>
+        {tail}
+        <rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} fill="#b4b4b4" stroke={INK} />
+        <path d={`M ${cx - r} ${cy} h ${r * 2} M ${cx} ${cy - r} v ${r * 2}`} stroke={HARD_CSS} strokeWidth={3} />
+      </g>
+    );
+  return (
+    <g>
+      {tail}
+      <line x1={cx - r} y1={cy + r * 0.6} x2={cx + r} y2={cy - r * 0.6} stroke={INK} strokeWidth={4} strokeLinecap="round" />
+      <circle cx={cx + r} cy={cy - r * 0.6} r={r * 0.4} fill={HARD_CSS} />
+    </g>
+  );
+}
+
+/**
+ * Each shooter winding up (#279), as the game shows it: a ring round it with
+ * `progress` of its marks filled (pink dots for soft fire, orange points for
+ * hard), and a wall's row where it will fire, its gap open.
+ */
+export function WindUps({ plan, flight, sx, sy }: LayerProps) {
+  return (
+    <>
+      {windUpsSeen(plan, flight, flight.ship).map(({ at, progress, hard, wall }, i) => {
+        const colour = hard ? HARD_CSS : SOFT_CSS;
+        const reach = 1.15 * SCALE;
+        const marks = Math.ceil(progress * 8);
+        return (
+          <g key={i}>
+            <circle cx={sx(at.x)} cy={sy(at.y)} r={reach * (2 - progress)} fill="none" stroke={INK} strokeDasharray="4 3" />
+            {Array.from({ length: marks }, (_, k) => {
+              const angle = -Math.PI / 2 + (k / 8) * Math.PI * 2;
+              const mx = sx(at.x) + Math.cos(angle) * reach;
+              const my = sy(at.y) + Math.sin(angle) * reach;
+              return hard ? (
+                <polygon key={k} points={star(mx, my, 5)} fill={colour} />
+              ) : (
+                <circle key={k} cx={mx} cy={my} r={3} fill={colour} />
+              );
+            })}
+            {wall.map((spot, k) => (
+              <circle key={`w${k}`} cx={sx(spot.x)} cy={sy(spot.y)} r={4} fill={colour} fillOpacity={0.5} />
+            ))}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** What's flying at Danilo, by kind, for the caption. */
+const incomingCaption = ({ incoming }: Flight) => {
+  const count = (kind: Projectile['kind']) => incoming.filter((p) => p.kind === kind).length;
+  return `soft ${count('soft')} · spiky ${count('spiky')} · thrown ${count('crate') + count('spanner')}`;
+};
+
 
 /** What's left of the wave, for the caption. */
 function whatsLeft({ waves, sweep }: Plan, flight: Flight) {
@@ -450,7 +535,7 @@ export function FlightPlan({
   drops = false,
   hits = 0
 }: FlightPlanProps) {
-  const plan = useMemo<Plan>(() => (quiet ? quietPlan(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
+  const plan = useMemo<Plan>(() => (quiet ? holdFire(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
   const index = plan.waves.indexOf(wave);
   const flight = useMemo(
     () => flightAt(plan, index, seconds, shipX, { crewFled, on, drops, hits }),
@@ -502,18 +587,10 @@ export function FlightPlan({
         {flight.shots.map(({ x, y }, i) => (
           <line key={i} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(y) + 10} stroke="#d9a63a" strokeWidth={3} />
         ))}
-        {flight.bolts.map(({ x, y, vx, vy }, i) => (
-          <g key={i}>
-            <circle cx={sx(x)} cy={sy(y)} r={plan.bolt.radius * SCALE} fill="#ff9fbf" />
-            <line x1={sx(x)} y1={sy(y)} x2={sx(x + vx * 0.3)} y2={sy(y + vy * 0.3)} stroke="#ff9fbf" />
-          </g>
+        {flight.incoming.map((p, i) => (
+          <ShotMark key={i} p={p} r={plan.projectiles[p.kind].radius * SCALE} sx={sx} sy={sy} />
         ))}
-        {flight.spikes.map(({ x, y, vx, vy }, i) => (
-          <g key={i}>
-            <polygon points={star(sx(x), sy(y), plan.spike.radius * SCALE * 1.4)} fill="#ff5a1f" stroke={INK} />
-            <line x1={sx(x)} y1={sy(y)} x2={sx(x + vx * 0.3)} y2={sy(y + vy * 0.3)} stroke="#ff5a1f" />
-          </g>
-        ))}
+        <WindUps plan={plan} flight={flight} sx={sx} sy={sy} />
         <polygon
           points={[
             [flight.ship.x, flight.ship.y + 0.9],
@@ -528,8 +605,8 @@ export function FlightPlan({
       </svg>
       <figcaption style={{ marginTop: 8, fontSize: 12 }}>
         {flight.t.toFixed(1)} s · {flight.phase} · {whatsLeft(plan, flight)} · hit meter {Math.round(hurt * 100)}% (
-        {flight.hurt.hits.toFixed(2)} hits) · shots {flight.shots.length} · soft {flight.bolts.length} · spiky{' '}
-        {flight.spikes.length} · on: {whatsOn(flight)}
+        {flight.hurt.hits.toFixed(2)} hits) · shots {flight.shots.length} · {incomingCaption(flight)} · on:{' '}
+        {whatsOn(flight)}
       </figcaption>
     </figure>
   );

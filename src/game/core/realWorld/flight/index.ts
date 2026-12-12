@@ -9,7 +9,6 @@ export {
   startFlight,
   stepFlight,
   tryAgain,
-  type Bolt,
   type Bubble,
   type Flight,
   type FlightEvent,
@@ -20,17 +19,33 @@ export {
   type ShipOutcome
 } from './flight';
 export {
+  diverAt,
   FLIGHT_HOME,
   slotAt,
   sweepPath,
   type Dive,
   type Enemy,
+  type EnemyShot,
   type FlightPlan,
+  type PatternName,
   type PowerUpKind,
+  type ProjectileKind,
   type SearchlightPlan,
   type Vec,
   type WaveName
 } from './flightPlan';
+export {
+  holdFire,
+  lanesThrough,
+  paceOf,
+  volleyShots,
+  windUpsSeen,
+  type Lane,
+  type Shooter,
+  type Volley,
+  type WindUp
+} from './patterns';
+export { flyProjectiles, type Projectile } from './projectiles';
 export { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, type Drop, type PowerUps } from './powerUps';
 export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
 // Getting hit is OB4's meter.

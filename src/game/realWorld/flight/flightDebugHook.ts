@@ -10,10 +10,14 @@ import {
   powerUpSeenAt,
   saucerSeenAt,
   searchlightSeenAt,
+  windUpsSeen,
+  type EnemyShot,
   type Flight,
   type FlightPhase,
   type FlightPlan,
+  type PatternName,
   type PowerUpKind,
+  type Shooter,
   type WaveName
 } from '@/game/core/realWorld/flight';
 import { stepInFrames } from '../frameLoop';
@@ -93,10 +97,23 @@ export interface FlightDebugState {
   heat: { level: number; locked: number };
   /** Points for what's been knocked out (#277). */
   score: number;
-  /** Danilo's shots in the air; the soft shots, which they stun out of the air; and the spiky ones, which they can't. */
+  /**
+   * Danilo's shots in the air; the soft shots, which they stun out of the
+   * air; the spiky ones, which they can't; and things thrown (crates and
+   * spanners), which they can't either (#279).
+   */
   shots: number;
   bolts: Array<{ x: number; y: number }>;
   spikes: Array<{ x: number; y: number }>;
+  thrown: Array<{ kind: EnemyShot; x: number; y: number }>;
+  /**
+   * Each shooter winding up a pattern (#279): who (`drone`, `saucer`,
+   * `diver`, `searchlight`) and which, the pattern, how far (0..1), whether
+   * it's hard (anything the blaster can't stop), and a wall's row, if it's one.
+   */
+  windUps: Array<{ shooter: Shooter; index: number; pattern: PatternName; progress: number; hard: boolean; wall: number }>;
+  /** The gentler fire is on (#279). */
+  gentle: boolean;
   /**
    * Power-ups (#242): the drops drifting down (what each is, and where), the
    * seconds left of each one Danilo has on (0: off), and where the drone
@@ -190,8 +207,18 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
         heat: { level: flight.heat, locked: flight.locked },
         score: flight.score,
         shots: flight.shots.length,
-        bolts: flight.bolts.map(point),
-        spikes: flight.spikes.map(point),
+        bolts: flight.incoming.filter(({ kind }) => kind === 'soft').map(point),
+        spikes: flight.incoming.filter(({ kind }) => kind === 'spiky').map(point),
+        thrown: flight.incoming.flatMap(({ kind, x, y }) => (kind === 'crate' || kind === 'spanner' ? [{ kind, x, y }] : [])),
+        windUps: windUpsSeen(plan, flight, flight.ship).map(({ shooter, index, pattern, progress, hard, wall }) => ({
+          shooter,
+          index,
+          pattern,
+          progress,
+          hard,
+          wall: wall.length
+        })),
+        gentle: flight.gentle,
         powerUps: {
           drops: flight.powerUps.drops.map((drop) => ({ kind: drop.kind, ...point(powerUpSeenAt(plan, drop)) })),
           on: { ...flight.powerUps.left },

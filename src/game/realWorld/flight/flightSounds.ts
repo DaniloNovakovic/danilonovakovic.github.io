@@ -18,6 +18,7 @@ const BEAM_GAIN = 0.16;
 const DROPPED_GAIN = 0.1;
 const PICKED_UP_GAIN = 0.18;
 const SWEPT_GAIN = 0.08;
+const WIND_UP_GAIN = 0.035;
 /** At most one of each sound this often: a few drones popped (or saucers struck) in one frame are one sound. */
 const SOUND_GAP = 0.05;
 
@@ -155,7 +156,9 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
       tone('triangle', base, base * 1.5, PICKED_UP_GAIN, 0.12);
       tone('triangle', base * 1.5, base * 2.25, PICKED_UP_GAIN, 0.22);
     }),
-    swept: spaced(() => tone('square', vary(2200), 900, SWEPT_GAIN, 0.05))
+    swept: spaced(() => tone('square', vary(2200), 900, SWEPT_GAIN, 0.05)),
+    // A wind-up (#279): a soft rising breath, quiet under the rest; it also shows as the ring of marks.
+    windUp: spaced(() => tone('sine', vary(240), 480, WIND_UP_GAIN, 0.35))
   };
 
   return {

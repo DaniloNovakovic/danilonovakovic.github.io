@@ -13,6 +13,8 @@ import {
   type FlightInput
 } from './flight';
 import { droneAt, FLIGHT_HOME, slotAt, sweepPath, type FlightPlan } from './flightPlan';
+import { holdFire } from './patterns';
+import { launch } from './projectiles';
 
 const DT = 1 / 60;
 /** A touch screen's: the blaster fires by itself. */
@@ -20,8 +22,8 @@ const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: f
 const held = (x: number, y: number): FlightInput => ({ ...STILL, keys: { x, y } });
 const dragged = (x: number, y: number): FlightInput => ({ ...STILL, drag: { x, y } });
 
-/** The drone sweep with its drones' guns off: nothing shoots back. */
-const QUIET: FlightPlan = { ...FLIGHT_HOME, sweep: { ...FLIGHT_HOME.sweep, fireEvery: Infinity } };
+/** Every gun off: nothing shoots back. */
+const QUIET: FlightPlan = holdFire(FLIGHT_HOME);
 
 /** Fly `seconds` with `input` held (or until `until`), collecting every event. */
 function fly(
@@ -103,7 +105,7 @@ describe('the blaster', () => {
     expect(popped).toBeDefined();
     if (popped?.type !== 'popped') return;
     expect(flight.drones[popped.drone]).toBeCloseTo(flight.t, 5);
-    expect(Math.abs(popped.at.x)).toBeLessThan(FLIGHT_HOME.sweep.radius + FLIGHT_HOME.blaster.radius + 0.5);
+    expect(Math.abs(popped.at.x)).toBeLessThan(FLIGHT_HOME.sweep.radius + FLIGHT_HOME.projectiles.stroke.radius + 0.5);
   });
 
   it('a popped drone takes no more shots and fires no more', () => {
@@ -206,7 +208,8 @@ describe('knock-outs, felt (#277)', () => {
 
   it('one hit-stop a frame, however many went, the biggest of them', () => {
     const { flight } = firstPop();
-    const shotAt = (at: { x: number; y: number }) => ({ x: at.x, y: at.y - 0.05 });
+    const shotAt = (at: { x: number; y: number }) =>
+      launch('stroke', { x: at.x, y: at.y - 0.05 }, { x: 0, y: FLIGHT_HOME.blaster.speed });
     // Two drones and a saucer's last hit in one frame (a staged field: both at once): one hit-stop, the saucer's.
     const { formation } = QUIET;
     const staged: Flight = {
@@ -278,10 +281,12 @@ describe('the drone sweep', () => {
   });
 
   it('drones fire spiky shots down the field, at where Danilo is', () => {
-    const offside = { ...startFlight(), ship: { x: 5, y: 2 } };
-    const { flight } = fly(offside, 8, STILL, { until: (now) => now.spikes.length > 0 });
-    expect(flight.bolts).toHaveLength(0);
-    const [bolt] = flight.spikes;
+    const sweep = { ...FLIGHT_HOME.sweep, attack: { every: 9, patterns: ['rivetBurst' as const] } };
+    const plan: FlightPlan = { ...FLIGHT_HOME, sweep };
+    const offside = { ...startFlight(SHIP_SKIPPED, plan), ship: { x: 5, y: 2 } };
+    const { flight } = fly(offside, 12, STILL, { plan, until: (now) => now.incoming.length > 0 });
+    expect(flight.incoming.map(({ kind }) => kind)).toEqual(['spiky']);
+    const [bolt] = flight.incoming;
     expect(bolt.vy).toBeLessThan(0);
     // Headed for the ship: where it crosses his row is near him.
     const along = (flight.ship.y - bolt.y) / bolt.vy;
@@ -297,14 +302,23 @@ describe('the drone sweep', () => {
 
 describe('the field holds only so much', () => {
   it('never more shots or spiky shots than the plan draws', () => {
-    const most = { ...FLIGHT_HOME.most, shots: 2, spikes: 3 };
-    const plan: FlightPlan = { ...FLIGHT_HOME, most, sweep: { ...FLIGHT_HOME.sweep, fireEvery: 0.05 } };
+    const { projectiles } = FLIGHT_HOME;
+    const most = { stroke: 2, spiky: 3 };
+    const plan: FlightPlan = {
+      ...FLIGHT_HOME,
+      projectiles: {
+        ...projectiles,
+        stroke: { ...projectiles.stroke, most: most.stroke },
+        spiky: { ...projectiles.spiky, most: most.spiky }
+      },
+      sweep: { ...FLIGHT_HOME.sweep, attack: { ...FLIGHT_HOME.sweep.attack, every: 0.05 } }
+    };
     let now = startFlight(SHIP_SKIPPED, plan);
     for (let t = 0; t < 10; t += DT) {
       now = stepFlight(plan, now, held(Math.sign(Math.sin(t * 3)), 0), DT).flight;
       if (now.phase === 'downed') now = tryAgain(now, plan);
-      expect(now.shots.length).toBeLessThanOrEqual(most.shots);
-      expect(now.spikes.length).toBeLessThanOrEqual(most.spikes);
+      expect(now.shots.length).toBeLessThanOrEqual(most.stroke);
+      expect(now.incoming.filter(({ kind }) => kind === 'spiky').length).toBeLessThanOrEqual(most.spiky);
     }
   });
 });
@@ -313,13 +327,31 @@ describe('getting hit (OB4’s rules)', () => {
   /** A bolt right on the ship. */
   const boltOn = (flight: Flight): Flight => ({
     ...flight,
-    bolts: [...flight.bolts, { ...flight.ship, vx: 0, vy: -1 }]
+    incoming: [...flight.incoming, launch('soft', flight.ship, { x: 0, y: -1 })]
+  });
+
+  /** Just past the last hit's grace (the meter as it was: it hasn't begun to refill). */
+  const afterGrace = (flight: Flight): Flight =>
+    flight.hurt.hits > 0 ? { ...flight, hurt: { ...flight.hurt, sinceHit: FLIGHT_HOME.ship.grace } } : flight;
+
+  it('a hit’s grace (#279): however much lands at once is one hit, and for a moment after, nothing hurts', () => {
+    const fan: Flight = { ...startFlight(), incoming: [0, 0.1, -0.1].map((dx) => launch('spiky', { x: dx, y: 2 }, { x: 0, y: -1 })) };
+    const hit = stepFlight(QUIET, fan, STILL, DT);
+    expect(hit.flight.hurt.hits).toBe(1);
+    expect(hit.events.filter(({ type }) => type === 'hit')).toHaveLength(1);
+    // In the grace, a shot on him flies on through.
+    const graced = stepFlight(QUIET, boltOn(hit.flight), STILL, DT).flight;
+    expect(graced.hurt.hits).toBe(1);
+    expect(graced.incoming).toHaveLength(1);
+    // Past it, he's hit again.
+    const again = stepFlight(QUIET, boltOn(afterGrace(hit.flight)), STILL, DT).flight;
+    expect(again.hurt.hits).toBe(2);
   });
 
   it('a bolt that reaches the ship hurts, and is gone', () => {
     const { flight, events } = stepFlight(QUIET, boltOn(startFlight()), STILL, DT);
     expect(flight.hurt.hits).toBe(1);
-    expect(flight.bolts).toHaveLength(0);
+    expect(flight.incoming).toHaveLength(0);
     expect(events).toContainEqual({ type: 'hit' });
   });
 
@@ -327,7 +359,7 @@ describe('getting hit (OB4’s rules)', () => {
     let flight = startFlight();
     const events: FlightEvent[] = [];
     for (let i = 0; i < 3; i++) {
-      const step = stepFlight(QUIET, boltOn(flight), STILL, DT);
+      const step = stepFlight(QUIET, boltOn(afterGrace(flight)), STILL, DT);
       flight = step.flight;
       events.push(...step.events);
     }
@@ -347,7 +379,7 @@ describe('getting hit (OB4’s rules)', () => {
   it('Try again starts the wave over, keeping what the ship handed over', () => {
     const outcome = { ...SHIP_SKIPPED, stuns: 2, crewFled: true };
     let flight = fly(startFlight(outcome), 3, held(1, 0), { plan: QUIET }).flight;
-    for (let i = 0; i < 3; i++) flight = stepFlight(QUIET, boltOn(flight), STILL, DT).flight;
+    for (let i = 0; i < 3; i++) flight = stepFlight(QUIET, boltOn(afterGrace(flight)), STILL, DT).flight;
     expect(flight.phase).toBe('downed');
 
     const again = tryAgain(flight);

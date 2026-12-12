@@ -56,8 +56,13 @@ export function devStage(search: string): 'ship' | 'flight' {
 
 /**
  * Dev only: `&fled=1` on a flight start (`?oob=flight&fled=1`) flies as if the
- * crew had fled the ship by pod, so their pods drift by in the formation.
+ * crew had fled the ship by pod, so their pods drift by in the formation;
+ * `&gentle=1` starts it with the gentler fire (#279).
  */
-export function devFlightOptions(search: string): Pick<FlightOptions, 'crewFled'> {
-  return new URLSearchParams(search).get('fled') === '1' ? { crewFled: true } : {};
+export function devFlightOptions(search: string): Pick<FlightOptions, 'crewFled' | 'gentle'> {
+  const query = new URLSearchParams(search);
+  return {
+    ...(query.get('fled') === '1' ? { crewFled: true } : {}),
+    ...(query.get('gentle') === '1' ? { gentle: true } : {})
+  };
 }

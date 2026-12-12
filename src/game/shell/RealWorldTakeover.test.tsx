@@ -225,5 +225,6 @@ describe('dev start options', () => {
   it('flies as if the crew fled by pod with &fled=1', () => {
     expect(devFlightOptions('?rw=flight&fled=1')).toEqual({ crewFled: true });
     expect(devFlightOptions('?rw=flight')).toEqual({});
+    expect(devFlightOptions('?rw=flight&gentle=1')).toEqual({ gentle: true });
   });
 });

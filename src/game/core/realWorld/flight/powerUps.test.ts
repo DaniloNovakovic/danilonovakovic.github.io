@@ -6,14 +6,15 @@ import {
   SHIP_SKIPPED,
   startFlight,
   stepFlight,
-  type Bolt,
   type Flight,
   type FlightEvent,
   type FlightInput,
   tryAgain
 } from './flight';
 import { FLIGHT_HOME, type FlightPlan, type PowerUpKind, type Vec } from './flightPlan';
+import { holdFire } from './patterns';
 import { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, startPowerUps, stepPowerUps, type PowerUpFrame } from './powerUps';
+import { launch, type Projectile } from './projectiles';
 import { searchlightSeenAt } from './searchlight';
 
 const DT = 1 / 60;
@@ -22,12 +23,10 @@ const P = FLIGHT_HOME.powerUps;
 const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
 
 /** Nothing shoots back and no cone can see: Danilo is never hit. */
-const QUIET: FlightPlan = {
-  ...FLIGHT_HOME,
-  sweep: { ...FLIGHT_HOME.sweep, fireEvery: Infinity },
-  formation: { ...FLIGHT_HOME.formation, fireEvery: Infinity, dive: { ...FLIGHT_HOME.formation.dive, spikes: 0 } },
-  searchlight: { ...FLIGHT_HOME.searchlight, cone: { ...FLIGHT_HOME.searchlight.cone, range: 0 } }
-};
+const QUIET: FlightPlan = (() => {
+  const plan = holdFire(FLIGHT_HOME);
+  return { ...plan, searchlight: { ...plan.searchlight, cone: { ...plan.searchlight.cone, range: 0 } } };
+})();
 /** And nothing drops by chance: only the drops a test puts down. */
 const CALM: FlightPlan = { ...QUIET, powerUps: { ...P, chance: { drone: 0, saucer: 0, searchlight: 0 } } };
 /** Every ship that goes drops one (spacing allowing). */
@@ -57,14 +56,28 @@ const boosted = (flight: Flight, kind: PowerUpKind, seconds: number = P[kind].se
 });
 
 /** A frame of the flight as the power-ups see it: Danilo at the bottom, no shots about, `events` so far. */
-const frame = (events: FlightEvent[], ship: Vec = { x: 0, y: 2 }): PowerUpFrame<Bolt> => ({
+const frame = (events: FlightEvent[], ship: Vec = { x: 0, y: 2 }): PowerUpFrame => ({
   dt: DT,
   ship,
-  bolts: [],
-  spikes: [],
+  incoming: [],
   events
 });
 const popped = (at: Vec): FlightEvent => ({ type: 'popped', drone: 0, at });
+
+/**
+ * A player's dodge: a shot coming down that would reach him within a second,
+ * he steps away from (back toward the middle near an edge); null if nothing's coming.
+ */
+function dodge({ incoming, ship }: Flight): number | null {
+  const threat = incoming.find((p) => {
+    if (p.vy >= 0) return false;
+    const soon = (p.y - ship.y) / -p.vy;
+    return soon > -0.1 && soon < 0.9 && Math.abs(p.x + p.vx * Math.max(0, soon) - ship.x) < 1.3;
+  });
+  if (!threat) return null;
+  const away = Math.sign(ship.x - threat.x) || 1;
+  return Math.abs(ship.x + away * 2) > 7 ? -away : away;
+}
 
 describe('dropping', () => {
   it('a popped drone, a knocked-out saucer or searchlight drops one where it went', () => {
@@ -162,7 +175,7 @@ describe('dropping', () => {
           (best, at) => (!best || Math.abs(at.x - now.ship.x) < Math.abs(best.x - now.ship.x) ? at : best),
           null
         );
-      const way = target ? Math.sign(Math.round((target.x - now.ship.x) * 4)) : 0;
+      const way = dodge(now) ?? (target ? Math.sign(Math.round((target.x - now.ship.x) * 4)) : 0);
       const step = stepFlight(plan, now, { ...STILL, keys: { x: way, y: 0 } }, DT);
       now = step.flight;
       for (const event of step.events) {
@@ -280,7 +293,9 @@ describe('the wide stun', () => {
 describe('the drone buddy', () => {
   /** The buddy holding still, `orbit` out to Danilo’s right. */
   const STILL_BUDDY: FlightPlan = { ...CALM, powerUps: { ...P, buddy: { ...P.buddy, every: Infinity } } };
-  const shot = (at: Vec): Bolt => ({ ...at, vx: 0, vy: 0 });
+  /** An enemy shot of `kind` hanging still at `at`. */
+  const shot = (at: Vec, kind: Projectile['kind'] = 'soft') => launch(kind, at, { x: 0, y: 0 });
+  const where = (list: readonly Projectile[]) => list.map(({ kind, x, y }) => ({ kind, x, y }));
 
   it('circles Danilo `orbit` metres out while it lasts', () => {
     const start = boosted(startFlight(SHIP_SKIPPED, CALM), 'buddy');
@@ -297,28 +312,29 @@ describe('the drone buddy', () => {
   it('sweeps up soft and spiky shots that touch it, and Danilo isn’t hit by them', () => {
     const start = boosted(startFlight(SHIP_SKIPPED, STILL_BUDDY), 'buddy');
     const at = buddySeenAt(STILL_BUDDY, start)!;
-    const away = { x: at.x + P.buddy.radius + FLIGHT_HOME.bolt.radius + 0.1, y: at.y + 3 };
-    const step = stepFlight(STILL_BUDDY, { ...start, bolts: [shot(at), shot(away)], spikes: [shot(at)] }, STILL, DT);
-    expect(step.flight.bolts).toEqual([shot(away)]);
-    expect(step.flight.spikes).toEqual([]);
+    const away = { x: at.x + P.buddy.radius + FLIGHT_HOME.projectiles.soft.radius + 0.1, y: at.y + 3 };
+    const incoming = [shot(at), shot(away), shot(at, 'spiky')];
+    const step = stepFlight(STILL_BUDDY, { ...start, incoming }, STILL, DT);
+    expect(where(step.flight.incoming)).toEqual(where([shot(away)]));
     expect(count(step.events, 'swept')).toBe(2);
   });
 
   it('only what touches it: its size plus the shot’s', () => {
     const start = boosted(startFlight(SHIP_SKIPPED, STILL_BUDDY), 'buddy');
     const at = buddySeenAt(STILL_BUDDY, start)!;
-    const reach = P.buddy.radius + FLIGHT_HOME.spike.radius;
+    const reach = P.buddy.radius + FLIGHT_HOME.projectiles.spiky.radius;
     const inside = { x: at.x + reach - 0.05, y: at.y };
     const outside = { x: at.x, y: at.y + reach + 0.05 };
-    const step = stepFlight(STILL_BUDDY, { ...start, spikes: [shot(inside), shot(outside)] }, STILL, DT);
-    expect(step.flight.spikes).toEqual([shot(outside)]);
+    const incoming = [shot(inside, 'spiky'), shot(outside, 'spiky')];
+    const step = stepFlight(STILL_BUDDY, { ...start, incoming }, STILL, DT);
+    expect(where(step.flight.incoming)).toEqual(where([shot(outside, 'spiky')]));
   });
 
   it('lasts `buddy.seconds`, then it’s gone and sweeps nothing', () => {
     const { flight } = fly(boosted(startFlight(SHIP_SKIPPED, STILL_BUDDY), 'buddy'), P.buddy.seconds + DT, STILL_BUDDY);
     expect(buddySeenAt(STILL_BUDDY, flight)).toBeNull();
-    const where = { x: flight.ship.x + P.buddy.orbit, y: flight.ship.y };
-    expect(stepFlight(STILL_BUDDY, { ...flight, bolts: [shot(where)] }, STILL, DT).flight.bolts).toHaveLength(1);
+    const there = { x: flight.ship.x + P.buddy.orbit, y: flight.ship.y };
+    expect(stepFlight(STILL_BUDDY, { ...flight, incoming: [shot(there)] }, STILL, DT).flight.incoming).toHaveLength(1);
   });
 });
 
@@ -346,17 +362,17 @@ describe('the hull patch', () => {
 
 describe('the field holds only so much', () => {
   it('room for every drop on the field at once: one per `spacing` while one falls from the far end to past Danilo’s', () => {
-    const { field, sweep, formation, searchlight, blaster } = FLIGHT_HOME;
+    const { field, sweep, formation, searchlight, projectiles } = FLIGHT_HOME;
     // The highest a ship can be when a shot reaches it.
-    const top = field.depth + Math.max(sweep.radius, formation.radius, searchlight.radius) + blaster.radius;
+    const top = field.depth + Math.max(sweep.radius, formation.radius, searchlight.radius) + projectiles.stroke.radius;
     const falling = (top - P.gone) / P.fall;
     expect(FLIGHT_HOME.most.drops).toBeGreaterThanOrEqual(Math.floor(falling / P.spacing) + 1);
   });
 
   it('room for every shot in the air with coffee and the wide stun on together', () => {
-    const { field, blaster, most } = FLIGHT_HOME;
+    const { field, blaster, projectiles } = FLIGHT_HOME;
     const flying = field.depth / blaster.speed;
-    expect(most.shots).toBeGreaterThanOrEqual(3 * (Math.floor(flying / P.coffee.every) + 1));
+    expect(projectiles.stroke.most).toBeGreaterThanOrEqual(3 * (Math.floor(flying / P.coffee.every) + 1));
   });
 
   it('never more drops than that, whatever goes', () => {
