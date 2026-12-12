@@ -501,11 +501,13 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      it: "the clatter draws them over". The officer is the one this is for: a can lobbed up the
      corridor's end from the laundry door takes it off the desk.
    - **Being seen is readable, in stages** (the Thief / Dishonored / Hitman
-     pattern: unaware, suspicious, searching, caught). A pink cone on the
-     floor shows how far each alien would spot you where you stand now: long
-     when you're in the light, a few steps when you're in the dark. Outside
-     it you're not seen; inside it you are. It stops where its sight does, at walls, shut doors and anything tall
-     (the sheets, the racks), so it never shows through a wall.
+     pattern: unaware, suspicious, searching, caught). In play an alien's
+     attention reads from the alien itself (its head turn, its "?" or "!"
+     meter) and from the HUD's eye; there are no sight cones (#270). For
+     tuning, dev mode (`&cones=1`) draws a pink cone on the floor for every
+     watcher: how far it would spot you where you stand now, long in the
+     light, a few steps in the dark, stopping where its sight does (walls,
+     shut doors, anything tall), so it never shows through a wall.
      Seen, a "?" fills over its head with a meter under it. Past a third it
      goes yellow, stops and stares. Past the notch (60%), once it loses sight
      of you, it walks to where it last saw you and searches: a long look round
@@ -513,7 +515,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      out of sight of the spot, within ~6 m' walk, rooms next door included),
      a shorter look at each, then back to its round. Full is a red "!",
      caught. Under the notch, out of sight, it calms down and goes back to its
-     round. The cone takes the state's colour.
+     round. The marker (and the dev cone) takes the state's colour.
    - **The guard state machine** (#267, `core/realWorld/guardBehaviour.ts`).
      Every alien runs one explicit machine, stepped by `dt`: `patrol` /
      `dozing` → `suspicious` (stop, turn, stare; a noise: turn to it, a
@@ -664,9 +666,18 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      hint, since the browser keeps it for leaving fullscreen). The world doesn't pause: that's the
      tension at the quiet moments. Alarm panels stay a quick hold (you're under fire
      there).
-   - **Cameras.** They sweep slowly with the same pink cone and "?" meter.
+   - **Cameras.** They sweep slowly with the aliens' "?" meter.
      Full, the camera raises the alarm itself. Hacked off for ~30 s, or shot
-     (1 hit, sparks, gone for good, but loud).
+     (1 hit, sparks, gone for good, but loud). **Coverage** (#270): at the
+     terminal that switches them, every camera's coverage is drawn on the
+     floor in green diagonal hatching (seen in its live feed on the screen),
+     so it's never mistaken for an alien's; while one is hacked off, its
+     coverage shows dimmed, so you can see what's open to you. Coverage is
+     the whole sweep: every spot where its look would see you at some point
+     of it, from the light you'd stand in, stopped by walls, shut doors and
+     anything tall, through interior glass (`cameraCoverage` in
+     `core/realWorld/cameras.ts`, which calls the look itself). A shot camera
+     shows none.
    - **Encounters.** (1) The security post, the officer back at its desk.
      (2) A camera corridor, where hacking gets its second step. (3) The
      control-room antechamber: two officers. Its terminal can fake a **hull
