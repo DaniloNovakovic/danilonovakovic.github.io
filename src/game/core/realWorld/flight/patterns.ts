@@ -197,25 +197,33 @@ interface Shooting {
  * over the field; a saucer in the grid once it's in, or the one diving; a
  * searchlight once it's in. Nothing knocked out fires.
  */
-function whereAt({ sweep, formation, searchlight, field }: FlightPlan, armed: Armed, who: Omit<Shooting, 'at'>, t: number) {
-  const { shooter, index } = who;
-  if (shooter === 'drone') {
+function whereAt(plan: FlightPlan, armed: Armed, { shooter, index }: Omit<Shooting, 'at'>, t: number): Vec | null {
+  return WHERE[shooter](plan, armed, index, t);
+}
+
+type Where = (plan: FlightPlan, armed: Armed, index: number, t: number) => Vec | null;
+const inFlight = (armed: Armed, index: number) => !!armed.saucers[index] && !armed.saucers[index].out;
+const WHERE: Record<Shooter, Where> = {
+  drone({ sweep, field }, armed, index, t) {
     const at = armed.drones[index] === null ? droneAt(sweep, index, t) : null;
     return at && Math.abs(at.x) < field.width / 2 && at.y <= field.depth ? at : null;
-  }
-  if (shooter === 'searchlight')
-    return !armed.searchlights[index]?.out && t >= searchlight.arrive ? hoverAt(searchlight, index, t) : null;
-  if (!armed.saucers[index] || armed.saucers[index].out) return null;
-  const diving = armed.dive?.saucer === index;
-  if (shooter === 'diver') return diving && armed.dive ? diverAt(formation, armed.dive, t) : null;
-  return !diving && t >= formation.arrive ? slotAt(formation, index, t) : null;
-}
+  },
+  searchlight: ({ searchlight }, armed, index, t) =>
+    !armed.searchlights[index]?.out && t >= searchlight.arrive ? hoverAt(searchlight, index, t) : null,
+  diver: ({ formation }, armed, index, t) =>
+    inFlight(armed, index) && armed.dive?.saucer === index ? diverAt(formation, armed.dive, t) : null,
+  saucer: ({ formation }, armed, index, t) =>
+    inFlight(armed, index) && armed.dive?.saucer !== index && t >= formation.arrive ? slotAt(formation, index, t) : null
+};
 
 /** Who can fire at `t`, and from where (`whereAt`). */
 function shootingAt(plan: FlightPlan, armed: Armed, t: number): Shooting[] {
   const everyone: Omit<Shooting, 'at'>[] = [
     ...armed.drones.map((_, index) => ({ shooter: 'drone' as const, index })),
-    ...armed.saucers.map((_, index) => ({ shooter: armed.dive?.saucer === index ? ('diver' as const) : ('saucer' as const), index })),
+    ...armed.saucers.map((_, index) => ({
+      shooter: armed.dive?.saucer === index ? ('diver' as const) : ('saucer' as const),
+      index
+    })),
     ...armed.searchlights.map((_, index) => ({ shooter: 'searchlight' as const, index }))
   ];
   const shooting: Shooting[] = [];
@@ -246,10 +254,18 @@ function beatOf({ sweep, formation, searchlight }: FlightPlan, shooter: Exclude<
 }
 
 /** A beat's volleys whose wind-up starts by `to` and whose last shot comes after `from`. */
-function onTheBeat(plan: FlightPlan, { attack, offset }: { attack: Attack; offset: number }, who: Shooting, pace: Pace, span: { from: number; to: number }) {
+function onTheBeat(
+  plan: FlightPlan,
+  { attack, offset }: { attack: Attack; offset: number },
+  who: Shooting,
+  pace: Pace,
+  span: { from: number; to: number }
+) {
   const period = attack.every / pace.density;
   const phase = phaseOf(who.index);
-  const longest = Math.max(...attack.patterns.map((name) => plan.fire.patterns[name].telegraph + firing(plan.fire.patterns[name])));
+  const longest = Math.max(
+    ...attack.patterns.map((name) => plan.fire.patterns[name].telegraph + firing(plan.fire.patterns[name]))
+  );
   const volleyAt = (t: number) => Math.floor((t - offset) / period + phase);
   const timed: Timed[] = [];
   for (let k = Math.max(1, volleyAt(span.from - longest)); k <= volleyAt(span.to); k++) {
@@ -285,15 +301,16 @@ export function fireVolleys(plan: FlightPlan, armed: Armed, span: { from: number
   const shots: Projectile[] = [];
   const events: PatternEvent[] = [];
   const speed = paceOf(plan, armed.wave, armed.gentle).speed;
+  const within = (t: number) => t > span.from && t <= span.to;
   for (const who of shootingAt(plan, armed, span.to)) {
-    for (const { start, pattern, key } of timetable(plan, armed, who, span)) {
-      if (!whereAt(plan, armed, who, start)) continue;
-      if (start > span.from && start <= span.to)
-        events.push({ type: 'windUp', shooter: who.shooter, index: who.index, pattern, at: { ...who.at } });
+    const told = timetable(plan, armed, who, span).filter(({ start }) => whereAt(plan, armed, who, start));
+    for (const { pattern } of told.filter(({ start }) => within(start)))
+      events.push({ type: 'windUp', shooter: who.shooter, index: who.index, pattern, at: { ...who.at } });
+    for (const { start, pattern, key } of told) {
       const fires = start + plan.fire.patterns[pattern].telegraph;
       if (fires > span.to) continue;
-      for (const { at, shot } of volleyShots(plan, { pattern, from: who.at, ship, key, speed }))
-        if (fires + at > span.from && fires + at <= span.to) shots.push(shot);
+      const due = volleyShots(plan, { pattern, from: who.at, ship, key, speed });
+      shots.push(...due.filter(({ at }) => within(fires + at)).map(({ shot }) => shot));
     }
   }
   return { shots, events };

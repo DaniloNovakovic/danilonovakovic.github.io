@@ -263,12 +263,15 @@ describe('two kinds of shot', () => {
     expect(events).toContainEqual({ type: 'shotDown', at: expect.objectContaining({ x: 3 }) });
   });
 
-  it.each(['spiky', 'crate', 'spanner'] as const)('a %s one it can only dodge: the shot flies on through it', (kind) => {
-    const flight: Flight = { ...quietFlight, shots: [shotAt(3, 8)], incoming: [incomingAt(kind, 3, 8.2)] };
-    const after = stepFlight(HELD_FIRE, flight, STILL, DT).flight;
-    expect(after.incoming).toHaveLength(1);
-    expect(after.shots).toHaveLength(1);
-  });
+  it.each(['spiky', 'crate', 'spanner'] as const)(
+    'a %s one it can only dodge: the shot flies on through it',
+    (kind) => {
+      const flight: Flight = { ...quietFlight, shots: [shotAt(3, 8)], incoming: [incomingAt(kind, 3, 8.2)] };
+      const after = stepFlight(HELD_FIRE, flight, STILL, DT).flight;
+      expect(after.incoming).toHaveLength(1);
+      expect(after.shots).toHaveLength(1);
+    }
+  );
 
   it.each(['soft', 'spiky', 'crate', 'spanner'] as const)('a %s one hurts Danilo', (kind) => {
     const on = (flight: Flight): Flight => ({ ...flight, incoming: [incomingAt(kind, flight.ship.x, flight.ship.y)] });

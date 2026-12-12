@@ -91,7 +91,9 @@ describe('each pattern fires what its definition says', () => {
     for (let key = 0; key < 20; key++) {
       const [{ shot }] = volleyShots(FLIGHT_HOME, volley('junkToss', { key }));
       kinds.add(shot.kind);
-      expect(Math.abs(heading(shot) + Math.PI / 2)).toBeLessThanOrEqual(FLIGHT_HOME.fire.patterns.junkToss.emitters[0].jitter! + 1e-9);
+      expect(Math.abs(heading(shot) + Math.PI / 2)).toBeLessThanOrEqual(
+        FLIGHT_HOME.fire.patterns.junkToss.emitters[0].jitter! + 1e-9
+      );
     }
     expect([...kinds].sort()).toEqual(['crate', 'spanner']);
   });
@@ -153,8 +155,14 @@ describe('always a gap', () => {
   });
 
   it('the checker finds a wall with no gap closed, and a gap where the wall left one', () => {
-    const shut: Pattern = { telegraph: 1, emitters: [{ shot: 'soft', form: 'line', count: 12, spread: 1.6, speed: 3 }] };
-    const plan: FlightPlan = { ...FLIGHT_HOME, fire: { ...FLIGHT_HOME.fire, patterns: { ...FLIGHT_HOME.fire.patterns, softWall: shut } } };
+    const shut: Pattern = {
+      telegraph: 1,
+      emitters: [{ shot: 'soft', form: 'line', count: 12, spread: 1.6, speed: 3 }]
+    };
+    const plan: FlightPlan = {
+      ...FLIGHT_HOME,
+      fire: { ...FLIGHT_HOME.fire, patterns: { ...FLIGHT_HOME.fire.patterns, softWall: shut } }
+    };
     expect(lanesThrough(plan, volley('softWall')).filter(({ x0, x1 }) => x1 - x0 >= FLIGHT_HOME.fire.lane)).toEqual([]);
     const open = lanesThrough(FLIGHT_HOME, volley('softWall'));
     expect(open.some(({ x0, x1 }) => x1 - x0 >= FLIGHT_HOME.fire.lane)).toBe(true);
@@ -203,7 +211,12 @@ function flyLog(plan: FlightPlan, wave: number, seconds: number) {
   for (let t = 0; t < seconds; t += DT) {
     const step = stepFlight(plan, flight, weave(t), DT);
     flight = { ...step.flight, hurt: { hits: 0, sinceHit: Infinity } };
-    frames.push({ t: flight.t, events: step.events, fresh: flight.incoming.filter(({ age }) => age === 0).length, flight });
+    frames.push({
+      t: flight.t,
+      events: step.events,
+      fresh: flight.incoming.filter(({ age }) => age === 0).length,
+      flight
+    });
   }
   return frames;
 }
@@ -262,9 +275,14 @@ describe('every volley is telegraphed', () => {
   });
 
   it('a wall shows its row, its gap open, while it winds up: where the shots then come', () => {
-    const walls: FlightPlan = { ...ONE, searchlight: { ...ONE.searchlight, attack: { every: 5, patterns: ['softWall'] } } };
+    const walls: FlightPlan = {
+      ...ONE,
+      searchlight: { ...ONE.searchlight, attack: { every: 5, patterns: ['softWall'] } }
+    };
     const frames = flyLog(walls, FORMATION, 15);
-    const index = frames.findIndex(({ flight }) => windUpsSeen(walls, flight, flight.ship).some(({ wall }) => wall.length));
+    const index = frames.findIndex(({ flight }) =>
+      windUpsSeen(walls, flight, flight.ship).some(({ wall }) => wall.length)
+    );
     expect(index).toBeGreaterThanOrEqual(0);
     const { flight } = frames[index];
     const [{ wall }] = windUpsSeen(walls, flight, flight.ship);
@@ -293,14 +311,22 @@ describe('the roster', () => {
   });
 
   it('crewed ships lean soft: the grid fires soft shots and throws things, the searchlights fire soft', () => {
-    const grid: FlightPlan = { ...UNARMED, formation: { ...UNARMED.formation, dive: { ...UNARMED.formation.dive, pattern: null } } };
+    const grid: FlightPlan = {
+      ...UNARMED,
+      formation: { ...UNARMED.formation, dive: { ...UNARMED.formation.dive, pattern: null } }
+    };
     expect([...kindsIn(grid, 1)].sort()).toEqual(['crate', 'soft', 'spanner']);
     expect([...kindsIn(UNARMED, 2)]).toEqual(['soft']);
   });
 
   it('every pattern is someone’s', () => {
     const { sweep, formation, searchlight } = FLIGHT_HOME;
-    const used = new Set([...sweep.attack.patterns, ...formation.attack.patterns, formation.dive.pattern, ...searchlight.attack.patterns]);
+    const used = new Set([
+      ...sweep.attack.patterns,
+      ...formation.attack.patterns,
+      formation.dive.pattern,
+      ...searchlight.attack.patterns
+    ]);
     expect([...used].sort()).toEqual([...PATTERNS].sort());
   });
 });

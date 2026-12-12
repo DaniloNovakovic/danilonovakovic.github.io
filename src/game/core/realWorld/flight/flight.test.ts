@@ -335,7 +335,10 @@ describe('getting hit (OB4’s rules)', () => {
     flight.hurt.hits > 0 ? { ...flight, hurt: { ...flight.hurt, sinceHit: FLIGHT_HOME.ship.grace } } : flight;
 
   it('a hit’s grace (#279): however much lands at once is one hit, and for a moment after, nothing hurts', () => {
-    const fan: Flight = { ...startFlight(), incoming: [0, 0.1, -0.1].map((dx) => launch('spiky', { x: dx, y: 2 }, { x: 0, y: -1 })) };
+    const fan: Flight = {
+      ...startFlight(),
+      incoming: [0, 0.1, -0.1].map((dx) => launch('spiky', { x: dx, y: 2 }, { x: 0, y: -1 }))
+    };
     const hit = stepFlight(QUIET, fan, STILL, DT);
     expect(hit.flight.hurt.hits).toBe(1);
     expect(hit.events.filter(({ type }) => type === 'hit')).toHaveLength(1);

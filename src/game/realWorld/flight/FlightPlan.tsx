@@ -18,7 +18,6 @@ import {
   startFlight,
   stepFlight,
   sweepPath,
-  windUpsSeen,
   type Flight,
   type FlightPlan as Plan,
   type PowerUpKind,
@@ -26,6 +25,7 @@ import {
   type Vec,
   type WaveName
 } from '@/game/core/realWorld/flight';
+import { ShotMark, WindUps } from './shotMarks';
 
 /**
  * Flight Home's field drawn flat (#239, #240, #241, #242), like `RoomPlan`: the core's own
@@ -75,102 +75,11 @@ function flightAt(plan: Plan, wave: number, seconds: number, shipX: number, star
   return flight;
 }
 
-/** A spiky shot's outline: an eight-pointed star. */
-const star = (cx: number, cy: number, r: number) =>
-  Array.from({ length: 16 }, (_, i) => {
-    const reach = i % 2 ? r * 0.45 : r;
-    const angle = (i / 16) * Math.PI * 2;
-    return `${cx + Math.cos(angle) * reach},${cy + Math.sin(angle) * reach}`;
-  }).join(' ');
-
-/** The enemy shots' spot inks, as in the game: soft pink, and orange for anything the blaster can't stop. */
-export const SOFT_CSS = '#ff2e88';
-export const HARD_CSS = '#ff6a00';
-
-/**
- * An enemy shot (#279), drawn the game's way, about `r` across, with a tail
- * the way it's flying: a soft one, a pink blot in a pen ring; a spiky one, a
- * bare orange star; a crate, a box strapped in orange; a spanner, a bar with an orange tip.
- */
-export function ShotMark({ p, r, sx, sy }: { p: Projectile; r: number } & Pick<LayerProps, 'sx' | 'sy'>) {
-  const { x, y, vx, vy, kind } = p;
-  const cx = sx(x);
-  const cy = sy(y);
-  const hard = kind !== 'soft';
-  const tail = <line x1={cx} y1={cy} x2={sx(x - vx * 0.3)} y2={sy(y - vy * 0.3)} stroke={hard ? HARD_CSS : SOFT_CSS} strokeOpacity={0.5} />;
-  if (kind === 'soft')
-    return (
-      <g>
-        {tail}
-        <circle cx={cx} cy={cy} r={r * 0.9} fill={SOFT_CSS} />
-        <circle cx={cx} cy={cy} r={r * 1.35} fill="none" stroke={INK} strokeWidth={1.5} />
-      </g>
-    );
-  if (kind === 'spiky')
-    return (
-      <g>
-        {tail}
-        <polygon points={star(cx, cy, r * 1.4)} fill={HARD_CSS} />
-      </g>
-    );
-  if (kind === 'crate')
-    return (
-      <g>
-        {tail}
-        <rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} fill="#b4b4b4" stroke={INK} />
-        <path d={`M ${cx - r} ${cy} h ${r * 2} M ${cx} ${cy - r} v ${r * 2}`} stroke={HARD_CSS} strokeWidth={3} />
-      </g>
-    );
-  return (
-    <g>
-      {tail}
-      <line x1={cx - r} y1={cy + r * 0.6} x2={cx + r} y2={cy - r * 0.6} stroke={INK} strokeWidth={4} strokeLinecap="round" />
-      <circle cx={cx + r} cy={cy - r * 0.6} r={r * 0.4} fill={HARD_CSS} />
-    </g>
-  );
-}
-
-/**
- * Each shooter winding up (#279), as the game shows it: a ring round it with
- * `progress` of its marks filled (pink dots for soft fire, orange points for
- * hard), and a wall's row where it will fire, its gap open.
- */
-export function WindUps({ plan, flight, sx, sy }: LayerProps) {
-  return (
-    <>
-      {windUpsSeen(plan, flight, flight.ship).map(({ at, progress, hard, wall }, i) => {
-        const colour = hard ? HARD_CSS : SOFT_CSS;
-        const reach = 1.15 * SCALE;
-        const marks = Math.ceil(progress * 8);
-        return (
-          <g key={i}>
-            <circle cx={sx(at.x)} cy={sy(at.y)} r={reach * (2 - progress)} fill="none" stroke={INK} strokeDasharray="4 3" />
-            {Array.from({ length: marks }, (_, k) => {
-              const angle = -Math.PI / 2 + (k / 8) * Math.PI * 2;
-              const mx = sx(at.x) + Math.cos(angle) * reach;
-              const my = sy(at.y) + Math.sin(angle) * reach;
-              return hard ? (
-                <polygon key={k} points={star(mx, my, 5)} fill={colour} />
-              ) : (
-                <circle key={k} cx={mx} cy={my} r={3} fill={colour} />
-              );
-            })}
-            {wall.map((spot, k) => (
-              <circle key={`w${k}`} cx={sx(spot.x)} cy={sy(spot.y)} r={4} fill={colour} fillOpacity={0.5} />
-            ))}
-          </g>
-        );
-      })}
-    </>
-  );
-}
-
 /** What's flying at Danilo, by kind, for the caption. */
 const incomingCaption = ({ incoming }: Flight) => {
   const count = (kind: Projectile['kind']) => incoming.filter((p) => p.kind === kind).length;
   return `soft ${count('soft')} · spiky ${count('spiky')} · thrown ${count('crate') + count('spanner')}`;
 };
-
 
 /** What's left of the wave, for the caption. */
 function whatsLeft({ waves, sweep }: Plan, flight: Flight) {
@@ -211,23 +120,24 @@ function DiveTrail({ plan, flight, sx, sy }: LayerProps) {
   return <polyline points={points} fill="none" stroke="#3d4570" strokeDasharray="3 3" />;
 }
 
+/** A saucer diving is drawn dark. */
+const DIVING_CSS: Record<string, string> = { true: '#3d4570', false: '#8a93b8' };
+
+/** A knocked-out saucer: a cross while it sputters, then nothing. */
+const Sputtering = ({ x, y, since, sputter }: { x: number; y: number; since: number; sputter: number }) =>
+  since < sputter ? <Cross x={x} y={y} /> : null;
+
 /** Saucer `s`: a disc with a dot for each hit it can still take (dark while diving); knocked out, a cross while it sputters. */
 function SaucerMark({ plan, flight, sx, sy, s }: LayerProps & { s: number }) {
   const { hits, out } = flight.saucers[s];
   const { formation } = plan;
   const at = saucerSeenAt(plan, flight, s);
-  if (out) return flight.t - out.t < formation.sputter ? <Cross x={sx(at.x)} y={sy(at.y)} /> : null;
+  if (out) return <Sputtering x={sx(at.x)} y={sy(at.y)} since={flight.t - out.t} sputter={formation.sputter} />;
   const r = formation.radius * SCALE;
+  const diving = flight.dive !== null && flight.dive.saucer === s;
   return (
     <g>
-      <ellipse
-        cx={sx(at.x)}
-        cy={sy(at.y)}
-        rx={r}
-        ry={r * 0.7}
-        fill={flight.dive?.saucer === s ? '#3d4570' : '#8a93b8'}
-        stroke={INK}
-      />
+      <ellipse cx={sx(at.x)} cy={sy(at.y)} rx={r} ry={r * 0.7} fill={DIVING_CSS[String(diving)]} stroke={INK} />
       <text x={sx(at.x)} y={sy(at.y) + 4} textAnchor="middle" fontSize={10} fill={PAPER}>
         {'●'.repeat(formation.toughness - hits)}
       </text>
@@ -324,8 +234,10 @@ function BeamLine({ plan, flight, sx, sy, i }: LayerProps & { i: number }) {
 
 /** The "?" over a searchlight saucer and its meter under it; firing its beam, a full red "!". */
 function MeterMark({ x, y, alert, beaming }: { x: number; y: number; alert: number; beaming: boolean }) {
-  if (!beaming && alert <= 0) return null;
-  const colour = beaming ? '#ff5b4a' : meterCss(alert);
+  const meter = beaming
+    ? { colour: '#ff5b4a', sign: '!', full: 1 }
+    : { colour: meterCss(alert), sign: '?', full: alert };
+  if (meter.full <= 0) return null;
   return (
     <g>
       <text
@@ -334,14 +246,14 @@ function MeterMark({ x, y, alert, beaming }: { x: number; y: number; alert: numb
         textAnchor="middle"
         fontSize={16}
         fontWeight="bold"
-        fill={colour}
+        fill={meter.colour}
         stroke={INK}
         strokeWidth={0.5}
       >
-        {beaming ? '!' : '?'}
+        {meter.sign}
       </text>
       <rect x={x - 16} y={y} width={32} height={5} rx={2} fill="#ffffff" stroke={INK} />
-      <rect x={x - 16} y={y} width={32 * (beaming ? 1 : alert)} height={5} rx={2} fill={colour} />
+      <rect x={x - 16} y={y} width={32 * meter.full} height={5} rx={2} fill={meter.colour} />
     </g>
   );
 }
@@ -590,7 +502,7 @@ export function FlightPlan({
         {flight.incoming.map((p, i) => (
           <ShotMark key={i} p={p} r={plan.projectiles[p.kind].radius * SCALE} sx={sx} sy={sy} />
         ))}
-        <WindUps plan={plan} flight={flight} sx={sx} sy={sy} />
+        <WindUps plan={plan} flight={flight} sx={sx} sy={sy} scale={SCALE} />
         <polygon
           points={[
             [flight.ship.x, flight.ship.y + 0.9],

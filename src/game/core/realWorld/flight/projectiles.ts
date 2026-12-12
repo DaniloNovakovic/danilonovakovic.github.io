@@ -70,8 +70,7 @@ export function flyProjectiles(
       age: p.age + dt,
       homes: Math.max(0, p.homes - dt)
     };
-    const onField =
-      next.y >= GONE.below && next.y <= field.depth && Math.abs(next.x) <= field.width / 2 + GONE.side;
+    const onField = next.y >= GONE.below && next.y <= field.depth && Math.abs(next.x) <= field.width / 2 + GONE.side;
     if (onField) flown.push(next);
   }
   return flown;

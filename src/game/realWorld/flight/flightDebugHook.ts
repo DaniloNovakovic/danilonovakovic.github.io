@@ -111,7 +111,14 @@ export interface FlightDebugState {
    * `diver`, `searchlight`) and which, the pattern, how far (0..1), whether
    * it's hard (anything the blaster can't stop), and a wall's row, if it's one.
    */
-  windUps: Array<{ shooter: Shooter; index: number; pattern: PatternName; progress: number; hard: boolean; wall: number }>;
+  windUps: Array<{
+    shooter: Shooter;
+    index: number;
+    pattern: PatternName;
+    progress: number;
+    hard: boolean;
+    wall: number;
+  }>;
   /** The gentler fire is on (#279). */
   gentle: boolean;
   /**
@@ -209,7 +216,9 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
         shots: flight.shots.length,
         bolts: flight.incoming.filter(({ kind }) => kind === 'soft').map(point),
         spikes: flight.incoming.filter(({ kind }) => kind === 'spiky').map(point),
-        thrown: flight.incoming.flatMap(({ kind, x, y }) => (kind === 'crate' || kind === 'spanner' ? [{ kind, x, y }] : [])),
+        thrown: flight.incoming.flatMap(({ kind, x, y }) =>
+          kind === 'crate' || kind === 'spanner' ? [{ kind, x, y }] : []
+        ),
         windUps: windUpsSeen(plan, flight, flight.ship).map(({ shooter, index, pattern, progress, hard, wall }) => ({
           shooter,
           index,

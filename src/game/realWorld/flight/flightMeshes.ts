@@ -241,9 +241,16 @@ export function thrownSpanner(toon: Toon, radius: number) {
   const length = radius * 2;
   const metal = toon(INK_TONES.cross);
   root.add(new Mesh(new BoxGeometry(radius * 0.32, radius * 0.18, length * 0.78), metal));
-  const jaw = place(new Mesh(new TorusGeometry(radius * 0.32, radius * 0.12, 6, 12, Math.PI * 1.45), metal), 0, 0, -length * 0.45);
+  const jaw = place(
+    new Mesh(new TorusGeometry(radius * 0.32, radius * 0.12, 6, 12, Math.PI * 1.45), metal),
+    0,
+    0,
+    -length * 0.45
+  );
   jaw.rotation.set(Math.PI / 2, 0, Math.PI * 0.27);
-  const tip = noInk(place(new Mesh(new SphereGeometry(radius * 0.2, 8, 6), glow(FLIGHT_COLOURS.spike)), 0, 0, length * 0.42));
+  const tip = noInk(
+    place(new Mesh(new SphereGeometry(radius * 0.2, 8, 6), glow(FLIGHT_COLOURS.spike)), 0, 0, length * 0.42)
+  );
   root.add(jaw, tip);
   return root;
 }

@@ -13,7 +13,8 @@ import {
   type Vec,
   type Volley
 } from '@/game/core/realWorld/flight';
-import { HARD_CSS, ShotMark, SOFT_CSS } from './FlightPlan';
+import { TELEGRAPH_STYLE } from './flightMeshes';
+import { HARD_CSS, ShotMark, SOFT_CSS, WindUpMarks } from './shotMarks';
 
 /**
  * The enemies' bullet patterns side by side (#279), drawn flat from the
@@ -95,18 +96,48 @@ function PatternCard({ plan, pattern, shipX, seconds, speed, volleyKey }: CardPr
         aria-label={`${pattern}, fired by a ${shooter}`}
         style={{ background: PAPER, border: `2px solid ${INK}`, display: 'block' }}
       >
-        <rect x={sx(rules.band.x0)} y={sy(rules.band.y1)} width={(rules.band.x1 - rules.band.x0) * SCALE} height={(rules.band.y1 - rules.band.y0) * SCALE} fill="#eef1f8" />
+        <rect
+          x={sx(rules.band.x0)}
+          y={sy(rules.band.y1)}
+          width={(rules.band.x1 - rules.band.x0) * SCALE}
+          height={(rules.band.y1 - rules.band.y0) * SCALE}
+          fill="#eef1f8"
+        />
         {lanes.map(({ x0, x1 }, i) => (
-          <rect key={i} x={sx(x0)} y={sy(ship.y) - 3} width={(x1 - x0) * SCALE} height={6} fill={LANE} fillOpacity={x1 - x0 >= plan.fire.lane ? 0.9 : 0.3} />
+          <rect
+            key={i}
+            x={sx(x0)}
+            y={sy(ship.y) - 3}
+            width={(x1 - x0) * SCALE}
+            height={6}
+            fill={LANE}
+            fillOpacity={x1 - x0 >= plan.fire.lane ? 0.9 : 0.3}
+          />
         ))}
         {paths.map((path, i) => (
-          <polyline key={i} points={path.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} fill="none" stroke={colour} strokeOpacity={0.35} />
+          <polyline
+            key={i}
+            points={path.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')}
+            fill="none"
+            stroke={colour}
+            strokeOpacity={0.35}
+          />
         ))}
-        <circle cx={sx(from.x)} cy={sy(from.y)} r={1.15 * SCALE} fill="none" stroke={INK} strokeDasharray="4 3" />
-        {Array.from({ length: 8 }, (_, k) => {
-          const angle = -Math.PI / 2 + (k / 8) * Math.PI * 2;
-          return <circle key={k} cx={sx(from.x) + Math.cos(angle) * 1.15 * SCALE} cy={sy(from.y) + Math.sin(angle) * 1.15 * SCALE} r={2.5} fill={colour} />;
-        })}
+        <circle
+          cx={sx(from.x)}
+          cy={sy(from.y)}
+          r={TELEGRAPH_STYLE.reach * SCALE}
+          fill="none"
+          stroke={INK}
+          strokeDasharray="4 3"
+        />
+        <WindUpMarks
+          cx={sx(from.x)}
+          cy={sy(from.y)}
+          reach={TELEGRAPH_STYLE.reach * SCALE}
+          filled={TELEGRAPH_STYLE.marks}
+          hard={hard}
+        />
         <circle cx={sx(from.x)} cy={sy(from.y)} r={0.7 * SCALE} fill="#8a93b8" stroke={INK} />
         {wall.map(({ shot }, i) => (
           <circle key={i} cx={sx(shot.x)} cy={sy(shot.y)} r={3} fill={colour} fillOpacity={0.5} />
@@ -127,7 +158,8 @@ function PatternCard({ plan, pattern, shipX, seconds, speed, volleyKey }: CardPr
         />
       </svg>
       <figcaption style={{ marginTop: 4, fontSize: 11, maxWidth: field.width * SCALE }}>
-        <strong>{pattern}</strong> · {shooter} · wind-up {definition.telegraph} s · {due.length} shots ({[...new Set(due.map(({ shot }) => shot.kind))].join(', ')}) · widest lane {widest.toFixed(1)} m
+        <strong>{pattern}</strong> · {shooter} · wind-up {definition.telegraph} s · {due.length} shots (
+        {[...new Set(due.map(({ shot }) => shot.kind))].join(', ')}) · widest lane {widest.toFixed(1)} m
       </figcaption>
     </figure>
   );
@@ -156,12 +188,20 @@ export function PatternGallery({ wave = 0, gentle = false, shipX, seconds, volle
     <div style={{ margin: 16, fontFamily: 'ui-monospace, monospace', color: INK }}>
       <p style={{ fontSize: 12, margin: '0 0 8px' }}>
         Wave {wave + 1}
-        {gentle ? ', gentle' : ''}: shots ×{speed.toFixed(2)} as fast, volleys ×{density.toFixed(2)} as often · green: lanes no
-        shot of the volley crosses (solid: wide enough to count, {plan.fire.lane} m)
+        {gentle ? ', gentle' : ''}: shots ×{speed.toFixed(2)} as fast, volleys ×{density.toFixed(2)} as often · green:
+        lanes no shot of the volley crosses (solid: wide enough to count, {plan.fire.lane} m)
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
         {names.map((pattern) => (
-          <PatternCard key={pattern} plan={plan} pattern={pattern} shipX={shipX} seconds={seconds} speed={speed} volleyKey={volleyKey} />
+          <PatternCard
+            key={pattern}
+            plan={plan}
+            pattern={pattern}
+            shipX={shipX}
+            seconds={seconds}
+            speed={speed}
+            volleyKey={volleyKey}
+          />
         ))}
       </div>
     </div>

@@ -267,9 +267,7 @@ export function podSeenAt({ pods, waves }: FlightPlan, flight: Flight, i: number
  * Anything else, as it was.
  */
 export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME, gentle = flight.gentle): Flight {
-  return flight.phase === 'downed'
-    ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore, gentle)
-    : flight;
+  return flight.phase === 'downed' ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore, gentle) : flight;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -422,7 +420,8 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     if (shot >= 0) shots.splice(shot, 1);
     return shot >= 0;
   };
-  const stunnedOut = (p: Projectile) => plan.projectiles[p.kind].stuns && spendShotOn(p, plan.projectiles[p.kind].radius);
+  const stunnedOut = (p: Projectile) =>
+    plan.projectiles[p.kind].stuns && spendShotOn(p, plan.projectiles[p.kind].radius);
   // A soft one a shot reaches is stunned out of the air (and the shot is spent); the rest it passes through.
   const incoming = flyProjectiles(plan, flight.incoming, ship, dt).filter((p) => {
     if (!stunnedOut(p)) return true;
