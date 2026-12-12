@@ -103,7 +103,7 @@ describe('RealWorldTakeover', () => {
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
     act(() => realWorld.callbacks().onCaught());
-    expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^try again$/i })).toBeTruthy();
   });
 
   describe('the pilot seat swaps the ship for the flight home', () => {
@@ -153,9 +153,21 @@ describe('RealWorldTakeover', () => {
 
       act(() => flight.callbacks().onDowned());
       expect(screen.getByRole('alert').textContent).toMatch(/start of the wave/i);
-      await userEvent.click(screen.getByRole('button', { name: /try again/i }));
+      await userEvent.click(screen.getByRole('button', { name: /^try again$/i }));
       expect(flight.handle.retry).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('downed in the flight, the gentler fire is offered once, and stays on (#279)', async () => {
+      withWebGL(true);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await sitInThePilotSeat();
+
+      act(() => flight.callbacks().onDowned());
+      await userEvent.click(screen.getByRole('button', { name: /gentler/i }));
+      expect(flight.handle.retry).toHaveBeenCalledWith(true);
+      act(() => flight.callbacks().onDowned());
+      expect(screen.queryByRole('button', { name: /gentler/i })).toBeNull();
     });
 
     it('the wave cleared is the story stop for now: to be continued, and the way back', async () => {
@@ -225,5 +237,6 @@ describe('dev start options', () => {
   it('flies as if the crew fled by pod with &fled=1', () => {
     expect(devFlightOptions('?rw=flight&fled=1')).toEqual({ crewFled: true });
     expect(devFlightOptions('?rw=flight')).toEqual({});
+    expect(devFlightOptions('?rw=flight&gentle=1')).toEqual({ gentle: true });
   });
 });

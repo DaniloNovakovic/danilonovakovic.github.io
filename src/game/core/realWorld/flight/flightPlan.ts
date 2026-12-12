@@ -24,10 +24,8 @@ export interface SweepPlan {
   reach: number;
   /** A drone's size, for being hit. */
   radius: number;
-  /** Each drone over the field fires a spiky shot this often (staggered drone to drone): machines fire hard. */
-  fireEvery: number;
-  /** They fly at where Danilo is, this fast. */
-  spikeSpeed: number;
+  /** How each drone over the field fires (`fire.patterns`): machines fire hard, spiky shots. */
+  attack: Attack;
 }
 
 /** What Danilo can knock out: the sweep's drones, the formation's saucers, the searchlight saucers. */
@@ -62,14 +60,11 @@ export interface FormationPlan {
   /**
    * One ship breaks off at a time: `every` seconds after the last one's back
    * (or knocked out), for `seconds`, down to `low` over where Danilo was and back up.
-   * It fires `spikes` spiky shots on the way down.
+   * `fireAt` seconds into the dive it winds up `pattern` (none: it holds its fire).
    */
-  dive: { every: number; seconds: number; low: number; spikes: number };
-  /** Each saucer still in the grid fires a soft shot this often (staggered). */
-  fireEvery: number;
-  /** Soft and spiky shots fly at where Danilo is, this fast. */
-  boltSpeed: number;
-  spikeSpeed: number;
+  dive: { every: number; seconds: number; low: number; pattern: PatternName | null; fireAt: number };
+  /** How each saucer still in the grid fires, once it's in: crewed, it leans soft, and throws things. */
+  attack: Attack;
 }
 
 /**
@@ -104,6 +99,99 @@ export interface SearchlightPlan {
   meter: { fills: number; empties: number };
   /** The tractor beam holds `seconds`, pulling Danilo `pull` metres up the field over them. */
   beam: { seconds: number; pull: number };
+  /** How each fires besides, once it's in: soft shots, like the formation's crew. */
+  attack: Attack;
+}
+
+/**
+ * What flies (#279, the projectile seam): Danilo's shots (`stroke`, the
+ * blaster's) and the enemies' (`EnemyShot`). Each kind is a rule; one list
+ * for each side, both stepped by `projectiles.ts`. A new weapon's shot (#278)
+ * or a new enemy shot is a new kind here, not a new list.
+ */
+export type DanilosShot = 'stroke';
+/**
+ * The enemies' shots: `soft` round ones the blaster stuns out of the air,
+ * `spiky` ones it can't, and things thrown that aren't bullets (a `crate`, a
+ * `spanner`): heavy, tumbling, falling faster as they go; dodge them.
+ */
+export type EnemyShot = 'soft' | 'spiky' | 'crate' | 'spanner';
+export type ProjectileKind = DanilosShot | EnemyShot;
+
+export interface ProjectileRule {
+  /** Its size, for hitting. */
+  radius: number;
+  /** Danilo's shots stun it out of the air (soft ones); otherwise they pass through it. */
+  stuns: boolean;
+  /** It falls: pulled down the field this hard, metres a second each second (thrown things). */
+  fall: number;
+  /** The most of it on the field at once: the view draws this many, and no more fly. */
+  most: number;
+}
+
+/**
+ * An enemy's attack (#279): a volley every `every` seconds (each shooter on
+ * its own beat; `Infinity`, it holds its fire), its `patterns` taken in turn,
+ * each shooter starting at its own place in the list.
+ */
+export interface Attack {
+  every: number;
+  patterns: readonly PatternName[];
+}
+
+/**
+ * One gun of a pattern (#279). It fires `rounds` rounds, `interval` seconds
+ * apart, the first `delay` seconds after the wind-up. Fired in an `arc`
+ * (the default), a round is `count` shots `spread` radians apart, centred
+ * on Danilo (`aim: 'ship'`) or straight down the field (`'down'`, the
+ * default), the rounds turning `spin` radians one to the next (a sweep,
+ * centred on the aim), each shot up to `jitter` radians off at random. In a
+ * `line`, a round is a row of `count` shots `spread` metres apart across
+ * the field, falling straight down, with `gap` of them left out together
+ * (where, at random, never at an end): the way through. Shots fly `speed`
+ * fast; with `turn`, they turn after Danilo up to that many radians a second
+ * for `homes` seconds, then fly straight. `shot` is what it fires; a list, one
+ * of them at random each volley. Random is seeded: a run goes the same every time.
+ */
+export interface Emitter {
+  shot: EnemyShot | readonly EnemyShot[];
+  form?: 'arc' | 'line';
+  aim?: 'ship' | 'down';
+  count?: number;
+  spread?: number;
+  speed: number;
+  rounds?: number;
+  interval?: number;
+  spin?: number;
+  delay?: number;
+  gap?: number;
+  jitter?: number;
+  turn?: number;
+  homes?: number;
+}
+
+/** A pattern (#279): a wind-up of `telegraph` seconds (the shooter glows), then its emitters fire. */
+export interface Pattern {
+  telegraph: number;
+  emitters: readonly Emitter[];
+}
+
+/** The patterns, by name (`FLIGHT_HOME.fire.patterns`). */
+export type PatternName =
+  | 'rivetBurst'
+  | 'sprinkler'
+  | 'pinkFan'
+  | 'junkToss'
+  | 'softWall'
+  | 'diveSpray'
+  | 'spiral'
+  | 'pinkRing'
+  | 'seeker';
+
+/** How hard the fire comes: volleys `density` times as often, shots `speed` times as fast. */
+export interface Pace {
+  density: number;
+  speed: number;
 }
 
 /** The four power-ups (#242): a cup of coffee, the drone buddy, the wide stun, a hull patch. */
@@ -169,6 +257,12 @@ export interface FlightPlan {
     /** Top speed on the keys. */
     speed: number;
     radius: number;
+    /**
+     * A hit's grace (#279): for this many seconds after one, nothing hurts
+     * him (what touches him flies on through), and however much lands in one
+     * frame is one hit. A burst or a fan that catches him costs one hit, not three.
+     */
+    grace: number;
   };
   /**
    * Danilo's blaster: a shot every `every` seconds, straight up the field,
@@ -180,17 +274,26 @@ export interface FlightPlan {
   blaster: {
     every: number;
     speed: number;
-    radius: number;
     heat: { perShot: number; cools: number; lockout: number };
   };
-  /** The most of each on the field at once: the view draws this many, and no more fly. */
-  most: { shots: number; bolts: number; spikes: number; bubbles: number; drops: number };
+  /** The most of each on the field at once: the view draws this many, and no more come. */
+  most: { bubbles: number; drops: number };
+  /** Everything that flies, by kind (#279): Danilo's shots and the enemies'. */
+  projectiles: Record<ProjectileKind, ProjectileRule>;
   /**
-   * The two kinds of enemy shot (#240): soft, round bolts the blaster can stun
-   * out of the air, and hard, spiky ones it can only dodge. Their sizes, for hitting.
+   * The enemies' fire (#279): the patterns by name, each wave's `pace` (one
+   * per wave, in order; #280's stages take it over) and the `gentle` option's
+   * on top of it (an accessibility setting: fewer shots, slower). `seed`
+   * seeds its random. Always fair: every volley leaves Danilo's row a `lane`
+   * at least this wide (metres, for his middle) that none of it crosses.
    */
-  bolt: { radius: number };
-  spike: { radius: number };
+  fire: {
+    seed: number;
+    lane: number;
+    pace: readonly Pace[];
+    gentle: Pace;
+    patterns: Record<PatternName, Pattern>;
+  };
   /**
    * A knocked-out saucer's pilot drifts off in an escape bubble (#277): popped
    * `pop.reach` metres outward over about `pop.seconds`, then drifting
@@ -317,12 +420,51 @@ export const FLIGHT_HOME: FlightPlan = {
     band: { x0: -7.2, x1: 7.2, y0: 1, y1: 6 },
     start: { x: 0, y: 2 },
     speed: 9,
-    radius: 0.55
+    radius: 0.55,
+    grace: 1
   },
-  blaster: { every: 0.4, speed: 18, radius: 0.15, heat: { perShot: 0.08, cools: 0.6, lockout: 1.2 } },
-  most: { shots: 18, bolts: 24, spikes: 24, bubbles: 8, drops: 4 },
-  bolt: { radius: 0.25 },
-  spike: { radius: 0.3 },
+  blaster: { every: 0.4, speed: 18, heat: { perShot: 0.08, cools: 0.6, lockout: 1.2 } },
+  most: { bubbles: 8, drops: 4 },
+  projectiles: {
+    stroke: { radius: 0.15, stuns: false, fall: 0, most: 18 },
+    soft: { radius: 0.25, stuns: true, fall: 0, most: 48 },
+    spiky: { radius: 0.3, stuns: false, fall: 0, most: 40 },
+    crate: { radius: 0.45, stuns: false, fall: 3.5, most: 6 },
+    spanner: { radius: 0.4, stuns: false, fall: 3.5, most: 6 }
+  },
+  fire: {
+    seed: 279,
+    lane: 0.6,
+    pace: [
+      { density: 1, speed: 1 },
+      { density: 1.2, speed: 1.1 },
+      { density: 1.4, speed: 1.2 }
+    ],
+    gentle: { density: 0.6, speed: 0.75 },
+    patterns: {
+      /** Drones: three spiky rivets in quick succession, each at where Danilo is then. */
+      rivetBurst: { telegraph: 0.7, emitters: [{ shot: 'spiky', aim: 'ship', speed: 6.5, rounds: 3, interval: 0.18 }] },
+      /** Drones: four spiky shots fanned straight down. */
+      sprinkler: { telegraph: 0.7, emitters: [{ shot: 'spiky', count: 4, spread: 0.34, speed: 5.5 }] },
+      /** The formation: three soft shots fanned at Danilo. */
+      pinkFan: { telegraph: 0.8, emitters: [{ shot: 'soft', aim: 'ship', count: 3, spread: 0.3, speed: 5 }] },
+      /** The formation: something from the hold thrown out of the hatch, a crate or a spanner, tumbling down. */
+      junkToss: { telegraph: 0.9, emitters: [{ shot: ['crate', 'spanner'], speed: 1.5, jitter: 0.25 }] },
+      /** The formation: a row of slow soft shots as wide as the field, a hole two shots wide in it. */
+      softWall: {
+        telegraph: 1.1,
+        emitters: [{ shot: 'soft', form: 'line', count: 9, spread: 1.6, speed: 3.5, gap: 2 }]
+      },
+      /** The diving saucer: three spiky shots fanned at Danilo on the way down. */
+      diveSpray: { telegraph: 0.5, emitters: [{ shot: 'spiky', aim: 'ship', count: 3, spread: 0.35, speed: 7 }] },
+      /** The searchlights: soft shots sprayed one after another along a sweep, the way their cones sweep. */
+      spiral: { telegraph: 0.9, emitters: [{ shot: 'soft', rounds: 7, interval: 0.12, spin: 0.22, speed: 4.5 }] },
+      /** The searchlights: a slow ring of twelve soft shots, all the way round. */
+      pinkRing: { telegraph: 1, emitters: [{ shot: 'soft', count: 12, spread: Math.PI / 6, speed: 3.5 }] },
+      /** The searchlights: one slow soft shot that turns after Danilo for a while: shoot it down or outrun it. */
+      seeker: { telegraph: 0.8, emitters: [{ shot: 'soft', aim: 'ship', speed: 3, turn: 1.2, homes: 3.5 }] }
+    }
+  },
   bubble: {
     drift: { x: 1.2, y: 1.6 },
     pop: { reach: 0.8, seconds: 0.4 },
@@ -342,8 +484,7 @@ export const FLIGHT_HOME: FlightPlan = {
     rows: [19, 16, 13, 10],
     reach: 9.5,
     radius: 0.65,
-    fireEvery: 8,
-    spikeSpeed: 6
+    attack: { every: 7, patterns: ['rivetBurst', 'sprinkler'] }
   },
   formation: {
     columns: 5,
@@ -356,10 +497,8 @@ export const FLIGHT_HOME: FlightPlan = {
     radius: 0.75,
     toughness: 3,
     sputter: 1.6,
-    dive: { every: 1.5, seconds: 4, low: 7.5, spikes: 1 },
-    fireEvery: 28,
-    boltSpeed: 5,
-    spikeSpeed: 7
+    dive: { every: 1.5, seconds: 4, low: 7.5, pattern: 'diveSpray', fireAt: 1 },
+    attack: { every: 14, patterns: ['pinkFan', 'junkToss', 'softWall'] }
   },
   searchlight: {
     count: 3,
@@ -373,7 +512,8 @@ export const FLIGHT_HOME: FlightPlan = {
     sputter: 1.6,
     cone: { range: 18, halfAngle: 0.2, sweep: 0.55, every: 7 },
     meter: { fills: 1.5, empties: 2.5 },
-    beam: { seconds: 1, pull: 2.5 }
+    beam: { seconds: 1, pull: 2.5 },
+    attack: { every: 5, patterns: ['spiral', 'pinkRing', 'seeker'] }
   },
   pods: {
     wave: 'formation',

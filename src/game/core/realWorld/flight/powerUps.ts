@@ -1,5 +1,6 @@
 import type { FlightEvent } from './flight';
 import type { FlightPlan, PowerUpKind, PowerUpPlan, Vec } from './flightPlan';
+import type { Projectile } from './projectiles';
 
 /**
  * Power-ups (#242). A popped drone or a knocked-out saucer sometimes drops
@@ -84,17 +85,16 @@ const DROPS_FROM: Partial<Record<FlightEvent['type'], keyof PowerUpPlan['chance'
 };
 
 /** What a frame of the flight lends the power-ups: the clock, Danilo, the enemy shots, and this frame's events so far. */
-export interface PowerUpFrame<B extends Vec> {
+export interface PowerUpFrame {
   dt: number;
   ship: Vec;
-  bolts: readonly B[];
-  spikes: readonly B[];
+  incoming: readonly Projectile[];
   /** Ships that went this frame drop power-ups; the power-ups' own events go on the end. */
   events: Array<{ type: string; at?: Vec } | PowerUpEvent>;
 }
 
 /** What the effects make of the frame, for `stepFlight` to use as they are. */
-export interface PowerUpStep<B extends Vec> {
+export interface PowerUpStep {
   powerUps: PowerUps;
   /** Seconds between the blaster's shots. */
   every: number;
@@ -105,13 +105,12 @@ export interface PowerUpStep<B extends Vec> {
   /** Hits the hull patch repairs this frame. */
   healing: number;
   /** The enemy shots the buddy didn't sweep up. */
-  bolts: B[];
-  spikes: B[];
+  incoming: Projectile[];
 }
 
 const ONE_MUZZLE: readonly number[] = [0];
 
-type Events = PowerUpFrame<Vec>['events'];
+type Events = PowerUpFrame['events'];
 
 /** Drops drift on: gone past Danilo's end; those touching the ship picked up, their effect on in full (a patch adds one more hit to mend). */
 function pickUp(
@@ -166,11 +165,12 @@ function deal(plan: FlightPlan, powerUps: Pick<PowerUps, 'seed' | 'bag'>, drops:
   return { seed, bag };
 }
 
-/** The enemy shots in `list` (each `radius` big) the buddy, if it's out, doesn't touch; those it does are swept up. */
-function sweep<B extends Vec>(plan: FlightPlan, buddy: Vec | null, list: readonly B[], radius: number, events: Events) {
+/** The enemy shots in `list` the buddy, if it's out, doesn't touch; those it does are swept up (thrown things too). */
+function sweep(plan: FlightPlan, buddy: Vec | null, list: readonly Projectile[], events: Events) {
   if (!buddy) return [...list];
   return list.filter((bolt) => {
-    if (Math.hypot(bolt.x - buddy.x, bolt.y - buddy.y) >= plan.powerUps.buddy.radius + radius) return true;
+    const reach = plan.powerUps.buddy.radius + plan.projectiles[bolt.kind].radius;
+    if (Math.hypot(bolt.x - buddy.x, bolt.y - buddy.y) >= reach) return true;
     events.push({ type: 'swept', at: { x: bolt.x, y: bolt.y } });
     return false;
   });
@@ -183,11 +183,11 @@ function sweep<B extends Vec>(plan: FlightPlan, buddy: Vec | null, list: readonl
  * draws). Then the effects: the blaster's pace and spread, the patch's
  * repair, and the buddy sweeping up the enemy shots it touches.
  */
-export function stepPowerUps<B extends Vec>(
+export function stepPowerUps(
   plan: FlightPlan,
   powerUps: PowerUps,
-  { dt, ship, events, ...shots }: PowerUpFrame<B>
-): PowerUpStep<B> {
+  { dt, ship, events, incoming }: PowerUpFrame
+): PowerUpStep {
   const { powerUps: rules } = plan;
   const was = powerUps.left;
   const left = { ...was };
@@ -204,7 +204,6 @@ export function stepPowerUps<B extends Vec>(
     heat: left.coffee > 0 ? rules.coffee.heat : plan.blaster.heat.perShot,
     muzzles: left.wide > 0 ? [-spread, 0, spread] : ONE_MUZZLE,
     healing,
-    bolts: sweep(plan, buddy, shots.bolts, plan.bolt.radius, events),
-    spikes: sweep(plan, buddy, shots.spikes, plan.spike.radius, events)
+    incoming: sweep(plan, buddy, incoming, events)
   };
 }

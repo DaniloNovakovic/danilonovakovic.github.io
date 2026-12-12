@@ -23,6 +23,10 @@ const devStart = (): RealWorldOptions =>
 /** Dev only: how a flight started without the ship flies (`&fled=1`: the crew fled). */
 const devFlight = () => (import.meta.env.DEV ? devFlightOptions(window.location.search) : {});
 
+/** Downed in the flight, the gentler fire is offered (#279), unless it's already on. */
+const gentlerLabel = (stage: Stage, gentle: boolean, label: string) =>
+  stage === 'flight' && !gentle && !devFlight().gentle ? label : undefined;
+
 const firstStage = (): Stage => (import.meta.env.DEV ? devStage(window.location.search) : 'ship');
 
 /** The flight home's own chunk: prefetched as Danilo sits in the pilot seat, booted once the ship is gone. */
@@ -67,12 +71,15 @@ interface CardProps {
   message: string;
   action?: string;
   onAction?: () => void;
+  /** A quieter second choice under the button (the flight's gentler fire, #279). */
+  secondary?: string;
+  onSecondary?: () => void;
   dim?: boolean;
   alert?: boolean;
 }
 
-/** A line of text over the black, with at most one button (focused). */
-function Card({ message, action, onAction, dim = false, alert = false }: CardProps) {
+/** A line of text over the black, with at most one button (focused), and maybe a quieter second one. */
+function Card({ message, action, onAction, secondary, onSecondary, dim = false, alert = false }: CardProps) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);
   return (
@@ -89,6 +96,15 @@ function Card({ message, action, onAction, dim = false, alert = false }: CardPro
           className="rounded border-2 border-[#d8d4ca] px-4 py-2 text-sm font-bold uppercase tracking-wider hover:bg-[#d8d4ca] hover:text-[#050505] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d8d4ca]"
         >
           {action}
+        </button>
+      )}
+      {secondary && (
+        <button
+          type="button"
+          onClick={onSecondary}
+          className="text-xs underline underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d8d4ca]"
+        >
+          {secondary}
         </button>
       )}
     </div>
@@ -169,9 +185,13 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
     requestFullscreenQuietly();
     handle.current?.resume();
   };
-  const tryAgain = () => {
+  /** The flight's gentler fire (#279): once asked for on a Try again, it stays on. */
+  const [gentle, setGentle] = useState(false);
+  /** Try again; `gentler` turns the flight's gentler fire on from now on. */
+  const tryAgain = (gentler = false) => {
     requestFullscreenQuietly();
-    handle.current?.retry();
+    if (gentler) setGentle(true);
+    (handle.current as FlightHandle | null)?.retry(gentler || undefined);
     setStatus('running');
   };
   const giveUp = () => {
@@ -196,7 +216,9 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           alert
           message={stage === 'ship' ? text.caught : text.flight.downed}
           action={text.tryAgain}
-          onAction={tryAgain}
+          onAction={() => tryAgain()}
+          secondary={gentlerLabel(stage, gentle, text.flight.tryGentler)}
+          onSecondary={() => tryAgain(true)}
           dim
         />
       )}

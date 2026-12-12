@@ -13,7 +13,9 @@ import {
   type FlightPlan,
   type Vec
 } from './flightPlan';
+import { fireVolleys, type PatternEvent } from './patterns';
 import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps, type PowerUpStep } from './powerUps';
+import { addProjectiles, flyProjectiles, launch, meets, type Projectile } from './projectiles';
 import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
 
 /**
@@ -21,7 +23,9 @@ import { startSearchlights, stepSearchlights, type Searchlight, type Searchlight
  * across a flat field through the plan's waves in order (#240, #241): the
  * drone sweep, the crewed formation, then the searchlight saucers
  * (`searchlight.ts`), knocked-out ships now and then dropping power-ups
- * (`powerUps.ts`). His blaster fires while the fire button's held, heating as
+ * (`powerUps.ts`). They attack in bullet patterns, telegraphed (`patterns.ts`,
+ * #279), and everything that flies goes through one projectile system
+ * (`projectiles.ts`). His blaster fires while the fire button's held, heating as
  * it goes, or by itself on a touch screen (#276). Each hit and knock-out says
  * how it should feel, as events: debris, a hit-stop, a score (#277). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
@@ -53,12 +57,6 @@ export const SHIP_SKIPPED: ShipOutcome = {
   record: { shots: 0, struck: [], stunned: [], alarms: 0, searches: 0, standDowns: 0 }
 };
 
-/** An enemy shot, soft or spiky, and its velocity: fired at where Danilo was. */
-export interface Bolt extends Vec {
-  vx: number;
-  vy: number;
-}
-
 /** A crewed saucer: hits taken, and once knocked out, when and where it sputtered out. */
 export interface Saucer {
   hits: number;
@@ -82,8 +80,10 @@ export interface Flight {
   /** Seconds into the wave. */
   t: number;
   ship: Vec;
-  /** Danilo's shots, flying up the field. */
-  shots: readonly Vec[];
+  /** The gentler fire (#279, an accessibility option): fewer enemy shots, slower. Kept through Try again. */
+  gentle: boolean;
+  /** Danilo's shots, flying up the field (`projectiles.ts`). */
+  shots: readonly Projectile[];
   /** Seconds until the blaster fires again. */
   reload: number;
   /** The blaster's heat, 0..1 (#276): fired from the fire button, it heats; full, it locks out. */
@@ -104,9 +104,11 @@ export interface Flight {
   /** When (`t`) the next one may break off, and how many have so far (the columns take turns). */
   nextDive: number;
   dives: number;
-  /** Soft shots, which Danilo's blaster stuns out of the air, and spiky ones, which it can't. */
-  bolts: readonly Bolt[];
-  spikes: readonly Bolt[];
+  /**
+   * The enemies' shots and thrown things (`projectiles.ts`): soft ones Danilo's
+   * blaster stuns out of the air; spiky and thrown ones it can't.
+   */
+  incoming: readonly Projectile[];
   /** Knocked-out pilots drifting off. Shots pass through them. */
   bubbles: readonly Bubble[];
   /** Power-ups drifting down, and those Danilo has on (`powerUps.ts`). Kept from wave to wave. */
@@ -139,6 +141,7 @@ export type FlightEvent =
   | { type: 'knockedOut'; saucer: number; at: Vec }
   | { type: 'shotDown'; at: Vec }
   | SearchlightEvent
+  | PatternEvent
   /** A shot landed on `enemy` at `at`: pieces fly off it (#277). */
   | { type: 'debris'; enemy: Enemy; at: Vec; impact: Impact }
   /** A knock-out: the action holds still this long (the biggest of the frame's, once a frame). */
@@ -159,8 +162,6 @@ export interface FlightStep {
 const EPSILON = 1e-9;
 /** Shots leave from the ship's nose. */
 const NOSE = 0.6;
-/** Enemy shots past Danilo's end of the field are gone. */
-const BOLT_GONE = -1;
 
 /** Wave `wave`'s enemies, as it starts: the sweep's drones, the formation's saucers or the searchlights. */
 function waveEnemies(
@@ -182,12 +183,16 @@ function waveEnemies(
   };
 }
 
-/** The flight from the start of wave `wave` (the first, unless a Try again says otherwise), `score` to its name. */
+/**
+ * The flight from the start of wave `wave` (the first, unless a Try again
+ * says otherwise), `score` to its name, the fire `gentle` or not.
+ */
 export function startFlight(
   outcome: ShipOutcome = SHIP_SKIPPED,
   plan: FlightPlan = FLIGHT_HOME,
   wave = 0,
-  score = 0
+  score = 0,
+  gentle = false
 ): Flight {
   return {
     outcome,
@@ -195,6 +200,7 @@ export function startFlight(
     wave,
     t: 0,
     ship: { ...plan.ship.start },
+    gentle,
     shots: [],
     reload: 0,
     heat: 0,
@@ -202,8 +208,7 @@ export function startFlight(
     score,
     waveScore: score,
     ...waveEnemies(plan, wave),
-    bolts: [],
-    spikes: [],
+    incoming: [],
     bubbles: [],
     powerUps: startPowerUps(plan.powerUps, wave),
     hurt: startHurt()
@@ -256,18 +261,17 @@ export function podSeenAt({ pods, waves }: FlightPlan, flight: Flight, i: number
   return podAt(pods, i, flight.t);
 }
 
-/** Downed: the wave again from its start, the ship's outcome and the score it began with kept. Anything else, as it was. */
-export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME): Flight {
-  return flight.phase === 'downed' ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore) : flight;
+/**
+ * Downed: the wave again from its start, the ship's outcome and the score it
+ * began with kept, the fire as gentle as it was (or `gentle`, if asked).
+ * Anything else, as it was.
+ */
+export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME, gentle = flight.gentle): Flight {
+  return flight.phase === 'downed' ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore, gentle) : flight;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const near = (a: Vec, b: Vec, reach: number) => Math.hypot(a.x - b.x, a.y - b.y) < reach;
-/** A shot that flew `travel` up the field this frame meets `at` if it passed within `reach` of it on the way. */
-function meets(shot: Vec, at: Vec, reach: number, travel: number) {
-  const dy = at.y - shot.y;
-  return Math.hypot(at.x - shot.x, dy - clamp(dy, -travel, 0)) < reach;
-}
 
 /** The keys move the ship at its speed (no faster on the diagonal), a drag by as far as it went; it stays in its band. */
 function steer({ ship }: FlightPlan, at: Vec, { keys, drag }: FlightInput, dt: number): Vec {
@@ -277,24 +281,6 @@ function steer({ ship }: FlightPlan, at: Vec, { keys, drag }: FlightInput, dt: n
     x: clamp(at.x + keys.x * scale * dt + drag.x, ship.band.x0, ship.band.x1),
     y: clamp(at.y + keys.y * scale * dt + drag.y, ship.band.y0, ship.band.y1)
   };
-}
-
-/** Each drone or saucer fires on its own beat, so they don't fire all at once. */
-const firePhase = (i: number) => (i * 0.618) % 1;
-const firesBetween = (every: number, i: number, from: number, to: number) =>
-  Math.floor(to / every + firePhase(i)) > Math.floor(from / every + firePhase(i));
-
-/** A shot from `at`, at Danilo's ship as it is now, `speed` fast: down the field, never up it. */
-function aimed(at: Vec, ship: Vec, speed: number): Bolt {
-  const dx = ship.x - at.x;
-  const dy = Math.min(-1, ship.y - at.y);
-  const length = Math.hypot(dx, dy);
-  return { x: at.x, y: at.y, vx: (dx / length) * speed, vy: (dy / length) * speed };
-}
-
-/** How many spiky shots a diver has fired by `progress` through its dive: evenly, on the way down. */
-function spikesBy({ dive }: FlightPlan['formation'], progress: number) {
-  return Math.min(dive.spikes, Math.floor(progress * 2 * (dive.spikes + 1)));
 }
 
 /**
@@ -377,8 +363,8 @@ interface TriggerFrame {
   input: FlightInput;
   dt: number;
   ship: Vec;
-  shots: Vec[];
-  effects: Pick<PowerUpStep<Bolt>, 'every' | 'heat' | 'muzzles'>;
+  shots: Projectile[];
+  effects: Pick<PowerUpStep, 'every' | 'heat' | 'muzzles'>;
   events: FlightEvent[];
 }
 
@@ -393,8 +379,10 @@ function pullTrigger(plan: FlightPlan, flight: Flight, { input, dt, ship, shots,
   let { heat, locked } = trigger;
   let reload = flight.reload - dt;
   if (!trigger.firing) return { reload: Math.max(reload, 0), heat, locked };
-  if (reload > EPSILON || shots.length + effects.muzzles.length > plan.most.shots) return { reload, heat, locked };
-  shots.push(...effects.muzzles.map((dx) => ({ x: ship.x + dx, y: ship.y + NOSE })));
+  if (reload > EPSILON || shots.length + effects.muzzles.length > plan.projectiles.stroke.most)
+    return { reload, heat, locked };
+  const up = { x: 0, y: plan.blaster.speed };
+  shots.push(...effects.muzzles.map((dx) => launch('stroke', { x: ship.x + dx, y: ship.y + NOSE }, up)));
   reload = Math.max(reload, 0) + effects.every;
   events.push({ type: 'fired' });
   if (!input.auto) heat += effects.heat;
@@ -407,9 +395,10 @@ function pullTrigger(plan: FlightPlan, flight: Flight, { input, dt, ship, shots,
 }
 
 /**
- * One frame of the flight, `dt` seconds on: the ship steers, shots stun soft
- * shots out of the air and hit the drones and saucers they reach (each hit
- * and knock-out felt: `feelImpacts`), the enemies fire and dive; the blaster
+ * One frame of the flight, `dt` seconds on: the ship steers, everything in
+ * the air flies on, shots stun soft shots out of the air and hit the drones
+ * and saucers they reach (each hit and knock-out felt: `feelImpacts`), the
+ * enemies dive and fire their patterns (`fireVolleys`); the blaster
  * fires on its trigger, heating; then the power-ups (`stepPowerUps`)
  * drop and are picked up, and say how the blaster fires, how much of a hit the
  * hull patch mends and which enemy shots the buddy swept up; shots that reach the ship hurt.
@@ -418,53 +407,35 @@ function pullTrigger(plan: FlightPlan, flight: Flight, { input, dt, ship, shots,
  */
 export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
   if (flight.phase !== 'flying') return { flight, events: [] };
-  const { field, blaster, sweep, formation, most } = plan;
+  const { field, sweep, formation, most } = plan;
   const events: FlightEvent[] = [];
   const t = flight.t + dt;
   const ship = steer(plan, flight.ship, input, dt);
 
-  // The blaster's shots fly on (a fresh one leaves the nose once they've hit what they reached).
-  const travel = blaster.speed * dt;
-  const shots = flight.shots.map(({ x, y }) => ({ x, y: y + travel })).filter(({ y }) => y <= field.depth);
-  /** The first shot that reached `at` this frame, spent; false if none did. */
+  // Everything in the air flies on (a fresh shot leaves the nose once they've hit what they reached).
+  const shots = flyProjectiles(plan, flight.shots, ship, dt);
+  /** The first of Danilo's shots that reached `at` (`radius` big) this frame, spent; false if none did. */
   const spendShotOn = (at: Vec, radius: number) => {
-    const shot = shots.findIndex((each) => meets(each, at, radius + blaster.radius, travel));
+    const shot = shots.findIndex((each) => meets(each, at, radius + plan.projectiles[each.kind].radius, dt));
     if (shot >= 0) shots.splice(shot, 1);
     return shot >= 0;
   };
+  const stunnedOut = (p: Projectile) =>
+    plan.projectiles[p.kind].stuns && spendShotOn(p, plan.projectiles[p.kind].radius);
+  // A soft one a shot reaches is stunned out of the air (and the shot is spent); the rest it passes through.
+  const incoming = flyProjectiles(plan, flight.incoming, ship, dt).filter((p) => {
+    if (!stunnedOut(p)) return true;
+    events.push({ type: 'shotDown', at: { x: p.x, y: p.y } });
+    return false;
+  });
 
-  // Enemy shots fly on. A soft one a shot reaches is stunned out of the air (and the shot is spent); spiky ones it passes through.
-  const fly = (bolt: Bolt) => ({ ...bolt, x: bolt.x + bolt.vx * dt, y: bolt.y + bolt.vy * dt });
-  const onField = ({ y }: Vec) => y >= BOLT_GONE;
-  const spikes = flight.spikes.map(fly).filter(onField);
-  const bolts = flight.bolts
-    .map(fly)
-    .filter(onField)
-    .filter((bolt) => {
-      if (!spendShotOn(bolt, plan.bolt.radius)) return true;
-      events.push({ type: 'shotDown', at: { x: bolt.x, y: bolt.y } });
-      return false;
-    });
-  /** A soft shot or a spiky one, while there's room for it. */
-  const fire = (at: Vec, speed: number) => {
-    if (bolts.length < most.bolts) bolts.push(aimed(at, ship, speed));
-  };
-  const fireSpike = (at: Vec, speed: number) => {
-    if (spikes.length < most.spikes) spikes.push(aimed(at, ship, speed));
-  };
-
-  // The drones: a shot that reaches one pops it; the rest fire spiky shots down the field.
+  // The drones: a shot that reaches one pops it.
   const drones = flight.drones.map((popped, i) => {
     if (popped !== null) return popped;
     const at = droneAt(sweep, i, t);
-    if (!at) return null;
-    if (spendShotOn(at, sweep.radius)) {
-      events.push({ type: 'popped', drone: i, at });
-      return t;
-    }
-    const overField = Math.abs(at.x) < field.width / 2 && at.y <= field.depth;
-    if (overField && firesBetween(sweep.fireEvery, i, flight.t, t)) fireSpike(at, sweep.spikeSpeed);
-    return null;
+    if (!at || !spendShotOn(at, sweep.radius)) return null;
+    events.push({ type: 'popped', drone: i, at });
+    return t;
   });
 
   // The formation: the diver back in its place, the next may break off a while after.
@@ -487,21 +458,10 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     if (dive?.saucer === s) endDive();
     return { hits: hits + 1, out: { t, at } };
   };
-  // The diver fires spiky shots on its way down; the grid, soft ones once it's in.
-  const saucerFires = (s: number, at: Vec) => {
-    if (dive?.saucer !== s) {
-      if (t >= formation.arrive && firesBetween(formation.fireEvery, s, flight.t, t)) fire(at, formation.boltSpeed);
-      return;
-    }
-    const fired = spikesBy(formation, diveProgress(formation, dive, t));
-    if (fired > spikesBy(formation, diveProgress(formation, dive, flight.t))) fireSpike(at, formation.spikeSpeed);
-  };
   const saucers = flight.saucers.map((saucer, s): Saucer => {
     if (saucer.out) return saucer;
     const at = saucerAt(plan, s, dive, t);
-    if (spendShotOn(at, formation.radius)) return strike(saucer, s, at);
-    saucerFires(s, at);
-    return saucer;
+    return spendShotOn(at, formation.radius) ? strike(saucer, s, at) : saucer;
   });
   // The searchlight saucers' cones look for Danilo; a full "?" fires a tractor beam.
   const swept = stepSearchlights(plan, flight.searchlights, { t, dt, ship, spendShotOn, bubbles, events });
@@ -510,9 +470,14 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     dive = nextDiver(plan, saucers, dives, ship, t);
     if (dive) dives += 1;
   }
+  // Whoever's left fires: each on its beat, its pattern telegraphed first (#279).
+  const armed = { wave: flight.wave, gentle: flight.gentle, drones, saucers, searchlights: swept.searchlights, dive };
+  const volleys = fireVolleys(plan, armed, { from: flight.t, to: t }, ship);
+  addProjectiles(plan, incoming, volleys.shots);
+  events.push(...volleys.events);
 
   const score = feelImpacts(plan, events, flight.score);
-  const effects = stepPowerUps(plan, flight.powerUps, { dt, ship: swept.ship, bolts, spikes, events });
+  const effects = stepPowerUps(plan, flight.powerUps, { dt, ship: swept.ship, incoming, events });
   const { reload, heat, locked } = pullTrigger(plan, flight, { input, dt, ship, shots, effects, events });
 
   // Bubbles drift off the field and are gone; never more than the view draws (the oldest goes first).
@@ -523,13 +488,13 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   });
   while (drifting.length > most.bubbles) drifting.shift();
 
-  // Enemy shots that reach the ship hurt, and are gone.
-  const missing = (list: Bolt[], radius: number) => list.filter((bolt) => !near(bolt, ship, plan.ship.radius + radius));
-  const missedBolts = missing(effects.bolts, plan.bolt.radius);
-  const missedSpikes = missing(effects.spikes, plan.spike.radius);
-  const hits = effects.bolts.length - missedBolts.length + effects.spikes.length - missedSpikes.length;
-  for (let i = 0; i < hits + swept.beamed; i++) events.push({ type: 'hit' });
-  const hurt = stepHurt(flight.hurt, hits + swept.beamed, dt, effects.healing);
+  // Enemy shots that reach the ship hurt, and are gone: one hit a frame at most, and none in a hit's grace (they fly on through).
+  const graced = flight.hurt.sinceHit < plan.ship.grace;
+  const reaches = (p: Projectile) => near(p, ship, plan.ship.radius + plan.projectiles[p.kind].radius);
+  const missed = graced ? effects.incoming : effects.incoming.filter((p) => !reaches(p));
+  const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed);
+  if (hits) events.push({ type: 'hit' });
+  const hurt = stepHurt(flight.hurt, hits, dt, effects.healing);
 
   const next: Flight = {
     ...flight,
@@ -546,8 +511,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     dive,
     nextDive,
     dives,
-    bolts: missedBolts,
-    spikes: missedSpikes,
+    incoming: missed,
     bubbles: drifting,
     powerUps: effects.powerUps,
     hurt
