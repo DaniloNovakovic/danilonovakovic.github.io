@@ -1,13 +1,13 @@
 import { Vector3, type Camera } from 'three';
 import type { Flight, Vec } from '@/game/core/realWorld/flight';
-import { NIGHT_LAB } from '../toon';
+import { HUD_INK } from './flightLook';
 
 /**
- * The flight's HUD look (#276, #277), named to restyle (#274): the heat bar's
- * colours as it fills, and how a score pop rises and fades.
+ * The flight's HUD look (#276, #277, #274): the heat bar's ink as it fills,
+ * and how a score pop rises and fades.
  */
 export const HUD_STYLE = {
-  heat: { cool: '#ffd36e', warm: '#ff8a3d', hot: '#ff5b4a', warmAt: 0.5, hotAt: 0.8 },
+  heat: { ...HUD_INK.heat, warmAt: 0.5, hotAt: 0.8 },
   /** A pop rises this many CSS pixels over its time (none under reduced motion), then it's gone. */
   pop: { seconds: 0.9, rise: 36 }
 } as const;
@@ -15,11 +15,18 @@ export const HUD_STYLE = {
 /** At most this many score pops at once: the oldest goes first. */
 const POPS = 6;
 
-const css = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
-const heatColour = (heat: number, locked: boolean) => {
+/** Pen strokes across the bar, `gap` CSS pixels apart (0: solid), in `colour`. */
+const hatched = (colour: string, gap: number) =>
+  gap ? `repeating-linear-gradient(135deg, ${colour} 0 2px, transparent 2px ${gap}px)` : colour;
+
+/**
+ * The heat bar's fill as it heats: sparse cream strokes, then denser orange
+ * ones, then solid red; so it reads in greyscale too, by how dense it is.
+ */
+const heatFill = (heat: number, locked: boolean) => {
   const { cool, warm, hot, warmAt, hotAt } = HUD_STYLE.heat;
-  if (locked || heat >= hotAt) return hot;
-  return heat >= warmAt ? warm : cool;
+  if (locked || heat >= hotAt) return hatched(hot, 0);
+  return heat >= warmAt ? hatched(warm, 4) : hatched(cool, 6);
 };
 
 export interface FlightHud {
@@ -36,10 +43,11 @@ function heatBar(overlay: HTMLElement) {
   const root = document.createElement('div');
   root.setAttribute('aria-hidden', 'true');
   root.className =
-    'pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 font-mono text-xs font-bold text-white [text-shadow:0_1px_2px_#000]';
+    'pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 font-(family-name:--font-ui) text-sm font-bold';
+  root.style.color = HUD_INK.text;
   const label = document.createElement('div');
   const bar = document.createElement('div');
-  bar.className = 'h-2 w-32 overflow-hidden rounded-full border border-[#0b0e1c] bg-white/25';
+  bar.className = `h-3 w-36 overflow-hidden ${HUD_INK.box}`;
   const fill = document.createElement('div');
   fill.className = 'h-full origin-left';
   bar.append(fill);
@@ -50,8 +58,8 @@ function heatBar(overlay: HTMLElement) {
 
 function scoreBoard(overlay: HTMLElement) {
   const root = document.createElement('div');
-  root.className =
-    'pointer-events-none absolute right-3 top-10 rounded border border-[#0b0e1c] bg-[#0b0e1c]/60 px-2 py-1 font-mono text-sm font-bold text-white [text-shadow:0_1px_2px_#000]';
+  root.className = `pointer-events-none absolute right-3 top-10 px-2 py-1 font-(family-name:--font-ui) text-base font-bold ${HUD_INK.box}`;
+  root.style.color = HUD_INK.text;
   root.setAttribute('aria-label', 'Score');
   overlay.append(root);
   return root;
@@ -61,8 +69,8 @@ function popSlot(overlay: HTMLElement) {
   const root = document.createElement('div');
   root.setAttribute('aria-hidden', 'true');
   root.className =
-    'pointer-events-none absolute -translate-x-1/2 -translate-y-full font-mono text-base font-bold leading-none [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
-  root.style.color = css(NIGHT_LAB.strip);
+    'pointer-events-none absolute -translate-x-1/2 -translate-y-full font-(family-name:--font-ui) text-lg font-bold leading-none [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
+  root.style.color = HUD_INK.text;
   root.style.display = 'none';
   overlay.append(root);
   return { root, at: { x: 0, y: 0 }, height: 0, born: -Infinity };
@@ -100,7 +108,7 @@ export function createFlightHud(overlay: HTMLElement, reducedMotion: boolean): F
         heat.root.style.display = auto ? 'none' : 'flex';
         heat.label.textContent = locked ? 'Overheated' : 'Heat';
         heat.fill.style.transform = `scaleX(${level})`;
-        heat.fill.style.background = heatColour(level, locked);
+        heat.fill.style.background = heatFill(level, locked);
         heat.label.style.color = locked ? HUD_STYLE.heat.hot : '';
       }
       if (flight.score !== shown.score) score.textContent = `Score ${flight.score}`;

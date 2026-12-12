@@ -21,3 +21,25 @@ and the alert-red exception in
   blockout drafts (`pnpm blockout:shot <story> [floor]` for a headless PNG).
 - Accessibility and motion: as in the default card; no strobe flashes, reduced
   motion respected.
+
+## Flight Home (Act 5): white pen on black card
+
+Decided #274 (2026-12-12). Space breaks from the ship's toon look on purpose:
+the sketchbook's ink comes back inverted. Full rationale in `out-of-bounds.md`
+(Act 5, "The look"); numbers in `src/game/realWorld/flight/flightLook.ts`.
+
+- Page: black card, a whisper of grain. Pen: warm cream `#f1ead8`, a heavier,
+  looser line than the ship's (2.1 px, more wobble).
+- Shading is hatching, chosen by a piece's grey (`INK_TONES`): `solid`,
+  `cross`, `strokes`, `bare`. Lighting stays neutral so greys stay grey.
+- Hierarchy: Danilo's hull is the one solid-white shape, keylined in black;
+  enemies are cross-hatched; the background is bare card and specks.
+- Colour is spot ink for danger only: enemy shots (hot pink soft, orange
+  spiky), alien eyes and lenses, tractor beams, a searchlight past half alert,
+  heat running hot. Never colour alone: shots differ by shape (white stroke,
+  ringed blot, bare star) and the heat bar by hatching density and its label.
+- Motion: line boil at 6 Hz on the game clock; none under reduced motion.
+- UI: handwriting font, cream bordered boxes on black, hard cream offset
+  shadow (the paper-cutout rule, inverted).
+- Extending it (landmarks, the mothership): model in greys from `INK_TONES`,
+  let the pen do the shading; add colour only if it can hurt you.

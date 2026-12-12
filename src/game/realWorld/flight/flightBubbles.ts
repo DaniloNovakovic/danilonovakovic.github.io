@@ -45,7 +45,7 @@ export function createFlightBubbles(kit: PropKit, plan: FlightPlan, overlay: HTM
     const shout = document.createElement('div');
     shout.setAttribute('aria-hidden', 'true');
     shout.className =
-      'pointer-events-none absolute -translate-x-1/2 -translate-y-full font-mono text-xl font-bold leading-none [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
+      'pointer-events-none absolute -translate-x-1/2 -translate-y-full font-(family-name:--font-ui) text-2xl font-bold leading-none [text-shadow:0_0_3px_#000,0_1px_2px_#000]';
     shout.style.color = `#${NIGHT_LAB.paper.toString(16)}`;
     shout.style.display = 'none';
     shout.textContent = '!';
