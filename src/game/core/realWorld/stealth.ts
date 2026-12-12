@@ -125,13 +125,39 @@ export function stripLight(dx: number, dz: number, shape: LightShape = STRIP): n
 }
 
 /**
+ * An emergency beacon (#268): a red lamp over a sliding door that comes on
+ * with the ship's alarm. Its pool lights the doorway and a step or two
+ * either side, so the ways between rooms are where the dark goes first.
+ * Small and round: the corridors between the doors stay dark.
+ */
+export const BEACON: LightShape = { length: 0.4, width: 0.4, core: 1, reach: 2.6 };
+
+/** Where a room's emergency beacons are: over each of its sliding doors (`P`). */
+export const beaconsOf = (room: RealWorldRoom): readonly CellCenter[] => autoDoorsOf(room.walls);
+
+const alarmRooms = new WeakMap<RealWorldRoom, RealWorldRoom>();
+/**
+ * `room` as it stands on alarm (#268): its emergency beacons on, lighting the
+ * doorways for anyone looking (`lightAt`), not only as drawn. The same object
+ * each time for the same room, so what's worked out once per room stays.
+ */
+export function underAlarm(room: RealWorldRoom): RealWorldRoom {
+  if (room.alarmLit) return room;
+  let lit = alarmRooms.get(room);
+  if (!lit) alarmRooms.set(room, (lit = { ...room, alarmLit: true }));
+  return lit;
+}
+
+/**
  * How lit (x, z) is, from `STEALTH.ambient` in the dark to 1 under a strip.
  * Where two pools overlap, their light adds up (never past full). A strip that
- * waits on a door (the armoury's) is dark while it's shut.
+ * waits on a door (the armoury's) is dark while it's shut. On alarm
+ * (`underAlarm`), the emergency beacons light the doorways too.
  */
 export function lightAt(room: RealWorldRoom, x: number, z: number): number {
   let dark = 1;
   for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z, lightShapeOf(strip));
+  if (room.alarmLit) for (const beacon of beaconsOf(room)) dark *= 1 - stripLight(x - beacon.x, z - beacon.z, BEACON);
   return STEALTH.ambient + (1 - STEALTH.ambient) * (1 - dark);
 }
 

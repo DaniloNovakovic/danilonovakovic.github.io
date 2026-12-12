@@ -452,8 +452,24 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **Out of the storeroom: wake a drone.** Aim at a sleeping drone and hold
      (click / `E` / the touch **Wake** button). Its lens lights up, it rolls
      off its dock to the door, the door slides open for it (lamp red to
-     green), and it trundles out on its cleaning beat up and down the
-     corridor. The door stays open; the other drone sleeps on.
+     green), and it trundles out on its round. The door stays open; the
+     other drone sleeps on.
+   - **The drones' own ways, and giving way** (#255). Each drone has its own
+     way round, and they don't cross. The first goes **left** out of the
+     door: down the corridor, across the security post, in by the laundry's
+     far door, up the laundry weaving round the drying sheets, out into the
+     break room, where it rests ~10 s by the end of the mess table, then
+     back down the corridor to its dock. It rests there ~8 s, charging, and
+     goes round again. The second (the lift's, below) goes **right**, up the
+     corridor to the lift lobby. Where their ways share the deck (the
+     storeroom's aisle, the service door, and the corridor from the break
+     room's doorway down past the lobby), one rule keeps them apart: one
+     drone in that stretch at a time. The other stops where its way meets the
+     stretch, waits until it's clear, holds a beat, and rolls on. Whoever's in
+     the stretch has right of way; reaching it together, the lift drone goes
+     first. The rule is `droneTraffic.ts`; long headless runs, with both
+     drones' timings varied, check their bodies never overlap and neither
+     waits for ever.
    - **The rooms.** The corridor runs north–south past the storeroom. North:
      the crew's **break room** (mess table, drinks machine, lockers, a notice
      board with the crew's mascot). West, alongside the corridor: the
@@ -644,6 +660,20 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      straight from `alarm` to `calm`, except by hacking the alarm system. Above
      calm: faster patrols, longer sight (more on `alarm`), dozers woken, no
      break-time hack. Every sneak route must still be possible on alarm.
+   - **The alarm, seen and heard** (#268). A beacon over every sliding door
+     (`P`), on both floors, a lamp each side of it. `calm`: dark. `alert`: a
+     steady amber glow, the light a little warmer, the PA's two falling
+     chimes; it lights nothing more. `alarm`: red, two beams sweeping round
+     each lamp (1.2 Hz, never past 3 Hz), the strips and all-over light
+     shifted to red, three falling chimes and then a klaxon whooping through
+     the ship, louder by a beacon, muffled through walls. Back to `calm`: two
+     rising chimes. **Fewer shadows, by the rule:** on alarm each beacon
+     throws a pool (`BEACON` in `stealth.ts`) that `lightAt` counts, for the
+     aliens and cameras as well as on screen: the ship as it stands on alarm
+     is `underAlarm(room)`, so a dark doorway gives you away. The corridors
+     between the doors stay dark. Reduced motion: no beams, steady pools,
+     the same red, and the klaxon held quieter. The PA's lines caption
+     every change, so it all reads with the sound off.
    - **Aliens once you're armed.** A full red "!" means it draws and fires
      after a ~0.7 s alert-red tell. Unarmed, a full "!" is still caught.
    - **Danilo.** About 3 hits down him; the meter refills after a few seconds

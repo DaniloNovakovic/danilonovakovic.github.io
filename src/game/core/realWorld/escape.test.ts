@@ -152,7 +152,7 @@ describe('the service door and the drones', () => {
     expect(bot.escape.doorOpen).toBe(false);
     bot.set(wakeDrone(PLAN, bot.escape, 0));
     bot.waitUntil((escape) => escape.doorOpen, 12);
-    bot.waitUntil((escape) => escape.drone?.phase === 'cleaning', 20);
+    bot.waitUntil((escape) => !!escape.drone && escape.drone.patrol.x < 15, 20);
     // Out in the corridor; the door stays open behind it.
     expect(bot.escape.drone!.patrol.x).toBeLessThan(15);
     expect(bot.escape.doorOpen).toBe(true);
