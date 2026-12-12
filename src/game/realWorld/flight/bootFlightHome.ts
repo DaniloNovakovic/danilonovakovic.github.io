@@ -52,6 +52,7 @@ import {
   STARS,
   sweepDrone
 } from './flightMeshes';
+import { FLIGHT_LOOK } from './flightLook';
 import { createFlightPowerUps } from './flightPowerUps';
 import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
@@ -165,7 +166,7 @@ export function bootFlightHome(
   scene.add(playfield);
   const hud = createFlightHud(host, reducedMotion);
 
-  const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
+  const ink = createInkPass(renderer, camera, FLIGHT_LOOK.ink, FLIGHT_LOOK.pass);
   const haze = createHitHaze(host, reducedMotion);
   const audio = createRealWorldAudio();
   const sounds = createFlightSounds(audio);
@@ -352,7 +353,11 @@ export function bootFlightHome(
     searchlights.project(camera, w, h);
     bubbles.project(camera, w, h);
     hud.project(camera, w, h);
-    ink.render(scene, camera);
+    ink.render(
+      scene,
+      camera,
+      reducedMotion || !FLIGHT_LOOK.boil ? 0 : Math.floor((performance.now() / 1000) * FLIGHT_LOOK.boil) % 64
+    );
   });
 
   // Dev only: `window.__flightDebug` for agents and Playwright (read, freeze and step).

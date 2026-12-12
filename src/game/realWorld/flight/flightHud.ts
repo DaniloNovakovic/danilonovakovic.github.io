@@ -1,13 +1,14 @@
 import { Vector3, type Camera } from 'three';
 import type { Flight, Vec } from '@/game/core/realWorld/flight';
 import { NIGHT_LAB } from '../toon';
+import { FLIGHT_LOOK } from './flightLook';
 
 /**
  * The flight's HUD look (#276, #277), named to restyle (#274): the heat bar's
  * colours as it fills, and how a score pop rises and fades.
  */
 export const HUD_STYLE = {
-  heat: { cool: '#ffd36e', warm: '#ff8a3d', hot: '#ff5b4a', warmAt: 0.5, hotAt: 0.8 },
+  heat: { ...FLIGHT_LOOK.hud.heat, warmAt: 0.5, hotAt: 0.8 },
   /** A pop rises this many CSS pixels over its time (none under reduced motion), then it's gone. */
   pop: { seconds: 0.9, rise: 36 }
 } as const;
@@ -36,10 +37,12 @@ function heatBar(overlay: HTMLElement) {
   const root = document.createElement('div');
   root.setAttribute('aria-hidden', 'true');
   root.className =
-    'pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 font-mono text-xs font-bold text-white [text-shadow:0_1px_2px_#000]';
+    'pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 text-sm font-bold';
+  root.style.fontFamily = FLIGHT_LOOK.hud.font;
+  root.style.color = FLIGHT_LOOK.hud.text;
   const label = document.createElement('div');
   const bar = document.createElement('div');
-  bar.className = 'h-2 w-32 overflow-hidden rounded-full border border-[#0b0e1c] bg-white/25';
+  bar.className = `h-3 w-36 overflow-hidden ${FLIGHT_LOOK.hud.bar}`;
   const fill = document.createElement('div');
   fill.className = 'h-full origin-left';
   bar.append(fill);
@@ -50,8 +53,9 @@ function heatBar(overlay: HTMLElement) {
 
 function scoreBoard(overlay: HTMLElement) {
   const root = document.createElement('div');
-  root.className =
-    'pointer-events-none absolute right-3 top-10 rounded border border-[#0b0e1c] bg-[#0b0e1c]/60 px-2 py-1 font-mono text-sm font-bold text-white [text-shadow:0_1px_2px_#000]';
+  root.className = `pointer-events-none absolute right-3 top-10 px-2 py-1 text-base font-bold ${FLIGHT_LOOK.hud.box}`;
+  root.style.fontFamily = FLIGHT_LOOK.hud.font;
+  root.style.color = FLIGHT_LOOK.hud.text;
   root.setAttribute('aria-label', 'Score');
   overlay.append(root);
   return root;

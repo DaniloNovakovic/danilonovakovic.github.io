@@ -23,6 +23,7 @@ import { insectOfficer, type Alien } from '../insectAlien';
 import { glass, type PropKit } from '../labProps';
 import { CONE_OPACITY } from '../sightCone';
 import { NIGHT_LAB, seededRandom, type Toon } from '../toon';
+import { FLIGHT_LOOK } from './flightLook';
 
 /**
  * Flight Home's low-poly toon pieces (#239, #240): Danilo's ship, the drones,
@@ -32,30 +33,7 @@ import { NIGHT_LAB, seededRandom, type Toon } from '../toon';
  */
 
 /** The cleaning drones' enamel (their bigger siblings fly), Danilo's hull, space. */
-export const FLIGHT_COLOURS = {
-  space: 0x070a18,
-  hull: 0x5468a8,
-  wing: 0x8b8fa8,
-  canopy: 0x9fb4ff,
-  engine: 0xffd36e,
-  drone: 0x6f7d9e,
-  droneDark: 0x3a4466,
-  lens: 0xff5b4a,
-  shot: 0xffd36e,
-  bolt: 0xff9fbf,
-  spike: 0xff5a1f,
-  saucer: 0x8a93b8,
-  saucerDark: 0x3d4570,
-  saucerLight: 0x9fe8c8,
-  saucerLightOut: 0x1d2440,
-  chitin: 0x3b2440,
-  eye: 0xe0306a,
-  star: 0xe9e4cf,
-  /** A hit's flash over an enemy, and a knock-out's spark (#277). */
-  flash: 0xffffff,
-  /** A bubble's rim and glint: what says "round glass" from above. */
-  bubbleRim: 0xe8f0ff
-} as const;
+export const FLIGHT_COLOURS = FLIGHT_LOOK.colours;
 
 const noInk = <T extends Object3D>(object: T): T => {
   object.userData.noInk = true;
@@ -363,7 +341,13 @@ export function starField() {
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  const material = new PointsMaterial({ color: FLIGHT_COLOURS.star, size: 2, sizeAttenuation: false, fog: false });
+  const material = new PointsMaterial({
+    color: FLIGHT_COLOURS.star,
+    size: 2,
+    sizeAttenuation: false,
+    fog: false,
+    depthWrite: false
+  });
   return noInk(new Points(geometry, material));
 }
 
