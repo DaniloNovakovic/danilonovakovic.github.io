@@ -524,8 +524,9 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **The laundry's sliding doors.** The laundry opens off the break room
      through a sliding door that keeps the damp off the food, and out into
      the security post through another. They slide open for whoever comes up
-     to them, Danilo or an alien (their lamps are green: anyone may pass), and
-     while one's shut nobody sees through it. The break room has a galley to
+     to them, Danilo, an alien or a drone (their lamps are green: anyone may
+     pass), and while one's shut nobody sees through it. Every floor's sliding
+     doors work by this one rule, the research floor's included (#259). The break room has a galley to
      wash up in: sink, cupboards, plates drying.
    - **Interior glass** (#210, `G` on a room's plan). A glass wall between two
      rooms stops feet, thrown things and shots, but not sight: aliens and
@@ -535,8 +536,10 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      can't catch him from there (#214): it goes round by a door to where it
      saw him, and catches him only if he's still there when it arrives.
      Noise carries through it as through a wall.
-     It's built as a ledge and a header with a pane on each face; the pane
-     facing the brighter room catches a faint sheen.
+     It's built as a thin wall under a pane on each room's face, open to the
+     floor between them under a header (#253): from either side, a window in a
+     wall, never glass behind a cell-deep shelf. The pane facing the brighter
+     room catches a faint sheen.
    - **Picking up.** Whatever's under the crosshair and within reach glows a
      little, so you know what you'd pick up. Held, it turns with your view.
    - **Caught.** "It saw you. A sting in the neck, then nothing…" and **Try
