@@ -514,20 +514,65 @@ export function cellAt(map: RealWorldMap, x: number, z: number): string {
   return map[Math.floor(z / REAL_WORLD_CELL)]?.[Math.floor(x / REAL_WORLD_CELL)] ?? '#';
 }
 
-const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'F', 'W', 'G', 'E', ' ']);
+const SOLID_CELLS = new Set(['#', 'V', 'D', 'M', 'A', 'L', 'F', 'W', 'E', ' ']);
 
-/** Interior glass (#210): it stops feet, thrown things and shots, not sight. */
+/**
+ * Interior glass (#210): it stops feet, thrown things and shots, not sight.
+ * A `G` cell is a thin pane down its middle (#253), along the line of the wall
+ * it's set in; the rest of the cell either side is floor, so each room comes
+ * right up to the glass.
+ */
 export const GLASS = 'G';
 
-/** Whether (x, z) is in interior glass: solid, but a look goes straight through. */
-export const seesThrough = (map: RealWorldMap, x: number, z: number) => cellAt(map, x, z) === GLASS;
+/**
+ * How far either side of a glass cell's centre line its pane stands, frame
+ * included: thicker than the steps a look, a sound or a route is checked at
+ * (a quarter metre at most), so none of them slips past it.
+ */
+export const PANE_HALF = 0.15;
+
+/** A cell's character, by its column and row; off the plan counts as wall. */
+const charAt = (map: RealWorldMap, col: number, row: number) => map[row]?.[col] ?? '#';
+
+/** Floor of some kind: not a wall, not glass. */
+const isOpenChar = (char: string) => char !== GLASS && !SOLID_CELLS.has(char);
+
+/**
+ * Whether the glass cell at (col, row) looks north and south, a room either
+ * side along z (its pane runs east–west), or (false) east and west. The pane
+ * runs along the wall it's set in: the open floor is on its two faces.
+ * `glassAxisIsClear` says whether a plan leaves any doubt.
+ */
+export function paneFacesZ(map: RealWorldMap, col: number, row: number): boolean {
+  return isOpenChar(charAt(map, col, row - 1)) || isOpenChar(charAt(map, col, row + 1));
+}
+
+/** Whether the glass cell at (col, row) has open floor on one axis only: no doubt which way its pane runs. */
+export function glassAxisIsClear(map: RealWorldMap, col: number, row: number): boolean {
+  const alongX = isOpenChar(charAt(map, col - 1, row)) || isOpenChar(charAt(map, col + 1, row));
+  return paneFacesZ(map, col, row) !== alongX;
+}
+
+/** Whether (x, z), in a glass cell, is in its pane: within `PANE_HALF` of the cell's centre line. */
+function inPane(map: RealWorldMap, x: number, z: number): boolean {
+  const col = Math.floor(x / REAL_WORLD_CELL);
+  const row = Math.floor(z / REAL_WORLD_CELL);
+  const across = paneFacesZ(map, col, row) ? z - (row + 0.5) * REAL_WORLD_CELL : x - (col + 0.5) * REAL_WORLD_CELL;
+  return Math.abs(across) < PANE_HALF;
+}
+
+/** Whether (x, z) is in interior glass, its pane: solid, but a look goes straight through. */
+export const seesThrough = (map: RealWorldMap, x: number, z: number) =>
+  cellAt(map, x, z) === GLASS && inPane(map, x, z);
 
 /**
  * Off the map counts as wall, so nothing walks out of the world. A service
- * door (`S`) is solid until `doorsOpen`.
+ * door (`S`) is solid until `doorsOpen`. In a glass cell only its pane is
+ * (its middle always is); either side of it is floor.
  */
 export function isSolidAt(map: RealWorldMap, x: number, z: number, doorsOpen = false): boolean {
   const cell = cellAt(map, x, z);
+  if (cell === GLASS) return inPane(map, x, z);
   return cell === 'S' ? !doorsOpen : SOLID_CELLS.has(cell);
 }
 

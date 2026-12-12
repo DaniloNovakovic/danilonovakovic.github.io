@@ -85,13 +85,13 @@ export const gameShellMessages = {
     /** What the PA says, as a caption: calling break time, and the chime that ends it. */
     announceBreak: '“All crew to the break room. Break time.”',
     announceBack: '*ding* “Break’s over. Back to your rounds.”',
-    /** An alarm panel's little screen (#187): armed, being hacked, hacked off, high alert. */
-    alarmScreen: { idle: 'ALARM', hacking: 'HACKING…', hacked: 'OFFLINE', alert: 'HIGH ALERT' },
+    /** An alarm panel's little screen (#187): armed, being hacked, hacked off, the ship on alarm. */
+    alarmScreen: { idle: 'ALARM', hacking: 'HACKING…', hacked: 'OFFLINE', alert: 'INTRUDER' },
     /** A terminal's little screen (#188): waiting, being logged into, Danilo at it. */
     terminalScreen: { idle: 'TERMINAL', login: 'LOGIN…', open: 'SELECT' },
     /**
      * A terminal's or the PA panel's screen, stepped up to (#202): its title (by
-     * screen id), each switch, how each reads on and off, break time on high alert, each camera
+     * screen id), each switch, how each reads on and off, break time while the ship is on alert, each camera
      * feed's state, the hint along the bottom, and the back button in its title bar.
      */
     screen: {
@@ -113,7 +113,7 @@ export const gameShellMessages = {
         breach: { on: 'SOUNDING', off: 'OFF' },
         break: { on: 'ON', off: 'OFF' }
       },
-      locked: 'HIGH ALERT',
+      locked: 'ON ALERT',
       feeds: { sweeping: 'LIVE', noticing: 'TRACKING', hacked: 'OFF', dead: 'NO SIGNAL' },
       hintKeys: '↑↓ Enter or click to switch · E or walk away to step back',
       hintTouch: 'Tap to switch · tap BACK or walk away to step back',
@@ -137,15 +137,18 @@ export const gameShellMessages = {
         stunned: '{who}: stunned.',
         struck: '{who}: struck. not stunned.',
         cameraDead: 'camera {camera}: destroyed.',
-        alarms: 'high alert raised: {count}.',
+        alarms: 'intruder alarm raised: {count}.',
+        searches: 'alarm downgraded to search: {count}.',
+        standDowns: 'stand-down issued: {count}.',
         letBe: '{who}: not engaged.',
         noStuns: 'no crew incapacitated.',
         continues: 'logging continues.'
       },
       kinds: { researcher: 'researcher', officer: 'officer' }
     },
-    /** What the PA says when an alarm goes off, and when high alert dies down. */
-    announceHighAlert: '*klaxon* “Intruder on deck. All crew, high alert.”',
+    /** What the PA says as the ship's alert changes (#265): an alarm going off, coming down to a search, and back to calm. */
+    announceAlarm: '*klaxon* “Intruder on board. All crew, alarm stations.”',
+    announceSearch: '“Intruder unaccounted for. All crew, search your sections.”',
     announceStandDown: '“Stand down. Back to normal rounds.”',
     announceBreach: '*whoop whoop* “Hull breach. Bridge crew, to the escape pods. Calmly. CALMLY.”',
     caught: 'It saw you. A sting in the neck, then nothing… You come to back where you were hiding.',

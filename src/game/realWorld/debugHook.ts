@@ -1,4 +1,5 @@
 import {
+  CALM,
   canPick,
   cameraYaw,
   choiceStatus,
@@ -9,10 +10,13 @@ import {
   hurtLevel,
   isDowned,
   meterOf,
+  quietLeft,
   screenOf,
   SHIP_DECK,
   taskProgress,
   volley,
+  type AlertLevel,
+  type AlertSource,
   type Camera,
   type CameraPlan,
   type CellCenter,
@@ -75,6 +79,10 @@ export interface RealWorldDebugGuard {
   /** 0..1; full is caught. */
   alert: number;
   state: GuardState;
+  /** Where its attention is (#267): where it last saw Danilo, the noise, the clue, the alarm; null on its round. */
+  lookAt: { x: number; z: number } | null;
+  /** Seconds it stays wary after a search (#267): it makes Danilo out quicker; 0 when it isn't. */
+  wary: number;
   /** Called over the PA: on its way to the break room, or back. */
   onBreak: 'going' | 'back' | null;
   /** Blaster hits taken. */
@@ -95,7 +103,7 @@ export interface RealWorldDebugCamera {
   state: Camera['state'];
   /** Which way it faces now, in radians. */
   yaw: number;
-  /** Its "?" meter, 0..1: full raises high alert. */
+  /** Its "?" meter, 0..1: full raises the ship to alarm. */
   meter: number;
   /** Hacked off: seconds until it comes back on; null otherwise. */
   hackLeft: number | null;
@@ -125,8 +133,18 @@ export interface RealWorldDebugState {
   log: LogLine[];
   /** Seconds to the chime; at or under 0, they're on their way back. */
   breakTime: { left: number } | null;
-  /** High alert: seconds until it dies down, unless something else happens; null while the ship is calm. */
-  highAlert: { left: number } | null;
+  /**
+   * The ship's alert (#265), the same on every floor: its level, seconds quiet
+   * (nobody seeing Danilo) and until it comes down a level (null while calm),
+   * what raised it, and where Danilo was last seen.
+   */
+  shipAlert: {
+    level: AlertLevel;
+    quiet: number;
+    quietLeft: number | null;
+    source: AlertSource | null;
+    lastSeen: { floor: Floor; x: number; z: number } | null;
+  };
   /** The alarm panels, in the plan's order: hacked, pressing one does nothing. */
   panels: { id: string; hacked: boolean }[];
   /** The cameras, in the plan's order (#188). */
@@ -160,8 +178,8 @@ export interface RealWorldDebugState {
  * what's given changes. The rules take it from there on the next `step()`.
  */
 export interface RealWorldStage {
-  /** High alert on, with this many seconds of its quiet minute left; null: calm. */
-  highAlert?: number | null;
+  /** The ship's alert at this level, its quiet spell just started ('calm' calls it off). */
+  shipAlert?: AlertLevel;
   /** By panel id (`post`, `breakRoom`): hacked or not. */
   panels?: Record<string, boolean>;
   /** null: the break called off, each alien on an errand back where it left its round. */
@@ -170,7 +188,7 @@ export interface RealWorldStage {
   stunned?: Record<number, { x: number; z: number; yaw?: number }>;
   /** By guard index: fled the ship by pod, as a hull breach would leave them (gone; their pods launch). */
   fled?: readonly number[];
-  /** For the logger (#233): shots fired, and times the ship went to high alert, so far. */
+  /** For the logger (#233): shots fired, and times the ship went up to alarm, so far. */
   shots?: number;
   alarms?: number;
 }
@@ -191,7 +209,7 @@ export interface RealWorldDebugHook {
   resume(): void;
   /** Run the game `seconds` on, frame by frame, right now (paused or not); returns the state after. */
   step(seconds: number): RealWorldDebugState;
-  /** Set up a scene (high alert, hacked panels, no break, …) right now; returns the state after. */
+  /** Set up a scene (the ship on alarm, hacked panels, no break, …) right now; returns the state after. */
   stage(stage: RealWorldStage): RealWorldDebugState;
   /**
    * At a screen (#202): where `choice` (or `'back'`, its back button) is on
@@ -230,11 +248,13 @@ function screenState(plan: EscapePlan, escape: Escape, player: CellCenter): Real
   return { id: screen.id, choices };
 }
 
+/** The ship staged at `level`: raised by nobody in particular, nobody's seen Danilo yet. */
+const stagedAlert = (level: AlertLevel): Escape['shipAlert'] => (level === 'calm' ? CALM : { ...CALM, level });
+
 /** `escape` with `stage` applied: only what's given changes. */
 function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): Escape {
   let next = escape;
-  if (stage.highAlert !== undefined)
-    next = { ...next, highAlert: stage.highAlert === null ? null : { left: stage.highAlert } };
+  if (stage.shipAlert) next = { ...next, shipAlert: stagedAlert(stage.shipAlert) };
   const { panels } = stage;
   if (panels)
     next = { ...next, panelsHacked: plan.alarm.panels.map(({ id }, i) => panels[id] ?? next.panelsHacked[i]) };
@@ -271,6 +291,7 @@ function stageRecord(escape: Escape, { stunned = {}, shots, alarms }: RealWorldS
   return {
     ...escape,
     record: {
+      ...record,
       shots: shots ?? record.shots,
       alarms: alarms ?? record.alarms,
       struck: marked(record.struck),
@@ -326,6 +347,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           yaw: guard.patrol.yaw,
           alert: guard.alert,
           state: guard.state,
+          lookAt: guard.lookAt && { x: guard.lookAt.x, z: guard.lookAt.z },
+          wary: guard.wary,
           onBreak: escape.breakTime?.errands[i]?.phase ?? null,
           hits: guard.hits,
           stunned: guard.state === 'stunned',
@@ -353,7 +376,16 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         record: escape.record,
         log: escapeLog(plan, escape),
         breakTime: escape.breakTime ? { left: escape.breakTime.left } : null,
-        highAlert: escape.highAlert ? { left: escape.highAlert.left } : null,
+        shipAlert: {
+          level: escape.shipAlert.level,
+          quiet: escape.shipAlert.quiet,
+          quietLeft: quietLeft(escape.shipAlert),
+          source: escape.shipAlert.source,
+          lastSeen: escape.shipAlert.lastSeen && {
+            floor: escape.shipAlert.lastSeen.floor,
+            ...escape.shipAlert.lastSeen.at
+          }
+        },
         panels: plan.alarm.panels.map(({ id }, i) => ({ id, hacked: escape.panelsHacked[i] })),
         cameras: debugCameras(plan.hack.cameras, escape.cameras),
         upstairsCameras: debugCameras(plan.upstairs.cameras, escape.upstairsCameras),

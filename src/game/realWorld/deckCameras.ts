@@ -22,7 +22,6 @@ import {
   sightFan,
   sightOf,
   sightRange,
-  STEALTH,
   type Escape,
   type EscapePlan,
   type Floor
@@ -152,7 +151,7 @@ export function createDeckCameras(
     cone.cone.position.set(lens.x, 0, lens.z);
     cone.cone.visible = false;
     deck.root.add(body.root, cone.cone);
-    return { body, cone, ...alertMarker(overlay), sees: STEALTH.darkSight, dead: false };
+    return { body, cone, ...alertMarker(overlay), sees: SIGHT.camera.darkSight, dead: false };
   });
   const tint = new Color();
   const at = new Vector3();

@@ -62,23 +62,33 @@ export { escapeLog, type EscapeRecord, type LogLine, type Subject } from './esca
 export { hurtLevel, isDowned, volley, type Hurt } from './shootBack';
 export { inSeat, type BridgePlan } from './hullBreach';
 export { machineRunning, type LoudMachine } from './loudMachines';
+export {
+  CALM,
+  isRaised,
+  quietLeft,
+  SHIP_ALERT,
+  type AlertCause,
+  type AlertEffect,
+  type AlertLevel,
+  type AlertSource,
+  type ShipAlert
+} from './shipAlert';
 export { ARMOURY_CAMERA, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export {
-  isDozing,
-  isFighting,
+  clarity,
+  exposure,
   lightAt,
   SIGHT,
   sightFan,
   sightRange,
-  STEALTH,
   FLOOR_LIGHT,
   lightShapeOf,
   STRIP,
   stripLight,
-  type Guard,
-  type GuardKind,
-  type GuardState
+  type GuardKind
 } from './stealth';
+export { callFor, isDozing, isFighting, SUSPICIOUS, type Guard, type GuardState } from './guardBehaviour';
+export { doorOpenersOn } from './slidingDoors';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';
 export type { Walker, WalkInput } from './walker';

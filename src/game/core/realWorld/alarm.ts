@@ -2,14 +2,14 @@ import type { Point3 } from './aim';
 import { wayTo } from './hearing';
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { turnTowards, walkToward, yawTowards, type Route } from './patrol';
-import { isFree, noticeRate, shortOf, startSearch, type Guard, type GuardPlan } from './stealth';
+import { isFree, shortOf, startSearch, type Guard, type GuardPlan } from './guardBehaviour';
+import { noticeRate } from './stealth';
 
 /**
  * Shots have consequences (#187). Every shot is a big noise. An alien that
- * saw Danilo shoot runs to the nearest alarm panel and raises **high alert**
- * there (stun it on the way, or hack the panel first, and it doesn't): faster
- * rounds, longer sight, no break-time hack, until it dies down after a quiet
- * minute.
+ * saw Danilo shoot runs to the nearest alarm panel and raises the **alarm**
+ * there (stun it on the way, or hack the panel first, and it doesn't): the
+ * ship goes to `alarm` (`shipAlert`, #265).
  */
 export const ALARM = {
   /** How far off a shot is heard: further than a can clattering down. */
@@ -18,11 +18,6 @@ export const ALARM = {
   run: 1.6,
   /** Seconds at the panel, pressing, before the alarm goes off. */
   pressSeconds: 1,
-  /** High alert dies down this long after the last incident. */
-  highAlertSeconds: 60,
-  /** On high alert, rounds go this much quicker, and everyone sees this much further. */
-  pace: 1.25,
-  sight: 1.25,
   /** Kneeling by a stunned one, shaking it this long before it comes to. */
   reviveSeconds: 5,
   /** Hurrying over to a body, this much quicker than its round. */
@@ -40,9 +35,10 @@ export interface AlarmPlan {
   panels: readonly AlarmPanel[];
 }
 
-/** High alert, while it's on: seconds until it dies down, unless something else happens. */
-export interface HighAlert {
-  left: number;
+/** An alarm panel pressed while it worked: which (in the plan's order), and where the alien saw Danilo shoot. */
+export interface RaisedAt {
+  panel: number;
+  seen: CellCenter;
 }
 
 const wayLength = (from: CellCenter, way: readonly CellCenter[]) => {
@@ -84,7 +80,8 @@ export function startRaise(
     state: 'raising',
     alert: 1,
     lookAt: { x: seen.x, z: seen.z },
-    investigation: null,
+    way: [],
+    search: null,
     fight: 0,
     task: { kind: 'raise', panel, way, pressed: 0, seen: { x: seen.x, z: seen.z } }
   };
@@ -93,7 +90,8 @@ export function startRaise(
 /**
  * One frame of a `raising` alien: run there, face the panel, press it. Once
  * it's pressed long enough, it goes searching where it saw Danilo shoot;
- * `raised` if the panel wasn't hacked.
+ * `raised`, the panel (in the plan's order) and where it saw him, if the
+ * panel wasn't hacked.
  */
 export function stepRaise(
   room: RealWorldRoom,
@@ -103,15 +101,15 @@ export function stepRaise(
   hacked: readonly boolean[],
   doorsOpen: boolean,
   dt: number
-): { guard: Guard; raised: boolean } {
+): { guard: Guard; raised: RaisedAt | null } {
   const { task, patrol } = guard;
-  if (task?.kind !== 'raise') return { guard, raised: false };
+  if (task?.kind !== 'raise') return { guard, raised: null };
   const pace = { speed: route.speed * ALARM.run, turnSpeed: route.turnSpeed * ALARM.run };
   const [next, ...rest] = task.way;
   if (next) {
     const walked = walkToward(patrol, next, pace, dt);
     const ran = walked ? { ...guard, patrol: walked } : { ...guard, task: { ...task, way: rest } };
-    return { guard: ran, raised: false };
+    return { guard: ran, raised: null };
   }
   const { face } = alarm.panels[task.panel];
   const yaw = turnTowards(patrol.yaw, yawTowards(patrol.x, patrol.z, face.x, face.z), pace.turnSpeed * dt);
@@ -119,26 +117,20 @@ export function stepRaise(
   if (pressed < ALARM.pressSeconds - 1e-9)
     return {
       guard: { ...guard, patrol: { ...patrol, yaw, moving: false }, task: { ...task, pressed } },
-      raised: false
+      raised: null
     };
   const done: Guard = { ...guard, patrol: { ...patrol, yaw, moving: false }, state: 'searching', task: null };
-  return { guard: startSearch(room, done, task.seen, doorsOpen), raised: !hacked[task.panel] };
-}
-
-/** Raised, or something else happened on high alert: the quiet minute starts over. */
-export const raiseHighAlert = (): HighAlert => ({ left: ALARM.highAlertSeconds });
-
-/** `dt` seconds on: high alert dies down once its quiet minute is up. */
-export function stepHighAlert(highAlert: HighAlert | null, dt: number): HighAlert | null {
-  if (!highAlert) return null;
-  const left = highAlert.left - dt;
-  return left > 0 ? { left } : null;
+  return {
+    guard: startSearch(room, done, task.seen, doorsOpen),
+    raised: hacked[task.panel] ? null : { panel: task.panel, seen: task.seen }
+  };
 }
 
 /**
  * A free alien that sees a stunned one nobody's seeing to goes over to it
- * (orange: it's found a body) to shake it awake. No alarm for a body. Writes
- * the finders into `guards`.
+ * (orange: it's found a body) to shake it awake, calling it in: the ship goes
+ * to `alert` (#267; never `alarm`: a body isn't an intruder seen). Writes the
+ * finders into `guards`; returns the bodies found this frame (in `guards` order).
  */
 export function spotBodies(
   room: RealWorldRoom,
@@ -146,7 +138,8 @@ export function spotBodies(
   guards: Guard[],
   doorsOpen: boolean,
   sight: number
-): void {
+): number[] {
+  const found: number[] = [];
   guards.forEach((body, j) => {
     if (body.state !== 'stunned') return;
     if (guards.some(({ task }) => task?.kind === 'revive' && task.body === j)) return;
@@ -161,10 +154,13 @@ export function spotBodies(
       ...guard,
       state: 'reviving',
       lookAt: { x: body.patrol.x, z: body.patrol.z },
-      investigation: null,
+      way: [],
+      search: null,
       task: { kind: 'revive', body: j, way: shortOf(way, guard.patrol), shaken: 0 }
     };
+    found.push(j);
   });
+  return found;
 }
 
 /**

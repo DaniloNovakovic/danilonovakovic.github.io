@@ -6,6 +6,7 @@ import {
   hack,
   operate,
   REAL_WORLD_EYE_HEIGHT,
+  SHIP_ALERT,
   SHIP_DECK,
   shoot,
   startEscape,
@@ -110,6 +111,8 @@ describe('real-world debug hook', () => {
           yaw: expect.any(Number),
           alert: 0,
           state: 'patrol',
+          lookAt: null,
+          wary: 0,
           onBreak: null,
           hits: 0,
           stunned: false,
@@ -124,6 +127,8 @@ describe('real-world debug hook', () => {
           yaw: expect.any(Number),
           alert: 0,
           state: 'patrol',
+          lookAt: null,
+          wary: 0,
           onBreak: null,
           hits: 0,
           stunned: false,
@@ -139,6 +144,8 @@ describe('real-world debug hook', () => {
           yaw: expect.any(Number),
           alert: 0,
           state: posts[0].doze ? 'dozing' : 'patrol',
+          lookAt: null,
+          wary: 0,
           onBreak: null,
           hits: 0,
           stunned: false,
@@ -154,10 +161,10 @@ describe('real-world debug hook', () => {
       hurt: { hits: 0, level: 0, sinceHit: Infinity },
       downed: false,
       stuns: 0,
-      record: { shots: 0, struck: NOBODY, stunned: NOBODY, alarms: 0 },
+      record: { shots: 0, struck: NOBODY, stunned: NOBODY, alarms: 0, searches: 0, standDowns: 0 },
       log: escapeLog(DECK_ESCAPE, startEscape(DECK_ESCAPE)),
       breakTime: null,
-      highAlert: null,
+      shipAlert: { level: 'calm', quiet: 0, quietLeft: null, source: null, lastSeen: null },
       panels: [
         { id: 'post', hacked: false },
         { id: 'breakRoom', hacked: false },
@@ -239,12 +246,17 @@ describe('real-world debug hook', () => {
     expect(state.downed).toBe(true);
   });
 
-  it('shows high alert: time left, which panels are hacked, and each alien raising or reviving', () => {
+  it('shows the ship’s alert: its level, how long until it comes down, what raised it, which panels are hacked, and each alien raising or reviving', () => {
     const start = operate(DECK_ESCAPE, { ...startEscape(DECK_ESCAPE), armed: true }, 'alarm:breakRoom');
     const [researcher, officer] = start.guards;
     const escape: Escape = {
       ...start,
-      highAlert: { left: 42 },
+      shipAlert: {
+        level: 'alarm',
+        quiet: 3,
+        source: { cause: 'camera', id: 'office', spot: { floor: 'upper', at: { x: 52, z: 25 } } },
+        lastSeen: { floor: 'upper', at: { x: 52.5, z: 23.4 } }
+      },
       guards: [
         { ...researcher, state: 'stunned', hits: 1 },
         { ...officer, state: 'reviving', task: { kind: 'revive', body: 0, way: [], shaken: 2.5 } }
@@ -252,7 +264,13 @@ describe('real-world debug hook', () => {
     };
     const state = createRealWorldDebugHook(fakeWorld(undefined, escape).target).state();
 
-    expect(state.highAlert).toEqual({ left: 42 });
+    expect(state.shipAlert).toEqual({
+      level: 'alarm',
+      quiet: 3,
+      quietLeft: SHIP_ALERT.alarmQuietSeconds - 3,
+      source: { cause: 'camera', id: 'office', spot: { floor: 'upper', at: { x: 52, z: 25 } } },
+      lastSeen: { floor: 'upper', x: 52.5, z: 23.4 }
+    });
     expect(state.panels).toEqual([
       { id: 'post', hacked: false },
       { id: 'breakRoom', hacked: true },
@@ -355,7 +373,7 @@ describe('real-world debug hook', () => {
     );
   });
 
-  it('stages the ship: high alert on (or off), panels hacked, the break called off', () => {
+  it('stages the ship: its alert level (or calm), panels hacked, the break called off', () => {
     const world = fakeWorld(
       undefined,
       hack(DECK_ESCAPE, operate(DECK_ESCAPE, startEscape(DECK_ESCAPE), 'pa'), 'break')
@@ -364,8 +382,8 @@ describe('real-world debug hook', () => {
     const onRounds = startEscape(DECK_ESCAPE).guards.map(({ patrol, state }) => ({ state, x: patrol.x, z: patrol.z }));
     hook.step(5);
 
-    const staged = hook.stage({ highAlert: 30, panels: { breakRoom: true }, breakTime: null });
-    expect(staged.highAlert).toEqual({ left: 30 });
+    const staged = hook.stage({ shipAlert: 'alarm', panels: { breakRoom: true }, breakTime: null });
+    expect(staged.shipAlert).toMatchObject({ level: 'alarm', quiet: 0, quietLeft: SHIP_ALERT.alarmQuietSeconds });
     expect(staged.panels).toEqual([
       { id: 'post', hacked: false },
       { id: 'breakRoom', hacked: true },
@@ -377,7 +395,8 @@ describe('real-world debug hook', () => {
       onRounds.map((at) => ({ onBreak: null, ...at }))
     );
 
-    expect(hook.stage({ highAlert: null }).highAlert).toBeNull();
+    expect(hook.stage({ shipAlert: 'alert' }).shipAlert.level).toBe('alert');
+    expect(hook.stage({ shipAlert: 'calm' }).shipAlert.level).toBe('calm');
   });
 
   it('stages a body: an alien laid down stunned where asked, and the rules take it from there', () => {
@@ -403,7 +422,9 @@ describe('real-world debug hook', () => {
       shots: 3,
       struck: [true, ...NOBODY.slice(1)],
       stunned: [true, ...NOBODY.slice(1)],
-      alarms: 1
+      alarms: 1,
+      searches: 0,
+      standDowns: 0
     });
     expect(log).toContainEqual({ line: 'stunned', who: { kind: 'researcher', n: 1 } });
     expect(log).toContainEqual({ line: 'shots', count: 3 });

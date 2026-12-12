@@ -1,4 +1,4 @@
-import { ARMOURY_CAMERA, ARMOURY_DOOR, type Escape, type EscapePlan } from '@/game/core/realWorld';
+import { ARMOURY_CAMERA, ARMOURY_DOOR, type AlertLevel, type Escape, type EscapePlan } from '@/game/core/realWorld';
 import { deadCamera, workOrder } from './armouryProps';
 import type { BuiltRoom } from './buildRoom';
 import { blaster, releaseButton } from './deckProps';
@@ -8,8 +8,9 @@ export interface ArmouryText {
   /** The PA, as a caption: calling break time, and the chime that ends it. */
   announceBreak: string;
   announceBack: string;
-  /** The PA, as a caption (#187): an alarm raised, and high alert dying down. */
-  announceHighAlert: string;
+  /** The PA, as a caption (#265): the ship's alert going to alarm, coming down to a search, back to calm. */
+  announceAlarm: string;
+  announceSearch: string;
   announceStandDown: string;
   /** The PA, as a caption (#189): the hull breach faked from the checkpoint's damage-control panel. */
   announceBreach: string;
@@ -37,8 +38,8 @@ export interface Armoury {
  * The two ways into the armoury (#184, #212), drawn: its door sliding open and
  * its light coming on, the blaster gone from its pegs, the release button on
  * the officer's desk, the armoury's dead camera and the work order to fix it,
- * and the PA's announcements as captions (break time, high alert going on and
- * off, a hull breach). The PA panel itself is a screen (`deckScreens`, #202).
+ * and the PA's announcements as captions (break time, the ship's alert
+ * changing level, a hull breach). The PA panel itself is a screen (`deckScreens`, #202).
  * Rendered from the core's `Escape`; no rules here.
  */
 export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement, text: ArmouryText): Armoury {
@@ -83,12 +84,17 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
     was = now;
   };
 
-  /** Whether high alert was on last frame: going on or off is announced. */
-  let wasOnAlert = false;
-  const announceAlert = (on: boolean) => {
-    if (on === wasOnAlert) return;
-    say(on ? text.announceHighAlert : text.announceStandDown);
-    wasOnAlert = on;
+  /** The ship's alert level last frame: each change is announced. */
+  let wasLevel: AlertLevel = 'calm';
+  const alertWords: Readonly<Record<AlertLevel, string>> = {
+    alarm: text.announceAlarm,
+    alert: text.announceSearch,
+    calm: text.announceStandDown
+  };
+  const announceAlert = (level: AlertLevel) => {
+    if (level === wasLevel) return;
+    say(alertWords[level]);
+    wasLevel = level;
   };
 
   /** Whether a hull breach was sounding last frame: its going off is announced. */
@@ -102,7 +108,7 @@ export function createArmoury(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLEl
       button.setPressed(escape.cageOpen);
       const phase = breakPhase(escape);
       announce(phase);
-      announceAlert(!!escape.highAlert);
+      announceAlert(escape.shipAlert.level);
       if (escape.breach && !wasBreached) say(text.announceBreach);
       wasBreached = !!escape.breach;
       fadeCaption(dt);

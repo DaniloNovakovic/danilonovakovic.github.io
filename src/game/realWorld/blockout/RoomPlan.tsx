@@ -1,6 +1,9 @@
 import { Fragment, type ReactNode } from 'react';
 import {
   footprintOf,
+  GLASS,
+  PANE_HALF,
+  paneFacesZ,
   REAL_WORLD_CELL,
   type Area,
   type Facing,
@@ -52,7 +55,7 @@ const CELL_KEY: Readonly<Record<string, { label: string; fill: string; glyph?: s
   M: { label: 'wall monitor', fill: '#3b6fb6', glyph: 'M' },
   A: { label: 'armoury door (the desk’s release opens it)', fill: '#d9822b', glyph: 'A' },
   W: { label: 'window onto space', fill: '#7fb3e6', glyph: 'W' },
-  G: { label: 'interior glass (stops feet, not sight)', fill: '#bfe3f0', glyph: 'G' },
+  G: { label: 'interior glass: a thin pane (stops feet, not sight)', fill: '#5aa9c9' },
   E: { label: 'escape pod hatch', fill: '#8e5bb5', glyph: 'E' }
 };
 
@@ -79,6 +82,23 @@ const FACING_STEP: Readonly<Record<Facing, { dx: number; dz: number }>> = {
   west: { dx: -1, dz: 0 }
 };
 
+/** Interior glass (#253): a thin pane down its cell's middle, along its wall; the floor (drawn under it) either side. */
+function Pane({ room, col, row, faint }: { room: RealWorldRoom; col: number; row: number; faint: boolean }) {
+  const facesZ = paneFacesZ(room.walls, col, row);
+  const middle = { x: (col + 0.5) * CELL, z: (row + 0.5) * CELL };
+  const half = { x: facesZ ? CELL / 2 : PANE_HALF, z: facesZ ? PANE_HALF : CELL / 2 };
+  return (
+    <rect
+      x={middle.x - half.x}
+      y={middle.z - half.z}
+      width={2 * half.x}
+      height={2 * half.z}
+      fill={faint ? '#3b6fb6' : CELL_KEY[GLASS].fill}
+      fillOpacity={faint ? 0.3 : 1}
+    />
+  );
+}
+
 function Walls({ room, faint = false }: { room: RealWorldRoom; faint?: boolean }) {
   const cells: ReactNode[] = [];
   room.walls.forEach((row, rowIndex) => {
@@ -88,6 +108,10 @@ function Walls({ room, faint = false }: { room: RealWorldRoom; faint?: boolean }
       const z = rowIndex * CELL;
       const key = CELL_KEY[char] ?? { label: char, fill: '#999', glyph: char };
       const id = `${rowIndex}:${colIndex}`;
+      if (char === GLASS) {
+        cells.push(<Pane key={id} room={room} col={colIndex} row={rowIndex} faint={faint} />);
+        return;
+      }
       if (faint) {
         cells.push(
           <rect
@@ -130,7 +154,7 @@ function FloorCells({ room }: { room: RealWorldRoom }) {
   const cells: ReactNode[] = [];
   room.walls.forEach((row, rowIndex) => {
     [...row].forEach((char, colIndex) => {
-      if (char !== '.') return;
+      if (char !== '.' && char !== GLASS) return;
       const x = colIndex * CELL;
       const z = rowIndex * CELL;
       const finish = room.finishes?.find(
@@ -157,7 +181,7 @@ function Light({ room }: { room: RealWorldRoom }) {
   const samples: ReactNode[] = [];
   room.walls.forEach((row, rowIndex) => {
     [...row].forEach((char, colIndex) => {
-      if (char !== '.') return;
+      if (char !== '.' && char !== GLASS) return;
       for (let dz = 0; dz < CELL; dz += LIGHT_STEP) {
         for (let dx = 0; dx < CELL; dx += LIGHT_STEP) {
           const x = colIndex * CELL + dx;

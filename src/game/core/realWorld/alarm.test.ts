@@ -12,8 +12,9 @@ import {
   type Escape
 } from './escape';
 import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
+import { CALM, SHIP_ALERT, type AlertLevel } from './shipAlert';
 import { yawTowards } from './patrol';
-import type { Guard } from './stealth';
+import type { Guard } from './guardBehaviour';
 import type { Noise } from './throwables';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
 
@@ -24,6 +25,9 @@ const NORTH = 0;
 const IN_ITS_EYE = { x: 13.5, z: 36.5 };
 
 const armed = (): Escape => ({ ...startEscape(PLAN), armed: true });
+const level = (escape: Escape) => escape.shipAlert.level;
+/** `escape` with the ship at `at`, its quiet spell just started. */
+const onLevel = (escape: Escape, at: AlertLevel): Escape => ({ ...escape, shipAlert: { ...CALM, level: at } });
 const officer = (escape: Escape) => escape.guards[1];
 const panelAt = (id: string) => PLAN.alarm.panels.find((panel) => panel.id === id)!;
 
@@ -50,22 +54,31 @@ describe('a shot', () => {
     expect(noise!.reach).toBeGreaterThanOrEqual(10);
     expect(escape.guards.slice(0, 2).map(({ state }) => state)).toEqual(['patrol', 'patrol']);
     const heard = stepEscape(PLAN, escape, null, DT, [noise!]);
-    expect(officer(heard).state).toBe('investigating');
+    // It turns to the bang first (#267), then walks over.
+    expect(officer(heard).state).toBe('suspicious');
+    expect(officer(heard).lead).toBe('noise');
+    expect(officer(run(heard, null, 4, (now) => officer(now).state !== 'suspicious')).state).toBe('investigating');
   });
 });
 
 describe('an alien that saw Danilo shoot', () => {
-  it('runs to the nearest alarm panel and raises high alert there', () => {
+  it('runs to the nearest alarm panel and sends the ship to alarm there, the panel and the shot remembered', () => {
     const witnessed = shotInFrontOfOfficer();
     expect(officer(witnessed).state).toBe('raising');
-    expect(witnessed.highAlert).toBeNull();
-    const raised = run(witnessed, null, 20, (now) => !!now.highAlert);
-    expect(raised.highAlert).not.toBeNull();
+    expect(level(witnessed)).toBe('calm');
+    const raised = run(witnessed, null, 20, (now) => level(now) !== 'calm');
+    expect(level(raised)).toBe('alarm');
     const { stand } = panelAt('post');
     expect(Math.hypot(officer(raised).patrol.x - stand.x, officer(raised).patrol.z - stand.z)).toBeLessThan(0.6);
+    expect(raised.shipAlert.source).toEqual({ cause: 'panel', id: 'post', spot: { floor: 'deck', at: stand } });
+    expect(raised.shipAlert.lastSeen).toEqual({ floor: 'deck', at: IN_ITS_EYE });
+    expect(raised.record.alarms).toBe(1);
+    // Everyone free on the deck answers it (#267): the researcher hunts towards where Danilo was seen.
+    expect(raised.guards[0].state).toBe('hunting');
+    expect(raised.guards[0].lookAt).toEqual(IN_ITS_EYE);
   });
 
-  it('is stopped by stunning it on the way: no high alert', () => {
+  it('is stopped by stunning it on the way: no alarm', () => {
     let escape = run(shotInFrontOfOfficer(), IN_ITS_EYE, 1);
     expect(officer(escape).state).toBe('raising');
     // Two hits put an officer down.
@@ -75,7 +88,7 @@ describe('an alien that saw Danilo shoot', () => {
       escape = shoot(PLAN, escape, { ...at, pitch: -0.15 }).escape;
     }
     expect(officer(escape).state).toBe('stunned');
-    expect(run(escape, null, 20).highAlert).toBeNull();
+    expect(level(run(escape, null, 20))).toBe('calm');
   });
 
   it('is stopped by hacking its panel first: it presses, nothing happens, and it goes searching', () => {
@@ -88,45 +101,68 @@ describe('an alien that saw Danilo shoot', () => {
     expect(aimedSwitch(PLAN, hacked, atPanel)).toBeNull();
     const after = run(shotInFrontOfOfficer(hacked), null, 20, (now) => officer(now).state !== 'raising');
     expect(officer(after).state).toBe('searching');
-    expect(run(after, null, 10).highAlert).toBeNull();
+    expect(level(run(after, null, 10))).toBe('calm');
   });
 });
 
-describe('high alert', () => {
-  /** On high alert, the officer having just raised it. */
-  const raised = () => run(shotInFrontOfOfficer(), null, 20, (now) => !!now.highAlert);
+describe('the ship on alarm', () => {
+  /** On alarm, the officer having just raised it. */
+  const raised = () => run(shotInFrontOfOfficer(), null, 20, (now) => level(now) !== 'calm');
+  const { alarmQuietSeconds, alertQuietSeconds } = SHIP_ALERT;
 
-  it('dies down about a minute after the last incident', () => {
-    const quietMinute = run(raised(), null, 59);
-    expect(quietMinute.highAlert).not.toBeNull();
-    expect(run(quietMinute, null, 2).highAlert).toBeNull();
+  it('comes down to a search after a quiet spell, then to calm after a longer one: never straight to calm', () => {
+    const quiet = run(raised(), null, alarmQuietSeconds - 1);
+    expect(level(quiet)).toBe('alarm');
+    const searching = run(quiet, null, 2);
+    expect(level(searching)).toBe('alert');
+    expect(searching.record.searches).toBe(1);
+    expect(level(run(searching, null, alertQuietSeconds - 2))).toBe('alert');
+    const calm = run(searching, null, alertQuietSeconds);
+    expect(calm.shipAlert).toEqual(CALM);
+    expect(calm.record).toMatchObject({ alarms: 1, searches: 1, standDowns: 1 });
   });
 
-  it('keeps going while there’s shooting: a shot starts the quiet minute over', () => {
-    const halfway = run(raised(), null, 30);
+  it('holds while anyone can see Danilo: the officer staring at him keeps it on alarm', () => {
+    // In the officer's eye at its desk, the ship on alarm: the officer would catch him, so he's armed (it draws).
+    const watched = run(raised(), IN_ITS_EYE, alarmQuietSeconds + 5);
+    expect(level(watched)).toBe('alarm');
+    expect(watched.shipAlert.lastSeen?.floor).toBe('deck');
+  });
+
+  it('keeps going while there’s shooting: a shot starts the quiet spell over', () => {
+    const halfway = run(raised(), null, alarmQuietSeconds / 2);
     // A shot at nothing, from somewhere nobody sees.
     const shot = shoot(PLAN, halfway, looking({ x: 20.75, z: 22.5 }, NORTH)).escape;
-    expect(run(shot, null, 45).highAlert).not.toBeNull();
-    expect(run(shot, null, 61).highAlert).toBeNull();
+    expect(level(run(shot, null, alarmQuietSeconds - 1))).toBe('alarm');
+    expect(level(run(shot, null, alarmQuietSeconds + 1))).toBe('alert');
   });
 
-  it('refuses the break-time hack: the PA panel’s screen shows it locked, and picking it does nothing', () => {
-    /** At the galley sink, looking at the PA panel on the wall by it. */
-    const atSink = { x: 3.7, y: REAL_WORLD_EYE_HEIGHT, z: 4.3, yaw: NORTH, pitch: -0.16 };
-    const onHighAlert = { ...armed(), highAlert: { left: 30 } };
-    // Its screen still comes up: it says why.
-    expect(aimedSwitch(PLAN, onHighAlert, atSink)).toBe('pa');
-    const atScreen = operate(PLAN, onHighAlert, 'pa');
-    expect(choiceStatus(atScreen, 'break')).toBe('off');
-    expect(canPick(PLAN, atScreen, 'break')).toBe(false);
-    expect(hack(PLAN, atScreen, 'break')).toBe(atScreen);
+  it('raised again while searching goes straight back to alarm', () => {
+    const again = run(shotInFrontOfOfficer(onLevel(armed(), 'alert')), null, 20, (now) => level(now) === 'alarm');
+    expect(level(again)).toBe('alarm');
+    expect(again.record.alarms).toBe(1);
   });
+
+  it.each(['alarm', 'alert'] as const)(
+    'refuses the break-time hack on %s: the PA panel’s screen shows it locked, and picking it does nothing',
+    (at) => {
+      /** At the galley sink, looking at the PA panel on the wall by it. */
+      const atSink = { x: 3.7, y: REAL_WORLD_EYE_HEIGHT, z: 4.3, yaw: NORTH, pitch: -0.16 };
+      const onHighAlert = onLevel(armed(), at);
+      // Its screen still comes up: it says why.
+      expect(aimedSwitch(PLAN, onHighAlert, atSink)).toBe('pa');
+      const atScreen = operate(PLAN, onHighAlert, 'pa');
+      expect(choiceStatus(atScreen, 'break')).toBe('off');
+      expect(canPick(PLAN, atScreen, 'break')).toBe(false);
+      expect(hack(PLAN, atScreen, 'break')).toBe(atScreen);
+    }
+  );
 
   it('sees further: the officer makes Danilo out up the corridor from its desk', () => {
     const upTheCorridor = { x: 13.5, z: 31 };
     const calm = run(armed(), upTheCorridor, 0.2);
     expect(officer(calm).alert).toBe(0);
-    const onHighAlert = run({ ...armed(), highAlert: { left: 30 } }, upTheCorridor, 0.2);
+    const onHighAlert = run(onLevel(armed(), 'alarm'), upTheCorridor, 0.2);
     expect(officer(onHighAlert).alert).toBeGreaterThan(0);
   });
 
@@ -138,7 +174,7 @@ describe('high alert', () => {
       return t;
     };
     const calm = secondsToGrate(armed());
-    expect(secondsToGrate({ ...armed(), highAlert: { left: 60 } })).toBeLessThan(calm - 3);
+    expect(secondsToGrate(onLevel(armed(), 'alarm'))).toBeLessThan(calm - 3);
   });
 });
 
@@ -157,9 +193,13 @@ describe('a stunned alien, found', () => {
   };
   const researcher = (escape: Escape) => escape.guards[0];
 
-  it('is shaken awake by the one that finds it (about 5 s, kneeling), then both search; no alarm', () => {
+  it('is shaken awake by the one that finds it (about 5 s, kneeling), then both search; the ship goes to search, not alarm', () => {
     const found = run(bodyInThePost(), null, 5, (now) => officer(now).state === 'reviving');
     expect(officer(found).state).toBe('reviving');
+    // Found, it's called in (#267): the ship goes to alert, the body the source.
+    expect(level(found)).toBe('alert');
+    expect(found.shipAlert.source).toMatchObject({ cause: 'body', id: 'alien:0' });
+    expect(found.record.searches).toBe(1);
     // Over to it, then kneeling and shaking it.
     const kneeling = run(found, null, 15, (now) => {
       const { task } = officer(now);
@@ -172,7 +212,7 @@ describe('a stunned alien, found', () => {
     expect(researcher(woken).state).toBe('searching');
     expect(researcher(woken).hits).toBe(0);
     expect(officer(woken).state).toBe('searching');
-    expect(woken.highAlert).toBeNull();
+    expect(level(woken)).toBe('alert');
   });
 });
 

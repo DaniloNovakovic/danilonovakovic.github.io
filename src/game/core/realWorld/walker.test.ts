@@ -8,6 +8,7 @@ import {
   furnitureOf,
   isSolidAt,
   LAB_AREA,
+  PANE_HALF,
   LAB_ROOM,
   REAL_WORLD_CELL,
   REAL_WORLD_PLAYER_RADIUS
@@ -161,7 +162,8 @@ describe('stepWalker', () => {
   it('slides along a wall when walking into it at an angle', () => {
     const walker = walk({ x: 12, z: 15, vx: 0, vz: 0 }, { forward: 1, strafe: 0, yaw: SOUTH_EAST }, 3);
     expect(walker.x).toBeGreaterThan(16);
-    expect(walker.z).toBeCloseTo(LAB_AREA.z1 - REAL_WORLD_CELL - REAL_WORLD_PLAYER_RADIUS, 1);
+    // Along the lab's south wall to its viewing window, and on up to the glass, a pane down the middle of its cell.
+    expect(walker.z).toBeCloseTo(LAB_AREA.z1 - REAL_WORLD_CELL / 2 - PANE_HALF - REAL_WORLD_PLAYER_RADIUS, 1);
   });
 
   it('never walks out of the room', () => {

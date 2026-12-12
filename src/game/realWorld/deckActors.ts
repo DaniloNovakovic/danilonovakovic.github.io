@@ -14,9 +14,11 @@ import {
   type Object3D
 } from 'three';
 import {
-  autoDoorOpen,
   BLASTER,
+  callFor,
+  clarity,
   deckRoom,
+  exposure,
   GLIMPSE,
   inSeat,
   isDozing,
@@ -26,7 +28,7 @@ import {
   sightFan,
   sightOf,
   sightRange,
-  STEALTH,
+  SUSPICIOUS,
   volley,
   type Guard,
   type GuardState,
@@ -34,8 +36,10 @@ import {
   type EscapePlan,
   type GuardKind,
   type Glimpse,
-  type Noise
+  type Noise,
+  type RealWorldRoom
 } from '@/game/core/realWorld';
+import { shadeAlien, type AlienShade } from './alienShade';
 import type { BuiltRoom } from './buildRoom';
 import { SEAT_HEIGHT } from './bridgeProps';
 import { insectOfficer, insectResearcher, type Alien, type AlienPose } from './insectAlien';
@@ -48,11 +52,13 @@ const turnFor = (yaw: number) => yaw + Math.PI;
 /** Walk-cycle radians per world unit walked. */
 const STRIDE_PER_UNIT = 5.5;
 /**
- * Each stage's colour, on the cone, the "?" and its meter: calm pink (like the
- * aliens, so a cone never reads as a pool of light), yellow when something's
- * up, orange when it's gone looking for you, red once it has you. Running
- * to an alarm panel, a red "!"; found a body, an orange "!" (#187). Dozing
- * at its post (#209), a calm "z" and no cone: it sees nothing.
+ * Each state's colour, on the cone, the "?" and its meter (#267): calm pink
+ * (like the aliens, so a cone never reads as a pool of light), yellow when
+ * something's up (stopped to stare, walking over to look), orange searching
+ * for you, red once it has you. Hunting on the alarm, an orange "!"; in
+ * combat, a red one. Walking back to its round, a pink "?". Running to an
+ * alarm panel, a red "!"; found a body, an orange "!" (#187). Dozing at its
+ * post (#209), a calm "z" and no cone: it sees nothing.
  */
 export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' | 'z' }>> = {
   patrol: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
@@ -60,6 +66,10 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
   investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
+  hunting: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
+  // The combat stub (#269 fills it): a hunter that found Danilo.
+  combat: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  returning: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
   caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   // Armed (#186): the alert-red tell, then firing.
   drawing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
@@ -75,13 +85,19 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
 export const meterStage = (alert: number): GuardState =>
-  alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
+  alert >= SUSPICIOUS.sure ? 'searching' : alert >= SUSPICIOUS.meter ? 'suspicious' : 'patrol';
+/** Off its round, or its meter filling: its marker shows. */
+const alerted = (guard: Guard) => guard.alert > 0.02 || guard.state !== 'patrol';
+/** Back on its round after a search, still wary (#267): a faint "?". */
+const stillWary = (guard: Guard) => guard.wary > 0 && !alerted(guard);
 /** At the body it found, shaking it awake: there, not still walking over. */
 const kneeling = ({ task }: Guard) => task?.kind === 'revive' && task.way.length === 0;
 /** How much it twitches: calm on its round, still while it dozes or aims at Danilo, jittery otherwise. */
 const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) || isDozing(guard) ? 0 : 1);
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
 export const CONE_EASE = 6;
+/** A call out loud (#267) stays up this long over its marker. */
+const CALL_SECONDS = 1.8;
 /** Where an alien's head is, for its marker. */
 const HEAD_HEIGHT = 2.5;
 /** A noise's ring spreads out to how far it carries, then fades. */
@@ -130,12 +146,19 @@ const TELL_SCALE = '1.6';
 interface GuardView {
   kind: GuardKind;
   alien: Alien;
+  /** How it's drawn for Danilo: faded into the dark when he can't make it out (#266). */
+  shade: AlienShade;
   cone: Group;
   /** How far it would make you out where you stand: what you see is what catches you. */
   seesFan: Mesh;
   fan: MeshBasicMaterial;
   marker: HTMLDivElement;
   fill: HTMLDivElement;
+  /** What it calls out on a change of state (#267), over its marker for a moment. */
+  call: HTMLDivElement;
+  /** Its state as last shown, and seconds its call has left. */
+  shownState: GuardState;
+  callLeft: number;
   stride: number;
   last: { x: number; z: number } | null;
   /** How far it sees you where you stand now, eased. */
@@ -255,7 +278,7 @@ export function alertMarker(overlay: HTMLElement) {
   // A notch where it stops staring and goes to look.
   const notch = document.createElement('div');
   notch.className = 'absolute inset-y-0 w-px bg-[#0b0e1c]';
-  notch.style.left = `${STEALTH.searching * 100}%`;
+  notch.style.left = `${SUSPICIOUS.sure * 100}%`;
   bar.append(fill, notch);
   marker.style.display = 'none';
   marker.append(document.createTextNode('?'), bar);
@@ -263,11 +286,22 @@ export function alertMarker(overlay: HTMLElement) {
   return { marker, fill };
 }
 
+/** The alert marker, and over it the line it calls out on a change of state (#267). */
+function guardMarker(overlay: HTMLElement) {
+  const { marker, fill } = alertMarker(overlay);
+  const call = document.createElement('div');
+  call.className =
+    'absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-[#0b0e1c]/70 px-1.5 py-0.5 font-sans text-xs font-semibold [text-shadow:none]';
+  call.style.display = 'none';
+  marker.append(call);
+  return { marker, fill, call };
+}
+
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** Fully hidden at or under this light, not at all from `SHADE_FROM` up. */
-const SHADE_FULL = 0.2;
-const SHADE_FROM = 0.45;
+/** Fully hidden at or under this exposure (in the dark), not at all from `SHADE_FROM` up. */
+const SHADE_FULL = 0;
+const SHADE_FROM = 0.2;
 
 /**
  * Hidden in the dark, your view says so too: the edges close in and the
@@ -294,8 +328,9 @@ const eyeShape = (open: number) => {
 };
 
 /**
- * The light gem, as an eye: how visible you are where you stand, so the dark
- * is something you can read on a phone. Shut and navy in the dark (and the
+ * The light gem, as an eye: how visible you are where you stand (the core's
+ * `exposure`, #266), so the dark is something you can read on a phone. Shut
+ * and navy in the dark, where the aliens make you out only up close (and the
  * view shaded round its edges); wide open, warm yellow and glowing in the light.
  */
 function lightGem(overlay: HTMLElement) {
@@ -343,17 +378,17 @@ function lightGem(overlay: HTMLElement) {
   return {
     gem,
     shade,
-    show(light: number | null) {
-      gem.classList.toggle('hidden', light === null);
-      if (light === null) {
+    show(exposed: number | null) {
+      gem.classList.toggle('hidden', exposed === null);
+      if (exposed === null) {
         shade.style.opacity = '0';
         return;
       }
       // Steps of a few percent: no need to redraw every frame.
-      const step = Math.round(light * 40) / 40;
+      const step = Math.round(exposed * 40) / 40;
       if (step === shown) return;
       shown = step;
-      const open = Math.max(0, (step - 0.12) / 0.88);
+      const open = step;
       const shape = eyeShape(open);
       for (const path of [clipShape, white, outline]) path.setAttribute('d', shape);
       colour.copy(dark).lerp(lit, step);
@@ -366,6 +401,13 @@ function lightGem(overlay: HTMLElement) {
       gem.style.filter = `drop-shadow(0 0 ${Math.round(step * 8)}px rgba(255,211,110,${(step * 0.8).toFixed(2)})) drop-shadow(0 0 1.5px rgba(255,255,255,.9))`;
     }
   };
+}
+
+/** Drawn as Danilo makes it out from `player`: the same rule as its look at him, the other way round (#266). */
+function shadeAsSeen(view: GuardView, guard: Guard, room: RealWorldRoom, player: { x: number; z: number }) {
+  const { x, z } = guard.patrol;
+  const lit = lightAt(room, x, z);
+  view.shade.show(clarity('danilo', lit, Math.hypot(x - player.x, z - player.z)), exposure(lit));
 }
 
 export interface DeckActors {
@@ -452,13 +494,16 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     return {
       kind,
       alien,
+      shade: shadeAlien(alien.root),
       cone,
       seesFan: sees,
       fan,
-      ...alertMarker(overlay),
+      ...guardMarker(overlay),
+      shownState: 'patrol',
+      callLeft: 0,
       stride: 0,
       last: null,
-      sees: STEALTH.darkSight,
+      sees: SIGHT[kind].darkSight,
       hits: 0,
       buzzing: 0,
       down: -1,
@@ -549,18 +594,33 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.bolt.visible = view.boltLeft > 0;
   };
 
+  /** On a change of state, what it calls out (`callFor`, #267), shown over its marker for `CALL_SECONDS`. */
+  const showCall = (view: GuardView, guard: Guard, dt: number) => {
+    const said = callFor(view.shownState, guard);
+    view.shownState = guard.state;
+    if (said) {
+      view.call.textContent = said;
+      view.callLeft = CALL_SECONDS;
+    }
+    view.callLeft = Math.max(0, view.callLeft - dt);
+    view.call.style.display = view.callLeft > 0 ? 'block' : 'none';
+    return view.callLeft > 0;
+  };
+
   /**
-   * The "?" over its head and its meter, coloured by stage: gone to look at a
-   * noise, a "?" with nothing filled yet; drawing on Danilo (the tell), a big blinking "!".
+   * The "?" over its head and its meter, coloured by state: gone to look at a
+   * noise, a "?" with nothing filled yet; drawing on Danilo (the tell), a big
+   * blinking "!". Back on its round but still wary after a search (#267), a faint "?".
    */
-  const showMarker = (view: GuardView, guard: Guard, seconds: number) => {
+  const showMarker = (view: GuardView, guard: Guard, seconds: number, dt: number) => {
     const stage = STAGE[guard.state];
-    const showing = guard.alert > 0.02 || guard.state !== 'patrol';
-    view.marker.style.display = showing ? 'flex' : 'none';
+    const calling = showCall(view, guard, dt);
+    const wary = stillWary(guard);
+    view.marker.style.display = wary || calling || alerted(guard) ? 'flex' : 'none';
     view.marker.firstChild!.textContent = stage.mark;
     view.marker.style.color = stage.css;
     const blink = guard.state === 'drawing' && !kit.reducedMotion && Math.sin(seconds * TELL_BLINK * 2 * Math.PI) < 0;
-    view.marker.style.opacity = blink ? '0.35' : '1';
+    view.marker.style.opacity = blink ? '0.35' : wary ? '0.45' : '1';
     // Drawing or firing, the "!" stands out bigger.
     view.marker.style.scale = isFighting(guard) ? TELL_SCALE : '1';
     view.fill.style.background = STAGE[meterStage(guard.alert)].css;
@@ -619,13 +679,16 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       for (const view of guards) {
         view.cone.visible = false;
         view.marker.style.display = 'none';
+        // Looked down on through the grate, lit by its skylight: drawn as built.
+        view.shade.show(1, 1);
       }
       gem.show(null);
     },
     show(escape, player, seconds, dt) {
-      const light = lightAt(plan.room, player.x, player.z);
-      // The deck as it stands: the service passage's door open once it's been hacked, for the cones as for the look.
+      // The deck as it stands: the service passage's door open once it's been hacked, for the cones as for the look;
+      // the armoury's light on once its door is open.
       const room = deckRoom(plan, escape);
+      const light = lightAt(room, player.x, player.z);
       const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
@@ -638,6 +701,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         }
         buzz(view, guard, seconds, dt);
         fireBolts(view, guard, player, dt);
+        shadeAsSeen(view, guard, room, player);
         if (guard.state === 'stunned')
           return sitter === i ? slump(view, guard, seconds) : flop(view, guard, seconds, dt);
         view.down = -1;
@@ -650,7 +714,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         // Dozing: it sees nothing, so it shows no cone.
         if (isDozing(guard)) {
           view.cone.visible = false;
-          return showMarker(view, guard, seconds);
+          return showMarker(view, guard, seconds, dt);
         }
         const sight = sightOf(escape);
         const sees = sightRange(view.kind, light, sight);
@@ -664,7 +728,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         tint.setHex(STAGE[guard.state].colour);
         view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
         view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
-        showMarker(view, guard, seconds);
+        showMarker(view, guard, seconds, dt);
       });
       const drone = escape.drone;
       if (drone) {
@@ -674,11 +738,8 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         body.pose(seconds, drone.patrol.moving);
       }
       if (escape.doorOpen) deck.serviceDoor?.setOpen(true);
-      // The laundry door slides open for whoever comes up to it, Danilo or an alien.
-      const near = [player, ...escape.guards.map((guard) => guard.patrol)];
-      for (const { door, view } of deck.autoDoors) view.setOpen(autoDoorOpen(door, near));
       rings.step(dt);
-      gem.show(light);
+      gem.show(exposure(light));
     },
     project(camera, width, height) {
       guards.forEach((view, i) => {
@@ -707,6 +768,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       for (const view of guards) view.buzz.geometry.dispose();
       for (const view of guards) view.bolt.geometry.dispose();
       for (const view of guards) view.marker.remove();
+      for (const view of guards) view.shade.dispose();
       gem.gem.remove();
       gem.shade.remove();
     }

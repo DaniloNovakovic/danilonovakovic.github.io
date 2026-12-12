@@ -1,6 +1,8 @@
 import type { Point3 } from './aim';
 import type { Escape, EscapePlan } from './escape';
-import type { GuardKind, GuardPlan } from './stealth';
+import type { AlertLevel } from './shipAlert';
+import type { GuardPlan } from './guardBehaviour';
+import type { GuardKind } from './stealth';
 
 /**
  * The logger in the research floor's analysis room (#233): it takes in what
@@ -18,8 +20,12 @@ export interface EscapeRecord {
   struck: readonly boolean[];
   /** In `guards` order: stunned at least once (a revived one stays recorded). */
   stunned: readonly boolean[];
-  /** Times the ship went to high alert (raised while it was calm). */
+  /** Times the ship's alert went up to `alarm` (#265). */
   alarms: number;
+  /** Times it went to `alert` (down from `alarm`, or up on a body found): the crew searching. */
+  searches: number;
+  /** Times it went back to `calm`, coming down on its own or called off from a terminal. */
+  standDowns: number;
 }
 
 /** The logger, upstairs (#233): its screen, in the research floor's own coordinates. */
@@ -31,7 +37,9 @@ export const startRecord = (guards: readonly GuardPlan[]): EscapeRecord => ({
   shots: 0,
   struck: guards.map(() => false),
   stunned: guards.map(() => false),
-  alarms: 0
+  alarms: 0,
+  searches: 0,
+  standDowns: 0
 });
 
 /** A shot fired: `target` the alien it hit (null for none), `stunned` whether that left it stunned. */
@@ -46,9 +54,17 @@ export function recordShot(record: EscapeRecord, target: number | null, stunned:
   };
 }
 
-/** A frame's alarm: `raised` this frame, `wasCalm` before it. Only going from calm to high alert counts. */
-export const recordAlarm = (record: EscapeRecord, raised: boolean, wasCalm: boolean): EscapeRecord =>
-  raised && wasCalm ? { ...record, alarms: record.alarms + 1 } : record;
+/**
+ * The ship's alert going from `before` to `after` (#265): up to `alarm`, to
+ * `alert` (down from `alarm`, or up from `calm` when a body is found, #267),
+ * back to `calm` each count.
+ */
+export function recordAlert(record: EscapeRecord, before: AlertLevel, after: AlertLevel): EscapeRecord {
+  if (before === after) return record;
+  if (after === 'alarm') return { ...record, alarms: record.alarms + 1 };
+  if (after === 'calm') return { ...record, standDowns: record.standDowns + 1 };
+  return { ...record, searches: record.searches + 1 };
+}
 
 /** An alien as the log names it: its kind, and which of that kind (from 1, in the plan's order). */
 export interface Subject {
@@ -62,7 +78,7 @@ type FixedLine = 'header' | 'woke' | 'vent' | 'deck' | 'armed' | 'noStuns' | 'co
 /** One line of the log, as data: the runtime words it. */
 export type LogLine =
   | { line: FixedLine }
-  | { line: 'shots' | 'alarms'; count: number }
+  | { line: 'shots' | 'alarms' | 'searches' | 'standDowns'; count: number }
   | { line: 'stunned' | 'struck' | 'letBe'; who: Subject }
   | { line: 'cameraDead'; camera: string };
 
@@ -84,8 +100,8 @@ const alienLine = (record: EscapeRecord, i: number): AlienLine =>
 /**
  * The log of this escape, in order: how it began (always, since the logger
  * is reached only after it), the blaster taken, the shots, the aliens
- * stunned and those hit but standing, the cameras shot dead, the alarms, the
- * aliens left alone, a line when nobody was stunned, and that it goes on.
+ * stunned and those hit but standing, the cameras shot dead, the alarms (and
+ * the searches and stand-downs after them), the aliens left alone, a line when nobody was stunned, and that it goes on.
  */
 export function escapeLog(plan: EscapePlan, { armed, record, cameras, upstairsCameras }: Escape): LogLine[] {
   const subjects = subjectsOf(plan.guards);
@@ -99,7 +115,8 @@ export function escapeLog(plan: EscapePlan, { armed, record, cameras, upstairsCa
   const dead = (plans: EscapePlan['hack']['cameras'], states: Escape['cameras']): LogLine[] =>
     plans.filter((_, i) => states[i].state === 'dead').map(({ id }) => ({ line: 'cameraDead', camera: id }));
   lines.push(...dead(plan.hack.cameras, cameras), ...dead(plan.upstairs.cameras, upstairsCameras));
-  if (record.alarms) lines.push({ line: 'alarms', count: record.alarms });
+  for (const line of ['alarms', 'searches', 'standDowns'] as const)
+    if (record[line]) lines.push({ line, count: record[line] });
   lines.push(...byLine('letBe'));
   if (!record.stunned.some(Boolean)) lines.push({ line: 'noStuns' });
   lines.push({ line: 'continues' });

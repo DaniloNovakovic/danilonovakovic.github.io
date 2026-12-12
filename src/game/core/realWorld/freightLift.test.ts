@@ -16,6 +16,7 @@ import { liftOpenAt } from './freightLift';
 import { aimedFixture, type Opened } from './interactions';
 import { isInside, LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
+import { isRaised } from './shipAlert';
 
 const DT = 1 / 30;
 
@@ -242,12 +243,12 @@ describe('the research floor’s corridor cameras (#234)', () => {
       j === i ? camera : { state: 'dead' as const, phase: 0 }
     );
     const game = play({ ...startEscape(QUIET), upstairsCameras: others }, LAB_ROOM, DOORS[id as keyof typeof DOORS]);
-    game.waitUntil(() => !!game.escape.highAlert, 3);
+    game.waitUntil(() => isRaised(game.escape.shipAlert), 3);
   });
 
   it('leaves the dark between them: Danilo can stand mid-corridor a full sweep unseen', () => {
     const game = play(startEscape(QUIET), LAB_ROOM, { x: 30, z: 22.5 }).idle(PLANS[0].period + 1);
-    expect(game.escape.highAlert).toBeNull();
+    expect(game.escape.shipAlert.level).toBe('calm');
     expect(game.escape.upstairsCameras.map(({ state }) => state)).toEqual(['sweeping', 'sweeping']);
   });
 
@@ -256,24 +257,38 @@ describe('the research floor’s corridor cameras (#234)', () => {
       .idle(4)
       .walk(...TO_GOWNING);
     expect(isInside(GOWNING_ROOM, timed.explorer.walker.x, timed.explorer.walker.z)).toBe(true);
-    expect(timed.escape.highAlert).toBeNull();
+    expect(timed.escape.shipAlert.level).toBe('calm');
     expect(timed.escape.record.alarms).toBe(0);
     const rushed = play(startEscape(QUIET), LAB_ROOM, { x: 49.5, z: 16.5 })
       .idle(1)
       .walk(...TO_GOWNING);
-    expect(rushed.escape.highAlert).not.toBeNull();
+    expect(rushed.escape.shipAlert.level).toBe('alarm');
   });
 
-  it('sends the ship to high alert, logged, and riding back down still works', () => {
+  it.each([
+    ['straight down', 0],
+    ['after a dawdle upstairs', 15]
+  ])('sends the whole ship to alarm, logged, and it’s still on alarm riding down (%s) (#265)', (_, dawdle) => {
     const game = play(firstDroneOut(), LAB_ROOM, DOORS.office);
-    game.waitUntil(() => !!game.escape.highAlert, 3);
+    game.waitUntil(() => isRaised(game.escape.shipAlert), 3);
     expect(game.escape.record.alarms).toBe(1);
-    game.walk([49.2, 13.4]).set(operate(QUIET, game.escape, 'call'));
+    expect(game.escape.shipAlert).toMatchObject({
+      level: 'alarm',
+      source: { cause: 'camera', id: 'office', spot: { floor: 'upper' } },
+      lastSeen: { floor: 'upper' }
+    });
+    game
+      .walk([49.2, 13.4])
+      .idle(dawdle)
+      .set(operate(QUIET, game.escape, 'call'));
     game.waitUntil(() => liftOpenAt(game.escape.lift) === 'upper', 10);
     game.walk([46.5, 11], [44, 7.5]);
     game.waitUntil(() => liftOpenAt(game.escape.lift) === 'deck' && game.floor === 'deck', 20);
     expect(QUIET.checkpoints[game.escape.checkpoint].id).toBe('lobby');
-    expect(game.escape.highAlert).not.toBeNull();
+    // Ship-wide: the level downstairs is the one raised upstairs, the camera still its source.
+    expect(game.escape.shipAlert.level).toBe('alarm');
+    expect(game.escape.shipAlert.source?.id).toBe('office');
+    expect(game.escape.record.alarms).toBe(1);
   });
 
   it('can be shot upstairs: dead for good, the shot logged, nothing heard on the deck', () => {
@@ -286,7 +301,7 @@ describe('the research floor’s corridor cameras (#234)', () => {
     expect(shot.escape.record.shots).toBe(armed.record.shots + 1);
     // Standing in front of its door now, nothing; a Try again leaves it dead and the other sweeping.
     const game = play(shot.escape, LAB_ROOM, DOORS.gowning).idle(PLANS[0].period);
-    expect(game.escape.highAlert).toBeNull();
+    expect(game.escape.shipAlert.level).toBe('calm');
     const again = retry(QUIET, { ...game.escape, caught: true }).escape;
     expect(again.upstairsCameras.map(({ state }) => state)).toEqual(['dead', 'sweeping']);
   });

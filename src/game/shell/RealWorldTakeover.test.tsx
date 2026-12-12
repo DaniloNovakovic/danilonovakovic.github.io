@@ -37,7 +37,7 @@ vi.mock('@/game/realWorld/flight', () => ({ bootFlightHome: flight.boot }));
 const HANDED_OVER: ShipOutcome = {
   stuns: 2,
   crewFled: true,
-  record: { shots: 5, struck: [true], stunned: [true], alarms: 1 }
+  record: { shots: 5, struck: [true], stunned: [true], alarms: 1, searches: 1, standDowns: 0 }
 };
 
 /** Booted on the ship, sit in the pilot seat: the beat, then the story stop hands over to the flight. */

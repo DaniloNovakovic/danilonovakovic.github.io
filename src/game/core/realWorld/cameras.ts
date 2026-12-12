@@ -7,7 +7,7 @@ import { hasLineOfFire, noticeRate, STEALTH, type Eye } from './stealth';
  * Cameras (#188): high on a wall over a pool of light, sweeping slowly from
  * side to side. They see the way the aliens do, with the same pink cone and
  * "?" meter: far in the light, a few steps in the dark. Making Danilo out, a
- * camera stops and stares; full, it raises the alarm itself (high alert).
+ * camera stops and stares; full, it raises the ship's alarm itself (`shipAlert`).
  * Hacked from a terminal, it's off for half a minute; shot, it's dead for good.
  */
 export const CAMERA = {
@@ -102,8 +102,9 @@ export function stepCamera(
 }
 
 /**
- * One frame of each camera on a floor, in the plans' order; `raised`: one of
- * them made Danilo out and set the alarm off itself.
+ * One frame of each camera on a floor, in the plans' order; `raised`: the
+ * first (in the plans' order) that made Danilo out and set the alarm off
+ * itself, or null.
  */
 export function stepCameras(
   room: RealWorldRoom,
@@ -113,15 +114,29 @@ export function stepCameras(
   player: CellCenter | null,
   sight: number,
   dt: number
-): { cameras: Camera[]; raised: boolean } {
-  let raised = false;
+): { cameras: Camera[]; raised: number | null } {
+  let raised: number | null = null;
   const stepped = cameras.map((camera, i) => {
     const step = stepCamera(room, doorsOpen, plans[i], camera, player, sight, dt);
-    raised ||= step.raised;
+    if (step.raised && raised === null) raised = i;
     return step.camera;
   });
   return { cameras: stepped, raised };
 }
+
+/** Whether any camera still watching can see `player` now, as its meter would fill (rule 14: the same look). */
+export const camerasSee = (
+  room: RealWorldRoom,
+  doorsOpen: boolean,
+  plans: readonly CameraPlan[],
+  cameras: readonly Camera[],
+  player: CellCenter,
+  sight: number
+): boolean =>
+  cameras.some(
+    (camera, i) =>
+      isWatching(camera) && noticeRate(room, doorsOpen, 'camera', cameraEye(plans[i], camera), player, sight) > 0
+  );
 
 /** Back on after a Try again: a shot one stays dead; the rest sweep from the start. */
 export const restartCameras = (plans: readonly CameraPlan[], cameras: readonly Camera[]): Camera[] =>

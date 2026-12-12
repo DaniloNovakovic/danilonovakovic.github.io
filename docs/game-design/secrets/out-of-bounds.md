@@ -491,7 +491,8 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      cart (the first thing you find), empty cans in the break room and on the
      laundry's folding table. Thrown, they clatter where they land: a ring
      spreads on the floor out to how far the noise carries (through open
-     doorways, hardly through walls). An alien inside it shows a "?", walks
+     doorways, hardly through walls). An alien inside it shows a "?", stops and
+     turns its head to the sound first, then walks
      over the way anyone would (round the walls and the furniture), looks
      round for a few seconds, and walks back to where it left off; a can
      still rattling where it's looking doesn't start it over. It still sees
@@ -506,26 +507,63 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      it you're not seen; inside it you are. It stops where its sight does, at walls, shut doors and anything tall
      (the sheets, the racks), so it never shows through a wall.
      Seen, a "?" fills over its head with a meter under it. Past a third it
-     goes yellow, stops and stares. Past the notch (60%) it goes orange: once
-     it loses sight of you, it walks to where it last saw you, looks round,
-     and walks back. Full is a red "!", caught. Under that, out of sight, it
-     calms down and goes back to its round. The cone takes the stage's
-     colour.
+     goes yellow, stops and stares. Past the notch (60%), once it loses sight
+     of you, it walks to where it last saw you and searches: a long look round
+     the spot, then up to three hiding spots near it (dark corners, anywhere
+     out of sight of the spot, within ~6 m' walk, rooms next door included),
+     a shorter look at each, then back to its round. Full is a red "!",
+     caught. Under the notch, out of sight, it calms down and goes back to its
+     round. The cone takes the state's colour.
+   - **The guard state machine** (#267, `core/realWorld/guardBehaviour.ts`).
+     Every alien runs one explicit machine, stepped by `dt`: `patrol` /
+     `dozing` → `suspicious` (stop, turn, stare; a noise: turn to it, a
+     beat, then go) → `investigating` (walk to the noise or the last
+     sighting) → `searching` (the spot, then its hiding spots; a noise gets
+     the look round only) → `returning` (back where it left its round).
+     When a panel or a camera raises the alarm, every free alien on the deck
+     goes `hunting` (an orange "!", running) to where Danilo was last seen
+     (or what raised it), then searches there; an alarm raised upstairs
+     sends nobody (they can't get there). A hunter that finds him goes to
+     `combat`: for now it stands, turns on him and makes him out quicker
+     (caught, or armed: it draws); losing him, it searches. #269 fills
+     `combat` in (arming up, shooting on sight). After any search an alien
+     stays **wary** for ~45 s: it makes you out 1.4× quicker, and a faint
+     "?" hangs over it. Every change of state has a cue: the head turn, the
+     "?" or "!" and its colour, and a short call over its marker ("Hm?",
+     "Who's there?", "I'll take a look.", "Where are you…", "Must've been
+     nothing.", "On my way!", "There!", "Got you!", "Man down!",
+     "Intruder!"), readable muted. All of it goes through `clarity`: no
+     sight through walls, or out of the dark further than it allows, and a
+     search picks hiding spots from the room, never from where Danilo is.
+     Each state's numbers are named constants there (`SUSPICIOUS`,
+     `INVESTIGATE`, `SEARCH`, `HUNT`, `COMBAT`, `WARY`).
    - **A dozing post** (#209). An alien can be posted dozing, late in a long
      shift. While it dozes at that post it sees nothing: not Danilo stood in
      the light in front of it, not a body, not the armoury standing open. It
      shows a calm "z" and no cone. Any noise it would hear wakes it, and it
-     goes to look like any alien that heard one; high alert wakes it too.
+     goes to look like any alien that heard one; the ship going above calm wakes it too.
      Woken, it stays awake until the next Try again.
    - **The eye.** At the bottom of the screen, an eye shows how visible you
-     are where you stand: shut and dark in the shadows, wide open and glowing
-     yellow in a pool of light. Hidden in the dark, the view says so too: its
+     are where you stand (`exposure`): shut and dark in the shadows, where
+     every alien makes you out only within its dark sight, wide open and
+     glowing yellow in a pool of light.
+   - **One visibility rule** (#266, decision (c)). `clarity` in
+     `core/realWorld/stealth.ts` decides how clearly anyone makes out someone
+     at a distance, from how lit the one being seen stands: an alien looking
+     for Danilo, and Danilo looking at an alien. The renderer draws each alien
+     by it (`alienShade.ts`): unlit and out of Danilo's dark sight it fades
+     into the dark, its eye glints and a cold rim showing first as it gets
+     close. Sight is mostly even (Danilo 12 m into full light, 4 m in the
+     dark; the aliens 8–10 m and 3 m): they see a little worse in the dark.
+     The research note that explains why goes in with #260. All numbers in
+     `STEALTH` and `SIGHT`. Hidden in the dark, the view says so too: its
      edges darken and the colour drains (a fade, no movement).
    - **The laundry's sliding doors.** The laundry opens off the break room
      through a sliding door that keeps the damp off the food, and out into
      the security post through another. They slide open for whoever comes up
-     to them, Danilo or an alien (their lamps are green: anyone may pass), and
-     while one's shut nobody sees through it. The break room has a galley to
+     to them, Danilo, an alien or a drone (their lamps are green: anyone may
+     pass), and while one's shut nobody sees through it. Every floor's sliding
+     doors work by this one rule, the research floor's included (#259). The break room has a galley to
      wash up in: sink, cupboards, plates drying.
    - **Interior glass** (#210, `G` on a room's plan). A glass wall between two
      rooms stops feet, thrown things and shots, but not sight: aliens and
@@ -535,8 +573,12 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      can't catch him from there (#214): it goes round by a door to where it
      saw him, and catches him only if he's still there when it arrives.
      Noise carries through it as through a wall.
-     It's built as a ledge and a header with a pane on each face; the pane
-     facing the brighter room catches a faint sheen.
+     A `G` cell is one thin pane down its middle (#253), along the wall it's
+     set in, in a slim frame (sill, header, posts where a run ends); the rest
+     of the cell either side is floor, so each room comes right up to the
+     glass. Feet, throws and shots stop at the pane, not at the cell's edge;
+     sight passes through it, and routes reach either side of it. The face
+     towards the brighter room catches a faint sheen.
    - **Picking up.** Whatever's under the crosshair and within reach glows a
      little, so you know what you'd pick up. Held, it turns with your view.
    - **Caught.** "It saw you. A sting in the neck, then nothing…" and **Try
@@ -586,15 +628,22 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      standing open starts searching.
    - **The blaster.** Stun only. A researcher goes down in 1 hit, an officer
      in 2. A stunned alien stays down until another alien finds it: the
-     finder goes orange, kneels and shakes it awake (~5 s), then both search
-     the area. No alarm for a body. No ammo pickups: the charge overheats
+     finder goes orange, calls it in (the ship goes to `alert`, never
+     `alarm`: a body isn't an intruder seen, #267), kneels and shakes it
+     awake (~5 s), then both search the area. No ammo pickups: the charge overheats
      after ~4 quick shots and cools down, shown as pips on the gun.
    - **Noise and alert.** Every shot makes a big noise ring (like a can).
-     The ship goes on **high alert** only when an alien that saw you shoot
-     reaches an alarm panel (stun it or hack the panel first), or a camera
-     catches you. High alert: faster patrols, longer sight, no break-time
-     hack; it dies down after ~60 s quiet. Every sneak route must still be
-     possible on high alert.
+     The ship has one **alert state** (#265, `core/realWorld/shipAlert.ts`),
+     the same on every floor: `calm`, `alert` (searching) or `alarm`
+     (intruder confirmed). It goes to `alarm` only when an alien that saw you
+     shoot reaches an alarm panel (stun it or hack the panel first), or a
+     camera catches you, and up to `alert` when an alien finds a stunned
+     crewmate (#267); it remembers what raised it and where you were last
+     seen. `alarm` holds while anyone can see you, comes down to `alert`
+     after ~45 s with nobody seeing you, and to `calm` after ~60 s more; never
+     straight from `alarm` to `calm`, except by hacking the alarm system. Above
+     calm: faster patrols, longer sight (more on `alarm`), dozers woken, no
+     break-time hack. Every sneak route must still be possible on alarm.
    - **Aliens once you're armed.** A full red "!" means it draws and fires
      after a ~0.7 s alert-red tell. Unarmed, a full "!" is still caught.
    - **Danilo.** About 3 hits down him; the meter refills after a few seconds
@@ -703,10 +752,10 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      log is `escapeLog` (`core/realWorld/escapeLog.ts`), built from the
      escape's state plus its `record`: shots fired, who was hit and who was
      stunned (once stunned, always on record, even revived), and how many
-     times the ship went to high alert. A Try again keeps the record. Lines:
+     times the ship went up to alarm, went to a search (down from alarm, or on a body found), and stood down. A Try again keeps the record. Lines:
      the wake, the vent, the deck; the blaster taken; discharges; each alien
-     stunned, or struck and standing; each camera destroyed; high alert
-     raised; each alien "not engaged"; "no crew incapacitated" when nobody
+     stunned, or struck and standing; each camera destroyed; alarms
+     raised, searches, stand-downs; each alien "not engaged"; "no crew incapacitated" when nobody
      was stunned; "logging continues". Clinical, never judging; wording in the
      i18n messages, for Danilo's sign-off. The **reference store** (dark): the
      scanning bench by the door (a hammer and a sketchbook, tagged subject
@@ -724,11 +773,11 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      cameras on the corridor's north wall, the existing camera rules
      unchanged: `gowning` looks west down the corridor at the gowning room's
      door, `office` east at the office's. Draft 3 had one night light
-     mid-corridor; a camera sees only `darkSight` (3 m) into the dark, so
+     mid-corridor; a camera sees only its `darkSight` (3 m) into the dark, so
      Danilo moved it to the doors: a night light over each door they keep,
      the middle of the corridor dark between them. Their sweeps (12 s, out of
      step) leave a clear way from the landing to the gowning room about half
-     the time. Full, one raises high alert for the whole ship (logged); shot
+     the time. Full, one raises the alarm for the whole ship (logged), and it's still on when you ride the lift down; shot
      (the blaster now fires upstairs, at cameras only: the aliens a floor
      down don't hear it), one is dead for good and the log lists it. No
      terminal up here. In the core: `Escape.upstairsCameras`, stepped with
@@ -752,7 +801,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **The hull breach**: the PA wails, and the four of them scurry for the
      pods in a goofy panic (claws up, a yellow "!"), minding nobody; each pod
      launches with a thunk as its alien gets in and drifts off past the
-     window. A stunned one stays where it fell. It works on high alert.
+     window. A stunned one stays where it fell. It works on alarm.
      Across a Try again, the ones gone stay gone and the rest keep running.
    - **The stun way**: stunned in the seat, the pilot slumps; hold on the
      seat to tip it out onto the floor. Nobody sits on an awake pilot.
