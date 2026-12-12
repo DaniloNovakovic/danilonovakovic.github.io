@@ -71,7 +71,7 @@ import {
   type Guard,
   type GuardPlan
 } from './guardBehaviour';
-import { noticeRate } from './stealth';
+import { noticeRate, underAlarm } from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -541,21 +541,32 @@ export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, playe
 export const leaveScreen = (escape: Escape): Escape => (escape.screen ? { ...escape, screen: null } : escape);
 
 const standingPlans = new WeakMap<EscapePlan, Map<string, EscapePlan>>();
+
+/** The plan with the deck's `doors` open, and on alarm both floors' emergency beacons on. */
+function standingAs(plan: EscapePlan, doors: string, alarm: boolean): EscapePlan {
+  const deck = doors ? unlocked(plan.room, doors) : plan.room;
+  if (!alarm) return { ...plan, room: deck };
+  return { ...plan, room: underAlarm(deck), upstairs: { ...plan.upstairs, room: underAlarm(plan.upstairs.room) } };
+}
+
 /**
- * The plan with the deck as it stands: the service passage's door open once a
+ * The plan with the ship as it stands: the service passage's door open once a
  * terminal has opened it, the armoury's once its release is pressed (#212),
- * the lift's while they stand open at the deck (#232).
+ * the lift's while they stand open at the deck (#232); on alarm (#268), the
+ * emergency beacons lighting the doorways on both floors, for anyone looking.
  */
 function standing(plan: EscapePlan, escape: Escape): EscapePlan {
   const doors =
     (escape.lockedDoorOpen ? 'L' : '') +
     (escape.cageOpen ? ARMOURY_DOOR : '') +
     (liftOpenAt(escape.lift) === 'deck' ? LIFT_DOORS : '');
-  if (!doors) return plan;
+  const alarm = escape.shipAlert.level === 'alarm';
+  if (!doors && !alarm) return plan;
+  const key = alarm ? `${doors}!` : doors;
   let byDoors = standingPlans.get(plan);
   if (!byDoors) standingPlans.set(plan, (byDoors = new Map()));
-  let open = byDoors.get(doors);
-  if (!open) byDoors.set(doors, (open = { ...plan, room: unlocked(plan.room, doors) }));
+  let open = byDoors.get(key);
+  if (!open) byDoors.set(key, (open = standingAs(plan, doors, alarm)));
   return open;
 }
 
@@ -682,8 +693,15 @@ export const cameraPlansOn = (plan: EscapePlan, floor: Floor): readonly CameraPl
  * that floor's coordinates) and whether its doors are open.
  */
 export function camerasOn(plan: EscapePlan, escape: Escape, floor: Floor) {
-  if (floor === 'deck') return { cameras: escape.cameras, room: deckRoom(plan, escape), doorsOpen: escape.doorOpen };
-  return { cameras: escape.upstairsCameras, room: plan.upstairs.room, doorsOpen: escape.labDoorOpen };
+  const room = floorRoom(plan, escape, floor);
+  if (floor === 'deck') return { cameras: escape.cameras, room, doorsOpen: escape.doorOpen };
+  return { cameras: escape.upstairsCameras, room, doorsOpen: escape.labDoorOpen };
+}
+
+/** A floor's room as it stands (#268): its doors as they are, its emergency beacons on during an alarm. */
+export function floorRoom(plan: EscapePlan, escape: Escape, floor: Floor): RealWorldRoom {
+  const { room, upstairs } = standing(plan, escape);
+  return floor === 'deck' ? room : upstairs.room;
 }
 
 /**

@@ -420,9 +420,15 @@ const STRIP_GLOW = [255, 211, 110] as const;
 
 /**
  * A canvas texture of a strip's glow over a `width` × `depth` patch centred on
- * it: `glow(dx, dz)` gives how bright each point is, 0..1.
+ * it: `glow(dx, dz)` gives how bright each point is, 0..1. In the strips' warm
+ * light, or `rgb` (white, say, for a material's colour to tint).
  */
-function glowTexture(width: number, depth: number, glow: (dx: number, dz: number) => number) {
+export function glowTexture(
+  width: number,
+  depth: number,
+  glow: (dx: number, dz: number) => number,
+  rgb: readonly [number, number, number] = STRIP_GLOW
+) {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = Math.max(8, Math.round((128 * depth) / width));
@@ -434,9 +440,9 @@ function glowTexture(width: number, depth: number, glow: (dx: number, dz: number
         const dx = ((px + 0.5) / canvas.width - 0.5) * width;
         const dz = ((py + 0.5) / canvas.height - 0.5) * depth;
         const i = (py * canvas.width + px) * 4;
-        image.data[i] = STRIP_GLOW[0];
-        image.data[i + 1] = STRIP_GLOW[1];
-        image.data[i + 2] = STRIP_GLOW[2];
+        image.data[i] = rgb[0];
+        image.data[i + 1] = rgb[1];
+        image.data[i + 2] = rgb[2];
         image.data[i + 3] = Math.round(255 * glow(dx, dz));
       }
     }
@@ -473,7 +479,7 @@ const CEILING_GLOW = 0.7;
  * stands in it is lit, and less so the further out they stand. All of
  * `strips` are one kind: ceiling strips, or emergency floor lights.
  */
-function addPools(root: Group, strips: readonly Strip[]) {
+function addPools(root: Group, strips: readonly Strip[], tinted: Color[]) {
   if (!strips.length) return;
   const emergency = !!strips[0].emergency;
   const shape = lightShapeOf(strips[0]);
@@ -500,6 +506,7 @@ function addPools(root: Group, strips: readonly Strip[]) {
     blending: AdditiveBlending
   });
   const haloGeometry = new PlaneGeometry(haloSize.width, haloSize.depth);
+  tinted.push(pool.color, halo.color);
   for (const { x, z } of strips) {
     const floor = new Mesh(poolGeometry, pool);
     floor.rotation.x = -Math.PI / 2;
@@ -507,6 +514,7 @@ function addPools(root: Group, strips: readonly Strip[]) {
     floor.userData.noInk = true;
     const light = new PointLight(NIGHT_LAB.strip, lamp.intensity, lamp.distance, lamp.decay);
     light.position.set(x, lamp.y, z);
+    tinted.push(light.color);
     root.add(floor, light);
     if (emergency) continue;
     const ceiling = new Mesh(haloGeometry, halo);
@@ -522,7 +530,7 @@ function addPools(root: Group, strips: readonly Strip[]) {
  * door (`whileOpen`) go in a group of their own for each kind of door, off
  * until it opens: returned by the door's kind.
  */
-function addRoomStrips(root: Group, strips: readonly Strip[], material: Material): Map<string, Group> {
+function addRoomStrips(root: Group, strips: readonly Strip[], material: Material, tinted: Color[]): Map<string, Group> {
   const gated = new Map<string, Group>();
   const groupFor = (door: string | undefined) => {
     if (!door) return root;
@@ -539,7 +547,8 @@ function addRoomStrips(root: Group, strips: readonly Strip[], material: Material
     for (const emergency of [false, true])
       addPools(
         groupFor(door),
-        strips.filter((strip) => strip.whileOpen === door && !!strip.emergency === emergency)
+        strips.filter((strip) => strip.whileOpen === door && !!strip.emergency === emergency),
+        tinted
       );
   return gated;
 }
@@ -770,14 +779,29 @@ function flickeringStrip(kit: PropKit) {
   return material;
 }
 
+/** Shifts `colors` from as built towards a colour; the same colour and mix twice does nothing. */
+function lightTinter(colors: readonly Color[]) {
+  const built = colors.map((color) => color.clone());
+  const tint = new Color();
+  let shown = '';
+  return (color: number, mix: number) => {
+    const key = `${color}:${mix}`;
+    if (key === shown) return;
+    shown = key;
+    tint.set(color);
+    colors.forEach((each, i) => each.copy(built[i]).lerp(tint, mix));
+  };
+}
+
 /** The room's all-over light, and how far it dims (at `dark` 1) where only the strips should light things. */
 const AMBIENT = { sky: 1.5, sun: 0.9, darkSky: 0.75, darkSun: 0.35 };
 
-function lights(root: Group) {
+function lights(root: Group, tinted: Color[]) {
   const sky = new HemisphereLight(0xc8d4ff, 0x2a3566, AMBIENT.sky);
   const sun = new DirectionalLight(0xffffff, AMBIENT.sun);
   sun.position.set(0.5, 1, 0.3);
   root.add(sky, sun);
+  tinted.push(sky.color);
   return (dark: number) => {
     sky.intensity = AMBIENT.sky + (AMBIENT.darkSky - AMBIENT.sky) * dark;
     sun.intensity = AMBIENT.sun + (AMBIENT.darkSun - AMBIENT.sun) * dark;
@@ -929,6 +953,13 @@ export interface BuiltRoom {
   armouryDoor: ServiceDoorView | null;
   /** The freight lift's doors (`F`, #232), its lamp red until they open, if the room has them. */
   liftDoor: ServiceDoorView | null;
+  /**
+   * Shift the room's light towards `color` by `mix` (0 as built, 1 all
+   * `color`): its strips, their pools and their light, and the all-over light
+   * if it brings it. The alarm's red, the search's amber (#268). Only the look:
+   * how lit a spot is for the rules stays the core's `lightAt`.
+   */
+  tintLight(color: number, mix: number): void;
   /** Turn on (or off) the strips that wait on the doors of kind `door` (the armoury's light). */
   setStripsOn(door: string, on: boolean): void;
   /** The sliding doors (`P`) that open for anyone, each with its door in the core. */
@@ -1178,14 +1209,14 @@ export function buildRoom(
     always.position.copy(root.position);
   }
   const map = room.walls;
-  const setDark = options.lights ? lights(always) : () => {};
+  /** The room's light colours, as built: what `tintLight` shifts. */
+  const tinted: Color[] = [];
+  const setDark = options.lights ? lights(always, tinted) : () => {};
   root.add(...floorAndCeiling(kit, room, keep));
 
-  const materials: CellMaterials = {
-    wall: kit.toon(NIGHT_LAB.wall),
-    trim: kit.toon(NIGHT_LAB.ceiling),
-    strip: new MeshBasicMaterial({ color: NIGHT_LAB.strip })
-  };
+  const strip = new MeshBasicMaterial({ color: NIGHT_LAB.strip });
+  tinted.push(strip.color);
+  const materials: CellMaterials = { wall: kit.toon(NIGHT_LAB.wall), trim: kit.toon(NIGHT_LAB.ceiling), strip };
   const glassLook = {
     pane: glass(NIGHT_LAB.glass, 0.22),
     sheen: new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false })
@@ -1269,7 +1300,8 @@ export function buildRoom(
       gridStrip(cell, xi, zi);
     });
   });
-  const gated = room.strips ? addRoomStrips(root, room.strips, materials.strip) : new Map<string, Group>();
+  const gated = room.strips ? addRoomStrips(root, room.strips, materials.strip, tinted) : new Map<string, Group>();
+  const tintLight = lightTinter(tinted);
   addFurniture(root, room, kit);
   addSky(root, map, windows);
   const vent = room.vent ? buildVent(kit, room.vent) : null;
@@ -1291,6 +1323,7 @@ export function buildRoom(
     sideDoor: sideDoorView,
     armouryDoor: armouryDoorView,
     liftDoor: liftDoorView,
+    tintLight,
     setStripsOn(door, on) {
       const group = gated.get(door);
       if (group) group.visible = on;

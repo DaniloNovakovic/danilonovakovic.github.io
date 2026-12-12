@@ -660,6 +660,20 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      straight from `alarm` to `calm`, except by hacking the alarm system. Above
      calm: faster patrols, longer sight (more on `alarm`), dozers woken, no
      break-time hack. Every sneak route must still be possible on alarm.
+   - **The alarm, seen and heard** (#268). A beacon over every sliding door
+     (`P`), on both floors, a lamp each side of it. `calm`: dark. `alert`: a
+     steady amber glow, the light a little warmer, the PA's two falling
+     chimes; it lights nothing more. `alarm`: red, two beams sweeping round
+     each lamp (1.2 Hz, never past 3 Hz), the strips and all-over light
+     shifted to red, three falling chimes and then a klaxon whooping through
+     the ship, louder by a beacon, muffled through walls. Back to `calm`: two
+     rising chimes. **Fewer shadows, by the rule:** on alarm each beacon
+     throws a pool (`BEACON` in `stealth.ts`) that `lightAt` counts, for the
+     aliens and cameras as well as on screen: the ship as it stands on alarm
+     is `underAlarm(room)`, so a dark doorway gives you away. The corridors
+     between the doors stay dark. Reduced motion: no beams, steady pools,
+     the same red, and the klaxon held quieter. The PA's lines caption
+     every change, so it all reads with the sound off.
    - **Aliens once you're armed.** A full red "!" means it draws and fires
      after a ~0.7 s alert-red tell. Unarmed, a full "!" is still caught.
    - **Danilo.** About 3 hits down him; the meter refills after a few seconds
