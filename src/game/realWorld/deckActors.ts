@@ -16,6 +16,7 @@ import {
 import {
   autoDoorOpen,
   BLASTER,
+  callFor,
   clarity,
   deckRoom,
   exposure,
@@ -28,7 +29,7 @@ import {
   sightFan,
   sightOf,
   sightRange,
-  STEALTH,
+  SUSPICIOUS,
   volley,
   type Guard,
   type GuardState,
@@ -52,11 +53,13 @@ const turnFor = (yaw: number) => yaw + Math.PI;
 /** Walk-cycle radians per world unit walked. */
 const STRIDE_PER_UNIT = 5.5;
 /**
- * Each stage's colour, on the cone, the "?" and its meter: calm pink (like the
- * aliens, so a cone never reads as a pool of light), yellow when something's
- * up, orange when it's gone looking for you, red once it has you. Running
- * to an alarm panel, a red "!"; found a body, an orange "!" (#187). Dozing
- * at its post (#209), a calm "z" and no cone: it sees nothing.
+ * Each state's colour, on the cone, the "?" and its meter (#267): calm pink
+ * (like the aliens, so a cone never reads as a pool of light), yellow when
+ * something's up (stopped to stare, walking over to look), orange searching
+ * for you, red once it has you. Hunting on the alarm, an orange "!"; in
+ * combat, a red one. Walking back to its round, a pink "?". Running to an
+ * alarm panel, a red "!"; found a body, an orange "!" (#187). Dozing at its
+ * post (#209), a calm "z" and no cone: it sees nothing.
  */
 export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; mark: '?' | '!' | 'z' }>> = {
   patrol: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
@@ -64,6 +67,10 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
   investigating: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
+  hunting: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
+  // The combat stub (#269 fills it): a hunter that found Danilo.
+  combat: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  returning: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
   caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   // Armed (#186): the alert-red tell, then firing.
   drawing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
@@ -79,13 +86,19 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
 };
 /** The meter's colour by how full it is: pink, yellow past a third, orange past searching. */
 export const meterStage = (alert: number): GuardState =>
-  alert >= STEALTH.searching ? 'searching' : alert >= STEALTH.suspicious ? 'suspicious' : 'patrol';
+  alert >= SUSPICIOUS.sure ? 'searching' : alert >= SUSPICIOUS.meter ? 'suspicious' : 'patrol';
+/** Off its round, or its meter filling: its marker shows. */
+const alerted = (guard: Guard) => guard.alert > 0.02 || guard.state !== 'patrol';
+/** Back on its round after a search, still wary (#267): a faint "?". */
+const stillWary = (guard: Guard) => guard.wary > 0 && !alerted(guard);
 /** At the body it found, shaking it awake: there, not still walking over. */
 const kneeling = ({ task }: Guard) => task?.kind === 'revive' && task.way.length === 0;
 /** How much it twitches: calm on its round, still while it dozes or aims at Danilo, jittery otherwise. */
 const twitchFor = (guard: Guard) => (guard.state === 'patrol' ? 0.2 : isFighting(guard) || isDozing(guard) ? 0 : 1);
 /** The cone's length eases to the range it sees you at, so it doesn't jump at a pool's edge. */
 export const CONE_EASE = 6;
+/** A call out loud (#267) stays up this long over its marker. */
+const CALL_SECONDS = 1.8;
 /** Where an alien's head is, for its marker. */
 const HEAD_HEIGHT = 2.5;
 /** A noise's ring spreads out to how far it carries, then fades. */
@@ -142,6 +155,11 @@ interface GuardView {
   fan: MeshBasicMaterial;
   marker: HTMLDivElement;
   fill: HTMLDivElement;
+  /** What it calls out on a change of state (#267), over its marker for a moment. */
+  call: HTMLDivElement;
+  /** Its state as last shown, and seconds its call has left. */
+  shownState: GuardState;
+  callLeft: number;
   stride: number;
   last: { x: number; z: number } | null;
   /** How far it sees you where you stand now, eased. */
@@ -261,12 +279,23 @@ export function alertMarker(overlay: HTMLElement) {
   // A notch where it stops staring and goes to look.
   const notch = document.createElement('div');
   notch.className = 'absolute inset-y-0 w-px bg-[#0b0e1c]';
-  notch.style.left = `${STEALTH.searching * 100}%`;
+  notch.style.left = `${SUSPICIOUS.sure * 100}%`;
   bar.append(fill, notch);
   marker.style.display = 'none';
   marker.append(document.createTextNode('?'), bar);
   overlay.append(marker);
   return { marker, fill };
+}
+
+/** The alert marker, and over it the line it calls out on a change of state (#267). */
+function guardMarker(overlay: HTMLElement) {
+  const { marker, fill } = alertMarker(overlay);
+  const call = document.createElement('div');
+  call.className =
+    'absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-[#0b0e1c]/70 px-1.5 py-0.5 font-sans text-xs font-semibold [text-shadow:none]';
+  call.style.display = 'none';
+  marker.append(call);
+  return { marker, fill, call };
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -470,7 +499,9 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       cone,
       seesFan: sees,
       fan,
-      ...alertMarker(overlay),
+      ...guardMarker(overlay),
+      shownState: 'patrol',
+      callLeft: 0,
       stride: 0,
       last: null,
       sees: SIGHT[kind].darkSight,
@@ -564,18 +595,33 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.bolt.visible = view.boltLeft > 0;
   };
 
+  /** On a change of state, what it calls out (`callFor`, #267), shown over its marker for `CALL_SECONDS`. */
+  const showCall = (view: GuardView, guard: Guard, dt: number) => {
+    const said = callFor(view.shownState, guard);
+    view.shownState = guard.state;
+    if (said) {
+      view.call.textContent = said;
+      view.callLeft = CALL_SECONDS;
+    }
+    view.callLeft = Math.max(0, view.callLeft - dt);
+    view.call.style.display = view.callLeft > 0 ? 'block' : 'none';
+    return view.callLeft > 0;
+  };
+
   /**
-   * The "?" over its head and its meter, coloured by stage: gone to look at a
-   * noise, a "?" with nothing filled yet; drawing on Danilo (the tell), a big blinking "!".
+   * The "?" over its head and its meter, coloured by state: gone to look at a
+   * noise, a "?" with nothing filled yet; drawing on Danilo (the tell), a big
+   * blinking "!". Back on its round but still wary after a search (#267), a faint "?".
    */
-  const showMarker = (view: GuardView, guard: Guard, seconds: number) => {
+  const showMarker = (view: GuardView, guard: Guard, seconds: number, dt: number) => {
     const stage = STAGE[guard.state];
-    const showing = guard.alert > 0.02 || guard.state !== 'patrol';
-    view.marker.style.display = showing ? 'flex' : 'none';
+    const calling = showCall(view, guard, dt);
+    const wary = stillWary(guard);
+    view.marker.style.display = wary || calling || alerted(guard) ? 'flex' : 'none';
     view.marker.firstChild!.textContent = stage.mark;
     view.marker.style.color = stage.css;
     const blink = guard.state === 'drawing' && !kit.reducedMotion && Math.sin(seconds * TELL_BLINK * 2 * Math.PI) < 0;
-    view.marker.style.opacity = blink ? '0.35' : '1';
+    view.marker.style.opacity = blink ? '0.35' : wary ? '0.45' : '1';
     // Drawing or firing, the "!" stands out bigger.
     view.marker.style.scale = isFighting(guard) ? TELL_SCALE : '1';
     view.fill.style.background = STAGE[meterStage(guard.alert)].css;
@@ -669,7 +715,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         // Dozing: it sees nothing, so it shows no cone.
         if (isDozing(guard)) {
           view.cone.visible = false;
-          return showMarker(view, guard, seconds);
+          return showMarker(view, guard, seconds, dt);
         }
         const sight = sightOf(escape);
         const sees = sightRange(view.kind, light, sight);
@@ -683,7 +729,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         tint.setHex(STAGE[guard.state].colour);
         view.fan.color.lerp(tint, Math.min(1, dt * CONE_TINT));
         view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
-        showMarker(view, guard, seconds);
+        showMarker(view, guard, seconds, dt);
       });
       const drone = escape.drone;
       if (drone) {

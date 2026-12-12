@@ -1,6 +1,7 @@
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { yawTowards } from './patrol';
-import { hasLineOfFire, noticeRate, startSearch, type Guard, type GuardKind } from './stealth';
+import { startSearch, type Guard } from './guardBehaviour';
+import { hasLineOfFire, noticeRate, type GuardKind } from './stealth';
 
 /**
  * Armed aliens shoot back (#186). Once Danilo has the blaster, a full "!"
@@ -40,7 +41,8 @@ export const draw = (guard: Guard, from: CellCenter | null = guard.lookAt): Guar
   alert: 1,
   lookAt: from && { x: from.x, z: from.z },
   fight: 0,
-  investigation: null,
+  way: [],
+  search: null,
   task: null,
   patrol: { ...guard.patrol, moving: false }
 });

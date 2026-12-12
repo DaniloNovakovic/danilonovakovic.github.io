@@ -14,7 +14,7 @@ import {
 import { REAL_WORLD_EYE_HEIGHT, type CellCenter } from './labRoom';
 import { CALM, SHIP_ALERT, type AlertLevel } from './shipAlert';
 import { yawTowards } from './patrol';
-import type { Guard } from './stealth';
+import type { Guard } from './guardBehaviour';
 import type { Noise } from './throwables';
 import { DECK_ESCAPE as PLAN } from './shipDeck';
 
@@ -54,7 +54,10 @@ describe('a shot', () => {
     expect(noise!.reach).toBeGreaterThanOrEqual(10);
     expect(escape.guards.slice(0, 2).map(({ state }) => state)).toEqual(['patrol', 'patrol']);
     const heard = stepEscape(PLAN, escape, null, DT, [noise!]);
-    expect(officer(heard).state).toBe('investigating');
+    // It turns to the bang first (#267), then walks over.
+    expect(officer(heard).state).toBe('suspicious');
+    expect(officer(heard).lead).toBe('noise');
+    expect(officer(run(heard, null, 4, (now) => officer(now).state !== 'suspicious')).state).toBe('investigating');
   });
 });
 
@@ -70,6 +73,9 @@ describe('an alien that saw Danilo shoot', () => {
     expect(raised.shipAlert.source).toEqual({ cause: 'panel', id: 'post', spot: { floor: 'deck', at: stand } });
     expect(raised.shipAlert.lastSeen).toEqual({ floor: 'deck', at: IN_ITS_EYE });
     expect(raised.record.alarms).toBe(1);
+    // Everyone free on the deck answers it (#267): the researcher hunts towards where Danilo was seen.
+    expect(raised.guards[0].state).toBe('hunting');
+    expect(raised.guards[0].lookAt).toEqual(IN_ITS_EYE);
   });
 
   it('is stopped by stunning it on the way: no alarm', () => {
@@ -187,9 +193,13 @@ describe('a stunned alien, found', () => {
   };
   const researcher = (escape: Escape) => escape.guards[0];
 
-  it('is shaken awake by the one that finds it (about 5 s, kneeling), then both search; no alarm', () => {
+  it('is shaken awake by the one that finds it (about 5 s, kneeling), then both search; the ship goes to search, not alarm', () => {
     const found = run(bodyInThePost(), null, 5, (now) => officer(now).state === 'reviving');
     expect(officer(found).state).toBe('reviving');
+    // Found, it's called in (#267): the ship goes to alert, the body the source.
+    expect(level(found)).toBe('alert');
+    expect(found.shipAlert.source).toMatchObject({ cause: 'body', id: 'alien:0' });
+    expect(found.record.searches).toBe(1);
     // Over to it, then kneeling and shaking it.
     const kneeling = run(found, null, 15, (now) => {
       const { task } = officer(now);
@@ -202,7 +212,7 @@ describe('a stunned alien, found', () => {
     expect(researcher(woken).state).toBe('searching');
     expect(researcher(woken).hits).toBe(0);
     expect(officer(woken).state).toBe('searching');
-    expect(level(woken)).toBe('calm');
+    expect(level(woken)).toBe('alert');
   });
 });
 

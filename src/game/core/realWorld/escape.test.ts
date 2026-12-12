@@ -284,7 +284,8 @@ describe('sneaking to the blaster', () => {
     );
     // From the laundry's doorway, lob it over towards the corridor's end: the officer goes to look.
     bot.clatter(13.5, 31);
-    expect(bot.escape.guards[1].state).toBe('investigating');
+    // It turns to the clatter first (#267), then walks over.
+    expect(bot.escape.guards[1].state).toBe('suspicious');
     bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 36);
     bot.walk([4.5, 38.5], [4.5, 41], [ARMOURY_FRONT.x, ARMOURY_FRONT.z]);
     expect(bot.caughtEver).toBe(false);

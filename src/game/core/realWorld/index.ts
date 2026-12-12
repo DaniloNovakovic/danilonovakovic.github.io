@@ -77,21 +77,17 @@ export { ARMOURY_CAMERA, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } f
 export {
   clarity,
   exposure,
-  isDozing,
-  isFighting,
   lightAt,
   SIGHT,
   sightFan,
   sightRange,
-  STEALTH,
   FLOOR_LIGHT,
   lightShapeOf,
   STRIP,
   stripLight,
-  type Guard,
-  type GuardKind,
-  type GuardState
+  type GuardKind
 } from './stealth';
+export { callFor, isDozing, isFighting, SUSPICIOUS, type Guard, type GuardState } from './guardBehaviour';
 export type { Noise } from './throwables';
 export { ductCells, floorGrateCentre, grateCentre, isOpenDuct, mouthOf, type DuctCell } from './vent';
 export type { Walker, WalkInput } from './walker';

@@ -58,18 +58,19 @@ import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
 import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './shootBack';
 import { alertEffect, CALM, isRaised, raiseShipAlert, stepShipAlert, stirShipAlert, type ShipAlert } from './shipAlert';
 import {
+  answerAlarm,
   isDozing,
   isFighting,
   isFree,
   isOutOfIt,
-  noticeRate,
   startGuard,
   startSearch,
   stepGuard,
   wake,
   type Guard,
   type GuardPlan
-} from './stealth';
+} from './guardBehaviour';
+import { noticeRate } from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -787,8 +788,8 @@ function stepDeck(
   const doorOpen = serviceDoorOpen(plan, escape, drone);
   const { guards: stepped, shots, raised: panel } = stepAliens(plan, escape, player, doorOpen, dt, heard);
   const { guards, breakTime } = stepAnyBreak(plan, escape, stepped, doorOpen, dt);
-  // A body found: the finder goes over to shake it awake; one shaken long enough comes to.
-  spotBodies(plan.room, plan.guards, guards, doorOpen, sightOf(escape));
+  // A body found: the finder goes over to shake it awake, calling it in; one shaken long enough comes to.
+  const bodies = spotBodies(plan.room, plan.guards, guards, doorOpen, sightOf(escape));
   wakeBodies(plan.room, guards, doorOpen);
   const cageSeen = escape.cageOpen
     ? spotOpenArmoury(plan, guards, escape.cageSeen, doorOpen, sightOf(escape))
@@ -812,24 +813,53 @@ function stepDeck(
     checkpoint,
     caught
   };
-  const raises = { panel, deckCamera: watched.raised.deck, upstairsCamera: watched.raised.upstairs };
-  return withAlert(next, stepAlert(plan, next, { player, upstairs }, raises, dt));
+  const raises = {
+    panel,
+    deckCamera: watched.raised.deck,
+    upstairsCamera: watched.raised.upstairs,
+    body: bodies[0] ?? null
+  };
+  const shipAlert = stepAlert(plan, next, { player, upstairs }, raises, dt);
+  return withAlert(answerAlarms(plan, next, shipAlert, raises), shipAlert);
 }
 
-/** What raised the ship's alert this frame: an alarm panel pressed, a camera on either floor (each by index). */
+/**
+ * What raised the ship's alert this frame: an alarm panel pressed, a camera on
+ * either floor, a body found (each by index).
+ */
 interface Raises {
   panel: RaisedAt | null;
   deckCamera: number | null;
   upstairsCamera: number | null;
+  body: number | null;
+}
+
+/**
+ * The ship raised to alarm this frame (#267): every free alien on the deck
+ * hunts towards where Danilo was last seen (or, unseen, what raised it), if
+ * that's on the deck. One raised upstairs, nobody down here can get to.
+ */
+function answerAlarms(plan: EscapePlan, escape: Escape, alert: ShipAlert, raises: Raises): Escape {
+  const raised = raises.panel !== null || raises.deckCamera !== null || raises.upstairsCamera !== null;
+  if (!raised || alert.level !== 'alarm') return escape;
+  const spot = [alert.lastSeen, alert.source?.spot].find((each) => each?.floor === 'deck');
+  if (!spot) return escape;
+  const guards = escape.guards.map((guard) => answerAlarm(plan.room, guard, spot.at, escape.doorOpen));
+  return { ...escape, guards };
 }
 
 /**
  * The ship's alert after this frame (#265), `escape` the rest of the frame
  * already stepped: it comes down if nobody has seen Danilo for long enough,
- * then anything that raised it this frame raises it to `alarm`.
+ * then a body found raises it to `alert`, and a panel or a camera to `alarm`.
  */
 function stepAlert(plan: EscapePlan, escape: Escape, where: Whereabouts, raises: Raises, dt: number): ShipAlert {
   let alert = stepShipAlert(escape.shipAlert, seenAt(plan, escape, where), dt);
+  if (raises.body !== null) {
+    const { x, z } = escape.guards[raises.body].patrol;
+    const source = { cause: 'body', id: `alien:${raises.body}`, spot: { floor: 'deck', at: { x, z } } } as const;
+    alert = raiseShipAlert(alert, 'alert', source);
+  }
   if (raises.panel) {
     const { id, stand } = plan.alarm.panels[raises.panel.panel];
     const source = { cause: 'panel', id, spot: { floor: 'deck', at: { x: stand.x, z: stand.z } } } as const;
