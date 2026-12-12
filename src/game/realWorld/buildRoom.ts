@@ -8,14 +8,18 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
+  Path,
   PlaneGeometry,
   PointLight,
   RepeatWrapping,
+  Shape,
+  ShapeGeometry,
   SRGBColorSpace,
   type Material,
   type Object3D
 } from 'three';
 import {
+  autoDoorOpen,
   autoDoorsOf,
   cellAt,
   distanceTo,
@@ -28,6 +32,7 @@ import {
   isSolidAt,
   ARMOURY_DOOR,
   GLASS,
+  paneFacesZ,
   lightAt,
   NEIGHBOURS,
   REAL_WORLD_CELL as CELL,
@@ -41,6 +46,7 @@ import {
   VENT_CELL,
   type Area,
   type AutoDoor,
+  type CellCenter,
   type Facing,
   type Footprint,
   type FurnitureKind,
@@ -121,7 +127,8 @@ import { dryerStack, foldingTable, hamper, linenLine, noticeBoard } from './laun
 import { droneDock, drums, janitorCart, lampShelf, mopBucket } from './storeProps';
 import { makeToon, NIGHT_LAB } from './toon';
 
-function floorTexture(map: RealWorldMap) {
+/** A floor tile a cell across, for a floor laid out in metres (its UVs are its metres). */
+function floorTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const g = canvas.getContext('2d');
@@ -140,14 +147,11 @@ function floorTexture(map: RealWorldMap) {
   }
   const texture = new CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(widthOf(map), map.length);
+  texture.repeat.set(1 / CELL, 1 / CELL);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
-
-/** How many cells across the plan is at its widest. */
-const widthOf = (map: RealWorldMap) => Math.max(...map.map((row) => row.length));
 
 /** The way out of wall cell (cx, cz) into the room: its first open side. */
 function openSide(map: RealWorldMap, cx: number, cz: number): readonly [number, number] | null {
@@ -264,18 +268,20 @@ function addWindowCell(root: Group, map: RealWorldMap, cell: Cell, material: Mat
 const SKY = { distance: 5, width: 90, height: 50 };
 
 /**
- * Interior glass (`G`, #210): a waist-high base and a header, the wall's
- * depth, with a pane on each room's face; a post only where a run of glass
- * ends, so a row of them is one long pane. The pane facing the brighter room
- * catches a little of its light: two faint streaks, the way lit glass shows
- * the room back to itself.
+ * Interior glass (`G`, #210, #253): one thin pane down the middle of its cell,
+ * along the wall it's set in (the core's `paneFacesZ`), in a slim frame: a
+ * waist-high sill under it, a header over it, `depth` thick. Either side of
+ * it the cell is floor, each room's own, right up to the glass. A post only
+ * where a run of glass ends, so a row of them is one long pane. The face
+ * towards the brighter room catches a little of its light: two faint streaks,
+ * the way lit glass shows the room back to itself.
  */
 const PARTITION = {
   sill: 0.9,
   top: 2.85,
+  depth: 0.14,
   post: 0.12,
-  rail: 0.08,
-  inset: 0.06,
+  rail: 0.06,
   streak: { width: 0.1, height: 1.3, tilt: 0.55 }
 };
 
@@ -288,44 +294,61 @@ function addGlassCell(
 ) {
   const material = materials.wall;
   const map = room.walls;
-  const opening = PARTITION.top - PARTITION.sill;
-  root.add(mesh(new BoxGeometry(CELL, PARTITION.sill, CELL), material, cell.cx, PARTITION.sill / 2, cell.cz));
-  root.add(mesh(new BoxGeometry(CELL, H - PARTITION.top, CELL), material, cell.cx, (H + PARTITION.top) / 2, cell.cz));
-  // The base's top in the trim colour: a ledge under the glass, not more floor.
-  root.add(mesh(new BoxGeometry(CELL, 0.03, CELL), materials.trim, cell.cx, PARTITION.sill + 0.015, cell.cz));
-  const sides = openSidesByLight(room, cell.cx, cell.cz);
-  const lit = sides.length > 1 ? sides[0] : null;
-  for (const side of sides) {
-    const face = new Group();
-    face.position.set(cell.cx, 0, cell.cz);
-    face.rotation.y = Math.atan2(side[0], side[1]);
-    const out = CELL / 2 - PARTITION.inset;
-    face.add(
-      noInk(mesh(new PlaneGeometry(CELL, opening), pane))
-        .translateY(PARTITION.sill + opening / 2)
-        .translateZ(out)
+  const { sill, top, depth } = PARTITION;
+  const opening = top - sill;
+  const facesZ = paneFacesZ(map, Math.floor(cell.cx / CELL), Math.floor(cell.cz / CELL));
+  // Turned so its +z looks into the brighter of the two rooms.
+  const sides = openSidesByLight(room, cell.cx, cell.cz).filter(([dx]) => (dx === 0) === facesZ);
+  const [lx, lz] = sides[0] ?? (facesZ ? [0, 1] : [1, 0]);
+  const frame = new Group();
+  frame.position.set(cell.cx, 0, cell.cz);
+  frame.rotation.y = Math.atan2(lx, lz);
+  frame.add(mesh(new BoxGeometry(CELL, sill, depth), material, 0, sill / 2, 0));
+  frame.add(mesh(new BoxGeometry(CELL, H - top, depth), material, 0, (H + top) / 2, 0));
+  frame.add(noInk(mesh(new PlaneGeometry(CELL, opening), pane, 0, sill + opening / 2, 0)));
+  // A rail along the pane's foot and head, in the trim colour, so the pane reads as set in a frame.
+  for (const y of [sill, top])
+    frame.add(mesh(new BoxGeometry(CELL, PARTITION.rail, depth + 0.04), materials.trim, 0, y));
+  for (const end of [-1, 1] as const) {
+    // Along the pane, towards this end, in the world.
+    const beyond = { x: cell.cx + lz * end * CELL, z: cell.cz - lx * end * CELL };
+    if (cellAt(map, beyond.x, beyond.z) !== GLASS)
+      addPaneEnd(frame, end, isSolidAt(map, beyond.x, beyond.z), materials);
+  }
+  if (sides.length > 1) addSheen(frame, sheen);
+  root.add(frame);
+}
+
+/**
+ * Where a run of glass ends (`end`, -1 or 1 along the pane): a post, and, if
+ * a wall carries on past it, the skirting along that wall on each side of the
+ * pane, where the floor runs up to it.
+ */
+function addPaneEnd(frame: Group, end: -1 | 1, walled: boolean, materials: CellMaterials) {
+  const { sill, top, depth, post } = PARTITION;
+  const opening = top - sill;
+  frame.add(mesh(new BoxGeometry(post, opening, depth), materials.wall, (end * (CELL - post)) / 2, sill + opening / 2));
+  if (!walled) return;
+  const length = CELL / 2 - depth / 2;
+  for (const face of [-1, 1]) {
+    const skirting = new BoxGeometry(0.25, SKIRTING_HEIGHT, length);
+    frame.add(mesh(skirting, materials.trim, end * (CELL / 2 - 0.12), 0.17, face * (depth / 2 + length / 2)));
+  }
+}
+
+/** Two faint streaks on the pane's face towards the brighter room (the frame's +z). */
+function addSheen(frame: Group, sheen: Material) {
+  const { sill, top, streak } = PARTITION;
+  for (const along of [-0.3, -0.15]) {
+    const plane = mesh(
+      new PlaneGeometry(streak.width, streak.height),
+      sheen,
+      along * CELL,
+      sill + (top - sill) * 0.55,
+      0.02
     );
-    // A rail along the pane's foot and head, so the pane reads as set in a frame.
-    for (const y of [PARTITION.sill, PARTITION.top])
-      face.add(mesh(new BoxGeometry(CELL, PARTITION.rail, PARTITION.rail), materials.trim, 0, y, out));
-    // Posts where the run of glass ends: along the face, at either end.
-    for (const end of [-1, 1] as const) {
-      const [ax, az] = [side[1] * end, -side[0] * end];
-      if (cellAt(map, cell.cx + ax * CELL, cell.cz + az * CELL) === GLASS) continue;
-      const post = new BoxGeometry(PARTITION.post, opening, PARTITION.post);
-      face.add(mesh(post, material, (end * (CELL - PARTITION.post)) / 2, PARTITION.sill + opening / 2, out));
-    }
-    if (side === lit) {
-      for (const along of [-0.3, -0.15]) {
-        const { width, height, tilt } = PARTITION.streak;
-        const streak = noInk(
-          mesh(new PlaneGeometry(width, height), sheen, along * CELL, PARTITION.sill + opening * 0.55, out + 0.01)
-        );
-        streak.rotation.z = tilt;
-        face.add(streak);
-      }
-    }
-    root.add(face);
+    plane.rotation.z = streak.tilt;
+    frame.add(noInk(plane));
   }
 }
 
@@ -699,6 +722,8 @@ function addFloorCell(
     const [dx, dz] = side;
     if (!isSolidAt(map, cx + dx * CELL, cz + dz * CELL)) continue;
     const wall = cellAt(map, cx + dx * CELL, cz + dz * CELL);
+    // Glass is a pane down the middle of its cell: the floor runs on up to it, no wall face here.
+    if (wall === GLASS) continue;
     addSkirting(root, cx, cz, side, materials.trim, skirtingGap(wall));
     if (wall !== '#') continue;
     const span = finish ? finishSpan(room, cx, cz, side) : 0;
@@ -976,22 +1001,57 @@ function cellBounds(map: RealWorldMap, keep: (cx: number, cz: number, char: stri
   return bounds;
 }
 
+/**
+ * Where the room's floor is cut away: under each of its vent's floor grates
+ * (#254), where the duct runs over the room below. The plan's box of floor
+ * runs under the service chase the duct crawls through, so without the cut
+ * the floor shuts off the view down through the slats.
+ */
+const floorHoles = (room: RealWorldRoom): Hole[] =>
+  room.vent ? ductCells(room.vent).filter(({ char }) => char === 'g' || char === 'o') : [];
+
+/** A `VENT_CELL`-wide square round `hole`, as a path in the floor's shape (its y is the world's -z). */
+function holePath({ x, z }: Hole) {
+  const half = VENT_CELL / 2;
+  const path = new Path();
+  path.moveTo(x - half, -(z - half));
+  path.lineTo(x - half, -(z + half));
+  path.lineTo(x + half, -(z + half));
+  path.lineTo(x + half, -(z - half));
+  path.closePath();
+  return path;
+}
+
+/**
+ * The floor over [x0, x1] × [z0, z1] (metres), cut round `holes`. Laid out in
+ * the world's own metres, so its tiles line up with the cells (a tile a cell).
+ */
+function floorOver(material: Material, x0: number, x1: number, z0: number, z1: number, holes: readonly Hole[]) {
+  const outline = new Shape();
+  outline.moveTo(x0, -z0);
+  outline.lineTo(x1, -z0);
+  outline.lineTo(x1, -z1);
+  outline.lineTo(x0, -z1);
+  outline.closePath();
+  outline.holes.push(...holes.filter(({ x, z }) => x > x0 && x < x1 && z > z0 && z < z1).map(holePath));
+  const floor = new Mesh(new ShapeGeometry(outline), material);
+  floor.rotation.x = -Math.PI / 2;
+  return floor;
+}
+
 /** The floor tiles under the cells `keep` builds, and the ceiling over the open ones, with holes for hatches and skylights. */
 function floorAndCeiling(kit: PropKit, room: RealWorldRoom, keep: (cx: number, cz: number, char: string) => boolean) {
   const map = room.walls;
   const { x0, z0, x1, z1 } = cellBounds(map, keep);
-  const texture = floorTexture(map);
-  texture.repeat.set(x1 - x0, z1 - z0);
-  const floor = new Mesh(new PlaneGeometry((x1 - x0) * CELL, (z1 - z0) * CELL), kit.toon(0xffffff, { map: texture }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(((x0 + x1) / 2) * CELL, 0, ((z0 + z1) / 2) * CELL);
+  const floorMaterial = kit.toon(0xffffff, { map: floorTexture() });
+  const floor = floorOver(floorMaterial, x0 * CELL, x1 * CELL, z0 * CELL, z1 * CELL, floorHoles(room));
   const material = kit.toon(NIGHT_LAB.ceiling);
   const holes = [...(room.hatch ? [room.hatch] : []), ...(room.skylights ?? [])];
   const ceiling: Mesh[] = [];
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
       if (!keep((xi + 0.5) * CELL, (zi + 0.5) * CELL, char)) return;
-      if (char === '.' || char === 'S' || char === 'L' || char === 'F' || char === ARMOURY_DOOR || char === 'P')
+      if ('.SLFP'.includes(char) || char === ARMOURY_DOOR || char === GLASS)
         ceiling.push(...ceilingOver(material, xi * CELL, zi * CELL, holes));
     });
   });
@@ -1071,6 +1131,14 @@ function addAutoDoor(root: Group, door: AutoDoor, kit: PropKit): ServiceDoorView
   view.root.rotation.y = door.alongZ ? 0 : Math.PI / 2;
   root.add(view.root);
   return view;
+}
+
+/**
+ * Slide each of `room`'s sliding doors (`P`) open for whoever in `openers`
+ * (`doorOpenersOn` the room's floor) is at it, and shut once they've gone (#259).
+ */
+export function showAutoDoors(room: Pick<BuiltRoom, 'autoDoors'>, openers: readonly CellCenter[]) {
+  for (const { door, view } of room.autoDoors) view.setOpen(autoDoorOpen(door, openers));
 }
 
 function dispose(root: Group) {

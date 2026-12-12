@@ -14,7 +14,6 @@ import {
   type Object3D
 } from 'three';
 import {
-  autoDoorOpen,
   BLASTER,
   deckRoom,
   GLIMPSE,
@@ -674,9 +673,6 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         body.pose(seconds, drone.patrol.moving);
       }
       if (escape.doorOpen) deck.serviceDoor?.setOpen(true);
-      // The laundry door slides open for whoever comes up to it, Danilo or an alien.
-      const near = [player, ...escape.guards.map((guard) => guard.patrol)];
-      for (const { door, view } of deck.autoDoors) view.setOpen(autoDoorOpen(door, near));
       rings.step(dt);
       gem.show(light);
     },
