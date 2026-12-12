@@ -53,6 +53,7 @@ export {
   wakeDrone,
   type AlarmSwitch,
   type DeckSwitch,
+  type Drone,
   type Escape,
   type EscapePlan,
   type StoryStopId,

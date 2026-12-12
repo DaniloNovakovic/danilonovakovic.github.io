@@ -193,9 +193,15 @@ These are for step 2 (the ship plan); none of them is a bug in the deck.
   reason (the bridge crew's own pods, say). Otherwise move them, and the
   hull-breach encounter plays the same with the crew running past you to
   them.
-- **The drones' routes.** Today one drone patrols the corridor. Its round
-  should touch every room it cleans, and its doors (the service door, the
-  sliding doors) should open for it.
+- **The drones' routes.** Built (#255): each drone has its own way. The
+  deck drone goes left: down the corridor, through the security post and
+  the laundry (its sliding doors open for it), a rest in the break room, and
+  home to its dock, round after round. The lift drone goes right, up the
+  corridor to the lift. Where the two share the deck (the storeroom's aisle,
+  the service door, the corridor past the lobby), one drone is in that
+  stretch at a time and the other waits at its edge. A new room for the
+  drones: give each its own way in, and if two ways must share a stretch, add
+  it to the plan's shared stretches (`drones.shared` in `shipDeck.ts`).
 
 ## Step 2: the ship plan
 

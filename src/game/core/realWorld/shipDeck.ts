@@ -446,21 +446,41 @@ export const DECK_ESCAPE: EscapePlan = {
     // The service door's inside face, and the corridor in front of it.
     door: { x: 18, z: 22.5 },
     corridor: { x: 13.5, z: 22.5 },
-    // Out on its round: up and down the corridor, a pause at each end.
-    beat: {
-      mode: 'pingPong',
-      speed: 0.9,
-      turnSpeed: 2,
-      posts: [
-        { x: 13.5, z: 22.5 },
-        { x: 13.5, z: 30.5, wait: 2 },
-        { x: 13.5, z: 22.5 },
-        { x: 13.5, z: 11, wait: 2 }
-      ]
-    },
+    // The first drone's round (#255): left out of the door, down the corridor (away from the second drone's
+    // way up it), across the security post, in by the laundry's far door, up the laundry weaving round the
+    // drying sheets, out into the break room, a rest by the end of the mess table, sweeping up crumbs, and back down the corridor.
+    round: [
+      { x: 13.5, z: 38.6 },
+      { x: 4.6, z: 38.6 },
+      { x: 4.5, z: 33.4 },
+      { x: 6, z: 30.6 },
+      { x: 4.2, z: 25.6 },
+      { x: 4.2, z: 22.9 },
+      { x: 7.8, z: 21.5 },
+      { x: 7.8, z: 18.9 },
+      { x: 6, z: 16.8 },
+      { x: 6, z: 13.4 },
+      { x: 4.5, z: 11.2 },
+      { x: 5, z: 8.4 },
+      { x: 6.1, z: 7.6, wait: 10, look: EAST },
+      { x: 11.5, z: 7.6 },
+      { x: 13.5, z: 8.2 }
+    ],
+    rest: 8,
+    // Where the two drones' ways meet (#255), one drone at a time: the storeroom's aisle and its service door,
+    // and the corridor from the break room's doorway down past the lift lobby to just below the door.
+    shared: [
+      {
+        id: 'serviceLane',
+        areas: [
+          { x0: 15, z0: 21, x1: 24, z1: 24 },
+          { x0: 12, z0: 10.5, x1: 15, z1: 24 }
+        ]
+      }
+    ],
     // The second drone (#232), once the first is out: due upstairs to sweep up the glass from Danilo's pod.
     errand: {
-      // Up the corridor to the lift lobby's pad.
+      // Right out of the door, up the corridor to the lift lobby's pad.
       toLift: [
         { x: 13.5, z: 13.5 },
         { x: 16.5, z: 13.7 }
