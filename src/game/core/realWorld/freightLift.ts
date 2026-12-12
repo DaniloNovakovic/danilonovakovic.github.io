@@ -1,4 +1,5 @@
 import type { Point3 } from './aim';
+import type { Roller } from './droneTraffic';
 import { isInside, REAL_WORLD_CELL, REAL_WORLD_PLAYER_RADIUS, type Area, type CellCenter } from './labRoom';
 import { startPatrol, stepPatrol, type Patrol, type Post, type Route } from './patrol';
 
@@ -240,7 +241,7 @@ export const arrivedWithDanilo = (before: Lift, after: Lift, floor: Floor) =>
  */
 export type ErrandLeg = 'out' | 'wait' | 'board' | 'aboard' | 'riding' | 'toLab' | 'sweep' | 'back' | 'home';
 
-export interface Errand {
+export interface Errand extends Roller {
   dock: number;
   floor: Floor;
   leg: ErrandLeg;
@@ -278,7 +279,7 @@ const homeAlong = (way: readonly Post[]): Post[] => {
 /** Woken on `dock`: off along `way` (out of the storeroom to the lobby's pad). */
 export function startErrand(dock: number, way: readonly Post[]): Errand {
   const route = routeOf(way);
-  return { dock, floor: 'deck', leg: 'out', route, patrol: startPatrol(route), t: 0, way };
+  return { dock, floor: 'deck', leg: 'out', route, patrol: startPatrol(route), t: 0, way, givingWay: null };
 }
 
 /** What the drone wants of the lift this frame. */

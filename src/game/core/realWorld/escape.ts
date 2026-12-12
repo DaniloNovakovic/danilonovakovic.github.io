@@ -54,7 +54,8 @@ import {
   type RealWorldRoom
 } from './labRoom';
 import { audible, type LoudMachine } from './loudMachines';
-import { startPatrol, stepPatrol, type Patrol, type Route } from './patrol';
+import { giveWay, type Roller, type SharedStretch } from './droneTraffic';
+import { startPatrol, stepPatrol, type Post, type Route } from './patrol';
 import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './shootBack';
 import { alertEffect, CALM, isRaised, raiseShipAlert, stepShipAlert, stirShipAlert, type ShipAlert } from './shipAlert';
 import {
@@ -92,9 +93,17 @@ export interface DronePlan {
   docks: readonly CellCenter[];
   /** The service door's inside face; it opens for a drone this close. */
   door: CellCenter;
-  /** Out through the door: where the round starts. */
+  /** Out through the door: where the round starts, and where it comes back to. */
   corridor: CellCenter;
-  beat: Route;
+  /**
+   * The first drone's round (#255), from the corridor outside the service door
+   * and back to it: its own way round the deck, away from the second's.
+   */
+  round: readonly Post[];
+  /** Back on its dock after a round, it rests (charging) this long before the next. */
+  rest: number;
+  /** Where the two drones' ways share the deck: one drone in each at a time (#255). */
+  shared: readonly SharedStretch[];
   /** The second drone's errand upstairs (#232), once the first is out. */
   errand: ErrandPlan;
 }
@@ -180,11 +189,16 @@ export interface EscapePlan {
   upstairs: UpstairsPlan;
 }
 
-/** The drone you woke: which dock it came from, rolling out of the storeroom or out on its round. */
-export interface Drone {
+/**
+ * The first drone you woke (#255): which dock it came from, out on its `round`
+ * (out of the storeroom, round the deck and home again) or `docked`, resting
+ * on its dock `t` seconds before the next.
+ */
+export interface Drone extends Roller {
   dock: number;
-  phase: 'rolling' | 'cleaning';
-  patrol: Patrol;
+  leg: 'round' | 'docked';
+  route: Route;
+  t: number;
 }
 
 export interface Escape {
@@ -284,34 +298,50 @@ export function startArmed(plan: EscapePlan): Escape {
   return (['release', 'blaster'] as const).reduce((escape, what) => operate(plan, escape, what), called);
 }
 
-/** A woken drone's way out: off the dock, to the door, through it. */
-function rollOut(plan: DronePlan, dock: number): Route {
+/**
+ * A woken drone's way out: off the dock, to the door, through it. It stops
+ * at the door while it slides open, if it's `shut`.
+ */
+function wayOut(plan: DronePlan, dock: number, shut = true): Post[] {
   const from = plan.docks[dock];
   const { door, corridor } = plan;
-  return {
-    mode: 'once',
-    speed: DRONE_SPEED,
-    turnSpeed: 2.4,
-    posts: [
-      { x: from.x, z: from.z },
-      { x: from.x, z: door.z },
-      { x: door.x + DOOR_REACH * 0.9, z: door.z, wait: DOOR_WAIT },
-      corridor
-    ]
-  };
+  return [
+    { x: from.x, z: from.z },
+    { x: from.x, z: door.z },
+    { x: door.x + DOOR_REACH * 0.9, z: door.z, ...(shut ? { wait: DOOR_WAIT } : {}) },
+    corridor
+  ];
+}
+
+/**
+ * The first drone's whole round from its dock (#255): out through the door,
+ * round the deck, back in and onto its dock, facing out as it was.
+ */
+function deckRound(plan: DronePlan, dock: number, doorShut: boolean): Route {
+  const out = wayOut(plan, dock, doorShut);
+  const home: Post[] = [...out].reverse().map(({ x, z }) => ({ x, z }));
+  home[home.length - 1] = { ...home[home.length - 1], look: 0 };
+  return { mode: 'once', speed: DRONE_SPEED, turnSpeed: 2.4, posts: [...out, ...plan.round, ...home] };
+}
+
+/** Off on a round from its dock: the route, and stood at its start. */
+function setOff(plan: DronePlan, dock: number, doorShut: boolean): Omit<Drone, 'dock'> {
+  const route = deckRound(plan, dock, doorShut);
+  return { leg: 'round', route, patrol: startPatrol(route), t: 0, givingWay: null };
 }
 
 /**
  * Wake a sleeping drone. The first rolls off for the door, and out on its
- * round. Once it has opened the door, the other wakes to its errand (#232):
- * out to the lift lobby's pad, and up, to sweep up the glass from Danilo's pod.
+ * round (#255): down to the security post, up through the laundry, a rest in
+ * the break room, and home to its dock, round after round. Once it has opened
+ * the door, the other wakes to its errand (#232): up the corridor to the lift
+ * lobby's pad, and up, to sweep up the glass from Danilo's pod.
  */
 export function wakeDrone(plan: EscapePlan, escape: Escape, dock: number): Escape {
   if (!isAsleep(escape, dock) || !plan.drones.docks[dock]) return escape;
-  if (!escape.drone)
-    return { ...escape, drone: { dock, phase: 'rolling', patrol: startPatrol(rollOut(plan.drones, dock)) } };
+  if (!escape.drone) return { ...escape, drone: { dock, ...setOff(plan.drones, dock, !escape.doorOpen) } };
   if (!escape.doorOpen) return escape;
-  return { ...escape, errand: startErrand(dock, [...rollOut(plan.drones, dock).posts, ...plan.drones.errand.toLift]) };
+  return { ...escape, errand: startErrand(dock, [...wayOut(plan.drones, dock, false), ...plan.drones.errand.toLift]) };
 }
 
 /**
@@ -323,10 +353,27 @@ function isAsleep(escape: Escape, dock: number): boolean {
   return !escape.drone || escape.doorOpen;
 }
 
-function stepDrone(plan: DronePlan, drone: Drone, dt: number): Drone {
-  if (drone.phase === 'cleaning') return { ...drone, patrol: stepPatrol(plan.beat, drone.patrol, dt) };
-  const patrol = stepPatrol(rollOut(plan, drone.dock), drone.patrol, dt);
-  return patrol.done ? { ...drone, phase: 'cleaning', patrol: startPatrol(plan.beat) } : { ...drone, patrol };
+/** One frame of the first drone's round, or its rest on its dock between rounds; nobody else in the way. */
+function rollRound(plan: DronePlan, drone: Drone, dt: number): Drone {
+  if (drone.leg === 'docked') {
+    const t = drone.t + dt;
+    return t < plan.rest ? { ...drone, t } : { ...drone, ...setOff(plan, drone.dock, false) };
+  }
+  const patrol = stepPatrol(drone.route, drone.patrol, dt);
+  return patrol.done ? { ...drone, leg: 'docked', t: 0, patrol } : { ...drone, patrol };
+}
+
+/** One frame of the first drone, giving way to the second (at `errand`, if out on the deck) where their ways meet. */
+function stepDrone(plan: DronePlan, drone: Drone, errand: Errand | null, dt: number): Drone {
+  const others = errand?.floor === 'deck' ? [errand.patrol] : [];
+  return giveWay(plan.shared, drone, rollRound(plan, drone, dt), others, dt);
+}
+
+/** One frame of the second drone's errand, giving way on the deck to the first (`drone`, if it's out). */
+function stepErrandDrone(plan: EscapePlan, errand: Errand, drone: Drone | null, lift: Lift, dt: number) {
+  const next = stepErrand(plan.lift, plan.drones.errand, errand, lift, dt);
+  if (!next || !drone || errand.floor !== 'deck' || next.floor !== 'deck') return next;
+  return giveWay(plan.drones.shared, errand, next, [drone.patrol], dt);
 }
 
 /** The sleeping drone under the crosshair and within reach, if any. */
@@ -727,7 +774,8 @@ function stepLiftAndErrand(
       : null;
   const drone = escape.errand && errandWants(escape.errand);
   const lift = stepLift(plan.lift, escape.lift, { danilo, drone }, dt);
-  const errand = escape.errand && stepErrand(plan.lift, plan.drones.errand, escape.errand, lift, dt);
+  // The second drone steps first: reaching a shared stretch on the same frame as the first, it goes first.
+  const errand = escape.errand && stepErrandDrone(plan, escape.errand, escape.drone, lift, dt);
   return {
     lift,
     errand,
@@ -784,7 +832,7 @@ function stepDeck(
 ): Escape {
   const plan = standing(given, escape);
   const heard = audible(plan, escape, noises);
-  const drone = escape.drone && stepDrone(plan.drones, escape.drone, dt);
+  const drone = escape.drone && stepDrone(plan.drones, escape.drone, escape.errand, dt);
   const doorOpen = serviceDoorOpen(plan, escape, drone);
   const { guards: stepped, shots, raised: panel } = stepAliens(plan, escape, player, doorOpen, dt, heard);
   const { guards, breakTime } = stepAnyBreak(plan, escape, stepped, doorOpen, dt);
