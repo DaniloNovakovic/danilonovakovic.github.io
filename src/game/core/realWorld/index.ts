@@ -6,8 +6,13 @@ export { coverageGrid, COVERAGE_MAX_CAMERAS, SURFACE_REACH, type CoverageGrid } 
 export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
 export { eyeOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export {
+  carOpenings,
   LIFT_RIDE_SECONDS,
+  liftIndicator,
   liftOpenAt,
+  liftShownOpen,
+  type CarOpening,
+  type LiftIndicator,
   type Errand,
   type Floor,
   type Lift,

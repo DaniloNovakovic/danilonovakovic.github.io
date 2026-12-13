@@ -1,6 +1,6 @@
 import {
   LIFT_RIDE_SECONDS,
-  liftOpenAt,
+  liftShownOpen,
   type Escape,
   type EscapePlan,
   type Floor,
@@ -9,6 +9,7 @@ import {
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
 import { createPodThunk } from './escapePods';
+import { liftCar } from './liftCar';
 import type { RealWorldAudio } from './realWorldAudio';
 import type { DroneBody } from './storeProps';
 
@@ -32,8 +33,8 @@ export interface LiftRide {
 
 /**
  * The freight lift and the second drone's errand (#232), drawn from the
- * core's `Escape`: the doors on each floor sliding (their lamps red, then
- * green), the lab's door opening for the drone, the drone on the deck or
+ * core's `Escape`: the car on each floor (`liftCar`), the doors on each floor
+ * sliding (their lamps red, then green), the lab's door opening for the drone, the drone on the deck or
  * upstairs, back asleep on its dock after. Riding, the car sets off and stops
  * with a jolt and a thunk, and hums on the way; under reduced motion it's a
  * cut, the doors shut and open on the other floor, with the hum. No rules here.
@@ -48,6 +49,13 @@ export function createLiftRide(
 ): LiftRide {
   const thunk = createPodThunk(audio);
   const rooms: Readonly<Record<Floor, BuiltRoom>> = { deck, upper: lab };
+  // The car on each floor (#256), the same box on both, in whichever part of the floor it's in.
+  const cars = (['deck', 'upper'] as const).map((floor) => {
+    const view = liftCar(rooms[floor].kit, plan.lift, floor);
+    const { car } = plan.lift[floor];
+    rooms[floor].rootAt((car.x0 + car.x1) / 2, (car.z0 + car.z1) / 2).add(view.root);
+    return view;
+  });
   let doors: LiftDoors = 'shut';
   /** Danilo was in the car on its way, last frame. */
   let wasAboard = false;
@@ -121,10 +129,16 @@ export function createLiftRide(
     body.root.rotation.y = turnFor(yaw);
   };
 
-  /** The lift's doors on both floors, and the lab's, as the escape has them. */
-  const showDoors = (escape: Escape) => {
-    const open = liftOpenAt(escape.lift);
-    for (const floor of ['deck', 'upper'] as const) rooms[floor].liftDoor?.setOpen(open === floor);
+  /**
+   * The lift's doors on both floors, the car's and the landing's, and the lab's, as the escape has them:
+   * shutting as soon as it's off, so they're shut before it leaves (#256).
+   */
+  const showDoors = (escape: Escape, seconds: number) => {
+    for (const floor of ['deck', 'upper'] as const) rooms[floor].liftDoor?.setOpen(liftShownOpen(escape.lift, floor));
+    for (const car of cars) {
+      car.show(escape.lift);
+      car.update(seconds);
+    }
     lab.serviceDoor?.setOpen(escape.labDoorOpen);
   };
 
@@ -151,7 +165,7 @@ export function createLiftRide(
   return {
     show(escape, seconds, dt) {
       const { lift } = escape;
-      showDoors(escape);
+      showDoors(escape, seconds);
       showDrone(escape);
       if (escape.errand) bodyOf(escape.errand.dock)?.pose(seconds, escape.errand.patrol.moving);
       const aboard = lift.doors === 'moving' && lift.riders.danilo;
