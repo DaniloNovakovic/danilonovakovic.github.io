@@ -117,7 +117,13 @@ describe('the lab room', () => {
       "the store's aisle": [33, 33.5],
       'the whiteboard': [43.2, 28.3],
       'the pinboard': [53, 32],
-      "the office's visitor chair": [46, 29.6]
+      "the office's visitor chair": [46, 29.6],
+      // The reading corner (#260): in front of the armchair, and the side table with the notebook on it.
+      'the reading chair': [50.4, 34.1],
+      "the side table's notebook": [51.85, 34.5],
+      'the coat stand': [52.6, 29.2],
+      // The night watch's shift journal (#262), behind its workstation's chair.
+      'the shift journal': [7.15, 31.3]
     };
     for (const [name, [x, z]] of Object.entries(spots))
       expect(seen.has(key(...toGrid(x, z))), `${name} cut off`).toBe(true);

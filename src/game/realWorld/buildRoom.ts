@@ -115,16 +115,8 @@ import {
 import { brainScanScreen, oldWorldScreen } from './labScreens';
 import { clipboard, corridorBreaker, deliveryCart, goodsShelf, maintenanceNotice, wardList } from './landingProps';
 import { files, leadDesk, logger, monitorWall, workstation } from './analysisProps';
-import {
-  bookshelf,
-  officeDesk,
-  pinboard,
-  plant,
-  scanBench,
-  storeShelf,
-  storeWallShelf,
-  whiteboard
-} from './archiveProps';
+import { coatStand, pinboard, readingChair, sideTable } from './officeProps';
+import { bookshelf, officeDesk, plant, scanBench, storeShelf, storeWallShelf, whiteboard } from './archiveProps';
 import { dryerStack, foldingTable, hamper, linenLine, noticeBoard } from './laundryProps';
 import { droneDock, drums, janitorCart, lampShelf, mopBucket } from './storeProps';
 import { makeToon, NIGHT_LAB } from './toon';
@@ -857,6 +849,9 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   pinboard: (kit) => pinboard(kit),
   whiteboard: (kit) => whiteboard(kit),
   plant: (kit) => plant(kit),
+  readingChair: (kit) => readingChair(kit),
+  sideTable: (kit) => sideTable(kit),
+  coatStand: (kit) => coatStand(kit),
   bootBench: (kit) => bootBench(kit),
   emergencyLocker: (kit) => emergencyLocker(kit),
   droneFlap: (kit) => droneFlap(kit),

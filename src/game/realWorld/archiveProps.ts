@@ -23,12 +23,13 @@ import { NIGHT_LAB, seededRandom } from './toon';
  */
 
 /**
- * The conclusion on the lead's desk, crossed out and started again, and
- * again (#233). Its wording is Danilo's to sign off.
+ * The conclusion on the lead's whiteboard, crossed out and started again, and
+ * again (#233): each try to file subject 3 as a thing struck through, until
+ * the one left standing is a question (#260). Its wording is Danilo's to sign off.
  */
 const CONCLUSION = {
-  struck: ['Subject 3 is a pattern.', 'Subject 3 is a tool-user.', 'Subject 3 behaves as'],
-  standing: 'Subject 3'
+  struck: ['Subject 3 is a specimen.', 'Subject 3 is a pattern.', 'Subject 3 is a tool-user.'],
+  standing: 'Subject 3 is aware?'
 } as const;
 
 const INK = '#1a1a1a';
@@ -391,7 +392,7 @@ function writeLine(g: CanvasRenderingContext2D, text: string, y: number, struck:
   }
 }
 
-/** The conclusion it keeps crossing out: three tries struck through, the fourth stopped at the subject. */
+/** The conclusion it keeps crossing out: three tries struck through, the fourth a question, left standing. */
 function drawConclusion(g: CanvasRenderingContext2D) {
   g.fillStyle = '#eef0f4';
   g.fillRect(0, 0, 640, 420);
@@ -481,22 +482,6 @@ export function bookshelf(kit: PropKit) {
       );
     }
   }
-  return group;
-}
-
-/** The hammer sketches pinned on the wall, across from the desk, where it looks up at them. */
-export function pinboard(kit: PropKit) {
-  const group = new Group();
-  group.add(mesh(new BoxGeometry(3, 1.2, 0.04), kit.toon(0x8a6a4a), 0, 1.5, -0.005));
-  const sketch = kit.toon(0xffffff, { map: sketchTexture() });
-  const pin = kit.toon(NIGHT_LAB.alert);
-  const random = seededRandom(41);
-  [-1.1, -0.45, 0.2, 0.85].forEach((x, i) => {
-    const y = 1.5 + (i % 2 ? -0.15 : 0.12);
-    const page = noInk(mesh(new PlaneGeometry(0.4, 0.5), sketch, x, y, 0.02));
-    page.rotation.z = (random() - 0.5) * 0.25;
-    group.add(page, mesh(new SphereGeometry(0.02, 6, 4), pin, x, y + 0.22, 0.03));
-  });
   return group;
 }
 
