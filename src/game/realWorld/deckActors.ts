@@ -67,8 +67,13 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
   hunting: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
-  // The combat stub (#269 fills it): a hunter that found Danilo.
+  // Found Danilo on the alarm (#269), turning on him: next it draws.
   combat: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  // On the alarm (#269): an officer holding its post, watching the way in; a researcher running for the
+  // break room, a yellow "!" like fleeing; one pointing Danilo out, calling it in, red.
+  holding: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
+  sheltering: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '!' },
+  pointing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   returning: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
   caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   // Armed (#186): the alert-red tell, then firing.

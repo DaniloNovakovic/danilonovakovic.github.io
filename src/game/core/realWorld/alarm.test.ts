@@ -73,9 +73,10 @@ describe('an alien that saw Danilo shoot', () => {
     expect(raised.shipAlert.source).toEqual({ cause: 'panel', id: 'post', spot: { floor: 'deck', at: stand } });
     expect(raised.shipAlert.lastSeen).toEqual({ floor: 'deck', at: IN_ITS_EYE });
     expect(raised.record.alarms).toBe(1);
-    // Everyone free on the deck answers it (#267): the researcher hunts towards where Danilo was seen.
-    expect(raised.guards[0].state).toBe('hunting');
-    expect(raised.guards[0].lookAt).toEqual(IN_ITS_EYE);
+    // Everyone free on the deck answers it (#267, #269): the researcher runs for the break room, the free officers
+    // hunt towards where Danilo was seen.
+    expect(raised.guards[0].state).toBe('sheltering');
+    expect(raised.guards.find((guard) => guard.state === 'hunting')?.lookAt).toEqual(IN_ITS_EYE);
   });
 
   it('is stopped by stunning it on the way: no alarm', () => {

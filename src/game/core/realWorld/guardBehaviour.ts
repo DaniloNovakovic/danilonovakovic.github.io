@@ -1,3 +1,4 @@
+import type { Floor } from './freightLift';
 import { floorAround, hears, wayTo } from './hearing';
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import {
@@ -9,6 +10,7 @@ import {
   walkToward,
   yawTowards,
   type Patrol,
+  type Post,
   type Route
 } from './patrol';
 import { hasLineOfSight, lightAt, noticeRate, STEALTH, throughGlass, type Eye, type GuardKind } from './stealth';
@@ -25,9 +27,16 @@ import type { Noise } from './throwables';
  *  suspicious ── sure, then loses you / turned to the noise ──▶ investigating (walk over)
  *  investigating ── there ──▶ searching (look round the spot, then the hiding spots near it)
  *  searching ── nothing found ──▶ returning (back to its round, wary for a while)
- *  any free guard ── the ship goes to alarm (answerAlarm) ──▶ hunting (to the spot) ──▶ searching
- *  hunting ── finds you ──▶ combat (stub, #269) ── loses you ──▶ searching
- *  any of these ── meter full ──▶ caught
+ *  the ship goes to alarm (#269; who answers: `alarmResponse.ts`):
+ *    an officer ── answerAlarm ──▶ hunting (to the spot) ──▶ searching
+ *    an officer posted in its room ── holdPost ──▶ holding (at its post, facing the way in)
+ *    a researcher ── takeShelter ──▶ sheltering (the break room) ── sees you ──▶ pointing (calls it in)
+ *    an officer on the other floor ── by the lift (`guardLift.ts`) ──▶ hunting up there
+ *  hunting / holding / any officer at alarm ── sees you ──▶ combat ── turned on you ──▶ drawing (`shootBack`)
+ *  combat ── loses you ──▶ searching (a posted one: back to holding)
+ *  the ship comes down (standDown): alarm ▶ alert, the posted and the sheltering go back;
+ *    alert ▶ calm, everyone goes back to its round (one away from its floor, by the lift)
+ *  any of these ── meter full ──▶ caught (at alarm an officer shoots instead; a researcher never catches)
  * ```
  *
  * The other states belong to the tasks and events round it, which hand the
@@ -43,7 +52,14 @@ import type { Noise } from './throwables';
 export interface GuardPlan {
   kind: GuardKind;
   route: Route;
+  /** The floor its round is on: the deck unless it says. */
+  floor?: Floor;
+  /** A researcher's place of safety on an alarm (#269): the break room, say. None: it shelters where it stands. */
+  shelter?: CellCenter;
 }
+
+/** The floor `plan`'s round is on. */
+export const homeFloor = (plan: GuardPlan): Floor => plan.floor ?? 'deck';
 
 /** The machine's own states: what it does about what it sees and hears. */
 export type MindState =
@@ -54,6 +70,9 @@ export type MindState =
   | 'searching'
   | 'hunting'
   | 'combat'
+  | 'holding'
+  | 'sheltering'
+  | 'pointing'
   | 'returning'
   | 'caught';
 
@@ -74,6 +93,9 @@ const MIND_STATES: ReadonlySet<GuardState> = new Set<MindState>([
   'searching',
   'hunting',
   'combat',
+  'holding',
+  'sheltering',
+  'pointing',
   'returning',
   'caught'
 ]);
@@ -95,7 +117,21 @@ export type Lead = 'sight' | 'noise' | 'clue' | 'alarm';
  */
 export type GuardTask =
   | { kind: 'raise'; panel: number; way: CellCenter[]; pressed: number; seen: CellCenter }
-  | { kind: 'revive'; body: number; way: CellCenter[]; shaken: number };
+  | { kind: 'revive'; body: number; way: CellCenter[]; shaken: number }
+  | LiftTrip;
+
+/**
+ * A ride in the freight lift to `to` (#269, `guardLift.ts`): walking `way` to
+ * the pad, waiting for the car, walking in, riding, walking out; then hunting
+ * `then` up there, or (null) back to its round.
+ */
+export interface LiftTrip {
+  kind: 'lift';
+  leg: 'toLift' | 'wait' | 'board' | 'aboard' | 'riding' | 'out';
+  to: Floor;
+  then: CellCenter | null;
+  way: CellCenter[];
+}
 
 /** A search under way: the spot it's looking round now, the hiding spots still to check. */
 export interface Search {
@@ -109,6 +145,8 @@ export interface Search {
 }
 
 export interface Guard {
+  /** The floor it's on: its own, or the other one, answering an alarm (#269). */
+  floor: Floor;
   patrol: Patrol;
   /** The meter, 0..1: how sure it is it's seen someone. Full is caught. */
   alert: number;
@@ -172,13 +210,17 @@ export const SEARCH = {
 } as const;
 
 /** Hunting (the ship on alarm), it runs; a new alarm spot within `sameSpot` of the one it's after is the same. */
-const HUNT = { run: 1.5, sameSpot: 3 } as const;
+export const HUNT = { run: 1.5, sameSpot: 3 } as const;
 
 /**
- * The combat stub (#269 fills it): a hunter that finds Danilo stands, turns on
- * him quicker than it would just staring, and makes him out quicker.
+ * Combat (#269): an officer that finds Danilo on the alarm stands, turns on
+ * him quicker than it would just staring, and makes him out quicker. Turned
+ * on him (`readyToDraw`), it draws: `shootBack`'s warning beat, then shots.
  */
 const COMBAT = { fill: 1.5, turn: 2 } as const;
+
+/** A round whose posts all stand within this of the first is a post (a desk, a seat): it holds it on an alarm. */
+const POSTED_WITHIN = 0.5;
 
 /** After a search it stays wary this long: it makes you out this much quicker. */
 export const WARY = { seconds: 45, fill: 1.4 } as const;
@@ -192,6 +234,7 @@ const FULL_THROUGH_GLASS = 0.99;
 export function startGuard(plan: GuardPlan): Guard {
   const patrol = startPatrol(plan.route);
   return {
+    floor: homeFloor(plan),
     patrol,
     alert: 0,
     state: atDozingPost(plan.route, patrol) ? 'dozing' : 'patrol',
@@ -220,12 +263,15 @@ export const isDozing = (guard: Guard) => guard.state === 'dozing';
 export const isOutOfIt = (guard: Guard) =>
   guard.state === 'caught' || guard.state === 'stunned' || guard.state === 'gone';
 
+/** Off to safety on the alarm, or there pointing Danilo out (#269): a researcher, minding nothing else. */
+export const isSheltering = (guard: Guard) => guard.state === 'sheltering' || guard.state === 'pointing';
+
 /** Drawing on Danilo or firing at him: `shootBack` steps it, not its round. */
 export const isFighting = (guard: Guard) => guard.state === 'drawing' || guard.state === 'firing';
 
 /**
  * Free to notice what Danilo's up to (him shooting, a body, the cage standing
- * open, the alarm): not out of it, fighting, in combat, fleeing, on a task, or dozing.
+ * open, the alarm): not out of it, fighting, in combat, fleeing, sheltering, on a task, or dozing.
  */
 export const isFree = (guard: Guard) =>
   !isOutOfIt(guard) &&
@@ -233,7 +279,12 @@ export const isFree = (guard: Guard) =>
   !guard.task &&
   guard.state !== 'fleeing' &&
   guard.state !== 'combat' &&
+  !isSheltering(guard) &&
   !isDozing(guard);
+
+/** Posted (#269): its round keeps it at one spot, a desk or a seat. On an alarm it holds it. */
+export const isPosted = ({ posts }: Route) =>
+  posts.every((post) => Math.hypot(post.x - posts[0].x, post.z - posts[0].z) < POSTED_WITHIN);
 
 /** Off its round, it remembers where it left it (once: a second distraction doesn't move it). */
 const leftFrom = (guard: Guard): Eye => guard.left ?? { x: guard.patrol.x, z: guard.patrol.z, yaw: guard.patrol.yaw };
@@ -291,6 +342,11 @@ export function answerAlarm(room: RealWorldRoom, guard: Guard, at: CellCenter, d
   if (!isFree(guard) || (guard.state === 'suspicious' && guard.lead === 'sight')) return guard;
   const after = guard.state === 'hunting' || guard.state === 'searching' || guard.state === 'investigating';
   if (after && near(guard.lookAt, at, HUNT.sameSpot)) return guard;
+  return huntTo(room, guard, at, doorsOpen);
+}
+
+/** Off at a run to `at`, then a search round it; unchanged if it has no way there. */
+export function huntTo(room: RealWorldRoom, guard: Guard, at: CellCenter, doorsOpen: boolean): Guard {
   const way = wayTo(room, guard.patrol, at, doorsOpen);
   if (!way) return guard;
   return enter(guard, 'hunting', {
@@ -299,9 +355,88 @@ export function answerAlarm(room: RealWorldRoom, guard: Guard, at: CellCenter, d
     way: shortOf(way, guard.patrol),
     search: null,
     left: leftFrom(guard),
+    task: null,
     woken: true
   });
 }
+
+/**
+ * The ship went to alarm and this officer is posted in its room (#269): it
+ * goes back to `post` if it's off it, and holds it, facing the way in (the
+ * first stretch of its way out towards the alarm at `at`; no way: towards
+ * `at`), to shoot on sight. Not one staring at Danilo already, or busy.
+ */
+export function holdPost(room: RealWorldRoom, guard: Guard, post: Post, at: CellCenter, doorsOpen: boolean): Guard {
+  if (!isFree(guard) || (guard.state === 'suspicious' && guard.lead === 'sight')) return guard;
+  if (guard.state === 'holding') return guard;
+  const wayIn = wayTo(room, post, at, doorsOpen)?.[0] ?? at;
+  const way = near(guard.patrol, post, POSTED_WITHIN) ? [] : (wayTo(room, guard.patrol, post, doorsOpen) ?? []);
+  return enter(guard, 'holding', {
+    lookAt: spot(wayIn),
+    lead: 'alarm',
+    way,
+    search: null,
+    left: leftFrom(guard),
+    woken: true
+  });
+}
+
+/**
+ * The ship went to alarm and this is a researcher (#269): it doesn't fight. It
+ * runs for `shelter` (the break room, say) and waits there, facing the way in
+ * (as `holdPost` does, from the alarm at `at`); seeing Danilo, it points him
+ * out (`pointing`). Not one busy (on a task, fighting, out of it, fleeing) or already sheltering.
+ */
+export function takeShelter(
+  room: RealWorldRoom,
+  guard: Guard,
+  shelter: CellCenter,
+  at: CellCenter,
+  doorsOpen: boolean
+): Guard {
+  if (isSheltering(guard) || isOutOfIt(guard) || isFighting(guard) || guard.task || guard.state === 'fleeing')
+    return guard;
+  const wayIn = wayTo(room, shelter, at, doorsOpen)?.[0] ?? at;
+  return enter(guard, 'sheltering', {
+    lookAt: spot(wayIn),
+    lead: 'alarm',
+    way: wayTo(room, guard.patrol, shelter, doorsOpen) ?? [],
+    search: null,
+    left: leftFrom(guard),
+    woken: true
+  });
+}
+
+/** Saw Danilo on its way somewhere (a ride in the lift, say): it drops it and engages him. */
+export const engage = (guard: Guard, at: CellCenter): Guard =>
+  enter(guard, 'combat', { lookAt: spot(at), lead: 'sight', way: [], search: null, task: null, woken: true });
+
+/**
+ * Combat, turned on Danilo (#269): an officer at alarm draws now, the warning
+ * beat before it shoots (`shootBack.draw`).
+ */
+export const readyToDraw = (guard: Guard) => guard.state === 'combat' && guard.lead === 'sight' && facingLook(guard);
+
+/**
+ * The ship's level came down to `level` (#269). To `alert`: the posted come
+ * off their posts and the sheltering out of the break room, back to their
+ * rounds (wary); the hunters search on. To `calm`: everyone still answering
+ * the alarm (hunting, searching, holding, sheltering) goes back to its round.
+ */
+export function standDown(room: RealWorldRoom, guard: Guard, level: 'alert' | 'calm', doorsOpen: boolean): Guard {
+  const off = level === 'alert' ? STOOD_DOWN_AT_ALERT : STOOD_DOWN_AT_CALM;
+  if (!off.has(guard.state) || guard.task) return guard;
+  return goBack(room, { ...guard, wary: WARY.seconds }, doorsOpen);
+}
+
+const STOOD_DOWN_AT_ALERT: ReadonlySet<GuardState> = new Set(['holding', 'sheltering', 'pointing']);
+const STOOD_DOWN_AT_CALM: ReadonlySet<GuardState> = new Set([
+  'holding',
+  'sheltering',
+  'pointing',
+  'hunting',
+  'searching'
+]);
 
 /**
  * Called off to a break (#202): one off its round to look or search drops it
@@ -382,10 +517,21 @@ function freshNoise(guard: Guard, heard: Noise | null): Noise | null {
   return after && near(guard.lookAt, heard, INVESTIGATE.sameSpot) ? null : heard;
 }
 
-/** Saw something past the mark: it stops and stares (a hunter that finds him engages). */
-function spotted(guard: Guard, seen: CellCenter): Guard {
+/**
+ * How it bears itself this frame (#269): `fights`, an officer with the ship at
+ * alarm (it engages on sight and shoots rather than catches); `posted`, its
+ * round is a post (it holds it rather than searching).
+ */
+interface Bearing {
+  fights: boolean;
+  posted: boolean;
+}
+
+/** Saw something past the mark: it stops and stares (a hunter, a holder, or any officer at alarm engages). */
+function spotted(guard: Guard, seen: CellCenter, { fights }: Bearing): Guard {
   const change = { lookAt: seen, lead: 'sight' as const, way: [], search: null, left: leftFrom(guard) };
-  return enter(guard, guard.state === 'hunting' ? 'combat' : 'suspicious', change);
+  const engages = fights || guard.state === 'hunting' || guard.state === 'holding';
+  return enter(guard, engages ? 'combat' : 'suspicious', change);
 }
 
 /** Heard a noise: it stops and turns to it first (woken, if it was asleep). */
@@ -406,7 +552,7 @@ function goLook(room: RealWorldRoom, guard: Guard, doorsOpen: boolean): Guard | 
 }
 
 /** Back to where it left its round: the walk back. */
-function goBack(room: RealWorldRoom, guard: Guard, doorsOpen: boolean): Guard {
+export function goBack(room: RealWorldRoom, guard: Guard, doorsOpen: boolean): Guard {
   const { left } = guard;
   if (!left) return enter(guard, 'patrol', { lead: null, lookAt: null, way: [], search: null });
   return enter(guard, 'returning', { way: wayTo(room, guard.patrol, left, doorsOpen) ?? [left], search: null });
@@ -439,28 +585,54 @@ function decideSight(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpe
   return guard.alert <= 0 ? goBack(room, guard, doorsOpen) : guard;
 }
 
-function decideSuspicious(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpen: boolean): Guard {
+function decideSuspicious(
+  room: RealWorldRoom,
+  guard: Guard,
+  senses: Senses,
+  doorsOpen: boolean,
+  bearing: Bearing
+): Guard {
   if (guard.lead === 'sight') return decideSight(room, guard, senses, doorsOpen);
-  if (senses.seen && guard.alert >= SUSPICIOUS.meter) return spotted(guard, senses.seen);
+  if (senses.seen && guard.alert >= SUSPICIOUS.meter) return spotted(guard, senses.seen, bearing);
   const noise = freshNoise(guard, senses.heard);
   if (noise) return heardIt(guard, noise);
   return decideNoise(room, guard, doorsOpen);
 }
 
-/** Combat (stub, #269): facing him while it sees him; lose him, and it searches where it last saw him. */
-function decideCombat(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpen: boolean): Guard {
+/**
+ * Combat: facing him while it sees him; lose him, and it searches where it
+ * last saw him (a posted officer at alarm goes back to holding its post, watching where he went).
+ */
+function decideCombat(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpen: boolean, bearing: Bearing): Guard {
   if (senses.seen) return { ...guard, lookAt: senses.seen };
+  if (bearing.fights && bearing.posted) return enter(guard, 'holding', { lead: 'alarm', way: [] });
   const searching = guard.lookAt ? startSearch(room, guard, guard.lookAt, doorsOpen) : guard;
   return { ...searching, alert: guard.alert, lead: 'sight' };
 }
 
+/**
+ * Sheltering (#269): a researcher never catches anyone (its meter tops out at
+ * `SUSPICIOUS.sure`). Making Danilo out, it points him out, calling it in;
+ * losing him, it carries on to safety.
+ */
+function decideSheltering(guard: Guard, senses: Senses): Guard {
+  const now = { ...guard, alert: Math.min(guard.alert, SUSPICIOUS.sure) };
+  if (senses.seen && (now.state === 'pointing' || now.alert >= SUSPICIOUS.meter))
+    return now.state === 'pointing' ? { ...now, lookAt: senses.seen } : enter(now, 'pointing', { lookAt: senses.seen });
+  return now.state === 'pointing' ? enter(now, 'sheltering') : now;
+}
+
 /** What it sees and hears changes its state: the transitions. The state's own frame (`act`) comes after. */
-function decide(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpen: boolean): Guard {
+function decide(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpen: boolean, bearing: Bearing): Guard {
   const now = { ...guard, alert: senses.alert };
-  if (senses.alert >= 1) return enter(now, 'caught', { lookAt: senses.seen ?? guard.lookAt, way: [], search: null });
-  if (now.state === 'suspicious') return decideSuspicious(room, now, senses, doorsOpen);
-  if (now.state === 'combat') return decideCombat(room, now, senses, doorsOpen);
-  if (senses.seen && senses.alert >= SUSPICIOUS.meter) return spotted(now, senses.seen);
+  if (isSheltering(now)) return decideSheltering(now, senses);
+  const engages = bearing.fights && !!senses.seen && senses.alert >= SUSPICIOUS.meter && now.state !== 'combat';
+  if (engages) return spotted(now, senses.seen!, bearing);
+  if (senses.alert >= 1 && !bearing.fights)
+    return enter(now, 'caught', { lookAt: senses.seen ?? guard.lookAt, way: [], search: null });
+  if (now.state === 'suspicious') return decideSuspicious(room, now, senses, doorsOpen, bearing);
+  if (now.state === 'combat') return decideCombat(room, now, senses, doorsOpen, bearing);
+  if (senses.seen && senses.alert >= SUSPICIOUS.meter) return spotted(now, senses.seen, bearing);
   const noise = HEEDS_NOISE.has(now.state) ? freshNoise(now, senses.heard) : null;
   return noise ? heardIt(now, noise) : now;
 }
@@ -497,6 +669,12 @@ function actInvestigating(guard: Guard, route: Route, dt: number): Guard {
   const { guard: walked, arrived } = walkWay(guard, paced(route, INVESTIGATE.hurry), dt);
   if (!arrived || !guard.lookAt) return walked;
   return enter(walked, 'searching', { search: searchAt(guard.lookAt) });
+}
+
+/** Holding its post, or off to shelter: run there, then face the way it watches. */
+function actStanding(guard: Guard, route: Route, dt: number): Guard {
+  const { guard: walked, arrived } = walkWay(guard, paced(route, HUNT.run), dt);
+  return arrived ? turnToLook(walked, route.turnSpeed, dt) : walked;
 }
 
 /** Hunting: run to the alarm's spot; there, it searches round it. */
@@ -612,7 +790,11 @@ function act(room: RealWorldRoom, route: Route, guard: Guard, doorsOpen: boolean
     case 'hunting':
       return actHunting(guard, route, dt);
     case 'combat':
+    case 'pointing':
       return turnToLook(guard, route.turnSpeed * COMBAT.turn, dt);
+    case 'holding':
+    case 'sheltering':
+      return actStanding(guard, route, dt);
     case 'returning':
       return actReturning(guard, route, dt);
     default:
@@ -625,7 +807,8 @@ function act(room: RealWorldRoom, route: Route, guard: Guard, doorsOpen: boolean
  * listen for `noises`, change state on what it took in, then do the state's
  * frame. `sight`: how much further than usual it sees (the ship's alert).
  * `plan`'s route is the round it walks now (an errand on a break, paced by the
- * ship's alert). Caught, stunned or gone, it does nothing.
+ * ship's alert). `alarm`: the ship is at alarm (#269), so an officer engages
+ * on sight. Caught, stunned or gone, it does nothing.
  */
 export function stepGuard(
   room: RealWorldRoom,
@@ -635,12 +818,14 @@ export function stepGuard(
   doorsOpen: boolean,
   dt: number,
   noises: readonly Noise[] = [],
-  sight = 1
+  sight = 1,
+  alarm = false
 ): Guard {
   if (isOutOfIt(guard) || !inMind(guard)) return guard;
   const aged = { ...guard, since: guard.since + dt, wary: Math.max(0, guard.wary - dt) };
   const senses = sense(room, plan, aged, player, noises, doorsOpen, dt, sight);
-  return act(room, plan.route, decide(room, aged, senses, doorsOpen), doorsOpen, dt);
+  const bearing = { fights: alarm && plan.kind === 'officer', posted: isPosted(plan.route) };
+  return act(room, plan.route, decide(room, aged, senses, doorsOpen, bearing), doorsOpen, dt);
 }
 
 // ---------------------------------------------------------------- cues
@@ -662,6 +847,9 @@ const CALLS: Partial<Record<GuardState, string>> = {
   searching: 'Where are you…',
   hunting: 'On my way!',
   combat: 'There!',
+  holding: 'Holding the door!',
+  sheltering: 'Intruder! Get clear!',
+  pointing: 'He’s here! Over here!',
   returning: 'Must’ve been nothing.',
   caught: 'Got you!',
   raising: 'Intruder!',

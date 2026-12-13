@@ -44,9 +44,10 @@ export const SHIP_ALERT = {
 
 /**
  * What raised the ship's level: a camera that made Danilo out, an alien that
- * slapped an alarm panel, or one that found a stunned crewmate (#267).
+ * slapped an alarm panel, one that found a stunned crewmate (#267), or a
+ * researcher that pointed Danilo out (#269).
  */
-export type AlertCause = 'camera' | 'panel' | 'body';
+export type AlertCause = 'camera' | 'panel' | 'body' | 'crew';
 
 /** Where the level was raised: by what, and where that stands. */
 export interface AlertSource {

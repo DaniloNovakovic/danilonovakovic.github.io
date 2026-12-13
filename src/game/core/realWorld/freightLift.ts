@@ -109,7 +109,7 @@ export const liftOpenAt = (lift: Lift): Floor | null =>
   lift.doors === 'open' || lift.doors === 'closing' ? lift.floor : null;
 
 /** Whether `spot` is in the car, on the car's floor. */
-const inCar = (plan: LiftPlan, lift: Lift, spot: Spot | null) =>
+export const inCar = (plan: LiftPlan, lift: Lift, spot: Spot | null) =>
   !!spot && spot.floor === lift.floor && isInside(plan[spot.floor].car, spot.at.x, spot.at.z);
 
 /** Whether `spot` is in the lift's doorway on its floor, even a little: nobody shuts the doors on anyone. */
@@ -126,12 +126,20 @@ export function rideTo(plan: LiftPlan, from: Floor, to: Floor, at: CellCenter): 
   return { x: at.x - a.x0 + b.x0, z: at.z - a.z0 + b.z0 };
 }
 
+/** What someone wants of the lift: waiting for it, walking (or rolling) in, or in it to ride; null: nothing. */
+export type LiftWant = 'lift' | 'boarding' | 'ride' | null;
+
+/** Someone who uses the lift: where they are, and what they want of it. */
+export type LiftUser = Spot & { wants: LiftWant };
+
 /** Who the lift has to think about this frame. */
 export interface LiftUsers {
   /** Danilo, wherever he is (null: falling, say). */
   danilo: Spot | null;
   /** The second drone, if it's out: where it is, and what it wants of the lift. */
-  drone: (Spot & { wants: 'lift' | 'boarding' | 'ride' | null }) | null;
+  drone: LiftUser | null;
+  /** Crew riding it (#269): an officer answering an alarm on the other floor, or coming home after. */
+  crew?: readonly LiftUser[];
 }
 
 /** Whether the lift is at `floor` and was called from the landing's panel. */
@@ -144,12 +152,31 @@ function droneWants(lift: Lift, drone: LiftUsers['drone']) {
   return { here: null, there: drone.wants === 'lift' };
 }
 
+/** What the crew want of the lift: someone waiting or walking in here, waiting on the other floor, in it to ride. */
+function crewWants(plan: LiftPlan, lift: Lift, crew: readonly LiftUser[]) {
+  const here = crew.filter((each) => each.floor === lift.floor);
+  return {
+    here: here.some(({ wants }) => wants === 'lift' || wants === 'boarding'),
+    boarding: here.some(({ wants }) => wants === 'boarding'),
+    there: crew.some((each) => each.floor !== lift.floor && each.wants === 'lift'),
+    riding: here.some((each) => each.wants === 'ride' && inCar(plan, lift, each)),
+    inCar: here.some((each) => inCar(plan, lift, each)),
+    inDoorway: here.some((each) => inDoorway(plan, lift, each))
+  };
+}
+
 /** What the lift makes of this frame, `t` its seconds in this state by the end of it. */
 interface Sensed {
   t: number;
-  droneHere: 'lift' | 'boarding' | 'ride' | null;
+  droneHere: LiftWant;
   daniloIn: boolean;
   droneIn: boolean;
+  /** Crew in the car to ride (#269), none still walking in. */
+  crewReady: boolean;
+  /** Crew in the car at all. */
+  crewIn: boolean;
+  /** Crew still walking in: it waits for them. */
+  crewBoarding: boolean;
   /** Someone on its floor wants it open: a drone on the pad or boarding, or a call upstairs. */
   wantedHere: boolean;
   /** Someone on the other floor wants it: a drone on the pad, or a call with the car down at the deck. */
@@ -158,16 +185,20 @@ interface Sensed {
   blocked: boolean;
 }
 
-function sense(plan: LiftPlan, lift: Lift, { danilo, drone }: LiftUsers, dt: number): Sensed {
+function sense(plan: LiftPlan, lift: Lift, { danilo, drone, crew = [] }: LiftUsers, dt: number): Sensed {
   const wants = droneWants(lift, drone);
+  const crewing = crewWants(plan, lift, crew);
   return {
     t: lift.t + dt,
     droneHere: wants.here,
     daniloIn: inCar(plan, lift, danilo),
     droneIn: inCar(plan, lift, drone),
-    wantedHere: wants.here === 'lift' || wants.here === 'boarding' || calledAt(lift, 'upper'),
-    wantedThere: wants.there || calledAt(lift, 'deck'),
-    blocked: inDoorway(plan, lift, danilo) || inDoorway(plan, lift, drone)
+    crewReady: crewing.riding && !crewing.boarding,
+    crewIn: crewing.inCar,
+    crewBoarding: crewing.boarding,
+    wantedHere: wants.here === 'lift' || wants.here === 'boarding' || crewing.here || calledAt(lift, 'upper'),
+    wantedThere: wants.there || crewing.there || calledAt(lift, 'deck'),
+    blocked: inDoorway(plan, lift, danilo) || inDoorway(plan, lift, drone) || crewing.inDoorway
   };
 }
 
@@ -184,14 +215,15 @@ function shut(lift: Lift, s: Sensed): Lift {
   return { ...lift, t: s.t };
 }
 
-/** Time to go: a drone rolled in to ride, Danilo in after a call upstairs, or wanted on the other floor. */
+/** Time to go: a drone rolled in to ride, crew in to ride, Danilo in after a call upstairs, or wanted on the other floor. */
 const tripReady = (lift: Lift, s: Sensed) =>
   (s.droneHere === 'ride' && s.droneIn) ||
+  s.crewReady ||
   (calledAt(lift, 'upper') && s.daniloIn) ||
-  (s.wantedThere && s.droneHere !== 'boarding');
+  (s.wantedThere && s.droneHere !== 'boarding' && !s.crewBoarding);
 
 /** Nobody in it, nobody waiting, open long enough. */
-const idle = (s: Sensed) => !s.wantedHere && !s.daniloIn && !s.droneIn && s.t >= IDLE;
+const idle = (s: Sensed) => !s.wantedHere && !s.daniloIn && !s.droneIn && !s.crewIn && s.t >= IDLE;
 
 /** Open: it shuts for a trip, or when idle; never on anyone in the doorway, and not before it's dwelt. */
 function open(lift: Lift, s: Sensed): Lift {
