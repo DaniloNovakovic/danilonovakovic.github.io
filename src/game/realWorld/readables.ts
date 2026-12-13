@@ -40,7 +40,7 @@ const TOP_TURN: Readonly<Record<ReadablePlan['top'], number>> = {
 };
 
 /** `text` broken into lines no wider than `width`, in the font `g` has. */
-function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
+export function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(' ')) {

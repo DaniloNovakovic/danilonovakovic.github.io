@@ -11,6 +11,7 @@ import { paintedTexture } from './analysisProps';
 import { hangingCoat } from './deckProps';
 import { mesh, noInk, type PropKit } from './labProps';
 import { drawStreet } from './labScreens';
+import { wrap } from './readables';
 import { NIGHT_LAB, seededRandom } from './toon';
 
 /**
@@ -50,7 +51,7 @@ const PAGES = [
 ] as const;
 const PAGE = { w: 230, h: 290 } as const;
 /** The photo of pod 3, where the string starts. */
-const PHOTO = { x: 100, y: 70, w: 140, h: 170 } as const;
+const PHOTO = { x: 50, y: 70, w: 140, h: 170 } as const;
 
 /** Cicka, Danilo's cat in the Ridge, from the sketchbook's own sheet: a frame is 128 × 96, twelve in a row. */
 const CICKA_SHEET = `${import.meta.env.BASE_URL}assets/ridge/cicka/cicka-spritesheet.png`;
@@ -161,29 +162,28 @@ const cickaOn =
     g.drawImage(sheet, frame * CICKA_FRAME.w, 0, CICKA_FRAME.w, CICKA_FRAME.h, 0, (h - tall) / 2, w, tall);
   };
 
+/** An index card under a page. */
+const CARD = { w: 262, h: 104 } as const;
+
 /** A note on an index card in marker, under its page; the last underlined twice. */
 function drawCard(g: CanvasRenderingContext2D, x: number, y: number, text: string, last: boolean, tilt: number) {
   g.save();
   g.translate(x, y);
   g.rotate(tilt);
   g.fillStyle = '#fbf8ef';
-  g.fillRect(-110, 0, 220, 96);
+  g.fillRect(-CARD.w / 2, 0, CARD.w, CARD.h);
   g.fillStyle = 'rgba(90,120,170,0.35)';
-  g.fillRect(-110, 18, 220, 2);
+  g.fillRect(-CARD.w / 2, 18, CARD.w, 2);
   g.fillStyle = MARKER;
-  g.font = `bold 24px ${HAND}`;
+  g.font = `bold 22px ${HAND}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  // Broken over two lines where it's long.
-  const words = text.split(' ');
-  const half = Math.ceil(words.length / 2);
-  const lines =
-    g.measureText(text).width > 200 ? [words.slice(0, half).join(' '), words.slice(half).join(' ')] : [text];
-  lines.forEach((line, i) => g.fillText(line, 0, 50 + (i - (lines.length - 1) / 2) * 28));
+  const lines = wrap(g, text, CARD.w - 24);
+  lines.forEach((line, i) => g.fillText(line, 0, 54 + (i - (lines.length - 1) / 2) * 27, CARD.w - 16));
   if (last) {
     g.strokeStyle = MARKER;
     g.lineWidth = 3;
-    for (const dy of [70, 77])
+    for (const dy of [78, 85])
       stroke(g, [
         [-80, dy],
         [80, dy - 2]
