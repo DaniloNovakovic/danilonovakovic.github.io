@@ -34,6 +34,8 @@ export {
   type Pryable
 } from './interactions';
 export * from './labRoom';
+export { usedFacesOn } from './usables';
+export { RIB_DEPTH, RIB_WIDTH, wallRibs, type WallRib } from './wallRibs';
 export { angleBetween } from './patrol';
 export {
   aimedUpstairs,

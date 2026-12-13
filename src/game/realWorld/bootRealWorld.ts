@@ -12,6 +12,7 @@ import {
   doorOpenersOn,
   hack,
   DECK_ESCAPE,
+  usedFacesOn,
   DECK_THROWABLES,
   escapeLog,
   eyeOf,
@@ -171,10 +172,20 @@ export function bootRealWorld(
   yaw.add(pitch);
   pitch.add(camera);
   scene.add(yaw);
-  const lab = buildRoom(LAB_ROOM, reducedMotion);
+  // No rib up the walls in front of anything used on them (#271).
+  const lab = buildRoom(LAB_ROOM, reducedMotion, { lights: true, keepClear: usedFacesOn(DECK_ESCAPE, 'upper') });
   // The deck in two parts, each shown on its own (#189): the bridge checkpoint, the bridge and the pod corridor (#213), and the rest.
-  const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: false } });
-  const bridge = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: true } });
+  const keepClear = usedFacesOn(DECK_ESCAPE, 'deck');
+  const deck = buildRoom(SHIP_DECK, reducedMotion, {
+    lights: false,
+    part: { area: BRIDGE_AREA, inside: false },
+    keepClear
+  });
+  const bridge = buildRoom(SHIP_DECK, reducedMotion, {
+    lights: false,
+    part: { area: BRIDGE_AREA, inside: true },
+    keepClear
+  });
   scene.add(lab.root, lab.always, deck.root, deck.always, bridge.root, bridge.always);
   /** The whole deck, for what's on it: each thing in whichever part it's in, every sliding door in both. */
   const ship: BuiltRoom = {
