@@ -44,7 +44,8 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
 - `&cones=1` draws every watcher's pink sight cone (the aliens' and the
   cameras', #270), for tuning sight. In play there are none: an alien's
   attention reads from the alien and its marker, and a camera's coverage shows
-  in green hatching only at the terminal and while it's hacked off. The hook's
+  in green hatching on every surface it sees once the corridor terminal has
+  been used (dimmed while it's hacked off), never in the terminal's feeds (#292). The hook's
   `setCones(on)` switches them mid-check.
 - **The camera corridor** (#188): `?armed=1&at=4.5,47,3.14` wakes armed at
   its checkpoint, in the dark just in from the post's corner door, facing
@@ -219,7 +220,7 @@ and so do `Digit1`–`Digit3`, or `ArrowUp`/`ArrowDown` to move the highlight (f
 the first pickable switch, past any that aren't, to BACK) and `Enter`/`Space` to
 pick it; the screen stays up, and each switch toggles: its `status` goes `off`,
 and picked again `on` (cameras back on early, the side door locked unless
-anyone's in its doorway, the alarm panels live again). The screen's top row shows each camera's live feed, its coverage hatched green on the floor (#270). Walking
+anyone's in its doorway, the alarm panels live again). The screen's top row shows each camera's live feed (no coverage hatching in it, #292); stepping up to it reveals the cameras' coverage on the deck. Walking
 (`KeyS` held through a `step`), `KeyE` again, a click or tap at
 `screenPoint('back')`, a click off the screen, or `Escape` steps back (`screen`
 is `null`). `Escape` isn't advertised: in fullscreen the browser takes it to

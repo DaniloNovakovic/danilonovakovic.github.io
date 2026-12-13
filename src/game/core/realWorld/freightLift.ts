@@ -108,6 +108,54 @@ export const startLift = (): Lift => ({
 export const liftOpenAt = (lift: Lift): Floor | null =>
   lift.doors === 'open' || lift.doors === 'closing' ? lift.floor : null;
 
+/**
+ * Whether the lift's doors on `floor` show open: only once it's `open` there.
+ * Sliding shut for a trip (`closing`), they show shutting, so they're shut
+ * before it leaves (#256), though it's still a doorway for whoever steps in it.
+ */
+export const liftShownOpen = (lift: Lift, floor: Floor) => lift.floor === floor && lift.doors === 'open';
+
+/** A doorway in the car's wall, in the car's own metres (from its x0, z0 corner): its middle, and which way is out. */
+export interface CarOpening {
+  x: number;
+  z: number;
+  /** Out of the car through it, a cell's step: (-1, 0) is out west. */
+  out: readonly [number, number];
+}
+
+/** Where `doors` (the middle of the doors' cell, just outside the car) meet `car`'s wall. */
+function openingOf(car: Area, doors: CellCenter): CarOpening {
+  const along = { x: doors.x - car.x0, z: doors.z - car.z0 };
+  if (doors.x < car.x0) return { x: 0, z: along.z, out: [-1, 0] };
+  if (doors.x > car.x1) return { x: car.x1 - car.x0, z: along.z, out: [1, 0] };
+  if (doors.z < car.z0) return { x: along.x, z: 0, out: [0, -1] };
+  return { x: along.x, z: car.z1 - car.z0, out: [0, 1] };
+}
+
+/**
+ * The car's doorways (#256), one for each floor's doors: the same car on both
+ * floors, so both are in its walls on both, each floor's open only there. The
+ * deck's doors are in the car's west end and the landing's in its south side:
+ * a car with only its own floor's doorway would swap a wall for doors as it
+ * rides, and a wall would pop in.
+ */
+export function carOpenings(plan: LiftPlan): Readonly<Record<Floor, CarOpening>> {
+  return { deck: openingOf(plan.deck.car, plan.deck.doors), upper: openingOf(plan.upper.car, plan.upper.doors) };
+}
+
+/** What the floor indicator over the doors shows: a floor, and on the way, which way it's going. */
+export interface LiftIndicator {
+  floor: Floor;
+  going: 'up' | 'down' | null;
+}
+
+/** The deck is below the research floor: the indicator changes floor halfway through the ride. */
+export function liftIndicator(lift: Lift): LiftIndicator {
+  if (lift.doors !== 'moving') return { floor: lift.floor, going: null };
+  const past = lift.t >= LIFT_RIDE_SECONDS / 2;
+  return { floor: past ? lift.floor : otherFloor(lift.floor), going: lift.floor === 'upper' ? 'up' : 'down' };
+}
+
 /** Whether `spot` is in the car, on the car's floor. */
 const inCar = (plan: LiftPlan, lift: Lift, spot: Spot | null) =>
   !!spot && spot.floor === lift.floor && isInside(plan[spot.floor].car, spot.at.x, spot.at.z);

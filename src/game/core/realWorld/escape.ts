@@ -251,6 +251,12 @@ export interface Escape {
   cameras: readonly Camera[];
   /** The research floor's corridor cameras, in the plan's order (#234). */
   upstairsCameras: readonly Camera[];
+  /**
+   * Danilo has stepped up to the terminal that switches the deck's cameras
+   * (#292): he's seen their feeds, so from then on what they watch shows on
+   * the deck. Kept through a Try again: he still knows.
+   */
+  camerasRevealed: boolean;
   /** The screen Danilo is at (#202): a terminal's plan `id`, or `pa`, the PA panel's; null while he's at none. */
   screen: string | null;
   /** The service passage's locked door (`L`), opened from a terminal: it stays open. */
@@ -289,6 +295,7 @@ export const startEscape = (plan: EscapePlan): Escape => ({
   panelsHacked: plan.alarm.panels.map(() => false),
   cameras: plan.hack.cameras.map(startCamera),
   upstairsCameras: plan.upstairs.cameras.map(startCamera),
+  camerasRevealed: false,
   screen: null,
   lockedDoorOpen: false,
   breach: null,
@@ -586,12 +593,17 @@ export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => sta
 /**
  * Work `what`: the release button opens the armoury's door; taking the blaster
  * puts it in hand and sets the checkpoint after it; an alarm panel is hacked;
- * at the PA panel or a terminal, Danilo steps up to its screen. A stunned one
+ * at the PA panel or a terminal, Danilo steps up to its screen (the cameras' one
+ * reveals what they watch, #292). A stunned one
  * in the pilot seat is tipped out onto the floor beside it; with the seat
  * free, Danilo sits in it, and the stretch ends.
  */
 export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
-  if (isTerminalSwitch(what)) return { ...escape, screen: switchId(what) };
+  if (isTerminalSwitch(what)) {
+    const screen = switchId(what);
+    const revealed = escape.camerasRevealed || !!screenOf(plan, screen)?.choices.includes('cameras');
+    return { ...escape, screen, camerasRevealed: revealed };
+  }
   if (isAlarmSwitch(what)) {
     const id = switchId(what);
     const panelsHacked = plan.alarm.panels.map(({ id: each }, i) => escape.panelsHacked[i] || each === id);
