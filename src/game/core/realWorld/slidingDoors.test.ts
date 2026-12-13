@@ -78,8 +78,8 @@ function waysThrough(room: RealWorldRoom, door: AutoDoor) {
 }
 
 describe('sliding doors (#259)', () => {
-  it('the research floor has its sliding doors: the gowning room, the analysis room, the store, the office', () => {
-    expect(autoDoorsOf(LAB_ROOM.walls)).toHaveLength(4);
+  it('the research floor has its sliding doors: the gowning room, the service chase (#263), the analysis room, the store, the office', () => {
+    expect(autoDoorsOf(LAB_ROOM.walls)).toHaveLength(5);
   });
 
   it("each of the research floor's sliding doors is shut with nobody upstairs", () => {

@@ -171,7 +171,7 @@ describe('real-world debug hook', () => {
       hurt: { hits: 0, level: 0, sinceHit: Infinity },
       downed: false,
       stuns: 0,
-      record: { shots: 0, struck: NOBODY, stunned: NOBODY, alarms: 0, searches: 0, standDowns: 0 },
+      record: { shots: 0, struck: NOBODY, stunned: NOBODY, alarms: 0, searches: 0, standDowns: 0, powerFaults: 0 },
       log: escapeLog(DECK_ESCAPE, startEscape(DECK_ESCAPE)),
       breakTime: null,
       shipAlert: { level: 'calm', quiet: 0, quietLeft: null, source: null, lastSeen: null },
@@ -457,7 +457,8 @@ describe('real-world debug hook', () => {
       stunned: [true, ...NOBODY.slice(1)],
       alarms: 1,
       searches: 0,
-      standDowns: 0
+      standDowns: 0,
+      powerFaults: 0
     });
     expect(log).toContainEqual({ line: 'stunned', who: { kind: 'researcher', n: 1 } });
     expect(log).toContainEqual({ line: 'shots', count: 3 });

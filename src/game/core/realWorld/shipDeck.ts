@@ -439,7 +439,10 @@ export const DECK_ESCAPE: EscapePlan = {
         period: 12,
         start: 6
       }
-    ]
+    ],
+    // The corridor's maintenance breaker in the service chase (#263): its handle, on the panel's face. Pulled,
+    // the corridor's two cameras and its night lights go off for 40 s, then come back on.
+    breaker: { handle: { x: 37.65, y: 1.55, z: 15.25 }, seconds: 40 }
   },
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
@@ -505,6 +508,8 @@ export const DECK_ESCAPE: EscapePlan = {
         { x: 15.2, z: 7.6, wait: 1.5 }
       ],
       sweepSeconds: 25,
+      // The goods-in bay's charger (#257), under the ward list: parked on it, facing out, between jobs.
+      charger: { x: 50.35, z: 13.2, wait: 12, look: WEST },
       labDoor: { x: 10.5, z: 19.5 }
     }
   },

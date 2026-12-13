@@ -49,6 +49,11 @@ export interface ErrandPlan {
   /** In the lab: sweeping up the glass round the pod, there and back. */
   sweep: readonly Post[];
   sweepSeconds: number;
+  /**
+   * Its upstairs charger in the goods-in bay (#257): done sweeping, it parks on
+   * it (the post's `wait`) before heading back to the pad and down.
+   */
+  charger: Post;
   /** The lab's door: it opens for a drone this close, and stays open. */
   labDoor: CellCenter;
 }
@@ -268,7 +273,8 @@ export const arrivedWithDanilo = (before: Lift, after: Lift, floor: Floor) =>
 /**
  * The second drone's errand: rolling `out` to the lift, waiting on the pad
  * (`wait`), rolling in (`board`), in the car (`aboard`, then `riding` once
- * it's off), upstairs `toLab`, sweeping (`sweep`), `back` to the pad, and down
+ * it's off), upstairs `toLab`, sweeping (`sweep`), `back` to the pad (a rest on its
+ * upstairs charger on the way, #257), and down
  * again, `home` to its dock.
  */
 export type ErrandLeg = 'out' | 'wait' | 'board' | 'aboard' | 'riding' | 'toLab' | 'sweep' | 'back' | 'home';
@@ -368,10 +374,16 @@ function riding({ lift, plan, errand, car }: ErrandStep): Errand {
   return { ...errand, leg: up ? 'toLab' : 'home', ...onFrom(errand.patrol, out) };
 }
 
-/** Sweeping the glass round the pod; done, back the way it came. */
+/** Back the way it came, by way of its charger (#257): a rest on it, then on to the pad. */
+function backByCharger(plan: ErrandPlan): Post[] {
+  const way = backAlong(plan.toLab);
+  return [...way.slice(0, -1), plan.charger, way[way.length - 1]];
+}
+
+/** Sweeping the glass round the pod; done, back the way it came, resting on its charger on the way. */
 function sweep({ plan, errand, dt }: ErrandStep): Errand {
   const t = errand.t + dt;
-  if (t >= plan.sweepSeconds) return { ...errand, leg: 'back', t: 0, ...onFrom(errand.patrol, backAlong(plan.toLab)) };
+  if (t >= plan.sweepSeconds) return { ...errand, leg: 'back', t: 0, ...onFrom(errand.patrol, backByCharger(plan)) };
   return { ...errand, t, patrol: stepPatrol(errand.route, errand.patrol, dt) };
 }
 

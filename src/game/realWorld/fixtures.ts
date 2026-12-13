@@ -49,6 +49,9 @@ export interface PromptText {
   /** Upstairs, under the crosshair, on the landing's call panel (#232; desktop, then touch). */
   promptCallLift: string;
   promptCallLiftTouch: string;
+  /** Upstairs, under the crosshair, on the corridor's breaker in the service chase (#263; desktop, then touch). */
+  promptPullBreaker: string;
+  promptPullBreakerTouch: string;
   /** Upstairs, under the crosshair, on the logger (#233). */
   promptReadLog: string;
   /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury's door. */
@@ -71,6 +74,7 @@ export interface PromptText {
   tip: string;
   sit: string;
   call: string;
+  pull: string;
   read: string;
   /** With the blaster in hand, whenever there's nothing else to do. */
   fire: string;
@@ -91,6 +95,7 @@ export type Prompt =
   | 'tip'
   | 'sit'
   | 'callLift'
+  | 'pullBreaker'
   | 'readLog'
   | 'locked'
   | 'bolted'
@@ -103,10 +108,13 @@ export type Prompt =
 /**
  * Things worked by holding the action: the grates, waking a drone, the armoury's
  * release button, the PA panel, an alarm panel, a terminal, tipping a stunned
- * pilot out of its seat, calling the lift upstairs.
+ * pilot out of its seat, calling the lift upstairs, pulling the corridor's breaker (#263).
  */
-type Hold = Pryable | 'wake' | 'release' | 'pa' | 'alarm' | 'terminal' | 'tip' | 'call';
-const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa', 'alarm', 'terminal', 'tip', 'call'];
+type Hold = Pryable | 'wake' | 'release' | 'pa' | 'alarm' | 'terminal' | 'tip' | 'call' | 'breaker';
+const HOLDS: readonly Hold[] = [...PRYABLES, 'wake', 'release', 'pa', 'alarm', 'terminal', 'tip', 'call', 'breaker'];
+/** The switches worked by a hold of their own name. */
+const NAMED_HOLDS = ['release', 'pa', 'tip', 'call', 'breaker'] as const;
+const namedHold = (what: DeckSwitch | Hold | null) => NAMED_HOLDS.find((each) => each === what) ?? null;
 
 /** Whether the prompt is worked by holding the action (pry a grate, wake a drone, press, hack, use a terminal). */
 export const isHoldPrompt = (prompt: Prompt) =>
@@ -117,7 +125,8 @@ export const isHoldPrompt = (prompt: Prompt) =>
   prompt === 'hackAlarm' ||
   prompt === 'terminal' ||
   prompt === 'tip' ||
-  prompt === 'callLift';
+  prompt === 'callLift' ||
+  prompt === 'pullBreaker';
 
 const FIXTURE_PROMPT: Readonly<Record<Fixture, Prompt>> = {
   grate: 'pry',
@@ -142,7 +151,8 @@ const HOLD_SECONDS: Partial<Record<Hold, number>> = {
   alarm: 2,
   terminal: 1,
   tip: 1,
-  call: 0.6
+  call: 0.6,
+  breaker: 0.8
 };
 /** What each deck switch's prompt is. */
 const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch>, Prompt>> = {
@@ -152,7 +162,8 @@ const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalS
   tip: 'tip',
   seat: 'sit',
   call: 'callLift',
-  logger: 'readLog'
+  logger: 'readLog',
+  breaker: 'pullBreaker'
 };
 const switchPrompt = (what: DeckSwitch): Prompt =>
   isAlarmSwitch(what) ? 'hackAlarm' : isTerminalSwitch(what) ? 'terminal' : SWITCH_PROMPT[what];
@@ -160,7 +171,7 @@ const switchPrompt = (what: DeckSwitch): Prompt =>
 const switchHold = (what: DeckSwitch | null): Hold | null => {
   if (isAlarmSwitch(what)) return 'alarm';
   if (isTerminalSwitch(what)) return 'terminal';
-  return what === 'release' || what === 'pa' || what === 'tip' || what === 'call' ? what : null;
+  return namedHold(what);
 };
 
 /** The switches worked with a click (the touch button's tap), by their prompt. */
@@ -286,6 +297,11 @@ export function createFixtures(
       button: text.call,
       textOnTouch: true
     },
+    pullBreaker: {
+      text: isTouch ? text.promptPullBreakerTouch : text.promptPullBreaker,
+      button: text.pull,
+      textOnTouch: true
+    },
     readLog: { text: text.promptReadLog, button: text.read, textOnTouch: false },
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
@@ -304,7 +320,8 @@ export function createFixtures(
     alarm: { progress: 0, open: false },
     terminal: { progress: 0, open: false },
     tip: { progress: 0, open: false },
-    call: { progress: 0, open: false }
+    call: { progress: 0, open: false },
+    breaker: { progress: 0, open: false }
   };
   const opened: { -readonly [K in keyof Opened]-?: Opened[K] } = {
     grate: false,
@@ -346,8 +363,7 @@ export function createFixtures(
   /** A switch worked: ready to work again whenever the deck has a use for it (the PA, after the break; the next panel). */
   const switched = (hold: Exclude<Hold, Pryable | 'wake'>) => {
     holds[hold] = { progress: 0, open: false };
-    let what: DeckSwitch | null =
-      hold === 'release' || hold === 'pa' || hold === 'tip' || hold === 'call' ? hold : null;
+    let what: DeckSwitch | null = namedHold(hold);
     if (hold === 'alarm') [what, holdingAlarm] = [holdingAlarm, null];
     if (hold === 'terminal') [what, holdingTerminal] = [holdingTerminal, null];
     if (what) hooks.onSwitch(what);

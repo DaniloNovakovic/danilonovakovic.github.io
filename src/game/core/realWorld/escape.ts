@@ -24,7 +24,14 @@ import {
   type CameraPlan
 } from './cameras';
 import { callBreak, stepBreak, type BreakTime, type BreakTimePlan } from './breakTime';
-import { recordAlert, recordShot, startRecord, type EscapeRecord, type LoggerPlan } from './escapeLog';
+import {
+  recordAlert,
+  recordPowerFault,
+  recordShot,
+  startRecord,
+  type EscapeRecord,
+  type LoggerPlan
+} from './escapeLog';
 import type { ChoiceStatus, HackChoice, HackPlan, Terminal } from './hacking';
 import {
   arrivedWithDanilo,
@@ -47,6 +54,8 @@ import { callBreach, inSeat, stepFlee, wayOf, type BridgePlan, type HullBreach }
 import {
   ARMOURY_DOOR,
   cellAt,
+  circuitOff,
+  CORRIDOR_CIRCUIT,
   isInside,
   REAL_WORLD_PLAYER_RADIUS,
   unlocked,
@@ -146,7 +155,8 @@ export type TerminalSwitch = `terminal:${string}`;
  * Something on the deck worked by hand: the armoury's release button, the
  * blaster in it, the PA panel, an alarm panel, a terminal; tipping a stunned
  * pilot out of the pilot seat, sitting in it (#189); upstairs, the landing's
- * call panel, to take the lift down (#232), and the logger, to read it (#233).
+ * call panel, to take the lift down (#232), the logger, to read it (#233),
+ * and the corridor's breaker in the service chase, to pull it (#263).
  */
 export type DeckSwitch =
   | 'release'
@@ -156,17 +166,45 @@ export type DeckSwitch =
   | 'seat'
   | 'call'
   | 'logger'
+  | 'breaker'
   | AlarmSwitch
   | TerminalSwitch;
 
 /**
  * The research floor round the lab (#232), in its own coordinates: its room,
  * and the two cameras keeping its corridor (#234). No terminal up here: a
- * camera is only got round, or shot.
+ * camera is got round, shot, or switched off at the corridor's breaker.
  */
 export interface UpstairsPlan {
   room: RealWorldRoom;
   cameras: readonly CameraPlan[];
+  /**
+   * The corridor's maintenance breaker in the service chase (#263): its handle,
+   * and how long pulling it keeps the corridor's cameras and night lights off.
+   */
+  breaker: { handle: Point3; seconds: number };
+}
+
+/**
+ * The corridor's power is off upstairs (#263): its breaker pulled, its cameras
+ * off for a while (`hacked`, the camera rule's own clock: nothing else
+ * switches them off), and its night lights with them.
+ */
+export const corridorPowerOut = (escape: Escape) => escape.upstairsCameras.some(({ state }) => state === 'hacked');
+
+/** Whether pulling the breaker does anything: the power's on, and a camera on it isn't shot dead. */
+export const canPullBreaker = (escape: Escape) =>
+  !corridorPowerOut(escape) && escape.upstairsCameras.some(({ state }) => state !== 'dead');
+
+/** The breaker pulled: the corridor's cameras off for its `seconds`, and the logger notes a power fault. */
+function pullBreaker(plan: EscapePlan, escape: Escape): Escape {
+  if (!canPullBreaker(escape)) return escape;
+  const { seconds } = plan.upstairs.breaker;
+  return {
+    ...escape,
+    upstairsCameras: escape.upstairsCameras.map((camera) => hackCamera(camera, seconds)),
+    record: recordPowerFault(escape.record)
+  };
 }
 
 /** Whether `what` is an alarm panel. */
@@ -436,14 +474,16 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
 
 /**
  * Upstairs: the landing's call panel (#232; going down, anyone can call the
- * lift), or the logger (#233) unless Danilo's at it, under the crosshair and within reach.
+ * lift), the corridor's breaker while pulling it does something (#263), or
+ * the logger (#233) unless Danilo's at it, under the crosshair and within reach.
  */
-export function aimedUpstairs(plan: EscapePlan, escape: Escape, view: View): 'call' | 'logger' | null {
+export function aimedUpstairs(plan: EscapePlan, escape: Escape, view: View): 'call' | 'logger' | 'breaker' | null {
   const at = (point: Point3) => {
     const aim = aimMiss(view, point, SWITCH_REACH);
     return !!aim && aim.miss < SWITCH_SLACK;
   };
   if (at(plan.lift.panel)) return 'call';
+  if (canPullBreaker(escape) && at(plan.upstairs.breaker.handle)) return 'breaker';
   return escape.screen !== LOGGER_SCREEN && at(plan.logger.face) ? 'logger' : null;
 }
 
@@ -538,7 +578,7 @@ export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, playe
   const on = choiceStatus(escape, choice) === 'on';
   switch (choice) {
     case 'cameras':
-      return { ...escape, cameras: escape.cameras.map(on ? hackCamera : switchOnCamera) };
+      return { ...escape, cameras: escape.cameras.map((camera) => (on ? hackCamera(camera) : switchOnCamera(camera))) };
     case 'door':
       return { ...escape, lockedDoorOpen: on };
     case 'alarm':
@@ -559,18 +599,23 @@ export const leaveScreen = (escape: Escape): Escape => (escape.screen ? { ...esc
 
 const standingPlans = new WeakMap<EscapePlan, Map<string, EscapePlan>>();
 
-/** The plan with the deck's `doors` open, and on alarm both floors' emergency beacons on. */
-function standingAs(plan: EscapePlan, doors: string, alarm: boolean): EscapePlan {
+/**
+ * The plan with the deck's `doors` open, on alarm both floors' emergency
+ * beacons on, and with the corridor's power out (`dark`, #263) its night lights off.
+ */
+function standingAs(plan: EscapePlan, doors: string, alarm: boolean, dark: boolean): EscapePlan {
   const deck = doors ? unlocked(plan.room, doors) : plan.room;
-  if (!alarm) return { ...plan, room: deck };
-  return { ...plan, room: underAlarm(deck), upstairs: { ...plan.upstairs, room: underAlarm(plan.upstairs.room) } };
+  const above = dark ? circuitOff(plan.upstairs.room, CORRIDOR_CIRCUIT) : plan.upstairs.room;
+  if (!alarm) return { ...plan, room: deck, upstairs: { ...plan.upstairs, room: above } };
+  return { ...plan, room: underAlarm(deck), upstairs: { ...plan.upstairs, room: underAlarm(above) } };
 }
 
 /**
  * The plan with the ship as it stands: the service passage's door open once a
  * terminal has opened it, the armoury's once its release is pressed (#212),
  * the lift's while they stand open at the deck (#232); on alarm (#268), the
- * emergency beacons lighting the doorways on both floors, for anyone looking.
+ * emergency beacons lighting the doorways on both floors, for anyone looking;
+ * with the corridor's breaker pulled (#263), its night lights off.
  */
 function standing(plan: EscapePlan, escape: Escape): EscapePlan {
   const doors =
@@ -578,12 +623,13 @@ function standing(plan: EscapePlan, escape: Escape): EscapePlan {
     (escape.cageOpen ? ARMOURY_DOOR : '') +
     (liftOpenAt(escape.lift) === 'deck' ? LIFT_DOORS : '');
   const alarm = escape.shipAlert.level === 'alarm';
-  if (!doors && !alarm) return plan;
-  const key = alarm ? `${doors}!` : doors;
+  const dark = corridorPowerOut(escape);
+  if (!doors && !alarm && !dark) return plan;
+  const key = `${doors}${alarm ? '!' : ''}${dark ? '~' : ''}`;
   let byDoors = standingPlans.get(plan);
   if (!byDoors) standingPlans.set(plan, (byDoors = new Map()));
   let open = byDoors.get(key);
-  if (!open) byDoors.set(key, (open = standingAs(plan, doors, alarm)));
+  if (!open) byDoors.set(key, (open = standingAs(plan, doors, alarm, dark)));
   return open;
 }
 
@@ -624,6 +670,8 @@ export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Esc
       return { ...escape, lift: { ...escape.lift, called: true } };
     case 'logger':
       return { ...escape, screen: LOGGER_SCREEN };
+    case 'breaker':
+      return pullBreaker(plan, escape);
   }
 }
 
