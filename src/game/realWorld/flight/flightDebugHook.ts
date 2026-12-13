@@ -17,6 +17,7 @@ import {
   type FlightPlan,
   type PatternName,
   type PowerUpKind,
+  type WeaponName,
   type Shooter,
   type WaveName
 } from '@/game/core/realWorld/flight';
@@ -97,6 +98,15 @@ export interface FlightDebugState {
   heat: { level: number; locked: number };
   /** Points for what's been knocked out (#277). */
   score: number;
+  /**
+   * Danilo's weapons (#278): the one in his hands, each one's level (0: not
+   * his yet), and the weapon drops drifting down (which, and where).
+   */
+  weapons: {
+    held: WeaponName;
+    levels: Record<WeaponName, number>;
+    drops: Array<{ weapon: WeaponName; x: number; y: number }>;
+  };
   /**
    * Danilo's shots in the air; the soft shots, which they stun out of the
    * air; the spiky ones, which they can't; and things thrown (crates and
@@ -213,6 +223,11 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
         }),
         heat: { level: flight.heat, locked: flight.locked },
         score: flight.score,
+        weapons: {
+          held: flight.arsenal.held,
+          levels: { ...flight.arsenal.levels },
+          drops: flight.arsenal.drops.map((drop) => ({ weapon: drop.weapon, ...point(powerUpSeenAt(plan, drop)) }))
+        },
         shots: flight.shots.length,
         bolts: flight.incoming.filter(({ kind }) => kind === 'soft').map(point),
         spikes: flight.incoming.filter(({ kind }) => kind === 'spiky').map(point),

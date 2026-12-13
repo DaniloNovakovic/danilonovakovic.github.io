@@ -1,4 +1,4 @@
-import type { FlightInput } from '@/game/core/realWorld/flight';
+import { WEAPONS, type FlightInput, type WeaponName } from '@/game/core/realWorld/flight';
 import { createDomListeners } from '../domListeners';
 
 const UP = ['KeyW', 'ArrowUp'];
@@ -6,6 +6,9 @@ const DOWN = ['KeyS', 'ArrowDown'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const LEFT = ['KeyA', 'ArrowLeft'];
 const FIRE = ['Space'];
+/** The weapon slots (#278): 1 to 4 pick one; Q and E (or the wheel) the last or next he has. */
+const SLOTS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'];
+const CYCLE: Record<string, number> = { KeyQ: -1, KeyE: 1 };
 /** The ship follows a drag a little further than the thumb went, so a short drag crosses the field. */
 const DRAG_GAIN = 1.3;
 /** A screen with no hover and a coarse pointer is a touch screen: the blaster fires by itself from the start. */
@@ -25,6 +28,8 @@ export interface FlightControls {
    * last asked, in metres at `metresPerPixel`, and the trigger. Read it before the next call (reused each frame).
    */
   take(metresPerPixel: number): Readonly<FlightInput>;
+  /** Pick `weapon` (a weapon chip tapped): the next frame switches to it, if he has it. */
+  pick(weapon: WeaponName): void;
   /** Let go of every key, the fire button and any drag. */
   release(): void;
   dispose(): void;
@@ -39,20 +44,34 @@ const touchFirst = () => typeof matchMedia === 'function' && matchMedia(TOUCH_FI
  * or the left mouse button is held; on a touch screen it fires by itself
  * (`auto`). Which one follows the last thing used: a touch turns auto-fire
  * on, the fire button turns it off. While flying, Space never presses a
- * focused button (#251): it's the fire button. It reads; the flight decides.
+ * focused button (#251): it's the fire button. The number keys 1 to 4 pick a
+ * weapon, Q and E or the mouse wheel step through those he has (#278). It
+ * reads; the flight decides.
  */
 export function createFlightInput(host: HTMLElement, hooks: FlightInputHooks): FlightControls {
   const keys = new Set<string>();
   const drag = { id: -1, x: 0, y: 0, dx: 0, dy: 0 };
   /** The left mouse button, held over the field. */
   let mouseFire = false;
-  const input: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: touchFirst() };
+  const input: FlightInput = {
+    keys: { x: 0, y: 0 },
+    drag: { x: 0, y: 0 },
+    fire: false,
+    auto: touchFirst(),
+    pick: null,
+    cycle: 0
+  };
+  /** A weapon asked for since the last frame: picked by slot, or stepped to. */
+  let pick: WeaponName | null = null;
+  let cycle = 0;
 
   const listeners = createDomListeners();
   const { on } = listeners;
   const release = () => {
     keys.clear();
     mouseFire = false;
+    pick = null;
+    cycle = 0;
     drag.id = -1;
     drag.dx = drag.dy = 0;
   };
@@ -66,6 +85,9 @@ export function createFlightInput(host: HTMLElement, hooks: FlightInputHooks): F
       if (focused instanceof HTMLElement && focused !== document.body && !host.contains(focused)) focused.blur();
       input.auto = false;
     }
+    const slot = SLOTS.indexOf(event.code);
+    if (slot >= 0) pick = WEAPONS[slot];
+    if (CYCLE[event.code] && !event.repeat) cycle += CYCLE[event.code];
     if ([...UP, ...DOWN, ...LEFT, ...RIGHT, ...FIRE].includes(event.code)) {
       keys.add(event.code);
       event.preventDefault();
@@ -79,6 +101,17 @@ export function createFlightInput(host: HTMLElement, hooks: FlightInputHooks): F
   on(document, 'visibilitychange', () => {
     if (document.hidden) hooks.pause();
   });
+
+  on<WheelEvent>(
+    host,
+    'wheel',
+    (event) => {
+      if (hooks.isBlocked() || !event.deltaY) return;
+      event.preventDefault();
+      cycle += Math.sign(event.deltaY);
+    },
+    { passive: false }
+  );
 
   on<PointerEvent>(host, 'pointerdown', (event) => {
     if (hooks.isBlocked()) return;
@@ -125,7 +158,14 @@ export function createFlightInput(host: HTMLElement, hooks: FlightInputHooks): F
       input.drag.x = drag.dx * metresPerPixel * DRAG_GAIN;
       input.drag.y = drag.dy ? -drag.dy * metresPerPixel * DRAG_GAIN : 0;
       drag.dx = drag.dy = 0;
+      input.pick = pick;
+      input.cycle = cycle;
+      pick = null;
+      cycle = 0;
       return input;
+    },
+    pick(weapon) {
+      if (!hooks.isBlocked()) pick = weapon;
     },
     release,
     dispose() {

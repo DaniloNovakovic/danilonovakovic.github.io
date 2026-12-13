@@ -220,6 +220,23 @@ export function lanceBeam() {
   return root;
 }
 
+/** A weapon drop's frame (#278): a square in the pen as wide as the drop really is (a power-up's halo is round). */
+export function weaponFrame(radius: number) {
+  const root = new Group();
+  const side = radius * 1.6;
+  for (const [x, z, turned] of [
+    [0, -side / 2, false],
+    [0, side / 2, false],
+    [-side / 2, 0, true],
+    [side / 2, 0, true]
+  ] as const) {
+    const bar = place(noInk(new Mesh(new BoxGeometry(side + 0.05, 0.03, 0.05), glow(FLIGHT_COLOURS.shot))), x, 0, z);
+    if (turned) bar.rotation.y = Math.PI / 2;
+    root.add(bar);
+  }
+  return root;
+}
+
 /**
  * A soft shot (#240): a smooth round blot of hot pink in a pen ring, the ring
  * turned to face a camera tilted `tilt` radians down. The blaster stuns it out of the air.

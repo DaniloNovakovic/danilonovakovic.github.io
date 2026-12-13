@@ -52,6 +52,7 @@ import {
 import { FLIGHT_INK } from './flightLook';
 import { createFlightPowerUps } from './flightPowerUps';
 import { createFlightProjectiles } from './flightProjectiles';
+import { createFlightWeapons } from './flightWeapons';
 import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
 import { createFlightTelegraphs } from './flightTelegraphs';
@@ -165,8 +166,10 @@ export function bootFlightHome(
   const bubbles = createFlightBubbles(kit, FLIGHT_HOME, host);
   const searchlights = createFlightSearchlights(FLIGHT_HOME, toon, host, reducedMotion);
   const powerUps = createFlightPowerUps(kit, FLIGHT_HOME, host);
+  // A weapon chip tapped picks that weapon (#278).
+  const weapons = createFlightWeapons(FLIGHT_HOME, host, reducedMotion, (weapon) => input.pick(weapon));
   const impacts = createFlightImpacts(toon, ENEMY_HEIGHT, reducedMotion);
-  playfield.add(bubbles.root, searchlights.root, powerUps.root, impacts.root);
+  playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root);
   scene.add(playfield);
   const hud = createFlightHud(host, reducedMotion);
 
@@ -334,6 +337,7 @@ export function bootFlightHome(
     impacts.show(0);
     searchlights.show(flight, dt, clock, impacts.flashOf);
     powerUps.show(flight, clock);
+    weapons.show(flight, clock);
     hud.show(flight, autoFire, clock);
     pods.forEach((pod, i) => {
       showAt(pod, podSeenAt(FLIGHT_HOME, flight, i), POD_HEIGHT);
@@ -401,6 +405,7 @@ export function bootFlightHome(
       haze.dispose();
       searchlights.dispose();
       powerUps.dispose();
+      weapons.dispose();
       bubbles.dispose();
       hud.dispose();
       ink.dispose();
