@@ -156,6 +156,19 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     knockedOut,
     searchlightStruck: struck,
     searchlightOut: knockedOut,
+    // The big ships (#280): struck, a saucer's clank (spaced: they're hit a lot); out, a long low crash.
+    bossStruck: struck,
+    bossOut: () => {
+      crunch(400, HIT_GAIN, 1.2);
+      tone('sawtooth', 220, 40, HIT_GAIN, 1.1);
+    },
+    launched: spaced(() => tone('square', vary(300), 600, WAVE_GAIN / 2, 0.15)),
+    launchPopped: popped,
+    rammed: () => crunch(vary(700), HIT_GAIN, 0.25),
+    stageCleared: () => {
+      for (const [k, ratio] of [1, 1.26, 1.5, 2].entries())
+        tone('triangle', 330 * ratio, 330 * ratio, WAVE_GAIN, 0.18, k * 0.12);
+    },
     beamed: spaced(() => {
       tone('sine', vary(180), 720, BEAM_GAIN, 0.9);
       tone('triangle', vary(185), 740, BEAM_GAIN / 2, 0.9);

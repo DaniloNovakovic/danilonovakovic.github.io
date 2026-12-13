@@ -80,6 +80,7 @@ export function buddySeenAt(
 /** Which ships drop power-ups, by the event that says they went. */
 const DROPS_FROM: Partial<Record<FlightEvent['type'], keyof PowerUpPlan['chance']>> = {
   popped: 'drone',
+  launchPopped: 'drone',
   knockedOut: 'saucer',
   searchlightOut: 'searchlight'
 };

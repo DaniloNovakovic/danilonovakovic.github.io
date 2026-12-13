@@ -909,9 +909,11 @@ sitting in the pilot seat.
 
 From the pilot seat the game becomes an **invaders-style arcade shooter**
 home to Earth: your ship along the bottom, waves of enemy ships coming down,
-power-ups, one boss. It reuses the 3D setup from Act 4, drawn in its own
-look (below). About **3–4 minutes**: three waves, then the mothership
-(Danilo's calls, 2026-12-10).
+power-ups, a mid-boss and the mothership. It reuses the 3D setup from Act 4,
+drawn in its own look (below). About **8–10 minutes in four stages** that
+build up, each ending on a set-piece (#280, decided 2026-12-12; it was three
+waves and the mothership, about 3–4 minutes, Danilo's calls 2026-12-10,
+which played as ending far too soon).
 
 **The look: white pen on black card** (#274; Danilo chose ink on black,
 2026-12-12, and the take below was picked from three mood frames). Out in
@@ -983,6 +985,50 @@ power-ups and the boss are our own.
    crew's escape pods drift through the field. Shots do nothing to them,
    and the mothership collects them. A callback, not a threat.
 
+**The run: four stages** (#280). The waves above, and two big ships, are
+laid out in four stages, each with its own set-piece at the end, harder fire
+than the last, and a new weapon on offer:
+
+| Stage | Name              | Waves (the last is the set-piece)                                                                                           | Weapon on offer   | Fire pace (often × fast) |
+| ----- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------ |
+| 1     | Leaving the ship  | the drone sweep; **the formation** (the fled crew's pods drift by here)                                                     | mop sweep         | 1 × 1                    |
+| 2     | The wreck field   | a longer, faster sweep (14 drones); the searchlights; **the carrier** (mid-boss)                                            | searchlight lance | 1.15 × 1.05              |
+| 3     | The relay station | its gun line (a 6 × 2 grid docked and still, throwing spiky walls with a gap, no dives); **the core**                       | coffee drip       | 1.25 × 1.1               |
+| 4     | The mothership    | its escorts: a sweep of 16, a wider and tougher formation, four searchlights; then **the mothership** (#243, not built yet) | none: level-ups   | 1.4 × 1.2                |
+
+- **The carrier** (stage 2's mid-boss): a long hatched hull across the far
+  end, drifting side to side, with a dark hangar mouth facing Danilo. It
+  fires a spiky broadside, a fan of soft shots out of the hangar and rivet
+  bursts, and every couple of seconds **launches a drone** that dives in a
+  straight line at where Danilo was (four out at most). A shot pops one; one
+  that reaches him is a hit. It takes 80 hits; its armour plates come off
+  and its rim lights go dark as it's worn down, so there's no health bar.
+  Knocked out, its drones go with it and its pilot bubbles off.
+- **The core** (stage 3's set-piece): a turning hatched sphere in a ring,
+  a red eye facing Danilo, 100 hits. Uncrewed (no bubble). It fires spiky
+  walls with a gap, the pink ring, the spiral and the seeker.
+- **A results card between stages**: knock-outs, hits taken and weapons found
+  (picked up, a level up included). Stats only: **no score** on it (the score
+  stays at the top right, from #277's pop numbers). "Fly on: _next stage_"
+  starts the next one.
+- **A checkpoint at each stage's start**: downed, Try again starts the stage
+  over, with the score and weapons Danilo had as it began.
+- **A weapon on offer each stage** (#278): every weapon drop in a stage is its
+  weapon until Danilo has it (missed, it comes again), then level-ups of what
+  he has, in turn.
+- **Stages are data** (`plan.stages` in `flightPlan.ts`): each its waves (a
+  wave can tune the plan's enemies for itself, `tune`), its pace and its
+  weapon on offer. `stages.ts` reads the run from it; the big ships are
+  `bosses` with their own rules in `boss.ts`. A new stage, or the
+  mothership's wave, is new data there. The scripted pilot in the tests flies
+  the whole run in about 3 minutes; it flew the old three waves in about 1,
+  so at the old run's 3–4 minutes for a person, the new one comes to about
+  9–10.
+- **Dev:** `?oob=flight&stage=3` starts at stage 3's checkpoint, with the
+  weapons the earlier stages offer.
+- Landmarks and hazards per stage (#275) aren't built yet; the stages differ
+  by their enemies, fire and set-pieces for now.
+
 **Power-ups** drop from knocked-out ships:
 
 - **Coffee**: rapid fire for a few seconds (the break room's machine).
@@ -1003,8 +1049,8 @@ circles Danilo for ten, sweeping up soft and spiky shots alike; the hull
 patch mends one hit over about a second through OB4's meter, so the blue
 fuzz fades. What's on shows as chips down the top-left, each with a bar of
 the time it has left. Nothing flashes; under reduced motion the drops stop
-turning and bobbing. Drops carry over from wave to wave; Try again starts
-the wave without any.
+turning and bobbing. Drops carry over from wave to wave; a new stage and Try
+again start without any.
 
 **The mothership.** It comes to take Danilo back, not to kill him. It opens a
 pod-shaped hangar and sweeps **tractor beams** across the field. You shoot
@@ -1014,7 +1060,7 @@ away. **Earth rises into view**, and the "To be continued." card comes up.
 
 **Getting hit.** OB4's rules: about 3 hits, shown as the blue fuzz at the
 screen edges, refilling while unhit. Downed means the tractor beam takes
-you, then "Try again" from the start of the current wave (or the boss).
+you, then "Try again" from the start of the current stage, its checkpoint (#280).
 As built (#279): after a hit, a second of grace (nothing else lands), and
 never more than one hit a frame, so a burst can't take all three at once.
 
@@ -1029,6 +1075,9 @@ with rounds, spin, a gap, homing). Who fires what:
 | Formation grid    | pink fan (3 soft, aimed), junk toss (a crate or a spanner), soft wall (a row of 9 soft with a gap)                            |
 | The saucer diving | dive spray (3 spiky, aimed, once per dive)                                                                                    |
 | Searchlights      | spiral (soft, sweeping an arc), pink ring (12 soft all round), seeker (one soft shot that homes in for a few seconds, gently) |
+| Relay gun line    | spike wall (a row of 9 spiky with a gap), rivet burst, pink fan                                                               |
+| The carrier       | broadside (a fan of 7 spiky, straight down), hangar fan (3 rounds of 5 soft, aimed), rivet burst                              |
+| The core          | spike wall, pink ring, spiral, seeker                                                                                         |
 
 - **Every volley is wound up first.** Round the shooter a pen ring closes in
   while eight marks fill clockwise: pink dots for soft fire, orange points for
@@ -1042,8 +1091,8 @@ with rounds, spin, a gap, homing). Who fires what:
   left open along Danilo's row.
 - **Seeded.** Who fires when, which pattern, a wall's gap and a toss's throw
   are a seeded random (`fire.seed`), so a run plays the same every time.
-- **Difficulty** rises wave by wave (`fire.pace`: more often, faster; per wave
-  until #280's stages). **The gentler fire** is an accessibility option: once
+- **Difficulty** rises stage by stage (each stage's `pace`: more often,
+  faster; #280). **The gentler fire** is an accessibility option: once
   downed, the card offers "Try again, gentler fire" beside Try again; it fires
   less often and slower (`fire.gentle`) from then on.
 - **One projectile system** (`core/realWorld/flight/projectiles.ts`) flies
@@ -1082,14 +1131,14 @@ visual direction (#274) restyles them in one place (`flightImpacts.ts`,
 `flightHud.ts`, `flightBubbles.ts`, `flightMeshes.ts`): each hit flashes the
 enemy white and chips its armour (a few pieces fly off; a saucer's dark top
 plates and rim lights go hit by hit); a knock-out holds the action still for a
-few frames (a hit-stop: 35 ms a drone, 60 a saucer, 90 a searchlight), bursts
+few frames (a hit-stop: 35 ms a drone, 60 a saucer, 90 a searchlight, 250–300 a big ship), bursts
 into chunky inked debris with a shock ring and a white spark, shakes the view
 a little, plays a layered sound (a thump, a crunch, the sputter, the bubble's
 bloop) and pops its points where it went, toward a score at the top right
-(100, 250, 500). The core says what happened, as events (`debris`, `hitStop`,
+(100, 250, 500; 3000 the carrier, 4000 the core). The core says what happened, as events (`debris`, `hitStop`,
 `scored`); the renderer only draws them. Under reduced motion: no flash, spark
 or shake, and the hit-stop is at most 30 ms. Try again goes back to the score
-the wave began with. **Bubbles read as pilots, not ships:** half a saucer's
+at the checkpoint (the stage's start, #280). **Bubbles read as pilots, not ships:** half a saucer's
 size, thin glass with a bright rim and a glint, the pilot big inside,
 flailing and tumbling slowly, a "!" as it pops out; each floats up and away on
 its own lazy, wandering path, never in step with another. Still unshootable.

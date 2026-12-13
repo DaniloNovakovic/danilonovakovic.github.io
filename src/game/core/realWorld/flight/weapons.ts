@@ -11,9 +11,10 @@ import { launch, type Projectile } from './projectiles';
  * is a new definition, not a new branch here.
  *
  * Kept through the run: a hit takes the held one down a level (never below
- * 1); Try again starts with what he had as the wave began. A knocked-out ship
- * drops the next one in turn (`plan.arsenal`); picked up, it's his, or a
- * level up if it already was.
+ * 1); Try again starts with what he had at the checkpoint. A knocked-out
+ * ship drops one now and then (`plan.arsenal`): the stage's weapon on offer
+ * (#280) until he has it, then the ones he has, in turn; picked up, it's
+ * his, or a level up if it already was.
  */
 
 /** The weapons in their slots, 1 to 4 (the keys, the chips). */
@@ -125,10 +126,12 @@ export function volley(plan: FlightPlan, arsenal: Arsenal, nose: Vec, muzzles: r
 }
 
 /** The ships that drop a weapon as they go, by the event that says so. */
-const KNOCK_OUTS = new Set(['popped', 'knockedOut', 'searchlightOut']);
+const KNOCK_OUTS = new Set(['popped', 'knockedOut', 'searchlightOut', 'bossOut', 'launchPopped']);
 
 /** What a frame of the flight lends the arsenal: the clock, Danilo, whether the trigger fired, whether he was hit, and this frame's events so far. */
 export interface ArsenalFrame {
+  /** The weapon the stage has on offer (#280); null, none: drops are level-ups. */
+  offer: WeaponName | null;
   dt: number;
   ship: Vec;
   firing: boolean;
@@ -160,9 +163,21 @@ function drift(plan: FlightPlan, arsenal: Arsenal, { dt, ship, events }: Arsenal
   return { ...next, drops };
 }
 
-/** Each knock-out this frame counts; the first of the wave, and every `every`th after, drops the next weapon in turn where it went. */
-function deal(plan: FlightPlan, arsenal: Arsenal, events: ArsenalFrame['events']): Arsenal {
-  const { order, every } = plan.arsenal;
+/**
+ * Which weapon drops next: the stage's on offer while he hasn't got it (and
+ * none is drifting down already); otherwise the next of those he has, in
+ * turn. `dealt`: how many turns of those have gone, after it.
+ */
+function nextDrop(arsenal: Arsenal, drops: readonly WeaponDrop[], offer: WeaponName | null, dealt: number) {
+  const offered = offer && arsenal.levels[offer] === 0 && !drops.some(({ weapon }) => weapon === offer);
+  if (offered) return { weapon: offer, dealt };
+  const have = owned(arsenal);
+  return { weapon: have[dealt % have.length], dealt: dealt + 1 };
+}
+
+/** Each knock-out this frame counts; the first of the wave, and every `every`th after, drops a weapon (`nextDrop`) where it went. */
+function deal(plan: FlightPlan, arsenal: Arsenal, { offer, events }: ArsenalFrame): Arsenal {
+  const { every } = plan.arsenal;
   let { knockOuts, dealt } = arsenal;
   const drops = [...arsenal.drops];
   for (const event of events.slice()) {
@@ -170,8 +185,9 @@ function deal(plan: FlightPlan, arsenal: Arsenal, events: ArsenalFrame['events']
     knockOuts += 1;
     const due = knockOuts === 1 || (knockOuts - 1) % every === 0;
     if (!due || drops.length >= plan.most.drops) continue;
-    const weapon = order[dealt % order.length];
-    dealt += 1;
+    const next = nextDrop(arsenal, drops, offer, dealt);
+    const { weapon } = next;
+    dealt = next.dealt;
     drops.push({ weapon, from: { ...event.at }, age: 0 });
     events.push({ type: 'weaponDropped', weapon, at: { ...event.at } });
   }
@@ -190,12 +206,12 @@ function loseLevel(arsenal: Arsenal, events: ArsenalFrame['events']): Arsenal {
  * One frame of the arsenal: a beam's ramp builds while the trigger fires
  * (and is gone when it stops); drops drift down (gone past Danilo's end) and
  * those touching the ship are picked up; each knock-out counts, and the
- * first of the wave and every `every`th after drops the next weapon in turn
+ * first of the wave and every `every`th after drops a weapon (`nextDrop`)
  * (one drop per ship, never more than the view draws); a hit takes the held
  * weapon down a level, never below 1.
  */
 export function stepArsenal(plan: FlightPlan, arsenal: Arsenal, frame: ArsenalFrame) {
   const ramped = { ...arsenal, steady: frame.firing ? arsenal.steady + frame.dt : 0 };
-  const dealt = deal(plan, drift(plan, ramped, frame), frame.events);
+  const dealt = deal(plan, drift(plan, ramped, frame), frame);
   return frame.hit ? loseLevel(dealt, frame.events) : dealt;
 }

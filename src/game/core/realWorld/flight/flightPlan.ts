@@ -1,6 +1,6 @@
 /**
  * Flight Home (OB5, Act 5): the field, Danilo's ship, the blaster and the
- * waves, as data. The rules that run them are in `flight.ts`.
+ * stages and their waves (#280), as data. The rules that run them are in `flight.ts`.
  *
  * The field is flat: `x` across (0 in the middle), `y` up the field, from
  * Danilo's end (0) to the far end (`depth`). Metres.
@@ -28,11 +28,74 @@ export interface SweepPlan {
   attack: Attack;
 }
 
-/** What Danilo can knock out: the sweep's drones, the formation's saucers, the searchlight saucers. */
-export type Enemy = 'drone' | 'saucer' | 'searchlight';
+/**
+ * What Danilo can knock out: the sweep's drones (and those a carrier
+ * launches), the formation's saucers, the searchlight saucers, and the big
+ * ships (#280): stage 2's carrier and stage 3's station core.
+ */
+export type Enemy = 'drone' | 'saucer' | 'searchlight' | BossName;
 
-/** The waves, in the order they're flown; the story stop comes after the last. */
-export type WaveName = 'droneSweep' | 'formation' | 'searchlight';
+/** The big ships (#280), one to a wave: the carrier (stage 2's mid-boss) and the relay station's core (stage 3's). */
+export type BossName = 'carrier' | 'core';
+
+/** The kinds of wave: one kind of enemy each. */
+export type WaveName = 'droneSweep' | 'formation' | 'searchlight' | BossName;
+
+/**
+ * A big ship (#280): it comes in from the far end to hover at `y`, drifting
+ * side to side, and takes `toughness` hits to knock out (a crewed one's pilot
+ * pops out in a bubble). It fires its patterns on a beat (`attack`), as the
+ * rest do. A carrier `launch`es drones besides: once it's in, one every
+ * `every` seconds (never more than `most` out at once) dives `speed` fast
+ * from its hangar at where Danilo was, and is gone past his end. One that
+ * reaches him is a hit; a shot pops it. Knocked out, its drones go with it.
+ */
+export interface BossPlan {
+  y: number;
+  enter: number;
+  arrive: number;
+  drift: { reach: number; every: number };
+  radius: number;
+  toughness: number;
+  sputter: number;
+  crewed: boolean;
+  attack: Attack;
+  launch: { every: number; most: number; speed: number; radius: number } | null;
+}
+
+/**
+ * A wave's own tuning (#280): the plan's enemies as they are, with these
+ * over them for this wave alone (a later stage's harder sweep, the relay
+ * station's gun line). Each given part replaces the plan's whole.
+ */
+export interface WaveTune {
+  sweep?: Partial<SweepPlan>;
+  formation?: Partial<FormationPlan>;
+  searchlight?: Partial<SearchlightPlan>;
+}
+
+/** A wave of a stage: its kind, and how it differs from the plan's own (`tune`). */
+export interface WavePlan {
+  kind: WaveName;
+  tune?: WaveTune;
+}
+
+/** The stages (#280), in the order they're flown. */
+export type StageName = 'leavingTheShip' | 'wreckField' | 'relayStation' | 'mothership';
+
+/**
+ * A stage of the run (#280): its waves in order, the last its set-piece;
+ * how hard its fire comes (`pace`); and the weapon on offer (`weapon`, #278:
+ * the stage's weapon drops are it until Danilo has it; null, level-ups of
+ * what he has). Its start is a checkpoint: Try again starts it over, with
+ * the score and weapons he had as it began. Between stages, a results card.
+ */
+export interface StagePlan {
+  name: StageName;
+  pace: Pace;
+  weapon: WeaponName | null;
+  waves: readonly WavePlan[];
+}
 
 /**
  * The formation (#240): a tidy grid of crewed saucers that comes in from the
@@ -176,15 +239,15 @@ export interface WeaponPlan {
 }
 
 /**
- * How weapons come (#278): a knocked-out ship drops one (the first of each
- * wave's knock-outs, then every `every`th), each the next of `order` in turn.
- * Picked up, a weapon Danilo hasn't got is his (and in his hands) at level 1;
- * one he has goes up a level, to 3 at most. A hit takes the held one down a
- * level, never below 1. He keeps them all through the run; Try again starts
- * with what he had as the wave began.
+ * How weapons come (#278, #280): a knocked-out ship drops one (the first of
+ * each wave's knock-outs, then every `every`th): the stage's weapon on offer
+ * until Danilo has it (or one's drifting down), then the weapons he has, in
+ * turn. Picked up, a weapon Danilo hasn't got is his (and in his hands) at
+ * level 1; one he has goes up a level, to 3 at most. A hit takes the held one
+ * down a level, never below 1. He keeps them all through the run; Try again
+ * starts with what he had at the checkpoint.
  */
 export interface ArsenalPlan {
-  order: readonly WeaponName[];
   every: number;
 }
 
@@ -245,7 +308,10 @@ export type PatternName =
   | 'diveSpray'
   | 'spiral'
   | 'pinkRing'
-  | 'seeker';
+  | 'seeker'
+  | 'spikeWall'
+  | 'broadside'
+  | 'hangarFan';
 
 /** How hard the fire comes: volleys `density` times as often, shots `speed` times as fast. */
 export interface Pace {
@@ -297,6 +363,7 @@ export interface PowerUpPlan {
  * Nothing touches them. A callback, not a threat.
  */
 export interface PodsPlan {
+  /** The first wave of this kind in the run. */
   wave: WaveName;
   count: number;
   /** The first comes on this far into the wave, the rest `gap` seconds apart. */
@@ -346,16 +413,15 @@ export interface FlightPlan {
   /** Everything that flies, by kind (#279): Danilo's shots and the enemies'. */
   projectiles: Record<ProjectileKind, ProjectileRule>;
   /**
-   * The enemies' fire (#279): the patterns by name, each wave's `pace` (one
-   * per wave, in order; #280's stages take it over) and the `gentle` option's
-   * on top of it (an accessibility setting: fewer shots, slower). `seed`
-   * seeds its random. Always fair: every volley leaves Danilo's row a `lane`
-   * at least this wide (metres, for his middle) that none of it crosses.
+   * The enemies' fire (#279): the patterns by name, and the `gentle`
+   * option's on top of each stage's `pace` (an accessibility setting: fewer
+   * shots, slower). `seed` seeds its random. Always fair: every volley leaves
+   * Danilo's row a `lane` at least this wide (metres, for his middle) that
+   * none of it crosses.
    */
   fire: {
     seed: number;
     lane: number;
-    pace: readonly Pace[];
     gentle: Pace;
     patterns: Record<PatternName, Pattern>;
   };
@@ -379,10 +445,12 @@ export interface FlightPlan {
    * the action holds still on it (the hit-stop), longer for the bigger ones.
    */
   knockOut: { points: Record<Enemy, number>; hitStop: Record<Enemy, number> };
-  waves: readonly WaveName[];
+  /** The run (#280): its stages in order, each its waves. The story stop comes after the last. */
+  stages: readonly StagePlan[];
   sweep: SweepPlan;
   formation: FormationPlan;
   searchlight: SearchlightPlan;
+  bosses: Record<BossName, BossPlan>;
   pods: PodsPlan;
   powerUps: PowerUpPlan;
 }
@@ -452,6 +520,12 @@ export function hoverAt({ count, gap, y, enter, arrive, drift }: SearchlightPlan
     x: (i - (count - 1) / 2) * gap + drift.reach * Math.sin((2 * Math.PI * t) / drift.every),
     y: y + coming * enter
   };
+}
+
+/** Where a big ship hovers, `t` seconds into its wave (#280): coming in from the far end at first, then drifting side to side. */
+export function bossAt({ y, enter, arrive, drift }: BossPlan, t: number): Vec {
+  const coming = Math.max(0, 1 - t / arrive) ** 2;
+  return { x: drift.reach * Math.sin((2 * Math.PI * t) / drift.every), y: y + coming * enter };
 }
 
 /** A dive: which saucer broke off, when (`from`, seconds into the wave), and the `x` it swoops down over. */
@@ -549,7 +623,7 @@ export const FLIGHT_HOME: FlightPlan = {
       ramp: { per: 1, most: 2 }
     }
   },
-  arsenal: { order: ['mop', 'drip', 'lance', 'stun'], every: 6 },
+  arsenal: { every: 6 },
   most: { bubbles: 8, drops: 4 },
   projectiles: {
     stroke: { radius: 0.15, stuns: false, fall: 0, most: 36 },
@@ -564,11 +638,6 @@ export const FLIGHT_HOME: FlightPlan = {
   fire: {
     seed: 279,
     lane: 0.6,
-    pace: [
-      { density: 1, speed: 1 },
-      { density: 1.2, speed: 1.1 },
-      { density: 1.4, speed: 1.2 }
-    ],
     gentle: { density: 0.6, speed: 0.75 },
     patterns: {
       /** Drones: three spiky rivets in quick succession, each at where Danilo is then. */
@@ -591,7 +660,22 @@ export const FLIGHT_HOME: FlightPlan = {
       /** The searchlights: a slow ring of twelve soft shots, all the way round. */
       pinkRing: { telegraph: 1, emitters: [{ shot: 'soft', count: 12, spread: Math.PI / 6, speed: 3.5 }] },
       /** The searchlights: one slow soft shot that turns after Danilo for a while: shoot it down or outrun it. */
-      seeker: { telegraph: 0.8, emitters: [{ shot: 'soft', aim: 'ship', speed: 3, turn: 1.2, homes: 3.5 }] }
+      seeker: { telegraph: 0.8, emitters: [{ shot: 'soft', aim: 'ship', speed: 3, turn: 1.2, homes: 3.5 }] },
+      /** The relay station's guns and core: a row of spiky shots as wide as the field, a hole two shots wide in it. Find the hole. */
+      spikeWall: {
+        telegraph: 1.1,
+        emitters: [{ shot: 'spiky', form: 'line', count: 9, spread: 1.6, speed: 3.8, gap: 2 }]
+      },
+      /** The carrier: a wide fan of spiky shots straight down. */
+      broadside: {
+        telegraph: 1,
+        emitters: [{ shot: 'spiky', count: 7, spread: 0.26, speed: 5 }]
+      },
+      /** The carrier: soft shots out of the hangar, fanned at Danilo, three rounds. */
+      hangarFan: {
+        telegraph: 0.8,
+        emitters: [{ shot: 'soft', aim: 'ship', count: 5, spread: 0.22, speed: 4.5, rounds: 3, interval: 0.3 }]
+      }
     }
   },
   bubble: {
@@ -602,10 +686,93 @@ export const FLIGHT_HOME: FlightPlan = {
     gone: 2
   },
   knockOut: {
-    points: { drone: 100, saucer: 250, searchlight: 500 },
-    hitStop: { drone: 0.035, saucer: 0.06, searchlight: 0.09 }
+    points: { drone: 100, saucer: 250, searchlight: 500, carrier: 3000, core: 4000 },
+    hitStop: { drone: 0.035, saucer: 0.06, searchlight: 0.09, carrier: 0.25, core: 0.3 }
   },
-  waves: ['droneSweep', 'formation', 'searchlight'],
+  stages: [
+    // Leaving the ship: what was the whole flight, tuned up. Its set-piece, the formation (the fled crew's pods drift by).
+    {
+      name: 'leavingTheShip',
+      pace: { density: 1, speed: 1 },
+      weapon: 'mop',
+      waves: [{ kind: 'droneSweep' }, { kind: 'formation' }]
+    },
+    // The wreck field: the searchlights hunting him, then the mid-boss, the carrier, launching drones.
+    {
+      name: 'wreckField',
+      pace: { density: 1.15, speed: 1.05 },
+      weapon: 'lance',
+      waves: [
+        { kind: 'droneSweep', tune: { sweep: { count: 14, rows: [20, 17, 14, 11], speed: 6.5 } } },
+        { kind: 'searchlight' },
+        { kind: 'carrier' }
+      ]
+    },
+    // The relay station: its gun line, docked and still, throwing walls with gaps; then its core.
+    {
+      name: 'relayStation',
+      pace: { density: 1.25, speed: 1.1 },
+      weapon: 'drip',
+      waves: [
+        {
+          kind: 'formation',
+          tune: {
+            formation: {
+              columns: 6,
+              rows: 2,
+              gap: { x: 2.4, y: 2.4 },
+              front: 14,
+              sway: { reach: 0.6, every: 10 },
+              toughness: 4,
+              dive: { every: Infinity, seconds: 4, low: 7.5, pattern: null, fireAt: 1 },
+              attack: { every: 9, patterns: ['spikeWall', 'rivetBurst', 'pinkFan'] }
+            }
+          }
+        },
+        { kind: 'core' }
+      ]
+    },
+    // The mothership (#243): its escorts, all three kinds at once harder; #243's mothership comes on after them.
+    {
+      name: 'mothership',
+      pace: { density: 1.4, speed: 1.2 },
+      weapon: null,
+      waves: [
+        { kind: 'droneSweep', tune: { sweep: { count: 16, speed: 7, gap: 1.6 } } },
+        {
+          kind: 'formation',
+          tune: { formation: { columns: 6, gap: { x: 2.2, y: 2 }, toughness: 4 } }
+        },
+        { kind: 'searchlight', tune: { searchlight: { count: 4, gap: 4, toughness: 6 } } }
+      ]
+    }
+  ],
+  bosses: {
+    carrier: {
+      y: 16,
+      enter: 12,
+      arrive: 3,
+      drift: { reach: 3, every: 14 },
+      radius: 2.2,
+      toughness: 80,
+      sputter: 2.4,
+      crewed: true,
+      attack: { every: 4.5, patterns: ['broadside', 'hangarFan', 'rivetBurst'] },
+      launch: { every: 2.6, most: 4, speed: 5.5, radius: 0.6 }
+    },
+    core: {
+      y: 17,
+      enter: 10,
+      arrive: 3,
+      drift: { reach: 1.5, every: 18 },
+      radius: 2,
+      toughness: 100,
+      sputter: 2.4,
+      crewed: false,
+      attack: { every: 3.6, patterns: ['spikeWall', 'pinkRing', 'spiral', 'seeker'] },
+      launch: null
+    }
+  },
   sweep: {
     count: 12,
     speed: 6,

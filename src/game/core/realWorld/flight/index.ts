@@ -2,6 +2,7 @@
 export {
   bubbleSeenAt,
   droneSeenAt,
+  nextStage,
   podSeenAt,
   saucerSeenAt,
   shipOutcome,
@@ -10,6 +11,7 @@ export {
   stepFlight,
   tryAgain,
   type Bubble,
+  type Checkpoint,
   type Flight,
   type FlightEvent,
   type FlightInput,
@@ -23,6 +25,7 @@ export {
   FLIGHT_HOME,
   slotAt,
   sweepPath,
+  type BossName,
   type DanilosShot,
   type Dive,
   type Enemy,
@@ -32,6 +35,7 @@ export {
   type PowerUpKind,
   type ProjectileKind,
   type SearchlightPlan,
+  type StageName,
   type Vec,
   type WaveName,
   type WeaponName
@@ -50,6 +54,18 @@ export {
 export { flyProjectiles, type Projectile } from './projectiles';
 export { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, type Drop, type PowerUps } from './powerUps';
 export { owned, volley, WEAPONS, type Arsenal, type WeaponDrop } from './weapons';
+export { bossSeenAt, launchAt, type Boss } from './boss';
+export {
+  armsAt,
+  firstWave,
+  mostOf,
+  stagePlanOf,
+  stageStart,
+  waveIn,
+  waveOf,
+  type RunWave,
+  type StageStats
+} from './stages';
 export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
 // Getting hit is OB4's meter.
 export { hurtLevel, type Hurt } from '../shootBack';

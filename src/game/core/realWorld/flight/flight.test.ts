@@ -15,6 +15,7 @@ import {
 import { droneAt, FLIGHT_HOME, slotAt, sweepPath, type FlightPlan } from './flightPlan';
 import { holdFire } from './patterns';
 import { launch } from './projectiles';
+import { runOf } from './stages';
 
 const DT = 1 / 60;
 /** A touch screen's: the blaster fires by itself. */
@@ -228,12 +229,12 @@ describe('knock-outs, felt (#277)', () => {
     expect(events.filter((e) => e.type === 'scored')).toHaveLength(3);
   });
 
-  it('Try again goes back to the score the wave began with', () => {
+  it('Try again goes back to the score at the checkpoint', () => {
     const { flight } = firstPop();
     const downed: Flight = { ...flight, phase: 'downed' };
     expect(tryAgain(downed).score).toBe(0);
-    const later: Flight = { ...downed, waveScore: 700, score: 900 };
-    expect(tryAgain(later)).toMatchObject({ score: 700, waveScore: 700 });
+    const later: Flight = { ...downed, checkpoint: { ...downed.checkpoint, score: 700 }, score: 900 };
+    expect(tryAgain(later)).toMatchObject({ score: 700, checkpoint: { score: 700 } });
   });
 });
 
@@ -273,7 +274,7 @@ describe('the drone sweep', () => {
   });
 
   it('cleared after the last wave, it holds still', () => {
-    const last: Flight = { ...startFlight(SHIP_SKIPPED, QUIET, QUIET.waves.length - 1), searchlights: [] };
+    const last: Flight = { ...startFlight(SHIP_SKIPPED, QUIET, runOf(QUIET).length - 1), searchlights: [] };
     const { flight, events } = stepFlight(QUIET, last, STILL, DT);
     expect(flight.phase).toBe('cleared');
     expect(events).toContainEqual({ type: 'cleared' });

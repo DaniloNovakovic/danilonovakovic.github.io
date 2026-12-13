@@ -12,13 +12,14 @@ import { FLIGHT_HOME, slotAt, type FlightPlan, type WeaponName } from './flightP
 import { holdFire } from './patterns';
 import { launch, type Projectile } from './projectiles';
 import { levelOf, startArsenal, volley, WEAPONS, type Arsenal } from './weapons';
+import { firstWave } from './stages';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: false };
 const FIRING: FlightInput = { ...STILL, fire: true };
 /** Nothing shoots back. */
 const QUIET: FlightPlan = holdFire(FLIGHT_HOME);
-const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
+const FORMATION = firstWave(FLIGHT_HOME, 'formation');
 const { weapons, blaster } = FLIGHT_HOME;
 
 /** `flight` with `weapon` in his hands at `level` (and the stun blaster, as ever). */
@@ -188,7 +189,7 @@ describe('the arsenal (#278)', () => {
     expect(events).toContainEqual({ type: 'armed', weapon: 'mop', level: 1 });
   });
 
-  it('the first knock-out of a wave drops the next weapon in turn, then every `every`th', () => {
+  it("the first knock-out of a wave drops the stage's weapon on offer, then every `every`th drops one he has", () => {
     const plan = { ...QUIET, arsenal: { ...QUIET.arsenal, every: 3 } };
     // The sweep, the blaster on by itself, the ship parked out of the drops' way.
     const start = { ...startFlight(SHIP_SKIPPED, plan), ship: { x: -7, y: 1 } };
@@ -196,7 +197,14 @@ describe('the arsenal (#278)', () => {
     const knockOuts = events.filter(({ type }) => type === 'popped').length;
     const dropped = events.flatMap((e) => (e.type === 'weaponDropped' ? [e.weapon] : []));
     expect(knockOuts).toBeGreaterThanOrEqual(7);
-    expect(dropped.slice(0, 3)).toEqual(plan.arsenal.order.slice(0, 3));
+    // The ship parked out of the way, the offer (stage 1's mop) is never picked up: it's offered again once it's gone by.
+    expect(dropped[0]).toBe(plan.stages[0].weapon);
+    expect(dropped.slice(0, 3).filter((weapon) => weapon !== 'mop')).toEqual(
+      dropped
+        .slice(0, 3)
+        .filter((weapon) => weapon !== 'mop')
+        .map(() => 'stun')
+    );
   });
 
   it('switches by slot (only to one he has) or to the next or last he has, round and round', () => {
@@ -214,9 +222,9 @@ describe('the arsenal (#278)', () => {
     expect(step(last, { cycle: 1 }).flight.arsenal.held).toBe('stun');
   });
 
-  it('kept from wave to wave; Try again starts with what he had as the wave began', () => {
+  it('kept from wave to wave; Try again starts with what he had at the checkpoint', () => {
     const start = holding(startFlight(SHIP_SKIPPED, QUIET, FORMATION), 'mop', 2);
-    const began = { ...start, waveArsenal: start.arsenal };
+    const began = { ...start, checkpoint: { ...start.checkpoint, arsenal: start.arsenal } };
     const lost = holding(began, 'mop', 1, { levels: { ...began.arsenal.levels, mop: 1, lance: 1 } });
     const again = tryAgain({ ...lost, phase: 'downed' }, QUIET);
     expect(again.arsenal.held).toBe('mop');

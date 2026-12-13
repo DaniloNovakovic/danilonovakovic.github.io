@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
-import type { FlightHandle, ShipOutcome } from '@/game/realWorld/flight';
+import type { FlightCallbacks, FlightHandle, ShipOutcome, StageResults } from '@/game/realWorld/flight';
 import { getMessages } from '@/shared/i18n';
 import {
   devFlightOptions,
@@ -13,7 +13,7 @@ import {
 
 /** Which stage of the real world is running (ADR-0007, Act 5): the ship, then the flight home. */
 type Stage = 'ship' | 'flight';
-type Status = 'loading' | 'running' | 'paused' | 'caught' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
+type Status = 'loading' | 'running' | 'paused' | 'caught' | 'results' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
@@ -69,6 +69,8 @@ function RunningHud({ hint, crosshair }: { hint: string; crosshair: boolean }) {
 
 interface CardProps {
   message: string;
+  /** Lines under the message (a stage's stats, #280). */
+  lines?: readonly string[];
   action?: string;
   onAction?: () => void;
   /** A quieter second choice under the button (the flight's gentler fire, #279). */
@@ -79,7 +81,7 @@ interface CardProps {
 }
 
 /** A line of text over the black, with at most one button (focused), and maybe a quieter second one. */
-function Card({ message, action, onAction, secondary, onSecondary, dim = false, alert = false }: CardProps) {
+function Card({ message, lines, action, onAction, secondary, onSecondary, dim = false, alert = false }: CardProps) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);
   return (
@@ -88,6 +90,13 @@ function Card({ message, action, onAction, secondary, onSecondary, dim = false, 
       className={`absolute inset-0 flex flex-col items-center justify-center gap-4 px-4 text-center ${dim ? 'bg-[#050505]/70' : ''}`}
     >
       <p className="max-w-md">{message}</p>
+      {lines && (
+        <ul className="flex flex-col gap-1 text-sm">
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       {action && (
         <button
           ref={button}
@@ -111,6 +120,58 @@ function Card({ message, action, onAction, secondary, onSecondary, dim = false, 
   );
 }
 
+/** The cards whose only way on is back to the portfolio: the story stop (dimmed over the view), no WebGL, a failed load. */
+function WayBackCard({ status, onGiveUp }: { status: Status; onGiveUp: () => void }) {
+  const text = getMessages().gameShell.realWorld;
+  const messages: Partial<Record<Status, string>> = {
+    toBeContinued: text.flight.toBeContinued,
+    noWebGL: text.noWebGL,
+    loadFailed: text.loadFailed
+  };
+  const message = messages[status];
+  if (!message) return null;
+  return <Card alert message={message} action={text.back} onAction={onGiveUp} dim={status === 'toBeContinued'} />;
+}
+
+/** Back to fullscreen, and the flight on to its next stage (#280). */
+function flyOnIn(flight: FlightHandle | null) {
+  requestFullscreenQuietly();
+  flight?.nextStage();
+}
+
+/** What the flight tells the takeover: paused, downed, a stage's results (#280), the story stop. */
+function flightCallbacks(
+  onPausedChange: (paused: boolean) => void,
+  setStatus: (status: Status) => void,
+  setResults: (results: StageResults | null) => void
+): FlightCallbacks {
+  return {
+    onPausedChange,
+    onDowned: () => setStatus('caught'),
+    onCleared: () => setStatus('toBeContinued'),
+    onStageCleared(done) {
+      setResults(done);
+      setStatus('results');
+    }
+  };
+}
+
+/** A stage's results card in the flight (#280): its stats, no score, and the way on to the next stage. None without results. */
+function ResultsCard({ results, onFlyOn }: { results: StageResults | null; onFlyOn: () => void }) {
+  const text = getMessages().gameShell.realWorld.flight;
+  if (!results) return null;
+  const { stats } = results;
+  return (
+    <Card
+      message={text.stageCleared(text.stages[results.stage])}
+      lines={[text.knockOuts(stats.knockOuts), text.hitsTaken(stats.hits), text.weaponsFound(stats.weaponsFound)]}
+      action={text.flyOn(text.stages[results.next])}
+      onAction={onFlyOn}
+      dim
+    />
+  );
+}
+
 /**
  * Out of Bounds Act 4 (ADR-0007): the real world takes the whole viewport. The
  * Three.js chunk loads here and only here. No exit UI while playing: `Esc`
@@ -128,6 +189,8 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
   const [stage, setStage] = useState<Stage>(firstStage);
   /** What the ship handed the flight at the pilot seat: takeover state, not the store. */
   const outcome = useRef<ShipOutcome | undefined>(undefined);
+  /** The flight's stage just done (#280), for its results card. */
+  const [results, setResults] = useState<StageResults | null>(null);
   const canRun = status !== 'noWebGL';
 
   useEffect(() => {
@@ -160,11 +223,10 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
         case 'flight': {
           const { bootFlightHome } = await loadFlight();
           if (cancelled) return;
-          handle.current = bootFlightHome(
-            element,
-            { onPausedChange, onDowned: () => setStatus('caught'), onCleared: () => setStatus('toBeContinued') },
-            { outcome: outcome.current, ...devFlight() }
-          );
+          handle.current = bootFlightHome(element, flightCallbacks(onPausedChange, setStatus, setResults), {
+            outcome: outcome.current,
+            ...devFlight()
+          });
           break;
         }
       }
@@ -192,6 +254,12 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
     requestFullscreenQuietly();
     if (gentler) setGentle(true);
     (handle.current as FlightHandle | null)?.retry(gentler || undefined);
+    setStatus('running');
+  };
+  /** A results card read (#280): the next stage. */
+  const flyOn = () => {
+    flyOnIn(handle.current as FlightHandle | null);
+    setResults(null);
     setStatus('running');
   };
   const giveUp = () => {
@@ -222,11 +290,9 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           dim
         />
       )}
-      {status === 'toBeContinued' && (
-        <Card alert message={text.flight.toBeContinued} action={text.back} onAction={giveUp} dim />
-      )}
-      {status === 'noWebGL' && <Card alert message={text.noWebGL} action={text.back} onAction={giveUp} />}
-      {status === 'loadFailed' && <Card alert message={text.loadFailed} action={text.back} onAction={giveUp} />}
+      {/* A stage's results (#280): up from onStageCleared until it's read. */}
+      <ResultsCard results={results} onFlyOn={flyOn} />
+      <WayBackCard status={status} onGiveUp={giveUp} />
     </div>
   );
 }

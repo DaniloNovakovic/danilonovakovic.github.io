@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { windUpsSeen, type Flight, type FlightPlan, type Shooter } from '@/game/core/realWorld/flight';
+import { mostOf, windUpsSeen, type Flight, type FlightPlan, type Shooter } from '@/game/core/realWorld/flight';
 import { telegraphMeshes, TELEGRAPH_STYLE, wallBlot, warningInk } from './flightMeshes';
 
 export interface FlightTelegraphs {
@@ -28,7 +28,9 @@ export function createFlightTelegraphs(
   reducedMotion: boolean
 ): FlightTelegraphs {
   const root = new Group();
-  const shooters = plan.sweep.count + plan.formation.columns * plan.formation.rows + plan.searchlight.count;
+  // The most that could wind up at once, in any wave (#280): every enemy of the busiest, and a big ship.
+  const most = mostOf(plan);
+  const shooters = Math.max(most.drones, most.saucers, most.searchlights) + 1;
   const winding = Array.from({ length: shooters }, () => {
     const pieces = telegraphMeshes();
     // Faces the camera, tilted down.

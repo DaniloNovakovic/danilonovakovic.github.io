@@ -1,4 +1,5 @@
 import { hoverAt, type FlightPlan, type SearchlightPlan, type Vec } from './flightPlan';
+import { waveIn } from './stages';
 
 /**
  * The searchlight saucers (#241), the third wave. Each sweeps a cone down
@@ -40,8 +41,9 @@ export const startSearchlights = ({ count, cone }: SearchlightPlan): Searchlight
     beam: null
   }));
 
-/** What the searchlights need to know of the flight: how far into the wave, where Danilo is, and the searchlights. */
+/** What the searchlights need to know of the flight: which wave (as its tuning has them, #280), how far into it, where Danilo is, and the searchlights. */
 interface Seen {
+  wave: number;
   t: number;
   ship: Vec;
   searchlights: readonly Searchlight[];
@@ -66,8 +68,8 @@ function inCone({ cone }: SearchlightPlan, from: Vec, look: number, at: Vec) {
 }
 
 /** Where searchlight `i` is seen: hovering while it flies; knocked out, where it sputtered out. */
-export function searchlightSeenAt({ searchlight }: FlightPlan, flight: Seen, i: number): Vec {
-  return flight.searchlights[i]?.out?.at ?? hoverAt(searchlight, i, flight.t);
+export function searchlightSeenAt(plan: FlightPlan, flight: Seen, i: number): Vec {
+  return flight.searchlights[i]?.out?.at ?? hoverAt(waveIn(plan, flight.wave).searchlight, i, flight.t);
 }
 
 /**
@@ -78,21 +80,22 @@ export function searchlightSeenAt({ searchlight }: FlightPlan, flight: Seen, i: 
 export function coneSeenAt(plan: FlightPlan, flight: Seen, i: number) {
   const light = flight.searchlights[i];
   if (!light || light.out) return null;
-  const { range, halfAngle } = plan.searchlight.cone;
+  const { searchlight } = waveIn(plan, flight.wave);
+  const { range, halfAngle } = searchlight.cone;
   return {
     from: searchlightSeenAt(plan, flight, i),
-    look: lookOf(plan.searchlight, light),
+    look: lookOf(searchlight, light),
     range,
     halfAngle,
     alert: light.alert,
-    looking: looking(plan.searchlight, flight.searchlights, flight.t)
+    looking: looking(searchlight, flight.searchlights, flight.t)
   };
 }
 
 /** Searchlight `i`'s tractor beam, from it down to Danilo, while it holds; null otherwise. */
 export function beamSeenAt(plan: FlightPlan, flight: Seen, i: number): { from: Vec; to: Vec } | null {
   const light = flight.searchlights[i];
-  if (!light || !beaming(plan.searchlight, light, flight.t)) return null;
+  if (!light || !beaming(waveIn(plan, flight.wave).searchlight, light, flight.t)) return null;
   return { from: searchlightSeenAt(plan, flight, i), to: flight.ship };
 }
 

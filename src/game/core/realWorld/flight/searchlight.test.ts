@@ -10,10 +10,15 @@ import {
 } from './flight';
 import { FLIGHT_HOME, hoverAt, type FlightPlan } from './flightPlan';
 import { beamSeenAt, coneSeenAt, searchlightSeenAt } from './searchlight';
+import { firstWave, stageOf } from './stages';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
-const SEARCHLIGHT = FLIGHT_HOME.waves.indexOf('searchlight');
+const SEARCHLIGHT = firstWave(FLIGHT_HOME, 'searchlight');
+/** The run cut short after the searchlights, so they're its last wave: knocked out, it's cleared. */
+const ENDS_ON_THEM = FLIGHT_HOME.stages
+  .slice(0, 2)
+  .map((stage, i) => (i === 1 ? { ...stage, waves: stage.waves.slice(0, SEARCHLIGHT - 1) } : stage));
 
 /**
  * One searchlight saucer, in the middle, its cone starting straight down the
@@ -22,6 +27,7 @@ const SEARCHLIGHT = FLIGHT_HOME.waves.indexOf('searchlight');
  */
 const ONE: FlightPlan = {
   ...FLIGHT_HOME,
+  stages: ENDS_ON_THEM,
   blaster: { ...FLIGHT_HOME.blaster, every: Infinity },
   searchlight: {
     ...FLIGHT_HOME.searchlight,
@@ -54,8 +60,8 @@ function fly(flight: Flight, seconds: number, plan = ONE, until?: (f: Flight) =>
 }
 
 describe('the waves', () => {
-  it('the searchlight saucers are the third wave, the last before the story stop', () => {
-    expect(FLIGHT_HOME.waves).toEqual(['droneSweep', 'formation', 'searchlight']);
+  it('the searchlight saucers come on in stage 2, the wreck field', () => {
+    expect(FLIGHT_HOME.stages[stageOf(FLIGHT_HOME, SEARCHLIGHT)].name).toBe('wreckField');
     const start = startFlight(SHIP_SKIPPED, FLIGHT_HOME, SEARCHLIGHT);
     expect(start.searchlights).toHaveLength(FLIGHT_HOME.searchlight.count);
     expect(start.saucers).toHaveLength(0);
@@ -65,6 +71,7 @@ describe('the waves', () => {
   it('knocking every one out clears the flight', () => {
     const quiet: FlightPlan = {
       ...FLIGHT_HOME,
+      stages: ENDS_ON_THEM,
       searchlight: { ...FLIGHT_HOME.searchlight, cone: { ...LIGHT.cone, range: 0 } }
     };
     let now = startFlight(SHIP_SKIPPED, quiet, SEARCHLIGHT);

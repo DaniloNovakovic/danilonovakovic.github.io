@@ -14,10 +14,11 @@ import {
 import { FLIGHT_HOME, slotAt, type EnemyShot, type FlightPlan } from './flightPlan';
 import { holdFire } from './patterns';
 import { launch } from './projectiles';
+import { firstWave, runOf } from './stages';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
-const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
+const FORMATION = firstWave(FLIGHT_HOME, 'formation');
 const FLED = { ...SHIP_SKIPPED, crewFled: true };
 
 /** Nothing shoots back: the sweep's drones and the formation's saucers hold their fire. */
@@ -60,8 +61,12 @@ const outOfPlace = (plan: FlightPlan, flight: Flight) =>
     });
 
 describe('the waves', () => {
-  it('runs the drone sweep, then the formation, then the searchlights', () => {
-    expect(FLIGHT_HOME.waves).toEqual(['droneSweep', 'formation', 'searchlight']);
+  it('stage 1 runs the drone sweep, then the formation; stage 2 opens on another sweep, then the searchlights', () => {
+    expect(
+      runOf(FLIGHT_HOME)
+        .map(({ kind }) => kind)
+        .slice(0, 4)
+    ).toEqual(['droneSweep', 'formation', 'droneSweep', 'searchlight']);
     const start = startFlight();
     expect(start.wave).toBe(0);
     expect(start.drones).toHaveLength(FLIGHT_HOME.sweep.count);
@@ -75,11 +80,10 @@ describe('the waves', () => {
     expect(sweep.flight.saucers).toHaveLength(FLIGHT_HOME.formation.columns * FLIGHT_HOME.formation.rows);
     expect(sweep.events).toContainEqual({ type: 'wave', wave: FORMATION });
 
-    const all = fly(sweep.flight, 400, { plan: QUIET, until: (f) => f.wave !== FORMATION });
-    expect(all.flight.wave).toBe(FLIGHT_HOME.waves.indexOf('searchlight'));
-    expect(all.flight.phase).toBe('flying');
-    expect(all.flight.saucers).toHaveLength(0);
-    expect(all.flight.searchlights).toHaveLength(FLIGHT_HOME.searchlight.count);
+    // The formation is stage 1's set-piece: its results card comes next.
+    const all = fly(sweep.flight, 400, { plan: QUIET, until: (f) => f.phase !== 'flying' });
+    expect(all.flight.phase).toBe('results');
+    expect(all.flight.saucers.every(({ out }) => out)).toBe(true);
   });
 
   it('downed in the formation, Try again starts the formation over, not the sweep', () => {

@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import {
+  firstWave,
+  waveOf,
   beamSeenAt,
   bubbleSeenAt,
   buddySeenAt,
@@ -82,10 +84,11 @@ const incomingCaption = ({ incoming }: Flight) => {
 };
 
 /** What's left of the wave, for the caption. */
-function whatsLeft({ waves, sweep }: Plan, flight: Flight) {
-  if (waves[flight.wave] === 'droneSweep')
-    return `drones left ${flight.drones.filter((p) => p === null).length}/${sweep.count}`;
-  if (waves[flight.wave] === 'searchlight') {
+function whatsLeft(plan: Plan, flight: Flight) {
+  const { kind } = waveOf(plan, flight.wave);
+  if (kind === 'droneSweep') return `drones left ${flight.drones.filter((p) => p === null).length}/${plan.sweep.count}`;
+  if (flight.boss) return `${flight.boss.name} hits ${flight.boss.hits}/${plan.bosses[flight.boss.name].toughness}`;
+  if (kind === 'searchlight') {
     const flying = flight.searchlights.filter(({ out }) => out === null).length;
     const meters = flight.searchlights.map(({ alert }) => `${Math.round(alert * 100)}%`).join(' ');
     return `searchlights left ${flying}/${flight.searchlights.length} · "?" ${meters}`;
@@ -415,7 +418,9 @@ const NONE: readonly PowerUpKind[] = [];
 const WAVE_LABEL: Record<WaveName, string> = {
   droneSweep: 'The drone sweep',
   formation: 'The formation',
-  searchlight: 'The searchlight saucers'
+  searchlight: 'The searchlight saucers',
+  carrier: 'The carrier',
+  core: 'The relay station’s core'
 };
 
 export interface FlightPlanProps {
@@ -448,7 +453,7 @@ export function FlightPlan({
   hits = 0
 }: FlightPlanProps) {
   const plan = useMemo<Plan>(() => (quiet ? holdFire(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
-  const index = plan.waves.indexOf(wave);
+  const index = firstWave(plan, wave);
   const flight = useMemo(
     () => flightAt(plan, index, seconds, shipX, { crewFled, on, drops, hits }),
     [plan, index, seconds, shipX, crewFled, on, drops, hits]
@@ -463,7 +468,7 @@ export function FlightPlan({
   const path = sweepPath(sweep);
   const line = [...path, path[0]].map(({ x, y }) => `${sx(x)},${sy(y)}`).join(' ');
   const hurt = hurtLevel(flight.hurt);
-  const inSweep = plan.waves[flight.wave] === 'droneSweep';
+  const inSweep = waveOf(plan, flight.wave).kind === 'droneSweep';
 
   return (
     <figure style={{ margin: 16, fontFamily: 'ui-monospace, monospace', color: INK }}>
