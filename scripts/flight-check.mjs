@@ -12,10 +12,11 @@
 // on a touch screen the blaster fires by itself), on keys holds Space until the blaster overheats
 // and fires again after its lockout (#276), lets go one of each power-up
 // to save a JPEG of the four side by side (and a greyscale one: they must read apart by shape),
-// then flies every wave,
-// the drone sweep, the formation and the searchlights, steering under the nearest drone or
-// saucer (or under a power-up drifting down near him), holding Space like a player minding the
-// heat (on keys), until the story stop (Try again if downed). It saves a JPEG of the first saucer
+// then flies the whole run (#280), all four stages and their waves (drone sweeps, formations,
+// searchlights, the carrier and its drones, the relay station's core), steering under the nearest
+// enemy (or under a power-up drifting down near him), holding Space like a player minding the
+// heat (on keys), reading each stage's results card (it saves a JPEG of the first, and checks it
+// shows stats and no score) and flying on, until the story stop (Try again if downed). It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
 // pods drift by, a knocked-out pilot's bubble drifts off, both kinds of shot fly, and a
@@ -90,7 +91,7 @@ export async function overheat(world, max = 15) {
 }
 
 /** Give up after this much game time. */
-const MAX_SECONDS = 240;
+const MAX_SECONDS = 900;
 
 /** Sit in the pilot seat: the crew fled by pod (the seat's empty), step up, press E, and let the ship hand over. */
 export async function sitInThePilotSeat(world) {
@@ -125,13 +126,14 @@ function dropNear({ powerUps, ship }) {
 
 /** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer: -1, 0 or 1. */
 function wayToNearest(state) {
-  const { drones, saucers, searchlights, ship } = state;
+  const { drones, saucers, searchlights, boss, ship } = state;
   const drop = dropNear(state);
   if (drop) return wayTo(drop.x, ship);
   const over = [
     ...drones.filter((drone) => drone && drone.popped === null && Math.abs(drone.x) < 7.5),
     ...saucers.filter((saucer) => saucer.out === null),
-    ...searchlights.filter((light) => light.out === null)
+    ...searchlights.filter((light) => light.out === null),
+    ...(boss && boss.out === null ? [boss, ...boss.launched] : [])
   ];
   if (!over.length) return 0;
   const nearest = over.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
@@ -239,6 +241,21 @@ async function lookForMeter(world, state, out) {
  * Downed: click Try again (1); otherwise nothing (0). The first time, the
  * gentler fire is on offer (#279): take it, as a player struggling would.
  */
+/**
+ * A stage's results card (#280): once it's up, read it (stats, no score), save
+ * the first to `out`, and fly on. Returns the card's text, or null if there's none.
+ */
+async function flyOnIfDone(world, { phase }, out) {
+  if (phase !== 'results') return null;
+  const button = world.page.getByRole('button', { name: /^fly on/i });
+  await button.waitFor({ timeout: 10000 });
+  // The card alone (the HUD's score is on screen behind it, not on the card).
+  const text = await button.locator('..').innerText();
+  if (out) await world.shot(out);
+  await button.click();
+  return text;
+}
+
 async function tryAgainIfDowned(page, { phase }) {
   if (phase !== 'downed') return 0;
   const gentler = page.getByRole('button', { name: /gentler/i });
@@ -286,10 +303,24 @@ function powerUpsSeen() {
 
 function flownBy() {
   const waves = [];
-  const most = { pods: 0, bubbles: 0, soft: 0, spiky: 0, thrown: 0, windUps: 0, meter: 0, beams: 0, drops: 0 };
+  const stages = [];
+  const most = {
+    pods: 0,
+    bubbles: 0,
+    soft: 0,
+    spiky: 0,
+    thrown: 0,
+    windUps: 0,
+    meter: 0,
+    beams: 0,
+    drops: 0,
+    launched: 0,
+    bossesOut: []
+  };
   const powerUps = powerUpsSeen();
   return {
     waves,
+    stages,
     most,
     picked: powerUps.picked,
     dropped: powerUps.dropped,
@@ -297,6 +328,10 @@ function flownBy() {
       powerUps.note(state);
       most.drops = powerUps.most();
       if (waves.at(-1) !== state.wave) waves.push(state.wave);
+      if (stages.at(-1) !== state.stage) stages.push(state.stage);
+      if (state.boss?.out !== null && state.boss && !most.bossesOut.includes(state.boss.name))
+        most.bossesOut.push(state.boss.name);
+      most.launched = Math.max(most.launched, state.boss?.launched.length ?? 0);
       most.pods = Math.max(most.pods, state.pods.filter(Boolean).length);
       most.bubbles = Math.max(most.bubbles, state.bubbles.length);
       most.soft = Math.max(most.soft, state.bolts.length);
@@ -372,7 +407,7 @@ function watchWeapons(world, { touch, weapon }) {
 
 export async function flyHome(
   world,
-  { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp, weapon } = {}
+  { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp, weapon, results } = {}
 ) {
   const { page } = world;
   const snaps = [
@@ -388,10 +423,17 @@ export async function flyHome(
   let meterShown = false;
   let windUpShown = false;
   const arms = watchWeapons(world, { touch, weapon });
+  const cards = [];
   let state = await page.evaluate(() => window.__flightDebug.state());
   for (let t = 0; t < max && state.phase !== 'cleared'; t += 0.1) {
     downs += await tryAgainIfDowned(page, state);
+    // Noted before the card is read: the set-piece's last moment (a big ship knocked out) is on it.
     tally.note(state);
+    const card = await flyOnIfDone(world, state, cards.length ? null : results);
+    if (card !== null) {
+      cards.push(card);
+      state = await page.evaluate(() => window.__flightDebug.state());
+    }
     if (!greyed && tally.bothKinds(state)) {
       greyed = true;
       await greyShot(world, grey);
@@ -407,6 +449,8 @@ export async function flyHome(
     state,
     downs,
     waves: tally.waves,
+    stages: tally.stages,
+    cards,
     most: tally.most,
     picked: tally.picked,
     dropped: [...tally.dropped],
@@ -452,8 +496,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const bubble = path.join(temp, 'flight-bubble.jpg');
     const windUp = path.join(temp, 'flight-wind-up.jpg');
     const weapon = path.join(temp, 'flight-weapon.jpg');
-    const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon });
-    const { state, downs, waves, most, picked, dropped, greyed, meterShown, windUpShown, gentle } = flown;
+    const results = path.join(temp, 'flight-results.jpg');
+    const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon, results });
+    const { state, downs, waves, stages, cards, most, picked, dropped, greyed, meterShown, windUpShown, gentle } =
+      flown;
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
@@ -463,7 +509,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       flying: start.phase === 'flying',
       oneCanvas: canvases === 1,
       cleared: state.phase === 'cleared',
-      waves: waves.join() === 'droneSweep,formation,searchlight',
+      // Every stage in order, a results card after each but the last, stats only (#280).
+      stages: stages.join() === '0,1,2,3',
+      resultsCards: cards.length === 3,
+      statsOnly: cards.every((card) => /knock-outs/i.test(card) && /hits taken/i.test(card) && !/score/i.test(card)),
+      bossesOut: most.bossesOut.join() === 'carrier,core',
+      launched: most.launched > 0,
       searchlightsOut: state.searchlightsLeft === 0,
       meterFilled: most.meter > 0.3,
       beamedOnce: most.beams === 1,
@@ -501,6 +552,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         phase: state.phase,
         seconds: Math.round(state.t),
         waves,
+        stages,
+        cards: cards.length,
         saucersLeft: state.saucersLeft,
         crewFled: state.outcome.crewFled,
         most,
@@ -520,6 +573,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         gentle,
         weapons: { most: flown.weapons, switched: flown.switched, final: state.weapons },
         weapon: flown.weaponShown ? weapon : null,
+        results: cards.length ? results : null,
         powerUps: [powerUpShot, powerUpGrey]
       })
     );

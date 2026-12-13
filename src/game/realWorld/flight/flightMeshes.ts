@@ -758,7 +758,7 @@ export function carrierHull(toon: Toon, radius: number) {
   root.add(body);
   const shell = toon(FLIGHT_COLOURS.saucer);
   const dark = toon(FLIGHT_COLOURS.saucerDark);
-  const hull = new Mesh(new CapsuleGeometry(radius * 0.42, radius * 1.1, 4, 12), shell);
+  const hull = new Mesh(new CapsuleGeometry(radius * 0.5, radius * 1.4, 4, 12), shell);
   hull.rotation.z = Math.PI / 2;
   hull.scale.set(1, 1, 0.45);
   body.add(hull);

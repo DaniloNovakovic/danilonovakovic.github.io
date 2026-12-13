@@ -362,16 +362,16 @@ function nextDiver(
   return null;
 }
 
-/** Which enemy each hit or knock-out was, by the event that says so, and whether it was knocked out. */
-const LANDED: Partial<Record<FlightEvent['type'], { enemy: Enemy | 'boss'; out: boolean }>> = {
-  popped: { enemy: 'drone', out: true },
-  launchPopped: { enemy: 'drone', out: true },
-  struck: { enemy: 'saucer', out: false },
-  knockedOut: { enemy: 'saucer', out: true },
-  searchlightStruck: { enemy: 'searchlight', out: false },
-  searchlightOut: { enemy: 'searchlight', out: true },
-  bossStruck: { enemy: 'boss', out: false },
-  bossOut: { enemy: 'boss', out: true }
+/** Which enemy each hit or knock-out was, by the event that says so (a big ship's says which), and whether it was knocked out. */
+const LANDED: Partial<Record<FlightEvent['type'], (event: FlightEvent) => { enemy: Enemy; out: boolean }>> = {
+  popped: () => ({ enemy: 'drone', out: true }),
+  launchPopped: () => ({ enemy: 'drone', out: true }),
+  struck: () => ({ enemy: 'saucer', out: false }),
+  knockedOut: () => ({ enemy: 'saucer', out: true }),
+  searchlightStruck: () => ({ enemy: 'searchlight', out: false }),
+  searchlightOut: () => ({ enemy: 'searchlight', out: true }),
+  bossStruck: (event) => ({ enemy: (event as Extract<BossEvent, { boss: unknown }>).boss, out: false }),
+  bossOut: (event) => ({ enemy: (event as Extract<BossEvent, { boss: unknown }>).boss, out: true })
 };
 
 /**
@@ -382,11 +382,10 @@ const LANDED: Partial<Record<FlightEvent['type'], { enemy: Enemy | 'boss'; out: 
 function feelImpacts({ knockOut }: FlightPlan, events: FlightEvent[], score: number) {
   let hitStop = 0;
   for (const event of events.slice()) {
-    const landed = LANDED[event.type];
+    const landed = LANDED[event.type]?.(event);
     if (!landed || !('at' in event)) continue;
     const at = { ...event.at };
-    const enemy = landed.enemy === 'boss' && 'boss' in event ? event.boss : landed.enemy;
-    if (enemy === 'boss') continue;
+    const { enemy } = landed;
     events.push({ type: 'debris', enemy, at, impact: landed.out ? 'burst' : 'chip' });
     if (!landed.out) continue;
     const points = knockOut.points[enemy];
@@ -622,28 +621,36 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
     events.push({ type: 'downed' });
     return { flight: { ...next, phase: 'downed' }, events };
   }
-  const waveDone = [
+  return { flight: afterTheWave(base, next, events), events };
+}
+
+/** Whether everything of `flight`'s wave is gone: knocked out, popped, or out. */
+const waveDone = ({ drones, saucers, searchlights, boss }: Flight) =>
+  [
     ...drones,
     ...saucers.map(({ out }) => out),
-    ...swept.searchlights.map(({ out }) => out),
-    ...(big.boss ? [big.boss.out] : [])
+    ...searchlights.map(({ out }) => out),
+    ...(boss ? [boss.out] : [])
   ].every((gone) => gone !== null);
-  if (!waveDone) return { flight: next, events };
+
+/**
+ * A frame's end: the wave done, the next comes on, or after a stage's
+ * set-piece its results card (#280), holding still until he flies on
+ * (`nextStage`), or after the last, the story stop. Otherwise, as it is.
+ */
+function afterTheWave(base: FlightPlan, flight: Flight, events: FlightEvent[]): Flight {
+  if (!waveDone(flight)) return flight;
   if (flight.wave + 1 >= runOf(base).length) {
     events.push({ type: 'cleared' });
-    return { flight: { ...next, phase: 'cleared' }, events };
+    return { ...flight, phase: 'cleared' };
   }
-  // The stage's set-piece done (#280): its results card, holding still until he flies on (`nextStage`).
   const done = waveOf(base, flight.wave);
   if (done.last) {
-    events.push({ type: 'stageCleared', stage: done.stage, stats: next.stats });
-    return { flight: { ...next, phase: 'results', shots: [], incoming: [] }, events };
+    events.push({ type: 'stageCleared', stage: done.stage, stats: flight.stats });
+    return { ...flight, phase: 'results', shots: [], incoming: [] };
   }
   // The next wave comes on: Danilo where he is, his meter and weapons as they are, the last wave's bubbles and weapon drops gone.
   const wave = flight.wave + 1;
   events.push({ type: 'wave', wave });
-  return {
-    flight: { ...next, wave, t: 0, ...waveEnemies(base, wave), bubbles: [], arsenal: arsenalForWave(arsenal) },
-    events
-  };
+  return { ...flight, wave, t: 0, ...waveEnemies(base, wave), bubbles: [], arsenal: arsenalForWave(flight.arsenal) };
 }

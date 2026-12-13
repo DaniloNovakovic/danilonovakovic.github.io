@@ -77,7 +77,10 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   takeover, parsed by `devStage`). The ship hands nothing over then: no stuns,
   nobody fled. Add `&fled=1` (`devFlightOptions`) to fly as if the crew fled by
   pod, so their pods drift by in the formation; `&gentle=1` starts it with the
-  gentler fire (#279). Drive it through `window.__flightDebug`
+  gentler fire (#279); `&stage=2` (1 to 4) starts at that stage's checkpoint
+  with the weapons the earlier stages offer (#280). Between stages the
+  takeover shows a results card ("Fly on" calls the flight's `nextStage()`).
+  Drive it through `window.__flightDebug`
   ([Flight Debug Hook](#flight-debug-hook)). `pnpm rw:flight`
   (`scripts/flight-check.mjs`) is its smoke check, the whole way: it wakes
   armed on the ship, stages the hull breach's end (`stage({ fled })`: the bridge
@@ -87,8 +90,10 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   in the temp folder: they must read apart by shape) before clearing them away,
   on keys holds Space until the blaster overheats and fires again after its
   lockout (#276), sits still until a shot lands (nothing fires meanwhile on
-  keys; on touch the blaster fires by itself), then flies all three waves, the drone sweep,
-  the formation and the searchlights, to the story stop, going for any
+  keys; on touch the blaster fires by itself), then flies the whole run, all four
+  stages (#280), to the story stop, reading each results card (the first saved as
+  `flight-results.jpg`; it checks they show stats and no score) and flying on,
+  checking both big ships are knocked out and the carrier launched drones, going for any
   power-up drifting down near him and holding Space like a player minding the
   heat. It saves the first saucer knocked out and its pilot's bubble
   (`flight-knock-out.jpg`, `flight-bubble.jpg`, #277) and checks the score went
@@ -230,9 +235,13 @@ installed when the flight boots and removed on dispose. Source:
 own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 
 - `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
-  (`flying`, `downed` behind the Try again card, `cleared` past the last
-  wave, the story stop), `wave` (`droneSweep`, `formation`, then `searchlight`), `t`
-  (seconds into the wave), `ship`, `hurt` (`{ hits, level, sinceHit }`,
+  (`flying`, `downed` behind the Try again card, `results` behind a stage's
+  results card, #280, `cleared` past the last wave, the story stop), `wave`
+  (the kind: `droneSweep`, `formation`, `searchlight`, `carrier` or `core`),
+  `stage` (0 the first) and `stageName`, `stats` (the stage so far:
+  `{ knockOuts, hits, weaponsFound }`), `boss` (the wave's big ship:
+  `{ name, x, y, hits, toughness, out, launched }`, `launched` its drones'
+  places; `null` outside its wave), `t` (seconds into the wave), `ship`, `hurt` (`{ hits, level, sinceHit }`,
   OB4's meter), each drone's `{ x, y, popped }` (`null` before it has come
   on) and `dronesLeft`, each saucer's `{ x, y, hits, diving, out }` (front
   row first; `out` is when it was knocked out) and `saucersLeft`, each

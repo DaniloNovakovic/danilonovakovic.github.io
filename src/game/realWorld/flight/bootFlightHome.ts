@@ -143,6 +143,13 @@ const STAR_SPEED = { normal: 14, reduced: 4 };
 /** The line boil cycles through this many drawings of each line. */
 const BOIL_DRAWINGS = 64;
 
+/** Which enemy a hit flashes white (#277), by its key in `flightImpacts`; null if the event isn't a hit. */
+function flashKeyOf(event: FlightEvent): string | null {
+  if (event.type === 'struck' || event.type === 'knockedOut') return `saucer:${event.saucer}`;
+  if (event.type === 'searchlightStruck' || event.type === 'searchlightOut') return `searchlight:${event.searchlight}`;
+  return event.type === 'bossStruck' || event.type === 'bossOut' ? 'boss' : null;
+}
+
 /** The field's flat ground to the world: `x` across, up the field is -z. */
 const toWorld = (object: Object3D, x: number, y: number, height = 0) => object.position.set(x, height, -y);
 /** Show `object` at `at` on the field, `height` above it; hidden where there's nowhere (null). */
@@ -271,11 +278,9 @@ export function bootFlightHome(
 
   /** What a knock-out or a hit looks like (#277): the core says what happened; this draws it. */
   const feel = (event: FlightEvent) => {
-    if (event.type === 'debris') impacts.spawn(event);
-    else if (event.type === 'struck' || event.type === 'knockedOut') impacts.flash(`saucer:${event.saucer}`);
-    else if (event.type === 'searchlightStruck' || event.type === 'searchlightOut')
-      impacts.flash(`searchlight:${event.searchlight}`);
-    else if (event.type === 'bossStruck' || event.type === 'bossOut') impacts.flash('boss');
+    const flashing = flashKeyOf(event);
+    if (flashing) impacts.flash(flashing);
+    else if (event.type === 'debris') impacts.spawn(event);
     else if (event.type === 'scored') hud.pop(event.at, SAUCER_HEIGHT, event.points);
     else if (event.type === 'hitStop')
       holding = Math.max(holding, reducedMotion ? Math.min(event.seconds, IMPACT_STYLE.reducedHitStop) : event.seconds);

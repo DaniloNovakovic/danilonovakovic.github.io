@@ -43,6 +43,28 @@ export function createFlightBosses(plan: FlightPlan, toon: Toon, reducedMotion: 
   const lightOn = saucerLightOn();
   const lightOut = saucerLightOut();
 
+  /** The big ship worn as far as its hits, flashing `white`; knocked out, sinking and tilting away. */
+  const showShip = (flight: Flight, boss: NonNullable<Flight['boss']>, clock: number, white: number) => {
+    const rules = plan.bosses[boss.name];
+    const { root: ship, body, lights, plates, flash } = ships[boss.name];
+    lights.forEach((light, k) => {
+      light.material = lostTo(k, lights.length, boss.hits, rules.toughness) ? lightOut : lightOn;
+    });
+    plates.forEach((plate, k) => (plate.visible = !lostTo(k, plates.length, boss.hits, rules.toughness)));
+    flash.visible = white > 0;
+    flash.material.opacity = white * IMPACT_STYLE.flash.opacity;
+    const since = boss.out ? flight.t - boss.out.t : 0;
+    const at = bossSeenAt(plan, flight);
+    ship.visible = !!at && since < rules.sputter;
+    if (at) ship.position.set(at.x, BOSS_HEIGHT - SPUTTER.sink * since * since, -at.y);
+    const wobble = reducedMotion || !boss.out ? 0 : Math.sin(since * 20) * SPUTTER.wobble;
+    body.rotation.set(
+      boss.out ? SPUTTER.tilt * since : 0,
+      boss.name === 'core' && !reducedMotion ? clock * 0.4 : 0,
+      wobble
+    );
+  };
+
   return {
     root,
     show(flight, clock, white) {
@@ -50,24 +72,8 @@ export function createFlightBosses(plan: FlightPlan, toon: Toon, reducedMotion: 
       for (const [name, ship] of Object.entries(ships)) ship.root.visible = boss?.name === name;
       drones.forEach(({ root: drone }) => (drone.visible = false));
       if (!boss) return;
+      showShip(flight, boss, clock, white);
       const rules = plan.bosses[boss.name];
-      const { root: ship, body, lights, plates, flash } = ships[boss.name];
-      lights.forEach((light, k) => {
-        light.material = lostTo(k, lights.length, boss.hits, rules.toughness) ? lightOut : lightOn;
-      });
-      plates.forEach((plate, k) => (plate.visible = !lostTo(k, plates.length, boss.hits, rules.toughness)));
-      flash.visible = white > 0;
-      flash.material.opacity = white * IMPACT_STYLE.flash.opacity;
-      const since = boss.out ? flight.t - boss.out.t : 0;
-      const at = bossSeenAt(plan, flight);
-      ship.visible = !!at && since < rules.sputter;
-      if (at) ship.position.set(at.x, BOSS_HEIGHT - SPUTTER.sink * since * since, -at.y);
-      const wobble = reducedMotion || !boss.out ? 0 : Math.sin(since * 20) * SPUTTER.wobble;
-      body.rotation.set(
-        boss.out ? SPUTTER.tilt * since : 0,
-        boss.name === 'core' && !reducedMotion ? clock * 0.4 : 0,
-        wobble
-      );
       boss.launched.forEach((launch, i) => {
         const view = drones[i];
         const where = view && launchAt(plan, rules, launch, flight.t);

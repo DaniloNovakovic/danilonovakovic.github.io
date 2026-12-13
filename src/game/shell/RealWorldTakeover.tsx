@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
-import type { FlightHandle, ShipOutcome, StageResults } from '@/game/realWorld/flight';
+import type { FlightCallbacks, FlightHandle, ShipOutcome, StageResults } from '@/game/realWorld/flight';
 import { getMessages } from '@/shared/i18n';
 import {
   devFlightOptions,
@@ -120,6 +120,39 @@ function Card({ message, lines, action, onAction, secondary, onSecondary, dim = 
   );
 }
 
+/** What the flight tells the takeover: paused, downed, a stage's results (#280), the story stop. */
+function flightCallbacks(
+  onPausedChange: (paused: boolean) => void,
+  setStatus: (status: Status) => void,
+  setResults: (results: StageResults) => void
+): FlightCallbacks {
+  return {
+    onPausedChange,
+    onDowned: () => setStatus('caught'),
+    onCleared: () => setStatus('toBeContinued'),
+    onStageCleared(done) {
+      setResults(done);
+      setStatus('results');
+    }
+  };
+}
+
+/** A stage's results card in the flight (#280): its stats, no score, and the way on to the next stage. None without results. */
+function ResultsCard({ results, onFlyOn }: { results: StageResults | null; onFlyOn: () => void }) {
+  const text = getMessages().gameShell.realWorld.flight;
+  if (!results) return null;
+  const { stats } = results;
+  return (
+    <Card
+      message={text.stageCleared(text.stages[results.stage])}
+      lines={[text.knockOuts(stats.knockOuts), text.hitsTaken(stats.hits), text.weaponsFound(stats.weaponsFound)]}
+      action={text.flyOn(text.stages[results.next])}
+      onAction={onFlyOn}
+      dim
+    />
+  );
+}
+
 /**
  * Out of Bounds Act 4 (ADR-0007): the real world takes the whole viewport. The
  * Three.js chunk loads here and only here. No exit UI while playing: `Esc`
@@ -171,19 +204,10 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
         case 'flight': {
           const { bootFlightHome } = await loadFlight();
           if (cancelled) return;
-          handle.current = bootFlightHome(
-            element,
-            {
-              onPausedChange,
-              onDowned: () => setStatus('caught'),
-              onCleared: () => setStatus('toBeContinued'),
-              onStageCleared: (done) => {
-                setResults(done);
-                setStatus('results');
-              }
-            },
-            { outcome: outcome.current, ...devFlight() }
-          );
+          handle.current = bootFlightHome(element, flightCallbacks(onPausedChange, setStatus, setResults), {
+            outcome: outcome.current,
+            ...devFlight()
+          });
           break;
         }
       }
@@ -247,19 +271,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           dim
         />
       )}
-      {status === 'results' && results && (
-        <Card
-          message={text.flight.stageCleared(text.flight.stages[results.stage])}
-          lines={[
-            text.flight.knockOuts(results.stats.knockOuts),
-            text.flight.hitsTaken(results.stats.hits),
-            text.flight.weaponsFound(results.stats.weaponsFound)
-          ]}
-          action={text.flight.flyOn(text.flight.stages[results.next])}
-          onAction={flyOn}
-          dim
-        />
-      )}
+      {status === 'results' && <ResultsCard results={results} onFlyOn={flyOn} />}
       {status === 'toBeContinued' && (
         <Card alert message={text.flight.toBeContinued} action={text.back} onAction={giveUp} dim />
       )}

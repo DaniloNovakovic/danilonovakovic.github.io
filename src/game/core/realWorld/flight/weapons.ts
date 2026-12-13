@@ -165,12 +165,14 @@ function drift(plan: FlightPlan, arsenal: Arsenal, { dt, ship, events }: Arsenal
 
 /**
  * Which weapon drops next: the stage's on offer while he hasn't got it (and
- * none is drifting down already); otherwise the next of those he has, in turn.
+ * none is drifting down already); otherwise the next of those he has, in
+ * turn. `dealt`: how many turns of those have gone, after it.
  */
 function nextDrop(arsenal: Arsenal, drops: readonly WeaponDrop[], offer: WeaponName | null, dealt: number) {
-  if (offer && arsenal.levels[offer] === 0 && !drops.some(({ weapon }) => weapon === offer)) return offer;
+  const offered = offer && arsenal.levels[offer] === 0 && !drops.some(({ weapon }) => weapon === offer);
+  if (offered) return { weapon: offer, dealt };
   const have = owned(arsenal);
-  return have[dealt % have.length];
+  return { weapon: have[dealt % have.length], dealt: dealt + 1 };
 }
 
 /** Each knock-out this frame counts; the first of the wave, and every `every`th after, drops a weapon (`nextDrop`) where it went. */
@@ -183,8 +185,9 @@ function deal(plan: FlightPlan, arsenal: Arsenal, { offer, events }: ArsenalFram
     knockOuts += 1;
     const due = knockOuts === 1 || (knockOuts - 1) % every === 0;
     if (!due || drops.length >= plan.most.drops) continue;
-    const weapon = nextDrop(arsenal, drops, offer, dealt);
-    if (weapon !== offer || arsenal.levels[weapon] > 0) dealt += 1;
+    const next = nextDrop(arsenal, drops, offer, dealt);
+    const { weapon } = next;
+    dealt = next.dealt;
     drops.push({ weapon, from: { ...event.at }, age: 0 });
     events.push({ type: 'weaponDropped', weapon, at: { ...event.at } });
   }

@@ -105,24 +105,30 @@ export function stepBoss(plan: FlightPlan, boss: Boss | null, frame: BossFrame):
   const at = bossAt(rules, t);
   const damage = t >= rules.arrive ? frame.spendShotOn(at, rules.radius) : 0;
   const hits = boss.hits + damage;
-  if (damage > 0 && hits >= rules.toughness - EPSILON) {
-    events.push({ type: 'bossOut', boss: boss.name, at });
-    for (const launch of launched) {
-      const where = launchAt(plan, rules, launch, t);
-      if (where) events.push({ type: 'launchPopped', at: where });
-    }
-    if (rules.crewed) frame.bubbles.push({ from: at, t });
-    return { boss: { ...boss, hits, out: { t, at }, launched: [] }, rams };
-  }
+  if (damage > 0 && hits >= rules.toughness - EPSILON)
+    return { boss: knockOut(plan, { ...boss, hits, launched }, at, frame), rams };
   if (damage > 0) events.push({ type: 'bossStruck', boss: boss.name, at });
-  let { nextLaunch } = boss;
-  const out = [...launched];
-  if (rules.launch && t >= nextLaunch) {
-    nextLaunch += rules.launch.every;
-    if (out.length < rules.launch.most) {
-      out.push({ t, from: { x: at.x, y: at.y - rules.radius * 0.5 }, x: frame.ship.x });
-      events.push({ type: 'launched', at });
-    }
+  return { boss: launchNext(rules, { ...boss, hits, launched }, at, frame), rams };
+}
+
+/** Knocked out at `at`: its drones go with it, and a crewed one's pilot bubbles off. */
+function knockOut(plan: FlightPlan, boss: Boss, at: Vec, { t, bubbles, events }: BossFrame): Boss {
+  const rules = plan.bosses[boss.name];
+  events.push({ type: 'bossOut', boss: boss.name, at });
+  for (const launch of boss.launched) {
+    const where = launchAt(plan, rules, launch, t);
+    if (where) events.push({ type: 'launchPopped', at: where });
   }
-  return { boss: { ...boss, hits, launched: out, nextLaunch }, rams };
+  if (rules.crewed) bubbles.push({ from: at, t });
+  return { ...boss, out: { t, at }, launched: [] };
+}
+
+/** On its beat, a carrier launches a drone out of its hangar (below `at`) at where Danilo is, if it has room. */
+function launchNext(rules: BossPlan, boss: Boss, at: Vec, { t, ship, events }: BossFrame): Boss {
+  if (!rules.launch || t < boss.nextLaunch) return boss;
+  const nextLaunch = boss.nextLaunch + rules.launch.every;
+  if (boss.launched.length >= rules.launch.most) return { ...boss, nextLaunch };
+  events.push({ type: 'launched', at });
+  const launch = { t, from: { x: at.x, y: at.y - rules.radius * 0.5 }, x: ship.x };
+  return { ...boss, nextLaunch, launched: [...boss.launched, launch] };
 }

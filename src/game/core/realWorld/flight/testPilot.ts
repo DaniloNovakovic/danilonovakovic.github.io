@@ -51,7 +51,7 @@ function targets(plan: FlightPlan, now: Flight): Vec[] {
 }
 
 /** Under a power-up or weapon drifting down near him, else under the nearest ship still flying. */
-export function aimFor(plan: FlightPlan, now: Flight): Vec | null {
+function aimFor(plan: FlightPlan, now: Flight): Vec | null {
   const drops = [...now.powerUps.drops, ...now.arsenal.drops];
   const drop = drops.map((d) => powerUpSeenAt(plan, d)).find(({ y }) => y < 9 && y > now.ship.y);
   if (drop) return drop;
@@ -62,7 +62,7 @@ export function aimFor(plan: FlightPlan, now: Flight): Vec | null {
 }
 
 /** The pilot's controls this frame; `lean` metres off under his target (a Try again flies it a little differently). */
-export function pilot(plan: FlightPlan, now: Flight, lean = 0): FlightInput {
+function pilot(plan: FlightPlan, now: Flight, lean = 0): FlightInput {
   const target = aimFor(plan, now);
   const way = dodge(now) ?? (target ? Math.sign(Math.round((target.x + lean - now.ship.x) * 4)) : 0);
   return { ...STILL, keys: { x: way, y: 0 } };
