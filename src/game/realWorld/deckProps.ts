@@ -335,6 +335,92 @@ export function securityDesk(kit: PropKit) {
   return group;
 }
 
+/** Each door the security post answers for, as its board shows it (#272): a name, a lamp, a word. */
+const BOARD_DOORS: readonly (readonly [name: string, lamp: string, state: string])[] = [
+  ['FREIGHT LIFT', '#d9a63a', 'DECK'],
+  ['ARMOURY', '#ff5b4a', 'LOCKED'],
+  ['SVC PASSAGE', '#ff5b4a', 'LOCKED'],
+  ['STORE SVC', SCREEN_CSS, 'DRONES'],
+  ['BULKHEAD', SCREEN_CSS, 'CLOSED']
+];
+
+/** The doors board's screen, drawn once: a row per door, its lamp and its state. */
+function doorsBoardScreen() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 160;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = '#16302a';
+    g.fillRect(0, 0, 256, 160);
+    g.fillStyle = SCREEN_CSS;
+    g.font = 'bold 14px monospace';
+    g.fillText('DOORS  DECK 2', 10, 20);
+    g.fillRect(10, 27, 236, 2);
+    g.font = 'bold 13px monospace';
+    BOARD_DOORS.forEach(([name, lamp, state], i) => {
+      const y = 50 + i * 24;
+      g.fillStyle = SCREEN_CSS;
+      g.fillText(name, 10, y);
+      g.fillStyle = lamp;
+      g.beginPath();
+      g.arc(168, y - 5, 5, 0, Math.PI * 2);
+      g.fill();
+      g.fillText(state, 180, y);
+    });
+    g.fillStyle = 'rgba(0,0,0,.25)';
+    for (let y = 0; y < 160; y += 4) g.fillRect(0, y, 256, 2);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** Tonight's watch log on its clipboard: a line per round, each ticked, the last one just now. */
+function watchLogSheet() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 96;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = '#e8e4d6';
+    g.fillRect(0, 0, 64, 96);
+    g.fillStyle = '#0b0e1c';
+    g.fillRect(6, 8, 40, 4);
+    for (let i = 0; i < 9; i++) {
+      const y = 20 + i * 8;
+      g.fillStyle = '#7a7f96';
+      g.fillRect(6, y, 34, 2);
+      g.fillStyle = '#26305c';
+      g.fillRect(46, y - 2, 3, 3);
+      g.fillRect(49, y - 4, 3, 3);
+    }
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * The security post's doors board (#272), on the wall beside the officer's
+ * desk: a screen with every door on the deck the post answers for (the
+ * freight lift's floor, the armoury, the service passage, the drones' door,
+ * the bulkhead), and tonight's watch log on a clipboard beside it, ticked
+ * each round. What the officer turns to between looks at the ways in.
+ */
+export function doorsBoard(kit: PropKit) {
+  const group = new Group();
+  const frame = kit.toon(NIGHT_LAB.cable);
+  group.add(mesh(new BoxGeometry(1.2, 0.78, 0.06), frame, -0.25, 1.6, 0.03));
+  group.add(mesh(new PlaneGeometry(1.1, 0.68), new MeshBasicMaterial({ map: doorsBoardScreen() }), -0.25, 1.6, 0.065));
+  // The clipboard on its hook, and the pen on a string.
+  group.add(mesh(new BoxGeometry(0.34, 0.46, 0.02), kit.toon(0x8a6a44), 0.65, 1.45, 0.02));
+  group.add(mesh(new PlaneGeometry(0.3, 0.42), new MeshBasicMaterial({ map: watchLogSheet() }), 0.65, 1.44, 0.032));
+  group.add(mesh(new BoxGeometry(0.12, 0.04, 0.03), kit.toon(NIGHT_LAB.steel), 0.65, 1.69, 0.035));
+  group.add(mesh(new CylinderGeometry(0.01, 0.01, 0.16, 6), kit.toon(UNIFORM), 0.84, 1.3, 0.04));
+  return group;
+}
+
 /** A drone pictogram on a hazard plate: what the door answers to. */
 function droneSign() {
   const canvas = document.createElement('canvas');

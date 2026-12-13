@@ -21,7 +21,7 @@ const CAPTION_SECONDS = 4;
 /** Where the desk's top is, for the release button to sit on. */
 const DESK_TOP = 0.96;
 /** The work order on the desk: on the pile of papers at the officer's right hand. */
-const WORK_ORDER = { x: 17.35, y: 0.985, z: 41.05, turn: 0.2 };
+const WORK_ORDER = { x: 16.55, y: 0.985, z: 41.35, turn: 0.2 - Math.PI / 2 };
 
 /** Break time as the PA tells it: not on, called (until the chime), or chimed (on their way back). */
 type BreakPhase = 'none' | 'called' | 'chimed';
