@@ -141,10 +141,14 @@ export function spotBodies(
 ): number[] {
   const found: number[] = [];
   guards.forEach((body, j) => {
-    if (body.state !== 'stunned') return;
+    // The deck's bodies, found by those on the deck (one stunned upstairs lies there unfound, #269).
+    if (body.state !== 'stunned' || body.floor !== 'deck') return;
     if (guards.some(({ task }) => task?.kind === 'revive' && task.body === j)) return;
     const finder = guards.findIndex(
-      (guard, i) => isFree(guard) && !!noticeRate(room, doorsOpen, plans[i].kind, guard.patrol, body.patrol, sight)
+      (guard, i) =>
+        guard.floor === 'deck' &&
+        isFree(guard) &&
+        !!noticeRate(room, doorsOpen, plans[i].kind, guard.patrol, body.patrol, sight)
     );
     if (finder < 0) return;
     const guard = guards[finder];

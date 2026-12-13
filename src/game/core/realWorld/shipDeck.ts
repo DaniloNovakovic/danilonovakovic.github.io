@@ -314,6 +314,8 @@ export const DECK_ESCAPE: EscapePlan = {
       // table looking down the room (at the galley and its PA panel), down the corridor, a sniff
       // under the grate, a look towards security, and back.
       kind: 'researcher',
+      // On an alarm (#269) it runs for the break room, by the drinks machine, and waits it out there.
+      shelter: { x: 16.2, z: 5.3 },
       route: {
         mode: 'pingPong',
         speed: 1.1,
@@ -378,6 +380,8 @@ export const DECK_ESCAPE: EscapePlan = {
     {
       // The navigator: at its console on the ops room's north wall, then through to the pilot with the course.
       kind: 'researcher',
+      // On an alarm (#269) it takes cover in the cockpit, by the pilot who's armed.
+      shelter: { x: 62, z: 51.3 },
       route: {
         mode: 'pingPong',
         speed: 1,

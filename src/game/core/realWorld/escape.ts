@@ -40,6 +40,7 @@ import {
   type Floor,
   type Lift,
   type LiftPlan,
+  type LiftUser,
   type Spot
 } from './freightLift';
 import { callBreach, inSeat, stepFlee, wayOf, type BridgePlan, type HullBreach } from './hullBreach';
@@ -60,17 +61,26 @@ import { draw, isDowned, startHurt, stepFight, stepHurt, type Hurt } from './sho
 import { alertEffect, CALM, isRaised, raiseShipAlert, stepShipAlert, stirShipAlert, type ShipAlert } from './shipAlert';
 import {
   answerAlarm,
+  holdPost,
+  homeFloor,
   isDozing,
   isFighting,
   isFree,
   isOutOfIt,
+  isPosted,
+  readyToDraw,
+  standDown,
   startGuard,
   startSearch,
   stepGuard,
+  takeShelter,
   wake,
+  engage,
   type Guard,
   type GuardPlan
 } from './guardBehaviour';
+import { alarmOrders, type AlarmOrder } from './alarmResponse';
+import { liftTripOf, liftTripWalking, liftWants, startLiftTrip, stepLiftTrip, type FloorWalk } from './guardLift';
 import { noticeRate, underAlarm } from './stealth';
 import type { Noise } from './throwables';
 
@@ -526,7 +536,7 @@ export function hack(plan: EscapePlan, escape: Escape, choice: HackChoice, playe
       return { ...escape, lockedDoorOpen: on };
     case 'alarm':
       return on
-        ? withAlert({ ...escape, panelsHacked: plan.alarm.panels.map(() => true) }, CALM)
+        ? withAlert(plan, { ...escape, panelsHacked: plan.alarm.panels.map(() => true) }, CALM)
         : { ...escape, panelsHacked: plan.alarm.panels.map(() => false) };
     case 'breach': {
       const room = deckRoom(plan, escape);
@@ -733,12 +743,39 @@ function paced(escape: Escape, plan: GuardPlan): GuardPlan {
   return { ...plan, route: { ...plan.route, speed: speed * pace, turnSpeed: turnSpeed * pace } };
 }
 
-/** `escape` with the ship's alert at `shipAlert`, the change logged for the logger. */
-const withAlert = (escape: Escape, shipAlert: ShipAlert): Escape => ({
-  ...escape,
-  shipAlert,
-  record: recordAlert(escape.record, escape.shipAlert.level, shipAlert.level)
-});
+/**
+ * `escape` with the ship's alert at `shipAlert`, the change logged for the
+ * logger. Come down a level, the crew stand down (#269): `standDown`, and
+ * anyone off its own floor heads home by the lift.
+ */
+function withAlert(plan: EscapePlan, escape: Escape, shipAlert: ShipAlert): Escape {
+  const record = recordAlert(escape.record, escape.shipAlert.level, shipAlert.level);
+  const level = shipAlert.level;
+  const down = level !== 'alarm' && level !== escape.shipAlert.level && escape.shipAlert.level !== 'calm';
+  if (!down) return { ...escape, shipAlert, record };
+  const floors = floorWalks(plan, escape);
+  const guards = escape.guards.map((guard, i) => {
+    const { room, doorsOpen } = floors[guard.floor];
+    return homeward(plan, floors, i, standDown(room, guard, level, doorsOpen));
+  });
+  return { ...escape, guards, shipAlert, record };
+}
+
+/** Each floor as it stands, to walk: the deck and the research floor, their doors as they are. */
+function floorWalks(plan: EscapePlan, escape: Escape): Record<Floor, FloorWalk> {
+  const standingNow = standing(plan, escape);
+  return {
+    deck: { room: standingNow.room, doorsOpen: escape.doorOpen },
+    upper: { room: standingNow.upstairs.room, doorsOpen: escape.labDoorOpen }
+  };
+}
+
+/** Off its own floor and going back to its round (#269): it goes by the lift. */
+function homeward(plan: EscapePlan, floors: Readonly<Record<Floor, FloorWalk>>, i: number, guard: Guard): Guard {
+  const home = homeFloor(plan.guards[i]);
+  if (guard.floor === home || guard.state !== 'returning' || guard.task) return guard;
+  return startLiftTrip(plan.lift, floors[guard.floor], guard, home, null);
+}
 
 /** The checkpoint to start again from after passing `player`. */
 export function checkpointAt(plan: EscapePlan, current: number, player: CellCenter): number {
@@ -791,7 +828,8 @@ function stepLiftAndErrand(
       ? { floor: 'upper', at: upstairs }
       : null;
   const drone = escape.errand && errandWants(escape.errand);
-  const lift = stepLift(plan.lift, escape.lift, { danilo, drone }, dt);
+  const crew = escape.guards.map(liftWants).filter((user): user is LiftUser => !!user);
+  const lift = stepLift(plan.lift, escape.lift, { danilo, drone, crew }, dt);
   // The second drone steps first: reaching a shared stretch on the same frame as the first, it goes first.
   const errand = escape.errand && stepErrandDrone(plan, escape.errand, escape.drone, lift, dt);
   return {
@@ -810,24 +848,31 @@ function serviceDoorOpen(plan: EscapePlan, escape: Escape, drone: Escape['drone'
   return escape.doorOpen || (!!drone && Math.hypot(drone.patrol.x - door.x, drone.patrol.z - door.z) <= DOOR_REACH);
 }
 
-/** One frame of each alien: how many shots were fired at Danilo, and the alarm panel one raised the alarm at, if any. */
+/**
+ * One frame of each alien, each on its own floor: how many shots were fired at
+ * Danilo, the alarm panel one raised the alarm at, if any, and the researcher
+ * that's just pointed him out (#269), if any.
+ */
 function stepAliens(
   plan: EscapePlan,
   escape: Escape,
-  player: CellCenter | null,
+  where: Whereabouts,
   doorOpen: boolean,
   dt: number,
   heard: ReturnType<typeof audible>
 ) {
   let shots = 0;
   let raised: RaisedAt | null = null;
-  const guards = escape.guards.map((_, i) => {
-    const alien = stepAlien(plan, escape, i, player, doorOpen, dt, heard);
+  let pointed: number | null = null;
+  const floors = floorWalks(plan, { ...escape, doorOpen });
+  const guards = escape.guards.map((before, i) => {
+    const alien = stepAlien(plan, escape, i, { where, floors, dt, noises: heard });
     if (alien.fired) shots++;
     raised ??= alien.raised;
+    if (alien.guard.state === 'pointing' && before.state !== 'pointing') pointed ??= i;
     return alien.guard;
   });
-  return { guards, shots, raised };
+  return { guards, shots, raised, pointed };
 }
 
 /** A break called over the PA, if one is on: its countdown, and the aliens on their way there and back. */
@@ -852,7 +897,8 @@ function stepDeck(
   const heard = audible(plan, escape, noises);
   const drone = escape.drone && stepDrone(plan.drones, escape.drone, escape.errand, dt);
   const doorOpen = serviceDoorOpen(plan, escape, drone);
-  const { guards: stepped, shots, raised: panel } = stepAliens(plan, escape, player, doorOpen, dt, heard);
+  const stepped0 = stepAliens(plan, escape, { player, upstairs }, doorOpen, dt, heard);
+  const { guards: stepped, shots, raised: panel, pointed } = stepped0;
   const { guards, breakTime } = stepAnyBreak(plan, escape, stepped, doorOpen, dt);
   // A body found: the finder goes over to shake it awake, calling it in; one shaken long enough comes to.
   const bodies = spotBodies(plan.room, plan.guards, guards, doorOpen, sightOf(escape));
@@ -883,35 +929,63 @@ function stepDeck(
     panel,
     deckCamera: watched.raised.deck,
     upstairsCamera: watched.raised.upstairs,
-    body: bodies[0] ?? null
+    body: bodies[0] ?? null,
+    pointed
   };
   const shipAlert = stepAlert(plan, next, { player, upstairs }, raises, dt);
-  return withAlert(answerAlarms(plan, next, shipAlert, raises), shipAlert);
+  return withAlert(plan, answerAlarms(plan, next, shipAlert, raises), shipAlert);
 }
 
 /**
  * What raised the ship's alert this frame: an alarm panel pressed, a camera on
- * either floor, a body found (each by index).
+ * either floor, a body found, a researcher pointing Danilo out (each by index).
  */
 interface Raises {
   panel: RaisedAt | null;
   deckCamera: number | null;
   upstairsCamera: number | null;
   body: number | null;
+  pointed: number | null;
 }
 
 /**
- * The ship raised to alarm this frame (#267): every free alien on the deck
- * hunts towards where Danilo was last seen (or, unseen, what raised it), if
- * that's on the deck. One raised upstairs, nobody down here can get to.
+ * The ship raised to alarm this frame (#267, #269): the guards answer it, as
+ * `alarmOrders` has it, towards where Danilo was last seen (or, unseen, what
+ * raised it): every one on that floor, and the nearest officer from the other
+ * by the lift. Anyone dozing is woken by it first.
  */
 function answerAlarms(plan: EscapePlan, escape: Escape, alert: ShipAlert, raises: Raises): Escape {
-  const raised = raises.panel !== null || raises.deckCamera !== null || raises.upstairsCamera !== null;
+  const raised =
+    raises.panel !== null || raises.deckCamera !== null || raises.upstairsCamera !== null || raises.pointed !== null;
   if (!raised || alert.level !== 'alarm') return escape;
-  const spot = [alert.lastSeen, alert.source?.spot].find((each) => each?.floor === 'deck');
+  const spot = alert.lastSeen ?? alert.source?.spot;
   if (!spot) return escape;
-  const guards = escape.guards.map((guard) => answerAlarm(plan.room, guard, spot.at, escape.doorOpen));
+  const floors = floorWalks(plan, escape);
+  const woken = escape.guards.map(wake);
+  const orders = alarmOrders({ plans: plan.guards, guards: woken, lift: plan.lift, floors }, spot);
+  const guards = woken.map((guard, i) => obey(plan, floors, guard, orders[i]));
   return { ...escape, guards };
+}
+
+/** One guard's order on the alarm, given to the guard machine (or the lift); none, it carries on. */
+function obey(
+  plan: EscapePlan,
+  floors: Readonly<Record<Floor, FloorWalk>>,
+  guard: Guard,
+  order: AlarmOrder | null
+): Guard {
+  if (!order) return guard;
+  const { room, doorsOpen } = floors[guard.floor];
+  switch (order.kind) {
+    case 'hunt':
+      return answerAlarm(room, guard, order.at, doorsOpen);
+    case 'hold':
+      return holdPost(room, guard, order.post, order.at, doorsOpen);
+    case 'shelter':
+      return takeShelter(room, guard, order.shelter, order.at, doorsOpen);
+    case 'lift':
+      return startLiftTrip(plan.lift, floors[guard.floor], guard, order.to, order.at);
+  }
 }
 
 /**
@@ -930,6 +1004,18 @@ function stepAlert(plan: EscapePlan, escape: Escape, where: Whereabouts, raises:
     const { id, stand } = plan.alarm.panels[raises.panel.panel];
     const source = { cause: 'panel', id, spot: { floor: 'deck', at: { x: stand.x, z: stand.z } } } as const;
     alert = raiseShipAlert(alert, 'alarm', source, { floor: 'deck', at: raises.panel.seen });
+  }
+  if (raises.pointed !== null) {
+    // A researcher pointing Danilo out, calling it in (#269): where it is, and where he is.
+    const guard = escape.guards[raises.pointed];
+    const { x, z } = guard.patrol;
+    const source = {
+      cause: 'crew',
+      id: `alien:${raises.pointed}`,
+      spot: { floor: guard.floor, at: { x, z } }
+    } as const;
+    const seen = guard.lookAt && { floor: guard.floor, at: { x: guard.lookAt.x, z: guard.lookAt.z } };
+    alert = raiseShipAlert(alert, 'alarm', source, seen);
   }
   alert = raiseByCamera(alert, plan.hack.cameras, raises.deckCamera, 'deck', where.player);
   return raiseByCamera(alert, plan.upstairs.cameras, raises.upstairsCamera, 'upper', where.upstairs);
@@ -961,19 +1047,25 @@ function seenAt(plan: EscapePlan, escape: Escape, { player, upstairs }: Whereabo
   if (!isRaised(escape.shipAlert)) return null;
   const sight = sightOf(escape);
   const { room } = plan;
-  const alienSees = (at: CellCenter) =>
+  const floors = floorWalks(plan, escape);
+  const alienSees = (floor: Floor, at: CellCenter) =>
     escape.guards.some(
       (guard, i) =>
-        keepsWatch(guard) && noticeRate(room, escape.doorOpen, plan.guards[i].kind, guard.patrol, at, sight) > 0
+        guard.floor === floor &&
+        keepsWatch(guard) &&
+        noticeRate(floors[floor].room, floors[floor].doorsOpen, plan.guards[i].kind, guard.patrol, at, sight) > 0
     );
   if (
     player &&
-    (alienSees(player) || camerasSee(room, escape.doorOpen, plan.hack.cameras, escape.cameras, player, sight))
+    (alienSees('deck', player) || camerasSee(room, escape.doorOpen, plan.hack.cameras, escape.cameras, player, sight))
   )
     return { floor: 'deck', at: { x: player.x, z: player.z } };
   const above = plan.upstairs;
-  if (upstairs && camerasSee(above.room, escape.labDoorOpen, above.cameras, escape.upstairsCameras, upstairs, sight))
-    return { floor: 'upper', at: { x: upstairs.x, z: upstairs.z } };
+  const upstairsSeen =
+    upstairs &&
+    (alienSees('upper', upstairs) ||
+      camerasSee(above.room, escape.labDoorOpen, above.cameras, escape.upstairsCameras, upstairs, sight));
+  if (upstairs && upstairsSeen) return { floor: 'upper', at: { x: upstairs.x, z: upstairs.z } };
   return null;
 }
 
@@ -1012,33 +1104,101 @@ function stillAtScreen(plan: EscapePlan, escape: Escape, player: CellCenter | nu
 /** Armed, a full "!" doesn't catch Danilo: the alien draws on him instead. */
 const drawIfArmed = (escape: Escape, guard: Guard) => (escape.armed && guard.state === 'caught' ? draw(guard) : guard);
 
+/** What one alien's frame needs besides the escape: where Danilo is, each floor to walk, the frame's noises. */
+interface AlienFrame {
+  where: Whereabouts;
+  floors: Readonly<Record<Floor, FloorWalk>>;
+  dt: number;
+  /** The noises on the deck (nobody upstairs hears them). */
+  noises: readonly Noise[];
+}
+
 /**
- * One frame of alien `i`: fleeing for its pod on a hull breach, on its round
- * (or its errand, on a break), on a task (raising the alarm, reviving a body),
- * or, once it's drawn on Danilo, the fight. `fired`: a shot that hits him;
- * `raised`: the alarm panel it pressed, if that one works.
+ * One frame of alien `i`, on its own floor: fleeing for its pod on a hull
+ * breach, on its round (or its errand, on a break), on a task (raising the
+ * alarm, reviving a body, riding the lift), or, once it's drawn on Danilo, the
+ * fight. `fired`: a shot that hits him; `raised`: the alarm panel it pressed,
+ * if that one works.
  */
 function stepAlien(
   plan: EscapePlan,
   escape: Escape,
   i: number,
-  player: CellCenter | null,
-  doorsOpen: boolean,
-  dt: number,
-  noises: readonly Noise[]
+  { where, floors, dt, noises }: AlienFrame
 ): { guard: Guard; fired: boolean; raised: RaisedAt | null } {
   // The ship above calm wakes anyone dozing at its post (#209).
   const guard = isRaised(escape.shipAlert) ? wake(escape.guards[i]) : escape.guards[i];
   const way = guard.state === 'fleeing' && escape.breach ? wayOf(plan.bridge, escape.breach, i) : null;
   if (way) return { guard: stepFlee(way, guard, dt), fired: false, raised: null };
-  const sight = sightOf(escape);
-  if (isFighting(guard))
-    return { ...stepFight(plan.room, plan.guards[i].kind, guard, player, doorsOpen, dt, sight), raised: null };
+  const { room, doorsOpen } = floors[guard.floor];
+  const player = guard.floor === 'deck' ? where.player : where.upstairs;
+  if (isFighting(guard)) {
+    const fight = stepFight(room, plan.guards[i].kind, guard, player, doorsOpen, dt, sightOf(escape));
+    const alarm = escape.shipAlert.level === 'alarm';
+    return { ...fight, guard: backToPost(plan, floors, i, alarm, fight.guard), raised: null };
+  }
+  if (liftTripOf(guard)) return { guard: stepRide(plan, escape, i, player, floors, dt), fired: false, raised: null };
   if (guard.task) return { ...stepTask(plan, escape, i, player, doorsOpen, dt), fired: false };
-  // On a break, an alien walks its errand instead of its round.
+  return { guard: stepMind(plan, escape, i, guard, { where, floors, dt, noises }), fired: false, raised: null };
+}
+
+/**
+ * One frame of alien `i`'s own machine (`stepGuard`), on its round (or its
+ * errand, on a break): at alarm, an officer turned on Danilo draws, the warning
+ * beat before it shoots (#269); off its own floor and going back, it goes by the lift.
+ */
+function stepMind(plan: EscapePlan, escape: Escape, i: number, guard: Guard, frame: AlienFrame): Guard {
+  const { room, doorsOpen } = frame.floors[guard.floor];
+  const onDeck = guard.floor === 'deck';
+  const player = onDeck ? frame.where.player : frame.where.upstairs;
+  const alarm = escape.shipAlert.level === 'alarm';
   const round = paced(escape, escape.breakTime?.errands[i]?.plan ?? plan.guards[i]);
-  const next = stepGuard(plan.room, round, guard, player, doorsOpen, dt, noises, sight);
-  return { guard: drawIfArmed(escape, next), fired: false, raised: null };
+  const heard = onDeck ? frame.noises : [];
+  const next = stepGuard(room, round, guard, player, doorsOpen, frame.dt, heard, sightOf(escape), alarm);
+  const drawn = alarm && plan.guards[i].kind === 'officer' && readyToDraw(next) ? draw(next) : next;
+  return homeward(plan, frame.floors, i, drawIfArmed(escape, drawn));
+}
+
+/** Lost Danilo in a fight at alarm, a posted officer holds its post again rather than searching (#269). */
+function backToPost(
+  plan: EscapePlan,
+  floors: Readonly<Record<Floor, FloorWalk>>,
+  i: number,
+  alarm: boolean,
+  guard: Guard
+): Guard {
+  const { route } = plan.guards[i];
+  if (!alarm || guard.state !== 'searching' || !isPosted(route) || guard.floor !== homeFloor(plan.guards[i]))
+    return guard;
+  const { room, doorsOpen } = floors[guard.floor];
+  return holdPost(room, guard, route.posts[0], guard.lookAt ?? route.posts[0], doorsOpen);
+}
+
+/**
+ * One frame of alien `i` riding the lift (#269), Danilo at `player` on its
+ * floor: out in the open on the way to an alarm, seeing him, it drops the ride
+ * and engages him.
+ */
+function stepRide(
+  plan: EscapePlan,
+  escape: Escape,
+  i: number,
+  player: CellCenter | null,
+  floors: Readonly<Record<Floor, FloorWalk>>,
+  dt: number
+): Guard {
+  const guard = escape.guards[i];
+  const { room, doorsOpen } = floors[guard.floor];
+  const { kind } = plan.guards[i];
+  const hunting = !!liftTripOf(guard)?.then;
+  if (
+    hunting &&
+    player &&
+    liftTripWalking(guard) &&
+    noticeRate(room, doorsOpen, kind, guard.patrol, player, sightOf(escape))
+  )
+    return engage(guard, player);
+  return stepLiftTrip({ lift: plan.lift, car: escape.lift, floors }, guard, paced(escape, plan.guards[i]).route, dt);
 }
 
 /**
@@ -1109,6 +1269,8 @@ export function retry(plan: EscapePlan, escape: Escape): { escape: Escape; spawn
       cameras: restartCameras(plan.hack.cameras, escape.cameras),
       upstairsCameras: restartCameras(plan.upstairs.cameras, escape.upstairsCameras),
       screen: null,
+      // The ship calm again (#269): nobody's after him at the checkpoint.
+      shipAlert: CALM,
       caught: false
     },
     spawn: plan.checkpoints[escape.checkpoint].spawn

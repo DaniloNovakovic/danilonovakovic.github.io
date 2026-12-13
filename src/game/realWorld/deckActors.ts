@@ -17,8 +17,8 @@ import {
   BLASTER,
   callFor,
   clarity,
-  deckRoom,
   exposure,
+  floorRoom,
   GLIMPSE,
   inSeat,
   isDozing,
@@ -34,6 +34,7 @@ import {
   type GuardState,
   type Escape,
   type EscapePlan,
+  type Floor,
   type GuardKind,
   type Glimpse,
   type Noise,
@@ -67,8 +68,13 @@ export const STAGE: Readonly<Record<GuardState, { colour: number; css: string; m
   suspicious: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '?' },
   searching: { colour: 0xff8a3d, css: '#ff8a3d', mark: '?' },
   hunting: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
-  // The combat stub (#269 fills it): a hunter that found Danilo.
+  // Found Danilo on the alarm (#269), turning on him: next it draws.
   combat: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
+  // On the alarm (#269): an officer holding its post, watching the way in; a researcher running for the
+  // break room, a yellow "!" like fleeing; one pointing Danilo out, calling it in, red.
+  holding: { colour: 0xff8a3d, css: '#ff8a3d', mark: '!' },
+  sheltering: { colour: NIGHT_LAB.strip, css: '#ffd36e', mark: '!' },
+  pointing: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   returning: { colour: NIGHT_LAB.brain, css: '#ff9fbf', mark: '?' },
   caught: { colour: NIGHT_LAB.alert, css: '#ff5b4a', mark: '!' },
   // Armed (#186): the alert-red tell, then firing.
@@ -144,6 +150,8 @@ const TELL_BLINK = 6;
 const TELL_SCALE = '1.6';
 
 interface GuardView {
+  /** The floor it was last drawn on: an officer answering an alarm rides the lift (#269). */
+  floor: Floor;
   kind: GuardKind;
   alien: Alien;
   /** How it's drawn for Danilo: faded into the dark when he can't make it out (#266). */
@@ -416,8 +424,12 @@ export interface DeckActors {
    * along the corridor under the bolted grate, and nobody looks for him.
    */
   showGlimpse(glimpse: Glimpse, seconds: number): void;
-  /** Danilo is on the deck at `player` (room coordinates): everyone as the escape has them. */
-  show(escape: Escape, player: { x: number; z: number }, seconds: number, dt: number): void;
+  /**
+   * Danilo is on `floor` at `player` (that floor's coordinates): everyone as the
+   * escape has them, each on its own floor (an officer can come up by the lift, #269).
+   * Upstairs, only the aliens up there are looked at; the deck's are left as they were.
+   */
+  show(escape: Escape, player: { x: number; z: number }, seconds: number, dt: number, floor?: Floor): void;
   /** Dev only: draw each watching alien's pink sight cone, for tuning (#270); off in play. */
   setCones(on: boolean): void;
   /** Put the markers over the aliens' heads, on screen. Call after the camera has moved. */
@@ -479,7 +491,12 @@ function noiseRings(rootAt: (x: number, z: number) => Group, reducedMotion: bool
  * their alert markers (and, dev only, their sight cones: `setCones`), the cleaning drones, the light gem.
  * Rendered from the core's `Escape`; no rules here.
  */
-export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTMLElement): DeckActors {
+export function createDeckActors(
+  deck: BuiltRoom,
+  plan: EscapePlan,
+  overlay: HTMLElement,
+  upper: BuiltRoom | null = null
+): DeckActors {
   const { kit } = deck;
   const buzzMaterial = new LineBasicMaterial({ color: NIGHT_LAB.fluid });
   const boltMaterial = new LineBasicMaterial({ color: NIGHT_LAB.alert });
@@ -494,6 +511,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     const bolt = boltLine(boltMaterial);
     deck.rootAt(posts[0].x, posts[0].z).add(alien.root, cone, bolt);
     return {
+      floor: 'deck' as Floor,
       kind,
       alien,
       shade: shadeAlien(alien.root),
@@ -556,9 +574,9 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.fan.opacity = CONE_OPACITY + guard.alert * CONE_ALERT_OPACITY;
   };
 
-  /** Into whichever part of the deck (x, z) is in, to show and hide with it. */
+  /** Into whichever part of the deck (x, z) is in, or the research floor, to show and hide with it. */
   const moveIn = (view: GuardView, x: number, z: number) => {
-    const home = deck.rootAt(x, z);
+    const home = view.floor === 'upper' && upper ? upper.root : deck.rootAt(x, z);
     if (view.alien.root.parent !== home) home.add(view.alien.root, view.cone, view.bolt);
   };
 
@@ -586,6 +604,23 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
     view.alien.root.rotation.set(0, turnFor(yaw), body.roll);
     if (still) view.alien.pose(0, 0, 0, how === 'panic' ? 'standing' : how);
     else view.alien.pose(view.stride, twitch, seconds, how);
+  };
+
+  /**
+   * Not on `floor`, where Danilo is (#269): left as it was, hidden with its own
+   * floor; just ridden off this one in the lift, moved into its room on the other.
+   */
+  const offThisFloor = (view: GuardView, guard: Guard, floor: Floor, seconds: number) => {
+    if (guard.floor === floor) {
+      view.floor = floor;
+      return false;
+    }
+    if (view.floor !== floor) return true;
+    view.floor = guard.floor;
+    place(view, guard.patrol.x, guard.patrol.z, guard.patrol.yaw, 0, seconds);
+    view.cone.visible = false;
+    view.marker.style.display = 'none';
+    return true;
   };
 
   /** Stunned in the pilot seat: slumped forward in it, out of it, until it's tipped out onto the floor. */
@@ -715,14 +750,15 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
       }
       gem.show(null);
     },
-    show(escape, player, seconds, dt) {
-      // The deck as it stands: the service passage's door open once it's been hacked, for the cones as for the look;
-      // the armoury's light on once its door is open.
-      const room = deckRoom(plan, escape);
+    show(escape, player, seconds, dt, floor = 'deck') {
+      // The floor as it stands: the service passage's door open once it's been hacked, for the cones as for the look;
+      // the armoury's light on once its door is open; the emergency beacons on at alarm.
+      const room = floorRoom(plan, escape, floor);
       const light = lightAt(room, player.x, player.z);
       const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
+        if (offThisFloor(view, guard, floor, seconds)) return;
         // Gone in its pod: nothing left of it here.
         view.alien.root.visible = guard.state !== 'gone';
         if (guard.state === 'gone') {
@@ -751,6 +787,7 @@ export function createDeckActors(deck: BuiltRoom, plan: EscapePlan, overlay: HTM
         showCone(view, guard, escape, room, player, light, dt);
         showMarker(view, guard, seconds, dt);
       });
+      if (floor !== 'deck') return;
       const drone = escape.drone;
       if (drone) {
         const body = drones[drone.dock];
