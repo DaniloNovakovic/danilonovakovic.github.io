@@ -64,6 +64,7 @@ import { createHeldBlaster } from './heldBlaster';
 import { createShipAlertView, type ShipAlertText } from './shipAlertView';
 import { createHitHaze } from './hitHaze';
 import { startFrameLoop } from './frameLoop';
+import { createCoverageOverlay } from './coverageOverlay';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
 import { createLiftRide } from './liftRide';
@@ -234,7 +235,9 @@ export function bootRealWorld(
   const lift = createLiftRide(ship, lab, DECK_ESCAPE, (dock) => actors.droneBody(dock), audio, reducedMotion);
   const held = createHeldBlaster(deck.kit, camera);
   const haze = createHitHaze(host, reducedMotion);
-  const ink = createInkPass(renderer, camera, NIGHT_LAB.ink);
+  // What the cameras watch, painted on every surface they see once the terminal has shown them (#292): not in the feeds.
+  const coverage = createCoverageOverlay();
+  const ink = createInkPass(renderer, camera, NIGHT_LAB.ink, {}, coverage);
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
   let explorer: Explorer = startExplorer(startRoom);
@@ -688,6 +691,7 @@ export function bootRealWorld(
   };
   const draw = () => {
     screens.renderFeeds(renderer, scene);
+    coverage.show(onDeck() ? cameras.coverage() : upstairs() ? upstairsCameras.coverage() : null);
     ink.render(scene, camera);
   };
   const stopLoop = startFrameLoop(frame);
@@ -756,6 +760,7 @@ export function bootRealWorld(
       haze.dispose();
       fixtures.dispose();
       ink.dispose();
+      coverage.dispose();
       gl.unmount();
     }
   };

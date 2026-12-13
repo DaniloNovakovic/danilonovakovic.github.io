@@ -4,6 +4,7 @@ import {
   finishAt,
   finishSpan,
   footprintsOf,
+  isInside,
   NEIGHBOURS,
   REAL_WORLD_CELL,
   type CellCenter,
@@ -44,6 +45,8 @@ export function wallRibs(room: RealWorldRoom, keepClear: readonly CellCenter[] =
     [...row].forEach((char, xi) => {
       if (char !== '.' && !DOOR_FLOORS.has(char)) return;
       const cell = { x: (xi + 0.5) * REAL_WORLD_CELL, z: (zi + 0.5) * REAL_WORLD_CELL };
+      // The freight lift's car is lined by its own steel box (`liftCar`, #256): no ribs inside it.
+      if (room.liftCar && isInside(room.liftCar, cell.x, cell.z)) return;
       for (const side of NEIGHBOURS) {
         const rib = ribAt(room, cell, side, (xi + zi) % 3 === 0, char === '.');
         if (rib && isClear(room, rib, char === '.', keepClear)) ribs.push(rib);

@@ -1,21 +1,18 @@
 export type { Point3, View } from './aim';
 export { taskProgress } from './alarm';
 export { aimedGuard, BLASTER, heatPips, hit, type Charge } from './blaster';
-export {
-  cameraCoverage,
-  cameraEye,
-  cameraYaw,
-  COVERAGE_STEP,
-  isWatching,
-  meterOf,
-  type Camera,
-  type CameraPlan
-} from './cameras';
+export { cameraEye, cameraYaw, isWatching, meterOf, type Camera, type CameraPlan } from './cameras';
+export { coverageGrid, COVERAGE_MAX_CAMERAS, SURFACE_REACH, type CoverageGrid } from './coverage';
 export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
 export { eyeOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export {
+  carOpenings,
   LIFT_RIDE_SECONDS,
+  liftIndicator,
   liftOpenAt,
+  liftShownOpen,
+  type CarOpening,
+  type LiftIndicator,
   type Errand,
   type Floor,
   type Lift,
