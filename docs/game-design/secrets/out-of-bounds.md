@@ -500,8 +500,10 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **Two aliens.** The **researcher** from the glimpse (lab coat): a drink
      at the machine, down the corridor, a sniff under the grate, a look
      towards security, and back. The **officer** (police-style uniform, cap,
-     holstered blaster): stands at the security desk, watches the corridor
-     door, the room, then the camera screens for a while (the window to
+     holstered blaster): stands behind the security desk, its back to the
+     south wall and the desk facing the way in (#272), watches the corridor
+     door, the armoury's door, the room, then turns round to the doors board
+     on the wall behind it and ticks the watch log for a while (the window to
      slip past). The officer makes up its mind faster.
    - **Distractions.** Loose things on the deck: a spanner on the cleaners'
      cart (the first thing you find), empty cans in the break room and on the

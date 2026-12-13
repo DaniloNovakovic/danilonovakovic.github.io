@@ -411,8 +411,8 @@ function watchLogSheet() {
 export function doorsBoard(kit: PropKit) {
   const group = new Group();
   const frame = kit.toon(NIGHT_LAB.cable);
-  group.add(mesh(new BoxGeometry(1.2, 0.78, 0.06), frame, -0.25, 1.6, 0.03));
-  group.add(mesh(new PlaneGeometry(1.1, 0.68), new MeshBasicMaterial({ map: doorsBoardScreen() }), -0.25, 1.6, 0.065));
+  group.add(mesh(new BoxGeometry(1.2, 0.78, 0.06), frame, -0.25, 1.75, 0.03));
+  group.add(mesh(new PlaneGeometry(1.1, 0.68), new MeshBasicMaterial({ map: doorsBoardScreen() }), -0.25, 1.75, 0.065));
   // The clipboard on its hook, and the pen on a string.
   group.add(mesh(new BoxGeometry(0.34, 0.46, 0.02), kit.toon(0x8a6a44), 0.65, 1.45, 0.02));
   group.add(mesh(new PlaneGeometry(0.3, 0.42), new MeshBasicMaterial({ map: watchLogSheet() }), 0.65, 1.44, 0.032));

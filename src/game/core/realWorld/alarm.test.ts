@@ -160,7 +160,7 @@ describe('the ship on alarm', () => {
   );
 
   it('sees further: the officer makes Danilo out up the corridor from its desk', () => {
-    const upTheCorridor = { x: 13.5, z: 31 };
+    const upTheCorridor = { x: 13.5, z: 31.2 };
     const calm = run(armed(), upTheCorridor, 0.2);
     expect(officer(calm).alert).toBe(0);
     const onHighAlert = run(onLevel(armed(), 'alarm'), upTheCorridor, 0.2);

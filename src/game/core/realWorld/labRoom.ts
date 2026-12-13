@@ -198,7 +198,7 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   lockers: { width: 2.4, depth: 0.6, top: 2.3 },
   securityDesk: { width: 2.6, depth: 1, top: 0.95 },
   // The security post's doors board and watch log (#272), flat on the wall.
-  doorsBoard: { width: 1.8, depth: 0.08, top: 2 },
+  doorsBoard: { width: 1.8, depth: 0.08, top: 2.15 },
   dryerStack: { width: 1.1, depth: 1, top: 2.2 },
   foldingTable: { width: 2.2, depth: 0.9, top: 0.9 },
   hamper: { width: 0.9, depth: 0.7, top: 0.9 },
