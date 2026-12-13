@@ -71,7 +71,12 @@ function chips(overlay: HTMLElement, pick: (weapon: WeaponName) => void) {
     key.className = 'opacity-70';
     key.textContent = String(i + 1);
     const pips = document.createElement('span');
-    pips.className = 'tracking-widest';
+    pips.className = 'flex gap-1';
+    for (let k = 0; k < 3; k++) {
+      const pip = document.createElement('span');
+      pip.className = 'inline-block h-2.5 w-2.5 border-2 border-current';
+      pips.append(pip);
+    }
     chip.append(key, WEAPON_LABEL[weapon], pips);
     // A tap on a chip isn't a drag or a press of the fire button on the field under it.
     chip.addEventListener('pointerdown', (event) => event.stopPropagation());
@@ -123,7 +128,11 @@ export function createFlightWeapons(
         const level = arsenal.levels[weapon];
         const most = plan.weapons[weapon].levels.length;
         chip.style.display = has.includes(weapon) ? 'flex' : 'none';
-        pips.textContent = '●'.repeat(level) + '○'.repeat(Math.max(0, most - level));
+        // Filled pips for the level, open ones for the rest, as many as it has.
+        [...pips.children].forEach((pip, k) => {
+          (pip as HTMLElement).style.display = k < most ? '' : 'none';
+          (pip as HTMLElement).style.background = k < level ? 'currentColor' : 'transparent';
+        });
         const held = weapon === arsenal.held;
         chip.style.background = held ? HUD_INK.text : '';
         chip.style.color = held ? '#000' : '';

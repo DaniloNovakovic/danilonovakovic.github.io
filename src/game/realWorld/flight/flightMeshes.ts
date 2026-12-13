@@ -214,8 +214,8 @@ export function coffeeDrip() {
 
 export function lanceBeam() {
   const root = new Group();
-  for (const x of [-0.07, 0.07]) {
-    root.add(place(noInk(new Mesh(new BoxGeometry(0.035, 0.02, 1.7), glow(FLIGHT_COLOURS.shot))), x));
+  for (const x of [-0.09, 0.09]) {
+    root.add(place(noInk(new Mesh(new BoxGeometry(0.06, 0.03, 1.7), glow(FLIGHT_COLOURS.shot))), x));
   }
   return root;
 }
