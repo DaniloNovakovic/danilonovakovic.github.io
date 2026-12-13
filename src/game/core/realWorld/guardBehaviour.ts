@@ -13,7 +13,7 @@ import {
   type Post,
   type Route
 } from './patrol';
-import { hasLineOfSight, lightAt, noticeRate, STEALTH, throughGlass, type Eye, type GuardKind } from './stealth';
+import { hasLineOfSight, noticeRate, STEALTH, throughGlass, visibilityAt, type Eye, type GuardKind } from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -717,8 +717,8 @@ export function hidingSpots(room: RealWorldRoom, at: CellCenter, doorsOpen: bool
     .filter((point) => !near(point, at, SEARCH.nearest))
     .map((point) => {
       const hidden = !hasLineOfSight(room, doorsOpen, at, point);
-      const dark = 1 - lightAt(room, point.x, point.z);
-      return { point, score: dark + (hidden ? 1 : 0), hides: hidden || dark >= 1 - STEALTH.darkLight };
+      const visible = visibilityAt(room, point.x, point.z);
+      return { point, score: 1 - visible + (hidden ? 1 : 0), hides: hidden || visible < STEALTH.dim };
     })
     .filter(({ hides }) => hides)
     .sort((a, b) => b.score - a.score);

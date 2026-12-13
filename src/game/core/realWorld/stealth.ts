@@ -13,10 +13,12 @@ import { clearAlong } from './hearing';
 import { angleBetween, yawTowards } from './patrol';
 
 /**
- * Light and shadow (#145): the light strips throw pools of light, the dark
- * between them is where you hide. One visibility rule (#266) for both sides:
- * how far anyone makes someone out depends on how lit the one being seen
- * stands (`clarity`). It decides when an alien sees Danilo, and the renderer
+ * Light and shadow (#145, #291): each light fills the space round it, bright
+ * close by and falling off with distance; walls stop it. How visible someone
+ * is follows that light smoothly (`visibilityAt`, 0..1): mostly somewhat
+ * visible, fully hidden only where no light reaches. One visibility rule
+ * (#266) for both sides: how far anyone makes someone out depends on how
+ * visible the one being seen stands (`clarity`). It decides when an alien sees Danilo, and the renderer
  * draws each alien by it, as Danilo would see it: an alien in the dark is
  * drawn dark, made out only up close. Sight is mostly even; the aliens see a
  * little worse in the dark than a human does. An alien sees you from far off in a pool,
@@ -31,16 +33,21 @@ export const STEALTH = {
   ambient: 0.15,
   /**
    * Full light this close to a strip's own rectangle (measured on the floor);
-   * none past `poolReach`. Between, it fades off gradually: the further out
-   * you stand, the less you're seen, not lit-or-not.
+   * past it the light falls off, halving about every `poolFalloff` metres
+   * at first, a long dim tail out to `poolReach`, where it's gone. The
+   * further out you stand, the less you're seen, not lit-or-not.
    */
   poolCore: 0.5,
-  poolReach: 2.6,
+  poolFalloff: 1,
+  poolReach: 3.5,
   /**
-   * At or under this light you're in the dark: whoever looks makes you out
-   * only within its dark sight (`SIGHT`). The eye shows how far over it you stand.
+   * At or under this light you're truly in the dark (visibility 0): whoever
+   * looks makes you out only within its dark sight (`SIGHT`). Just over
+   * ambient, so it's only where no light reaches at all.
    */
-  darkLight: 0.3,
+  darkLight: 0.18,
+  /** Under this visibility a spot is dim enough to hide in, for a search's hiding spots. */
+  dim: 0.15,
   /** Someone at the edge of sight fades in over this many metres, from not made out to clear. */
   edgeFade: 2,
   /** How much slower the meter fills on someone in the dark than in full light. */
@@ -92,36 +99,50 @@ export const SIGHT: Readonly<Record<WatcherKind, WatcherSight> & Record<'danilo'
   danilo: { range: 12, darkSight: 4 }
 };
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
-
-/** A light's panel (east–west), and how far round it its pool is full (`core`) and lit at all (`reach`). */
+/**
+ * A light's panel (east–west); how far round it it's full (`core`); how
+ * quickly it falls off past that (`falloff`: about where it's halved); and
+ * how far it lights at all (`reach`).
+ */
 export interface LightShape {
   length: number;
   width: number;
   core: number;
+  falloff: number;
   reach: number;
 }
 
 /** A light strip in the ceiling: a long, narrow panel lying east–west. */
-export const STRIP = { length: 1.6, width: 0.35, core: STEALTH.poolCore, reach: STEALTH.poolReach } as const;
+export const STRIP = {
+  length: 1.6,
+  width: 0.35,
+  core: STEALTH.poolCore,
+  falloff: STEALTH.poolFalloff,
+  reach: STEALTH.poolReach
+} as const;
 
 /** An emergency floor light (#214): a small lamp, and a pool of a step or so round it. */
-export const FLOOR_LIGHT = { length: 0.6, width: 0.2, core: 0.25, reach: 1.3 } as const;
+export const FLOOR_LIGHT = { length: 0.6, width: 0.2, core: 0.25, falloff: 0.35, reach: 1.3 } as const;
 
 /** A strip's light shape: a ceiling strip's, or an emergency floor light's. What's drawn uses it too. */
 export const lightShapeOf = (strip: Strip): LightShape => (strip.emergency ? FLOOR_LIGHT : STRIP);
 
 /**
- * How much of one light's glow reaches `dx`, `dz` from its middle, 0..1:
- * full under the panel and a little round it, then fading off evenly on every
- * side. Measured from the panel's edge, not its middle, so the pool it throws
- * is the panel's shape, a soft rounded rectangle, not a disc.
+ * How much of one light's glow reaches `dx`, `dz` from its middle, 0..1
+ * (walls aside: `lightAt` stops it at them): full under the panel and a
+ * little round it, then falling off as real light does, quickly at first,
+ * then a long dim tail, eased to nothing at its reach. Measured from the
+ * panel's edge, not its middle, so it's the panel's shape, a soft rounded
+ * rectangle, not a disc.
  */
 export function stripLight(dx: number, dz: number, shape: LightShape = STRIP): number {
   const out = Math.hypot(Math.max(0, Math.abs(dx) - shape.length / 2), Math.max(0, Math.abs(dz) - shape.width / 2));
   if (out >= shape.reach) return 0;
   if (out <= shape.core) return 1;
-  return 1 - smooth((out - shape.core) / (shape.reach - shape.core));
+  const past = out - shape.core;
+  const fall = past / shape.falloff;
+  const fade = 1 - (past / (shape.reach - shape.core)) ** 2;
+  return (fade * fade) / (1 + fall * fall);
 }
 
 /**
@@ -130,7 +151,7 @@ export function stripLight(dx: number, dz: number, shape: LightShape = STRIP): n
  * either side, so the ways between rooms are where the dark goes first.
  * Small and round: the corridors between the doors stay dark.
  */
-export const BEACON: LightShape = { length: 0.4, width: 0.4, core: 1, reach: 2.6 };
+export const BEACON: LightShape = { length: 0.4, width: 0.4, core: 1, falloff: 0.8, reach: 2.6 };
 
 /** Where a room's emergency beacons are: over each of its sliding doors (`P`). */
 export const beaconsOf = (room: RealWorldRoom): readonly CellCenter[] => autoDoorsOf(room.walls);
@@ -148,45 +169,73 @@ export function underAlarm(room: RealWorldRoom): RealWorldRoom {
   return lit;
 }
 
+/** What stops light: a wall or a shut door, not interior glass. */
+const stopsLight = (walls: RealWorldRoom['walls']) => (x: number, z: number) =>
+  isSolidAt(walls, x, z) && !seesThrough(walls, x, z);
+
+/** One light's glow at (x, z): none if a wall stands between it and there. */
+function glowAt(room: RealWorldRoom, light: CellCenter, shape: LightShape, x: number, z: number): number {
+  const glow = stripLight(x - light.x, z - light.z, shape);
+  return glow > 0 && clearAlong(light, { x, z }, LIGHT_STEP, stopsLight(room.walls)) ? glow : 0;
+}
+
+/** Steps along a light's way to a spot, looking for a wall in it. */
+const LIGHT_STEP = 0.25;
+
 /**
  * How lit (x, z) is, from `STEALTH.ambient` in the dark to 1 under a strip.
- * Where two pools overlap, their light adds up (never past full). A strip that
- * waits on a door (the armoury's) is dark while it's shut. On alarm
- * (`underAlarm`), the emergency beacons light the doorways too.
+ * Each light falls off with distance and stops at walls (not glass); where
+ * two overlap, their light adds up (never past full). A strip that waits on
+ * a door (the armoury's) is dark while it's shut, and one on a cut breaker
+ * circuit (#263) is off. On alarm (`underAlarm`), the emergency beacons
+ * light the doorways too.
  */
 export function lightAt(room: RealWorldRoom, x: number, z: number): number {
   let dark = 1;
-  for (const strip of stripsOn(room)) dark *= 1 - stripLight(x - strip.x, z - strip.z, lightShapeOf(strip));
-  if (room.alarmLit) for (const beacon of beaconsOf(room)) dark *= 1 - stripLight(x - beacon.x, z - beacon.z, BEACON);
+  for (const strip of stripsOn(room)) dark *= 1 - glowAt(room, strip, lightShapeOf(strip), x, z);
+  if (room.alarmLit) for (const beacon of beaconsOf(room)) dark *= 1 - glowAt(room, beacon, BEACON, x, z);
   return STEALTH.ambient + (1 - STEALTH.ambient) * (1 - dark);
 }
 
 /**
- * How far `viewer` sees someone standing in `light`: never less than its
- * dark sight. `sight`: how much further than usual (the ship's alert, #265).
+ * How visible someone standing in `light` is, 0..1: 0 only in the true
+ * dark (at or under `STEALTH.darkLight`), where anyone makes them out only
+ * within its dark sight; 1 in full light, seen to the edge of anyone's range.
+ * In between it shades smoothly: a little light shows a shape only a little,
+ * and it counts for more the brighter it gets. The eye on screen shows it.
  */
-export const sightRange = (viewer: Viewer, light: number, sight = 1) =>
-  Math.max(SIGHT[viewer].darkSight, SIGHT[viewer].range * sight * light);
-
-/**
- * The visibility rule (#266): how clearly `viewer` makes out someone
- * `distance` away standing in `light`, 0..1. Nothing past its sight range
- * for that light, fading in over `STEALTH.edgeFade`, clear inside that. The
- * same rule both ways: an alien looking for Danilo (`noticeRate`), and how
- * each alien is drawn for Danilo.
- */
-export function clarity(viewer: Viewer, light: number, distance: number, sight = 1): number {
-  const range = sightRange(viewer, light, sight);
-  return distance >= range ? 0 : Math.min(1, (range - distance) / STEALTH.edgeFade);
+export function visibility(light: number): number {
+  const over = Math.min(1, Math.max(0, (light - STEALTH.darkLight) / (1 - STEALTH.darkLight)));
+  return over * over * (3 - 2 * over);
 }
 
 /**
- * How exposed someone standing in `light` is, 0..1, as the eye on screen
- * shows it: 0 in the dark (anyone makes them out only within its dark sight),
- * 1 in full light (seen to the edge of anyone's range).
+ * The one visibility value (#291) everyone who looks reads: aliens, cameras,
+ * the eye on screen, and Danilo looking at the aliens.
  */
-export const exposure = (light: number) =>
-  Math.min(1, Math.max(0, (light - STEALTH.darkLight) / (1 - STEALTH.darkLight)));
+export const visibilityAt = (room: RealWorldRoom, x: number, z: number) => visibility(lightAt(room, x, z));
+
+/**
+ * How far `viewer` sees someone as `visible` as that (0..1): its dark
+ * sight in the true dark, its full range in full light, and in between in
+ * step with it. `sight`: how much further than usual (the ship's alert, #265).
+ */
+export function sightRange(viewer: Viewer, visible: number, sight = 1): number {
+  const { range, darkSight } = SIGHT[viewer];
+  return darkSight + Math.max(0, range * sight - darkSight) * visible;
+}
+
+/**
+ * The visibility rule (#266): how clearly `viewer` makes out someone
+ * `distance` away as `visible` as that, 0..1. Nothing past its sight range
+ * for it, fading in over `STEALTH.edgeFade`, clear inside that. The same
+ * rule both ways: an alien looking for Danilo (`noticeRate`), and how each
+ * alien is drawn for Danilo.
+ */
+export function clarity(viewer: Viewer, visible: number, distance: number, sight = 1): number {
+  const range = sightRange(viewer, visible, sight);
+  return distance >= range ? 0 : Math.min(1, (range - distance) / STEALTH.edgeFade);
+}
 
 const tallByRoom = new WeakMap<RealWorldRoom, Footprint[]>();
 /** The furniture nobody sees over, worked out once per room. */
@@ -286,14 +335,14 @@ export function noticeRate(
   const { alertness } = SIGHT[kind];
   if (distance < STEALTH.touch)
     return hasLineOfSight(room, doorsOpen, eye, player) ? STEALTH.fillUpClose * alertness : 0;
-  const light = lightAt(room, player.x, player.z);
-  if (!clarity(kind, light, distance, sight)) return 0;
-  const range = sightRange(kind, light, sight);
+  const visible = visibilityAt(room, player.x, player.z);
+  if (!clarity(kind, visible, distance, sight)) return 0;
+  const range = sightRange(kind, visible, sight);
   const off = Math.abs(angleBetween(eye.yaw, yawTowards(eye.x, eye.z, player.x, player.z)));
   if (off > SIGHT[kind].halfAngle) return 0;
   if (!hasLineOfSight(room, doorsOpen, eye, player)) return 0;
   const closeness = 1 - distance / range;
   // In the dark it's a shape it has to make out: it takes longer.
-  const dim = STEALTH.darkFill + (1 - STEALTH.darkFill) * light;
+  const dim = STEALTH.darkFill + (1 - STEALTH.darkFill) * visible;
   return (STEALTH.fillAtEdge + (STEALTH.fillUpClose - STEALTH.fillAtEdge) * closeness) * alertness * dim;
 }

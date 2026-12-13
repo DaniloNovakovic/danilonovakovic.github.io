@@ -21,7 +21,7 @@ import { distanceTo, footprintsOf, isSolidAt, type CellCenter, type RealWorldRoo
 import { angleBetween, yawTowards } from './patrol';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
 import { CALM } from './shipAlert';
-import { hasLineOfSight, lightAt, STEALTH } from './stealth';
+import { hasLineOfSight, STEALTH, visibilityAt } from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -162,7 +162,7 @@ describe('hiding spots', () => {
   it('are dark, or out of sight of the spot: where someone could hide', () => {
     for (const spot of spots)
       expect(
-        lightAt(SHIP_DECK, spot.x, spot.z) <= STEALTH.darkLight || !hasLineOfSight(SHIP_DECK, false, LIT, spot)
+        visibilityAt(SHIP_DECK, spot.x, spot.z) < STEALTH.dim || !hasLineOfSight(SHIP_DECK, false, LIT, spot)
       ).toBe(true);
   });
 
