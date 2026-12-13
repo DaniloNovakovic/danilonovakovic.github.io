@@ -11,6 +11,14 @@ export {
   type Camera,
   type CameraPlan
 } from './cameras';
+export {
+  coverageAt,
+  coverageGrid,
+  COVERAGE_MAX_CAMERAS,
+  SURFACE_REACH,
+  surfaceCovered,
+  type CoverageGrid
+} from './coverage';
 export type { ChoiceStatus, HackChoice, Terminal } from './hacking';
 export { eyeOf, rideLift, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
 export {
