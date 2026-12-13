@@ -185,6 +185,12 @@ const switchHold = (what: DeckSwitch | null): Hold | null => {
 /** The switches worked with a click (the touch button's tap), by their prompt. */
 const CLICKS: Partial<Record<Exclude<Prompt, null>, DeckSwitch>> = { take: 'blaster', sit: 'seat', readLog: 'logger' };
 
+/** What a click works under prompt `shown`, if a click works it: a page (#262) is whichever is `aimed` at. */
+const clickFor = (shown: Prompt, aimed: DeckSwitch | null): DeckSwitch | null => {
+  if (shown === 'readPage') return isReadSwitch(aimed) ? aimed : null;
+  return (shown && CLICKS[shown]) ?? null;
+};
+
 /** What's under the crosshair this frame. */
 export interface Aim {
   /** Loose things' prompt (hands free), if any; and whether one is held. */
@@ -419,8 +425,7 @@ export function createFixtures(
       show(choose(next, pry), next.armed);
     },
     press() {
-      // A page (#262): a click, like the logger, for whichever page it is.
-      const click = shown === 'readPage' && isReadSwitch(aimedSwitch) ? aimedSwitch : shown && CLICKS[shown];
+      const click = clickFor(shown, aimedSwitch);
       if (click) {
         hooks.onSwitch(click);
         return true;

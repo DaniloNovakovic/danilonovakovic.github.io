@@ -8,6 +8,7 @@ import {
   TorusGeometry
 } from 'three';
 import { paintedTexture } from './analysisProps';
+import { paperFlat } from './archiveProps';
 import { hangingCoat } from './deckProps';
 import { mesh, noInk, type PropKit } from './labProps';
 import { drawStreet } from './labScreens';
@@ -326,14 +327,6 @@ export function pinboard(kit: PropKit) {
   return group;
 }
 
-/** A sheet of paper `w` × `d` lying flat, face up, painted by `paint` on a canvas `px` across. */
-function sheetFlat(kit: PropKit, w: number, d: number, px: number, paint: (g: CanvasRenderingContext2D) => void) {
-  const map = paintedTexture(px, Math.round((px * d) / w), paint);
-  const sheet = noInk(mesh(new PlaneGeometry(w, d), kit.toon(0xffffff, { map })));
-  sheet.rotation.x = -Math.PI / 2;
-  return sheet;
-}
-
 /**
  * The lead's armchair, where it reads (#260): tall in the back, for its kind,
  * deep in the seat, upholstered in the ship's muted plum.
@@ -409,7 +402,7 @@ export function sideTable(kit: PropKit) {
   for (let i = 0; i < 5; i++) {
     const top = i === 4;
     const sheet = top
-      ? sheetFlat(kit, 0.2, 0.26, 160, drawPrintedStreet)
+      ? paperFlat(kit, 0.2, 0.26, drawPrintedStreet)
       : noInk(mesh(new PlaneGeometry(0.2, 0.26), kit.toon(NIGHT_LAB.paper)));
     sheet.rotation.x = -Math.PI / 2;
     sheet.rotation.z = (random() - 0.5) * 0.3;

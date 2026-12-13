@@ -173,7 +173,7 @@ function drawScanPrintout(g: CanvasRenderingContext2D) {
 }
 
 /** A sheet of paper `w` × `d` lying flat, face up, painted by `paint`. */
-function paperFlat(kit: PropKit, w: number, d: number, paint: (g: CanvasRenderingContext2D) => void) {
+export function paperFlat(kit: PropKit, w: number, d: number, paint: (g: CanvasRenderingContext2D) => void) {
   const map = paintedTexture(Math.round(w * 640), Math.round(d * 640), paint);
   const sheet = noInk(mesh(new PlaneGeometry(w, d), kit.toon(0xffffff, { map })));
   sheet.rotation.x = -Math.PI / 2;
