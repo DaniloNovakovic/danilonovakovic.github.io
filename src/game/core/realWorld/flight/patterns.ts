@@ -17,7 +17,7 @@ import {
   type WaveTune
 } from './flightPlan';
 import { flyProjectiles, launch, type Projectile } from './projectiles';
-import { stagePlanOf } from './stages';
+import { stagePlanOf, waveIn } from './stages';
 
 /**
  * Enemy bullet patterns (#279), as data: a pattern (`plan.fire.patterns`) is
@@ -278,7 +278,11 @@ const SHOOTER_CODE: Record<Shooter, number> = { drone: 1, saucer: 2, diver: 3, s
 const phaseOf = (index: number) => (index * 0.618) % 1;
 
 /** The attack a shooter that fires on a beat follows, and from when (once it's in). */
-function beatOf({ sweep, formation, searchlight, bosses }: FlightPlan, shooter: Exclude<Shooter, 'diver'>, armed: Armed) {
+function beatOf(
+  { sweep, formation, searchlight, bosses }: FlightPlan,
+  shooter: Exclude<Shooter, 'diver'>,
+  armed: Armed
+) {
   if (shooter === 'drone') return { attack: sweep.attack, offset: 0 };
   if (shooter === 'saucer') return { attack: formation.attack, offset: formation.arrive };
   if (shooter === 'boss' && armed.boss) {
@@ -369,12 +373,13 @@ const isHard = (plan: FlightPlan, { emitters }: Pattern) =>
   emitters.some(({ shot }) => (typeof shot === 'string' ? [shot] : shot).some((kind) => !plan.projectiles[kind].stuns));
 
 /**
- * Every shooter winding up at `t`, from the same timetable the shots come
- * from: the telegraphs the view draws. A wall's first row is shown where it
+ * Every shooter winding up at `t` (as the wave's tuning has them, #280), from
+ * the same timetable the shots come from: the telegraphs the view draws. A wall's first row is shown where it
  * would be fired now, its gap open.
  */
-export function windUpsSeen(plan: FlightPlan, armed: Armed & { t: number }, ship: Vec): WindUp[] {
+export function windUpsSeen(base: FlightPlan, armed: Armed & { t: number }, ship: Vec): WindUp[] {
   const { t } = armed;
+  const plan = waveIn(base, armed.wave);
   const winding: WindUp[] = [];
   const speed = paceOf(plan, armed.wave, armed.gentle).speed;
   for (const who of shootingAt(plan, armed, t)) {

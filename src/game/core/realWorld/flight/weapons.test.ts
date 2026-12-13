@@ -189,7 +189,7 @@ describe('the arsenal (#278)', () => {
     expect(events).toContainEqual({ type: 'armed', weapon: 'mop', level: 1 });
   });
 
-  it('the first knock-out of a wave drops the stage\'s weapon on offer, then every `every`th drops one he has', () => {
+  it("the first knock-out of a wave drops the stage's weapon on offer, then every `every`th drops one he has", () => {
     const plan = { ...QUIET, arsenal: { ...QUIET.arsenal, every: 3 } };
     // The sweep, the blaster on by itself, the ship parked out of the drops' way.
     const start = { ...startFlight(SHIP_SKIPPED, plan), ship: { x: -7, y: 1 } };
@@ -200,7 +200,10 @@ describe('the arsenal (#278)', () => {
     // The ship parked out of the way, the offer (stage 1's mop) is never picked up: it's offered again once it's gone by.
     expect(dropped[0]).toBe(plan.stages[0].weapon);
     expect(dropped.slice(0, 3).filter((weapon) => weapon !== 'mop')).toEqual(
-      dropped.slice(0, 3).filter((weapon) => weapon !== 'mop').map(() => 'stun')
+      dropped
+        .slice(0, 3)
+        .filter((weapon) => weapon !== 'mop')
+        .map(() => 'stun')
     );
   });
 

@@ -15,6 +15,10 @@ import { firstWave, stageOf } from './stages';
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 const SEARCHLIGHT = firstWave(FLIGHT_HOME, 'searchlight');
+/** The run cut short after the searchlights, so they're its last wave: knocked out, it's cleared. */
+const ENDS_ON_THEM = FLIGHT_HOME.stages
+  .slice(0, 2)
+  .map((stage, i) => (i === 1 ? { ...stage, waves: stage.waves.slice(0, SEARCHLIGHT - 1) } : stage));
 
 /**
  * One searchlight saucer, in the middle, its cone starting straight down the
@@ -23,6 +27,7 @@ const SEARCHLIGHT = firstWave(FLIGHT_HOME, 'searchlight');
  */
 const ONE: FlightPlan = {
   ...FLIGHT_HOME,
+  stages: ENDS_ON_THEM,
   blaster: { ...FLIGHT_HOME.blaster, every: Infinity },
   searchlight: {
     ...FLIGHT_HOME.searchlight,
@@ -66,6 +71,7 @@ describe('the waves', () => {
   it('knocking every one out clears the flight', () => {
     const quiet: FlightPlan = {
       ...FLIGHT_HOME,
+      stages: ENDS_ON_THEM,
       searchlight: { ...FLIGHT_HOME.searchlight, cone: { ...LIGHT.cone, range: 0 } }
     };
     let now = startFlight(SHIP_SKIPPED, quiet, SEARCHLIGHT);

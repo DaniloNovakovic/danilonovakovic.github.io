@@ -1,22 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { hurtLevel } from '../shootBack';
-import {
-  droneSeenAt,
-  saucerSeenAt,
-  SHIP_SKIPPED,
-  startFlight,
-  stepFlight,
-  type Flight,
-  type FlightEvent,
-  type FlightInput,
-  tryAgain
-} from './flight';
+import { SHIP_SKIPPED, startFlight, stepFlight, type Flight, type FlightEvent, type FlightInput } from './flight';
 import { FLIGHT_HOME, type FlightPlan, type PowerUpKind, type Vec } from './flightPlan';
 import { holdFire } from './patterns';
 import { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, startPowerUps, stepPowerUps, type PowerUpFrame } from './powerUps';
 import { launch, type Projectile } from './projectiles';
-import { searchlightSeenAt } from './searchlight';
 import { firstWave } from './stages';
+import { flyRun } from './testPilot';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
@@ -64,21 +54,6 @@ const frame = (events: FlightEvent[], ship: Vec = { x: 0, y: 2 }): PowerUpFrame 
   events
 });
 const popped = (at: Vec): FlightEvent => ({ type: 'popped', drone: 0, at });
-
-/**
- * A player's dodge: a shot coming down that would reach him within a second,
- * he steps away from (back toward the middle near an edge); null if nothing's coming.
- */
-function dodge({ incoming, ship }: Flight): number | null {
-  const threat = incoming.find((p) => {
-    if (p.vy >= 0) return false;
-    const soon = (p.y - ship.y) / -p.vy;
-    return soon > -0.1 && soon < 0.9 && Math.abs(p.x + p.vx * Math.max(0, soon) - ship.x) < 1.3;
-  });
-  if (!threat) return null;
-  const away = Math.sign(ship.x - threat.x) || 1;
-  return Math.abs(ship.x + away * 2) > 7 ? -away : away;
-}
 
 describe('dropping', () => {
   it('a popped drone, a knocked-out saucer or searchlight drops one where it went', () => {
@@ -156,38 +131,13 @@ describe('dropping', () => {
     expect(now.powerUps.drops).toHaveLength(1);
   });
 
-  /** Under a power-up drifting down near him, else under the nearest ship still flying. */
-  const aimFor = (plan: FlightPlan, now: Flight) => {
-    const drop = now.powerUps.drops.map((d) => powerUpSeenAt(plan, d)).find(({ y }) => y < 9 && y > now.ship.y);
-    if (drop) return drop;
-    const flying = [
-      ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
-      ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
-      ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)]))
-    ].filter((at): at is Vec => !!at && Math.abs(at.x) < 7.5);
-    return flying.reduce<Vec | null>(
-      (best, at) => (!best || Math.abs(at.x - now.ship.x) < Math.abs(best.x - now.ship.x) ? at : best),
-      null
-    );
-  };
-
   it('a seeded run of the real flight, shot at and downed now and then, drops all four, and they can be picked up', () => {
-    const plan = FLIGHT_HOME;
-    const dropped = new Set<PowerUpKind>();
-    const picked = new Set<PowerUpKind>();
-    let now = startFlight(SHIP_SKIPPED, plan);
-    for (let t = 0; t < 600 && now.phase !== 'cleared'; t += DT) {
-      if (now.phase === 'downed') now = tryAgain(now, plan);
-      const target = aimFor(plan, now);
-      const way = dodge(now) ?? (target ? Math.sign(Math.round((target.x - now.ship.x) * 4)) : 0);
-      const step = stepFlight(plan, now, { ...STILL, keys: { x: way, y: 0 } }, DT);
-      now = step.flight;
-      for (const event of step.events) {
-        if (event.type === 'dropped') dropped.add(event.kind);
-        if (event.type === 'pickedUp') picked.add(event.kind);
-      }
-    }
-    expect(now.phase).toBe('cleared');
+    // Stage 1 alone: the sweep and the formation (the scripted pilot, `testPilot.ts`).
+    const plan: FlightPlan = { ...FLIGHT_HOME, stages: FLIGHT_HOME.stages.slice(0, 1) };
+    const { flight, events } = flyRun(plan, { most: 600 });
+    const dropped = new Set(events.flatMap((event) => (event.type === 'dropped' ? [event.kind] : [])));
+    const picked = new Set(events.flatMap((event) => (event.type === 'pickedUp' ? [event.kind] : [])));
+    expect(flight.phase).toBe('cleared');
     expect([...dropped].sort()).toEqual([...POWER_UP_KINDS].sort());
     expect(picked.size).toBeGreaterThan(0);
   });

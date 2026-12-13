@@ -62,12 +62,11 @@ const outOfPlace = (plan: FlightPlan, flight: Flight) =>
 
 describe('the waves', () => {
   it('stage 1 runs the drone sweep, then the formation; stage 2 opens on another sweep, then the searchlights', () => {
-    expect(runOf(FLIGHT_HOME).map(({ kind }) => kind).slice(0, 4)).toEqual([
-      'droneSweep',
-      'formation',
-      'droneSweep',
-      'searchlight'
-    ]);
+    expect(
+      runOf(FLIGHT_HOME)
+        .map(({ kind }) => kind)
+        .slice(0, 4)
+    ).toEqual(['droneSweep', 'formation', 'droneSweep', 'searchlight']);
     const start = startFlight();
     expect(start.wave).toBe(0);
     expect(start.drones).toHaveLength(FLIGHT_HOME.sweep.count);

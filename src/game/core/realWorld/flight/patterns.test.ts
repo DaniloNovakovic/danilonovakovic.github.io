@@ -183,7 +183,7 @@ describe('always a gap', () => {
 });
 
 describe('the difficulty curve', () => {
-  it('rises stage by stage (#280), each wave at its stage\'s pace; gentle means fewer shots, slower', () => {
+  it("rises stage by stage (#280), each wave at its stage's pace; gentle means fewer shots, slower", () => {
     const paces = runOf(FLIGHT_HOME).map((_, wave) => paceOf(FLIGHT_HOME, wave, false));
     runOf(FLIGHT_HOME).forEach(({ stage }, wave) => expect(paces[wave]).toEqual(FLIGHT_HOME.stages[stage].pace));
     for (let wave = 1; wave < paces.length; wave++) {
@@ -329,17 +329,23 @@ describe('the roster', () => {
       formation: { ...UNARMED.formation, dive: { ...UNARMED.formation.dive, pattern: null } }
     };
     expect([...kindsIn(grid, 1)].sort()).toEqual(['crate', 'soft', 'spanner']);
-    expect([...kindsIn(UNARMED, 2)]).toEqual(['soft']);
+    expect([...kindsIn(UNARMED, firstWave(FLIGHT_HOME, 'searchlight'))]).toEqual(['soft']);
   });
 
-  it('every pattern is someone’s', () => {
-    const { sweep, formation, searchlight } = FLIGHT_HOME;
-    const used = new Set([
-      ...sweep.attack.patterns,
-      ...formation.attack.patterns,
-      formation.dive.pattern,
-      ...searchlight.attack.patterns
-    ]);
+  it('the big ships (#280) fire both: the carrier and the core', () => {
+    expect([...kindsIn(UNARMED, firstWave(FLIGHT_HOME, 'carrier'))].sort()).toEqual(['soft', 'spiky']);
+    expect([...kindsIn(UNARMED, firstWave(FLIGHT_HOME, 'core'))].sort()).toEqual(['soft', 'spiky']);
+  });
+
+  it('every pattern is someone’s, in some wave of the run', () => {
+    const used = new Set(
+      runOf(FLIGHT_HOME).flatMap((_, wave) => {
+        const { sweep, formation, searchlight } = waveIn(FLIGHT_HOME, wave);
+        return [...sweep.attack.patterns, ...formation.attack.patterns, ...searchlight.attack.patterns];
+      })
+    );
+    used.add(FLIGHT_HOME.formation.dive.pattern!);
+    for (const { attack } of Object.values(FLIGHT_HOME.bosses)) attack.patterns.forEach((name) => used.add(name));
     expect([...used].sort()).toEqual([...PATTERNS].sort());
   });
 });

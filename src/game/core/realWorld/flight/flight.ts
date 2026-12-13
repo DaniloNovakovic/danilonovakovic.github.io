@@ -259,9 +259,9 @@ export function startFlight(
   };
 }
 
-/** Where drone `i` is seen: on its line while it flies, or where it was popped (its scrap). */
-export function droneSeenAt({ sweep }: FlightPlan, flight: Flight, i: number): Vec | null {
-  return droneAt(sweep, i, flight.drones[i] ?? flight.t);
+/** Where drone `i` is seen (on its wave's line, #280): on its line while it flies, or where it was popped (its scrap). */
+export function droneSeenAt(plan: FlightPlan, flight: Flight, i: number): Vec | null {
+  return droneAt(waveIn(plan, flight.wave).sweep, i, flight.drones[i] ?? flight.t);
 }
 
 /** Where saucer `s` is at `t`, while it flies: diving, or in its place in the grid. */
@@ -269,9 +269,9 @@ function saucerAt({ formation }: FlightPlan, s: number, dive: Dive | null, t: nu
   return dive?.saucer === s ? diverAt(formation, dive, t) : slotAt(formation, s, t);
 }
 
-/** Where saucer `s` is seen: in the grid or diving while it flies; knocked out, where it sputtered out. */
+/** Where saucer `s` is seen (in its wave's grid, #280): in the grid or diving while it flies; knocked out, where it sputtered out. */
 export function saucerSeenAt(plan: FlightPlan, flight: Flight, s: number): Vec {
-  return flight.saucers[s]?.out?.at ?? saucerAt(plan, s, flight.dive, flight.t);
+  return flight.saucers[s]?.out?.at ?? saucerAt(waveIn(plan, flight.wave), s, flight.dive, flight.t);
 }
 
 /** A bubble's own number, 0..1, from where and when it was let go: no two drift alike, and a run goes the same every time. */

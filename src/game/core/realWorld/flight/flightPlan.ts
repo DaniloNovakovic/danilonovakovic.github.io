@@ -666,10 +666,10 @@ export const FLIGHT_HOME: FlightPlan = {
         telegraph: 1.1,
         emitters: [{ shot: 'spiky', form: 'line', count: 9, spread: 1.6, speed: 3.8, gap: 2 }]
       },
-      /** The carrier: a wide fan of spiky shots straight down, twice, the second round turned half a gap. */
+      /** The carrier: a wide fan of spiky shots straight down. */
       broadside: {
         telegraph: 1,
-        emitters: [{ shot: 'spiky', count: 7, spread: 0.26, speed: 5, rounds: 2, interval: 0.45, spin: 0.13 }]
+        emitters: [{ shot: 'spiky', count: 7, spread: 0.26, speed: 5 }]
       },
       /** The carrier: soft shots out of the hangar, fanned at Danilo, three rounds. */
       hangarFan: {
@@ -754,7 +754,7 @@ export const FLIGHT_HOME: FlightPlan = {
       arrive: 3,
       drift: { reach: 3, every: 14 },
       radius: 2.2,
-      toughness: 60,
+      toughness: 80,
       sputter: 2.4,
       crewed: true,
       attack: { every: 4.5, patterns: ['broadside', 'hangarFan', 'rivetBurst'] },
@@ -766,7 +766,7 @@ export const FLIGHT_HOME: FlightPlan = {
       arrive: 3,
       drift: { reach: 1.5, every: 18 },
       radius: 2,
-      toughness: 80,
+      toughness: 100,
       sputter: 2.4,
       crewed: false,
       attack: { every: 3.6, patterns: ['spikeWall', 'pinkRing', 'spiral', 'seeker'] },
