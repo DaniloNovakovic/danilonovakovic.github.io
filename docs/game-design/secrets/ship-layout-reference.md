@@ -312,7 +312,12 @@ correction he made on #207, secret areas included):
 - **Cameras guard something** the crew cares about: a door, the sleepers,
   the armoury.
 - **Panels sit where ships keep them**: damage control by a bulkhead door,
-  the general alarm at the muster station by the pods.
+  abandon ship on the bridge, the general alarm at the muster station by the
+  pods.
+- **Nothing used hides behind a pillar** (#271): every terminal, panel and
+  switch is in view from a way into its room, and no wall rib goes up in
+  front of one. `usablesInView.test.ts` checks every floor; an exception goes
+  in its list there, with its reason.
 - **Machines use the space too**: the drones reach every floor they clean.
 
 To look at a draft, run `pnpm blockout:shot <story> [floor]` with Storybook
