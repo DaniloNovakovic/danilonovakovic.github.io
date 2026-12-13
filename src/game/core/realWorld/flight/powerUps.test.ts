@@ -155,6 +155,21 @@ describe('dropping', () => {
     expect(now.powerUps.drops).toHaveLength(1);
   });
 
+  /** Under a power-up drifting down near him, else under the nearest ship still flying. */
+  const aimFor = (plan: FlightPlan, now: Flight) => {
+    const drop = now.powerUps.drops.map((d) => powerUpSeenAt(plan, d)).find(({ y }) => y < 9 && y > now.ship.y);
+    if (drop) return drop;
+    const flying = [
+      ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
+      ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
+      ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)]))
+    ].filter((at): at is Vec => !!at && Math.abs(at.x) < 7.5);
+    return flying.reduce<Vec | null>(
+      (best, at) => (!best || Math.abs(at.x - now.ship.x) < Math.abs(best.x - now.ship.x) ? at : best),
+      null
+    );
+  };
+
   it('a seeded run of the real flight, shot at and downed now and then, drops all four, and they can be picked up', () => {
     const plan = FLIGHT_HOME;
     const dropped = new Set<PowerUpKind>();
@@ -162,19 +177,7 @@ describe('dropping', () => {
     let now = startFlight(SHIP_SKIPPED, plan);
     for (let t = 0; t < 600 && now.phase !== 'cleared'; t += DT) {
       if (now.phase === 'downed') now = tryAgain(now, plan);
-      // Under a power-up drifting down near him, else under the nearest ship still flying.
-      const drop = now.powerUps.drops.map((d) => powerUpSeenAt(plan, d)).find(({ y }) => y < 9 && y > now.ship.y);
-      const flying = [
-        ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
-        ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
-        ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)]))
-      ].filter((at): at is Vec => !!at && Math.abs(at.x) < 7.5);
-      const target =
-        drop ??
-        flying.reduce<Vec | null>(
-          (best, at) => (!best || Math.abs(at.x - now.ship.x) < Math.abs(best.x - now.ship.x) ? at : best),
-          null
-        );
+      const target = aimFor(plan, now);
       const way = dodge(now) ?? (target ? Math.sign(Math.round((target.x - now.ship.x) * 4)) : 0);
       const step = stepFlight(plan, now, { ...STILL, keys: { x: way, y: 0 } }, DT);
       now = step.flight;

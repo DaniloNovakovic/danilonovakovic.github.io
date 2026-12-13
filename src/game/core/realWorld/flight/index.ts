@@ -49,7 +49,7 @@ export {
 } from './patterns';
 export { flyProjectiles, type Projectile } from './projectiles';
 export { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, type Drop, type PowerUps } from './powerUps';
-export { levelOf, owned, volley, WEAPONS, type Arsenal, type WeaponDrop } from './weapons';
+export { owned, volley, WEAPONS, type Arsenal, type WeaponDrop } from './weapons';
 export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
 // Getting hit is OB4's meter.
 export { hurtLevel, type Hurt } from '../shootBack';

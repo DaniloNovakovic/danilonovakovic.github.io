@@ -76,6 +76,12 @@ export function createFlightInput(host: HTMLElement, hooks: FlightInputHooks): F
     drag.dx = drag.dy = 0;
   };
 
+  /** 1 to 4 pick a weapon; Q and E step through them (once a press). */
+  const switchKey = (event: KeyboardEvent) => {
+    const slot = SLOTS.indexOf(event.code);
+    if (slot >= 0) pick = WEAPONS[slot];
+    if (CYCLE[event.code] && !event.repeat) cycle += CYCLE[event.code];
+  };
   on<KeyboardEvent>(window, 'keydown', (event) => {
     if (event.key === 'Escape' || event.code === 'Escape') return hooks.pause();
     if (hooks.isBlocked()) return;
@@ -85,9 +91,7 @@ export function createFlightInput(host: HTMLElement, hooks: FlightInputHooks): F
       if (focused instanceof HTMLElement && focused !== document.body && !host.contains(focused)) focused.blur();
       input.auto = false;
     }
-    const slot = SLOTS.indexOf(event.code);
-    if (slot >= 0) pick = WEAPONS[slot];
-    if (CYCLE[event.code] && !event.repeat) cycle += CYCLE[event.code];
+    switchKey(event);
     if ([...UP, ...DOWN, ...LEFT, ...RIGHT, ...FIRE].includes(event.code)) {
       keys.add(event.code);
       event.preventDefault();

@@ -145,17 +145,9 @@ function pickUp(plan: FlightPlan, arsenal: Arsenal, weapon: WeaponName, events: 
   return was ? { ...arsenal, levels } : { ...arsenal, levels, held: weapon, volleys: 0, steady: 0 };
 }
 
-/**
- * One frame of the arsenal: a beam's ramp builds while the trigger fires
- * (and is gone when it stops); drops drift down (gone past Danilo's end) and
- * those touching the ship are picked up; each knock-out counts, and the
- * first of the wave and every `every`th after drops the next weapon in turn
- * (one drop per ship, never more than the view draws); a hit takes the held
- * weapon down a level, never below 1.
- */
-export function stepArsenal(plan: FlightPlan, arsenal: Arsenal, { dt, ship, firing, hit, events }: ArsenalFrame) {
-  const { order, every } = plan.arsenal;
-  let next: Arsenal = { ...arsenal, steady: firing ? arsenal.steady + dt : 0 };
+/** Drops drift on: gone past Danilo's end; those touching the ship picked up. */
+function drift(plan: FlightPlan, arsenal: Arsenal, { dt, ship, events }: ArsenalFrame) {
+  let next = arsenal;
   const drops: WeaponDrop[] = [];
   for (const drop of arsenal.drops) {
     const aged = { ...drop, age: drop.age + dt };
@@ -165,7 +157,14 @@ export function stepArsenal(plan: FlightPlan, arsenal: Arsenal, { dt, ship, firi
       next = pickUp(plan, next, drop.weapon, events);
     else drops.push(aged);
   }
-  let { knockOuts, dealt } = next;
+  return { ...next, drops };
+}
+
+/** Each knock-out this frame counts; the first of the wave, and every `every`th after, drops the next weapon in turn where it went. */
+function deal(plan: FlightPlan, arsenal: Arsenal, events: ArsenalFrame['events']): Arsenal {
+  const { order, every } = plan.arsenal;
+  let { knockOuts, dealt } = arsenal;
+  const drops = [...arsenal.drops];
   for (const event of events.slice()) {
     if (!KNOCK_OUTS.has(event.type) || !('at' in event) || !event.at) continue;
     knockOuts += 1;
@@ -176,11 +175,27 @@ export function stepArsenal(plan: FlightPlan, arsenal: Arsenal, { dt, ship, firi
     drops.push({ weapon, from: { ...event.at }, age: 0 });
     events.push({ type: 'weaponDropped', weapon, at: { ...event.at } });
   }
-  next = { ...next, knockOuts, dealt, drops };
-  const level = next.levels[next.held];
-  if (hit && level > 1) {
-    next = { ...next, levels: { ...next.levels, [next.held]: level - 1 } };
-    events.push({ type: 'levelLost', weapon: next.held, level: level - 1 });
-  }
-  return next;
+  return { ...arsenal, knockOuts, dealt, drops };
+}
+
+/** A hit takes the held weapon down a level, never below 1. */
+function loseLevel(arsenal: Arsenal, events: ArsenalFrame['events']): Arsenal {
+  const level = arsenal.levels[arsenal.held];
+  if (level <= 1) return arsenal;
+  events.push({ type: 'levelLost', weapon: arsenal.held, level: level - 1 });
+  return { ...arsenal, levels: { ...arsenal.levels, [arsenal.held]: level - 1 } };
+}
+
+/**
+ * One frame of the arsenal: a beam's ramp builds while the trigger fires
+ * (and is gone when it stops); drops drift down (gone past Danilo's end) and
+ * those touching the ship are picked up; each knock-out counts, and the
+ * first of the wave and every `every`th after drops the next weapon in turn
+ * (one drop per ship, never more than the view draws); a hit takes the held
+ * weapon down a level, never below 1.
+ */
+export function stepArsenal(plan: FlightPlan, arsenal: Arsenal, frame: ArsenalFrame) {
+  const ramped = { ...arsenal, steady: frame.firing ? arsenal.steady + frame.dt : 0 };
+  const dealt = deal(plan, drift(plan, ramped, frame), frame.events);
+  return frame.hit ? loseLevel(dealt, frame.events) : dealt;
 }
