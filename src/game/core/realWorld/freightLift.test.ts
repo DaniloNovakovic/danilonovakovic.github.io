@@ -12,14 +12,7 @@ import {
   type Escape
 } from './escape';
 import { floorOf, rideLift, startExplorer, stepExplorer, type Explorer } from './explorer';
-import {
-  carOpenings,
-  LIFT_RIDE_SECONDS,
-  liftIndicator,
-  liftOpenAt,
-  liftShownOpen,
-  startLift
-} from './freightLift';
+import { carOpenings, LIFT_RIDE_SECONDS, liftIndicator, liftOpenAt, liftShownOpen, startLift } from './freightLift';
 import { aimedFixture, type Opened } from './interactions';
 import { isInside, LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';

@@ -1296,6 +1296,8 @@ export function buildRoom(
       if (char === '#' && ductCrosses(duct, cell.cx, cell.cz)) return addWallFaces(root, map, cell, materials);
       if (isSolidAt(map, cell.cx, cell.cz))
         return addWallCell(root, map, cell, materials, wallFixture(kit, char, monitors));
+      // The freight lift's car is lined by its own steel box (`liftCar`, #256): no finish, skirting or ribs behind it.
+      if (room.liftCar && isInside(room.liftCar, cell.cx, cell.cz)) return;
       addFloorCell(root, room, cell, materials, finishOf(cell), footprints);
       gridStrip(cell, xi, zi);
     });
