@@ -1130,23 +1130,33 @@ function stepAlien(
   const guard = isRaised(escape.shipAlert) ? wake(escape.guards[i]) : escape.guards[i];
   const way = guard.state === 'fleeing' && escape.breach ? wayOf(plan.bridge, escape.breach, i) : null;
   if (way) return { guard: stepFlee(way, guard, dt), fired: false, raised: null };
-  const sight = sightOf(escape);
   const { room, doorsOpen } = floors[guard.floor];
   const player = guard.floor === 'deck' ? where.player : where.upstairs;
-  const alarm = escape.shipAlert.level === 'alarm';
   if (isFighting(guard)) {
-    const fight = stepFight(room, plan.guards[i].kind, guard, player, doorsOpen, dt, sight);
+    const fight = stepFight(room, plan.guards[i].kind, guard, player, doorsOpen, dt, sightOf(escape));
+    const alarm = escape.shipAlert.level === 'alarm';
     return { ...fight, guard: backToPost(plan, floors, i, alarm, fight.guard), raised: null };
   }
   if (liftTripOf(guard)) return { guard: stepRide(plan, escape, i, player, floors, dt), fired: false, raised: null };
   if (guard.task) return { ...stepTask(plan, escape, i, player, doorsOpen, dt), fired: false };
-  // On a break, an alien walks its errand instead of its round.
+  return { guard: stepMind(plan, escape, i, guard, { where, floors, dt, noises }), fired: false, raised: null };
+}
+
+/**
+ * One frame of alien `i`'s own machine (`stepGuard`), on its round (or its
+ * errand, on a break): at alarm, an officer turned on Danilo draws, the warning
+ * beat before it shoots (#269); off its own floor and going back, it goes by the lift.
+ */
+function stepMind(plan: EscapePlan, escape: Escape, i: number, guard: Guard, frame: AlienFrame): Guard {
+  const { room, doorsOpen } = frame.floors[guard.floor];
+  const onDeck = guard.floor === 'deck';
+  const player = onDeck ? frame.where.player : frame.where.upstairs;
+  const alarm = escape.shipAlert.level === 'alarm';
   const round = paced(escape, escape.breakTime?.errands[i]?.plan ?? plan.guards[i]);
-  const heard = guard.floor === 'deck' ? noises : [];
-  const next = stepGuard(room, round, guard, player, doorsOpen, dt, heard, sight, alarm);
-  // At alarm, an officer turned on Danilo draws: the warning beat, then it shoots (#269).
+  const heard = onDeck ? frame.noises : [];
+  const next = stepGuard(room, round, guard, player, doorsOpen, frame.dt, heard, sightOf(escape), alarm);
   const drawn = alarm && plan.guards[i].kind === 'officer' && readyToDraw(next) ? draw(next) : next;
-  return { guard: homeward(plan, floors, i, drawIfArmed(escape, drawn)), fired: false, raised: null };
+  return homeward(plan, frame.floors, i, drawIfArmed(escape, drawn));
 }
 
 /** Lost Danilo in a fight at alarm, a posted officer holds its post again rather than searching (#269). */

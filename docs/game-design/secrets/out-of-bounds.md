@@ -538,13 +538,26 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      beat, then go) → `investigating` (walk to the noise or the last
      sighting) → `searching` (the spot, then its hiding spots; a noise gets
      the look round only) → `returning` (back where it left its round).
-     When a panel or a camera raises the alarm, every free alien on the deck
-     goes `hunting` (an orange "!", running) to where Danilo was last seen
-     (or what raised it), then searches there; an alarm raised upstairs
-     sends nobody (they can't get there). A hunter that finds him goes to
-     `combat`: for now it stands, turns on him and makes him out quicker
-     (caught, or armed: it draws); losing him, it searches. #269 fills
-     `combat` in (arming up, shooting on sight). After any search an alien
+     **The guards answer the alarm** (#269, `alarmResponse.ts`). The cap:
+     every guard on the alarm's floor, plus the nearest free officer from
+     the other floor, who comes by the freight lift (`guardLift.ts`; one at
+     a time). On the alarm's floor an officer goes `hunting` (an orange
+     "!", running) to where Danilo was last seen (or what raised it), then
+     searches there; an officer posted in its own room (the security desk,
+     the checkpoint desk, the pilot) is `holding` its post, facing the way
+     in; a researcher doesn't fight: it runs for safety (`sheltering`, its
+     plan's `shelter`: the break room, the cockpit) and, seeing him, is
+     `pointing` him out ("He's here!"), which raises the ship to alarm on
+     him. A researcher never catches. At `alarm` an officer that sees him
+     goes to `combat` ("There!"), turns on him and **draws** rather than
+     catching: the shoot-back rules, a 0.7 s warning beat, then a stun bolt
+     every 1.2 s, three hits and he's down. It stays survivable: out of its
+     sight it stops (a posted one holds its post again), his hits mend, and
+     hacking the alarm off stands everyone down. The ship coming down to
+     `alert`, the posted and the sheltering go back to their rounds and the
+     hunters search on; at `calm` everyone goes back, the visitor by the
+     lift. A Try again puts the guards back on their rounds and the ship
+     calm. After any search an alien
      stays **wary** for ~45 s: it makes you out 1.4× quicker, and a faint
      "?" hangs over it. Every change of state has a cue: the head turn, the
      "?" or "!" and its colour, and a short call over its marker ("Hm?",

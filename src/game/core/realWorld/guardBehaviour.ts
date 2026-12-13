@@ -264,7 +264,7 @@ export const isOutOfIt = (guard: Guard) =>
   guard.state === 'caught' || guard.state === 'stunned' || guard.state === 'gone';
 
 /** Off to safety on the alarm, or there pointing Danilo out (#269): a researcher, minding nothing else. */
-export const isSheltering = (guard: Guard) => guard.state === 'sheltering' || guard.state === 'pointing';
+const isSheltering = (guard: Guard) => guard.state === 'sheltering' || guard.state === 'pointing';
 
 /** Drawing on Danilo or firing at him: `shootBack` steps it, not its round. */
 export const isFighting = (guard: Guard) => guard.state === 'drawing' || guard.state === 'firing';
@@ -626,10 +626,21 @@ function decideSheltering(guard: Guard, senses: Senses): Guard {
 function decide(room: RealWorldRoom, guard: Guard, senses: Senses, doorsOpen: boolean, bearing: Bearing): Guard {
   const now = { ...guard, alert: senses.alert };
   if (isSheltering(now)) return decideSheltering(now, senses);
-  const engages = bearing.fights && !!senses.seen && senses.alert >= SUSPICIOUS.meter && now.state !== 'combat';
-  if (engages) return spotted(now, senses.seen!, bearing);
+  return engagedOrCaught(now, senses, bearing) ?? decideOwn(room, now, senses, doorsOpen, bearing);
+}
+
+/** An officer at alarm that makes Danilo out engages him; anyone else whose meter's full has caught him. */
+function engagedOrCaught(now: Guard, senses: Senses, bearing: Bearing): Guard | null {
+  const { seen } = senses;
+  if (bearing.fights && seen && senses.alert >= SUSPICIOUS.meter && now.state !== 'combat')
+    return spotted(now, seen, bearing);
   if (senses.alert >= 1 && !bearing.fights)
-    return enter(now, 'caught', { lookAt: senses.seen ?? guard.lookAt, way: [], search: null });
+    return enter(now, 'caught', { lookAt: seen ?? now.lookAt, way: [], search: null });
+  return null;
+}
+
+/** The rest of the transitions, by its state: staring, fighting, spotting him, hearing a noise. */
+function decideOwn(room: RealWorldRoom, now: Guard, senses: Senses, doorsOpen: boolean, bearing: Bearing): Guard {
   if (now.state === 'suspicious') return decideSuspicious(room, now, senses, doorsOpen, bearing);
   if (now.state === 'combat') return decideCombat(room, now, senses, doorsOpen, bearing);
   if (senses.seen && senses.alert >= SUSPICIOUS.meter) return spotted(now, senses.seen, bearing);
@@ -775,31 +786,27 @@ function actSearching(room: RealWorldRoom, guard: Guard, route: Route, doorsOpen
   return nextSpot(room, looking, spots, doorsOpen);
 }
 
-/** The state's own frame: walk, look, turn. */
+/** One state's own frame. */
+type Act = (room: RealWorldRoom, route: Route, guard: Guard, doorsOpen: boolean, dt: number) => Guard;
+
+const ACTS: Partial<Record<GuardState, Act>> = {
+  patrol: (_, route, guard, __, dt) => walkRound(route, guard, dt),
+  dozing: (_, route, guard, __, dt) => walkRound(route, guard, dt),
+  suspicious: (_, route, guard, __, dt) => turnToLook(guard, route.turnSpeed, dt),
+  investigating: (_, route, guard, __, dt) => actInvestigating(guard, route, dt),
+  searching: (room, route, guard, doorsOpen, dt) => actSearching(room, guard, route, doorsOpen, dt),
+  hunting: (_, route, guard, __, dt) => actHunting(guard, route, dt),
+  combat: (_, route, guard, __, dt) => turnToLook(guard, route.turnSpeed * COMBAT.turn, dt),
+  pointing: (_, route, guard, __, dt) => turnToLook(guard, route.turnSpeed * COMBAT.turn, dt),
+  holding: (_, route, guard, __, dt) => actStanding(guard, route, dt),
+  sheltering: (_, route, guard, __, dt) => actStanding(guard, route, dt),
+  returning: (_, route, guard, __, dt) => actReturning(guard, route, dt)
+};
+
+/** The state's own frame: walk, look, turn (caught: face what it caught, at once). */
 function act(room: RealWorldRoom, route: Route, guard: Guard, doorsOpen: boolean, dt: number): Guard {
-  switch (guard.state) {
-    case 'patrol':
-    case 'dozing':
-      return walkRound(route, guard, dt);
-    case 'suspicious':
-      return turnToLook(guard, route.turnSpeed, dt);
-    case 'investigating':
-      return actInvestigating(guard, route, dt);
-    case 'searching':
-      return actSearching(room, guard, route, doorsOpen, dt);
-    case 'hunting':
-      return actHunting(guard, route, dt);
-    case 'combat':
-    case 'pointing':
-      return turnToLook(guard, route.turnSpeed * COMBAT.turn, dt);
-    case 'holding':
-    case 'sheltering':
-      return actStanding(guard, route, dt);
-    case 'returning':
-      return actReturning(guard, route, dt);
-    default:
-      return turnToLook(guard, Infinity, dt);
-  }
+  const own = ACTS[guard.state];
+  return own ? own(room, route, guard, doorsOpen, dt) : turnToLook(guard, Infinity, dt);
 }
 
 /**

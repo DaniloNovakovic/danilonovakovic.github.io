@@ -263,7 +263,7 @@ describe('a clue: searching straight away', () => {
   });
 });
 
-describe('hunting on the alarm, and the combat stub (#269 fills it)', () => {
+describe('hunting on the alarm, and combat', () => {
   /** Where the alarm says Danilo was: in the post, down the corridor from the researcher. */
   const ALARM_AT = { x: 13.5, z: 31 };
 

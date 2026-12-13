@@ -109,7 +109,7 @@ export const liftOpenAt = (lift: Lift): Floor | null =>
   lift.doors === 'open' || lift.doors === 'closing' ? lift.floor : null;
 
 /** Whether `spot` is in the car, on the car's floor. */
-export const inCar = (plan: LiftPlan, lift: Lift, spot: Spot | null) =>
+const inCar = (plan: LiftPlan, lift: Lift, spot: Spot | null) =>
   !!spot && spot.floor === lift.floor && isInside(plan[spot.floor].car, spot.at.x, spot.at.z);
 
 /** Whether `spot` is in the lift's doorway on its floor, even a little: nobody shuts the doors on anyone. */

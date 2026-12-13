@@ -195,7 +195,7 @@ export function bootRealWorld(
   const deckThings = createThrowing(loose, SHIP_DECK, toon, DECK_THROWABLES);
   /** What landed with a clatter last frame, on the deck: the aliens hear it this one. */
   let noises: Noise[] = [];
-  const actors = createDeckActors(ship, DECK_ESCAPE, host);
+  const actors = createDeckActors(ship, DECK_ESCAPE, host, lab);
   const cameras = createDeckCameras(ship, DECK_ESCAPE, host);
   // The research floor's corridor cameras (#234), in the lab's built room: the floor's own.
   const upstairsCameras = createDeckCameras(lab, DECK_ESCAPE, host, 'upper');
@@ -447,6 +447,8 @@ export function bootRealWorld(
     if (upstairs()) {
       screens.show(escape, null, explorer.walker);
       upstairsCameras.show(escape, explorer.walker, dt);
+      // An officer come up by the lift to answer an alarm (#269), drawn up here.
+      actors.show(escape, explorer.walker, seconds, dt, 'upper');
     }
     if (!onDeck()) {
       held.show(escape.charge, dt, seconds);

@@ -44,6 +44,7 @@ export {
   cameraPlansOn,
   camerasOn,
   deckRoom,
+  floorRoom,
   hack,
   leaveScreen,
   isAlarmSwitch,
