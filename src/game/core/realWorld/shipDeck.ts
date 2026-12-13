@@ -9,11 +9,13 @@ const NORTH = 0;
 const WEST = Math.PI / 2;
 const SOUTH = Math.PI;
 const EAST = -Math.PI / 2;
+/**
+ * The officer's post at the security desk (#272): behind it, its back to the post's south wall, facing the way
+ * in from the corridor (just clear of the doorway's line, so it looks up the corridor through it).
+ */
+const DESK_POST = { x: 15.5, z: 41.3 };
 /** From the officer's post at the desk, the way to the corridor door. */
-const CORRIDOR_DOOR = Math.atan2(2.5, 5.1);
-/** From the officer's post at the desk, the armoury's door (#212): its camera's out, so it watches the door itself. */
-/** The officer's post at the security desk. */
-const DESK_POST = { x: 16, z: 39.6 };
+const CORRIDOR_DOOR = yawTowards(DESK_POST.x, DESK_POST.z, 13.5, 34.5);
 /** The middle of the armoury's door, from the security post. */
 const ARMOURY_DOOR_AT = { x: 19.5, z: 37.5 };
 const TO_ARMOURY = yawTowards(DESK_POST.x, DESK_POST.z, ARMOURY_DOOR_AT.x, ARMOURY_DOOR_AT.z);
@@ -153,8 +155,12 @@ export const SHIP_DECK: RealWorldRoom = {
     { kind: 'coatRack', x: 8.6, z: 28.2, facing: 'west' },
     { kind: 'supplyShelf', x: 3.4, z: 28.6, facing: 'east' },
     { kind: 'hamper', x: 7.9, z: 31.8, facing: 'west' },
-    // The security post: the officer's desk and its camera screens, lockers, a delivery.
-    { kind: 'securityDesk', x: 16.5, z: 41.3, facing: 'north' },
+    // The security post: the officer's desk and its camera screens, lockers, a delivery. The desk (#272) stands
+    // out from the south wall facing the way in, the officer behind it with its back to the wall; a clear way
+    // past its east end to the armoury's door. On the wall behind the officer, what its shift runs on: the
+    // doors board (every door on the deck the post answers for, and the lift's floor) and tonight's watch log.
+    { kind: 'securityDesk', x: 15.5, z: 40.1, facing: 'south' },
+    { kind: 'doorsBoard', x: 16.2, z: 41.95, facing: 'north' },
     { kind: 'lockers', x: 3.4, z: 39, facing: 'east' },
     { kind: 'crates', x: 7.4, z: 37, facing: 'south' },
     { kind: 'noticeBoard', x: 10.5, z: 36.05, facing: 'south' },
@@ -249,6 +255,9 @@ export const SHIP_DECK: RealWorldRoom = {
     { x: 7, z: 14.6 },
     // The security post: inside the corridor door (whoever comes in that way is lit).
     { x: 13.5, z: 37.6 },
+    // And in front of the armoury's door (#272): the officer watches it itself (its camera's out), from the desk
+    // across the room now, further than it sees in the dark.
+    { x: 17, z: 37.6 },
     // The armoury, as store rooms are: on only while its door is open.
     { x: 22.5, z: 39, whileOpen: ARMOURY_DOOR },
     // The spine (the camera corridor): two pools along it; the way in, the terminal and the far end are dark.
@@ -333,7 +342,8 @@ export const DECK_ESCAPE: EscapePlan = {
     },
     {
       // The officer at the security desk: watches the corridor door, the armoury's door (its camera's out),
-      // the room, then the camera screens.
+      // down the room, then turns round to the doors board behind it and ticks the watch log (#272): its
+      // back to the room while it does.
       kind: 'officer',
       route: {
         mode: 'pingPong',
@@ -518,7 +528,7 @@ export const DECK_ESCAPE: EscapePlan = {
   cage: {
     front: ARMOURY_FRONT,
     // On the desk top in front of the officer's chair, by the keyboard.
-    button: { x: 16, y: 0.99, z: 41 },
+    button: { x: 16, y: 0.99, z: 40.4 },
     // On its charging pegs on the armoury's back wall.
     blaster: { x: 22.5, y: 1.35, z: 41.7 },
     checkpoint: 'armoury'

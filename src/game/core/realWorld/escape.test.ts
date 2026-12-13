@@ -33,6 +33,7 @@ const HELD_ALARM: ShipAlert = { ...CALM, level: 'alarm', quiet: -Infinity };
 
 const DT = 1 / 30;
 const SOUTH = Math.PI;
+const NORTH = 0;
 
 /** Danilo's eye standing at `at`, looking at `point`. */
 function viewFrom(at: { x: number; z: number }, point: { x: number; y: number; z: number }) {
@@ -140,7 +141,7 @@ function sneak(
 const researcher = (escape: Escape) => escape.guards[0].patrol;
 /** Break time called from the PA panel's screen, and a step back from it. */
 const calledBreak = (escape: Escape) => leaveScreen(hack(PLAN, operate(PLAN, escape, 'pa'), 'break'));
-/** The officer has just turned to the camera screens on the desk (it turns while it waits there). */
+/** The officer has just turned round to the doors board behind the desk (it turns while it waits there). */
 const officerFacingAway = ({ guards: [, officer] }: Escape) =>
   officer.patrol.target === 3 &&
   Math.abs(angleBetween(officer.patrol.yaw, SOUTH)) < 0.05 &&
@@ -283,7 +284,7 @@ describe('sneaking to the blaster', () => {
       [4.5, 34.5]
     );
     // From the laundry's doorway, lob it over towards the corridor's end: the officer goes to look.
-    bot.clatter(13.5, 31);
+    bot.clatter(13.5, 33);
     // It turns to the clatter first (#267), then walks over.
     expect(bot.escape.guards[1].state).toBe('suspicious');
     bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 36);
@@ -361,7 +362,7 @@ describe('sneaking on high alert (#187): every sneak route stays open', () => {
 
 describe('the armoury (#212)', () => {
   /** Standing at the officer's side of the desk, looking down at the release button. */
-  const atDesk = { x: 16.3, y: REAL_WORLD_EYE_HEIGHT, z: 39.9, yaw: SOUTH, pitch: -0.5 };
+  const atDesk = { x: 16, y: REAL_WORLD_EYE_HEIGHT, z: 41.2, yaw: NORTH, pitch: -0.65 };
 
   it('opens with the release button on the desk', () => {
     const escape = startEscape(PLAN);
@@ -488,7 +489,7 @@ describe('two ways into the armoury', () => {
     [6, 32],
     [4.5, 34.5]
   ] as const;
-  const DESK = [16.3, 39.9] as const;
+  const DESK = [16, 41.2] as const;
   /** Through the armoury's door, round the sealed crate to the charging pegs at the back. */
   const TO_PEGS = [
     [ARMOURY_FRONT.x, ARMOURY_FRONT.z],
@@ -503,9 +504,9 @@ describe('two ways into the armoury', () => {
     bot.walk([16.8, 22.5]);
     bot.waitUntil((escape) => researcher(escape).z > 25 && researcher(escape).moving);
     bot.walk(...LONG_WAY);
-    bot.clatter(13.5, 31);
+    bot.clatter(13.5, 33);
     bot.waitUntil(({ guards: [, officer] }) => officer.patrol.z < 36);
-    bot.walk([4.5, 38.5], [12, 39.5], DESK).use('release', 1);
+    bot.walk([4.5, 38.5], [12, 41.2], DESK).use('release', 1);
     expect(bot.escape.cageOpen).toBe(true);
     bot.walk(...TO_PEGS);
     expect(bot.aimAt(PLAN.cage.blaster)).toBe('blaster');
@@ -525,7 +526,7 @@ describe('two ways into the armoury', () => {
     bot.use('pa', 1).hack('break');
     expect(bot.escape.breakTime).not.toBeNull();
     // Out through the laundry as they come in, and the long way round to the empty post.
-    bot.walk(...LONG_WAY.slice(3), [4.5, 38.5], [12, 39.5], DESK).use('release', 1);
+    bot.walk(...LONG_WAY.slice(3), [4.5, 38.5], [12, 41.2], DESK).use('release', 1);
     bot.walk(...TO_PEGS);
     expect(bot.aimAt(PLAN.cage.blaster)).toBe('blaster');
     bot.use('blaster');

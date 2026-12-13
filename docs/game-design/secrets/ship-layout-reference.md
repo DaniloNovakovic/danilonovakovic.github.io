@@ -325,6 +325,10 @@ running. `drafts.test.ts` beside the drafts checks every room plan for walls
 with gaps and for anything placed inside a wall; add each new draft to it.
 
 - **Draft 1: the spine, the service passage and the lift lobby.** Approved; built in #211 and #212 (the armoury).
+  The security post's desk turned in #272 (playtest): the officer stands behind it, back to the south wall,
+  facing the way in from the corridor, just clear of the doorway's line; on the wall behind it the doors
+  board and the watch log it turns round to each round (the window to slip past); a strip in front of the
+  armoury's door, which it now watches from further off than it sees in the dark.
   Also turns the south nook into the way into a **washroom** (Danilo, step 3):
   the deck had nowhere to wash, the security officer can't leave the desk for
   long, and the researcher's round already ends there. The nook stays dark
