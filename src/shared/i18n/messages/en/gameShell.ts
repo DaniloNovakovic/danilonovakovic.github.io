@@ -69,6 +69,7 @@ export const gameShellMessages = {
     promptPullBreakerTouch: 'Hold to pull the breaker',
     promptCrewOnly: 'Call panel · wants a crew tag',
     promptReadLog: 'Click or E to read the log',
+    promptReadPage: 'Click or E to read',
     grab: 'Grab',
     throw: 'Throw',
     pry: 'Pry',
@@ -150,6 +151,33 @@ export const gameShellMessages = {
         continues: 'logging continues.'
       },
       kinds: { researcher: 'researcher', officer: 'officer' }
+    },
+    /**
+     * Pages left open upstairs (#262, #260), read by leaning in over them: by
+     * the readable's plan id, its heading and its entries, each under a date in
+     * the ship's script (no date anyone could read). Hint, don't state: nothing
+     * here rules out a friendly researcher (#141). Wording is Danilo's to sign off.
+     */
+    pages: {
+      /** The night watch's shift journal, open on the analysis room's far workstation (#262). The last entry breaks off. */
+      shiftJournal: {
+        heading: 'Night watch',
+        entries: [
+          'Long shift. Nothing moves up here but the drone. The drinks machine downstairs is jammed again.',
+          'Subject 2 stopped responding on day 40. Subject 3 keeps building things.',
+          'Sim 3 flagged an anomaly again. The logger’s on it. I’ll tell the lead in the morning.',
+          'Sim 3 again, bigger. The street is cracking. A drink first, then I’ll'
+        ]
+      },
+      /** The lead's notebook, open on the side table by its reading chair (#260, #266): human night sight. */
+      leadNotebook: {
+        heading: 'Subject 3',
+        entries: [
+          'Its eyes. In light we would call dark, it still makes out shapes, faces, its own drawings. Ours give up long before.',
+          'Tell the night watch: in the dark, it sees us before we see it.',
+          'It draws when nothing asks it to. Specimens don’t.'
+        ]
+      }
     },
     /** What the PA says as the ship's alert changes (#265): an alarm going off, coming down to a search, and back to calm. */
     announceAlarm: '*klaxon* “Intruder on board. All crew, alarm stations.”',
