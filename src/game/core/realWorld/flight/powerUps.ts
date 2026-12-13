@@ -4,7 +4,7 @@ import type { Projectile } from './projectiles';
 
 /**
  * Power-ups (#242). A popped drone or a knocked-out saucer sometimes drops
- * one where it went: a cup of coffee (rapid fire), the drone buddy (the
+ * one where it went: a cup of coffee (whatever weapon's held fires faster, #278), the drone buddy (the
  * second drone from the freight lift, circling Danilo and sweeping up enemy
  * shots), the wide stun (three shots abreast) or a hull patch (one hit
  * repaired). It drifts down the field and is picked up by touching it.
@@ -59,7 +59,7 @@ function draw(seed: number): { value: number; seed: number } {
 }
 
 /** Where `drop` is seen: straight down the field from where it was let go. */
-export function powerUpSeenAt({ powerUps }: FlightPlan, { from, age }: Drop): Vec {
+export function powerUpSeenAt({ powerUps }: FlightPlan, { from, age }: Pick<Drop, 'from' | 'age'>): Vec {
   return { x: from.x, y: from.y - powerUps.fall * age };
 }
 
@@ -96,11 +96,11 @@ export interface PowerUpFrame {
 /** What the effects make of the frame, for `stepFlight` to use as they are. */
 export interface PowerUpStep {
   powerUps: PowerUps;
-  /** Seconds between the blaster's shots. */
-  every: number;
-  /** How much each volley heats the blaster, when the fire button fires it (coffee runs hotter). */
+  /** The held weapon's pace, times this (coffee's faster: under 1). */
+  pace: number;
+  /** How much hotter each volley runs, when the fire button fires it (coffee runs hotter). */
   heat: number;
-  /** Where each shot of a volley leaves, across from the nose. */
+  /** Where each volley leaves, across from the nose (the wide stun's three abreast). */
   muzzles: readonly number[];
   /** Hits the hull patch repairs this frame. */
   healing: number;
@@ -200,8 +200,8 @@ export function stepPowerUps(
   const { spread } = rules.wide;
   return {
     powerUps: { seed, bag, drops, left },
-    every: left.coffee > 0 ? rules.coffee.every : plan.blaster.every,
-    heat: left.coffee > 0 ? rules.coffee.heat : plan.blaster.heat.perShot,
+    pace: left.coffee > 0 ? rules.coffee.pace : 1,
+    heat: left.coffee > 0 ? rules.coffee.heat : 1,
     muzzles: left.wide > 0 ? [-spread, 0, spread] : ONE_MUZZLE,
     healing,
     incoming: sweep(plan, buddy, incoming, events)

@@ -104,12 +104,15 @@ export interface SearchlightPlan {
 }
 
 /**
- * What flies (#279, the projectile seam): Danilo's shots (`stroke`, the
- * blaster's) and the enemies' (`EnemyShot`). Each kind is a rule; one list
- * for each side, both stepped by `projectiles.ts`. A new weapon's shot (#278)
- * or a new enemy shot is a new kind here, not a new list.
+ * What flies (#279, the projectile seam): Danilo's shots and the enemies'
+ * (`EnemyShot`). Each kind is a rule; one list for each side, both stepped
+ * by `projectiles.ts`. A new weapon's shot or a new enemy shot is a new kind
+ * here, not a new list.
+ *
+ * Danilo's, one for each weapon (#278): the stun blaster's pen `stroke`, the
+ * mop's short `swipe`, coffee's `drip` and the searchlight lance's `beam`.
  */
-export type DanilosShot = 'stroke';
+export type DanilosShot = 'stroke' | 'swipe' | 'drip' | 'beam';
 /**
  * The enemies' shots: `soft` round ones the blaster stuns out of the air,
  * `spiky` ones it can't, and things thrown that aren't bullets (a `crate`, a
@@ -127,6 +130,62 @@ export interface ProjectileRule {
   fall: number;
   /** The most of it on the field at once: the view draws this many, and no more fly. */
   most: number;
+  /** It's gone this many seconds after it's launched (a mop's swipe reaches only so far); unset, it flies until it leaves the field. */
+  life?: number;
+}
+
+/**
+ * Danilo's weapons (#278): the stun blaster he starts with, and three picked
+ * up on the way (each a callback to the ship): the mop sweep, the coffee drip
+ * and the searchlight lance.
+ */
+export type WeaponName = 'stun' | 'mop' | 'drip' | 'lance';
+
+/** One shot of a volley: what it is, which way (radians off straight up the field; + to the right), how fast, and from how far across the nose. */
+export interface WeaponShot {
+  kind: DanilosShot;
+  angle: number;
+  /** Times `blaster.speed`. */
+  speed: number;
+  dx?: number;
+}
+
+/**
+ * A weapon at one of its levels: a volley of `shots` every `pace` times
+ * `blaster.every`, each volley heating it `heat` times `blaster.heat.perShot`,
+ * each shot landing `damage` (a saucer takes `toughness` of it).
+ */
+export interface WeaponLevel {
+  pace: number;
+  heat: number;
+  damage: number;
+  shots: readonly WeaponShot[];
+}
+
+/**
+ * A weapon, as data (#278): one generic trigger (`weapons.ts`) fires any of
+ * them. `levels`: 1 to 3. `sway`: each volley turned by the next of these
+ * (radians), in turn: a spray that wanders. `ramp`: held on, each shot lands
+ * harder, `per` more of its damage for each second the trigger's been held,
+ * up to `most` more.
+ */
+export interface WeaponPlan {
+  levels: readonly [WeaponLevel, WeaponLevel, WeaponLevel];
+  sway?: readonly number[];
+  ramp?: { per: number; most: number };
+}
+
+/**
+ * How weapons come (#278): a knocked-out ship drops one (the first of each
+ * wave's knock-outs, then every `every`th), each the next of `order` in turn.
+ * Picked up, a weapon Danilo hasn't got is his (and in his hands) at level 1;
+ * one he has goes up a level, to 3 at most. A hit takes the held one down a
+ * level, never below 1. He keeps them all through the run; Try again starts
+ * with what he had as the wave began.
+ */
+export interface ArsenalPlan {
+  order: readonly WeaponName[];
+  every: number;
 }
 
 /**
@@ -215,15 +274,18 @@ export interface PowerUpPlan {
   gone: number;
   /** A drop's size: it's picked up when it touches the ship. */
   radius: number;
-  /** Coffee: the blaster fires every `every` seconds, for `seconds`, each shot `heat` hot (hotter than its own). */
-  coffee: { seconds: number; every: number; heat: number };
+  /**
+   * Coffee: for `seconds`, whatever weapon Danilo holds fires faster (its
+   * pace times `pace`), each volley `heat` times as hot as its own (#278).
+   */
+  coffee: { seconds: number; pace: number; heat: number };
   /**
    * The drone buddy: for `seconds`, the second drone circles Danilo `orbit`
    * metres out, once round every `every` seconds, sweeping up any enemy shot
    * that touches it (`radius`, its size).
    */
   buddy: { seconds: number; orbit: number; every: number; radius: number };
-  /** The wide stun: for `seconds`, the blaster fires three shots abreast, `spread` metres apart. */
+  /** The wide stun: for `seconds`, the weapon fires three volleys abreast, `spread` metres apart. */
   wide: { seconds: number; spread: number };
   /** The hull patch: repairs one hit, eased over `seconds` (the blue fuzz fades). */
   patch: { seconds: number };
@@ -276,6 +338,9 @@ export interface FlightPlan {
     speed: number;
     heat: { perShot: number; cools: number; lockout: number };
   };
+  /** Danilo's weapons by name (#278), each firing in the blaster's terms, and how they come. */
+  weapons: Record<WeaponName, WeaponPlan>;
+  arsenal: ArsenalPlan;
   /** The most of each on the field at once: the view draws this many, and no more come. */
   most: { bubbles: number; drops: number };
   /** Everything that flies, by kind (#279): Danilo's shots and the enemies'. */
@@ -414,6 +479,15 @@ export function podAt({ start, gap, seconds, from, to, stagger }: PodsPlan, i: n
   return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along + i * stagger };
 }
 
+/** `count` shots of `kind` fanned evenly across `width` radians either side of straight up, at `speed`. */
+function fan(count: number, width: number, kind: DanilosShot, speed: number): WeaponShot[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind,
+    angle: count > 1 ? -width + (2 * width * i) / (count - 1) : 0,
+    speed
+  }));
+}
+
 export const FLIGHT_HOME: FlightPlan = {
   field: { width: 16, depth: 22 },
   ship: {
@@ -424,9 +498,64 @@ export const FLIGHT_HOME: FlightPlan = {
     grace: 1
   },
   blaster: { every: 0.4, speed: 18, heat: { perShot: 0.08, cools: 0.6, lockout: 1.2 } },
+  weapons: {
+    // A steady, straight pen stroke; levels 2 and 3 fan it into three.
+    stun: {
+      levels: [
+        { pace: 1, heat: 1, damage: 1, shots: [{ kind: 'stroke', angle: 0, speed: 1 }] },
+        {
+          pace: 1,
+          heat: 1.2,
+          damage: 1,
+          shots: [-0.12, 0, 0.12].map((angle) => ({ kind: 'stroke', angle, speed: 1 }))
+        },
+        {
+          pace: 0.8,
+          heat: 1.2,
+          damage: 1,
+          shots: [-0.14, 0, 0.14].map((angle) => ({ kind: 'stroke', angle, speed: 1 }))
+        }
+      ]
+    },
+    // A short, wide arc in front of the nose, hard-hitting: the swipes are gone within about nine metres.
+    mop: {
+      levels: [
+        { pace: 1.2, heat: 1.2, damage: 2, shots: fan(5, 0.6, 'swipe', 0.9) },
+        { pace: 1.1, heat: 1.2, damage: 2, shots: fan(7, 0.7, 'swipe', 0.9) },
+        { pace: 1, heat: 1.2, damage: 3, shots: fan(9, 0.8, 'swipe', 0.9) }
+      ]
+    },
+    // Fast, weak, a little all over: each volley turned by the next of `sway`.
+    drip: {
+      levels: [
+        { pace: 0.3, heat: 0.3, damage: 0.5, shots: fan(2, 0.12, 'drip', 0.7) },
+        { pace: 0.28, heat: 0.3, damage: 0.5, shots: fan(3, 0.2, 'drip', 0.7) },
+        { pace: 0.25, heat: 0.3, damage: 0.6, shots: fan(4, 0.26, 'drip', 0.75) }
+      ],
+      sway: [0, 0.14, -0.08, 0.2, -0.18, 0.06, -0.12, 0.17, -0.03, -0.2]
+    },
+    // A beam held on: dashes so close together they read as one line, landing harder the longer it's held.
+    lance: {
+      levels: [
+        { pace: 0.15, heat: 0.25, damage: 0.15, shots: [{ kind: 'beam', angle: 0, speed: 1.8 }] },
+        { pace: 0.15, heat: 0.25, damage: 0.2, shots: [{ kind: 'beam', angle: 0, speed: 1.8 }] },
+        {
+          pace: 0.15,
+          heat: 0.25,
+          damage: 0.2,
+          shots: [-0.2, 0.2].map((dx) => ({ kind: 'beam', angle: 0, speed: 1.8, dx }))
+        }
+      ],
+      ramp: { per: 1, most: 2 }
+    }
+  },
+  arsenal: { order: ['mop', 'drip', 'lance', 'stun'], every: 6 },
   most: { bubbles: 8, drops: 4 },
   projectiles: {
-    stroke: { radius: 0.15, stuns: false, fall: 0, most: 18 },
+    stroke: { radius: 0.15, stuns: false, fall: 0, most: 36 },
+    swipe: { radius: 0.22, stuns: false, fall: 0, most: 45, life: 0.55 },
+    drip: { radius: 0.1, stuns: false, fall: 0, most: 72 },
+    beam: { radius: 0.18, stuns: false, fall: 0, most: 40 },
     soft: { radius: 0.25, stuns: true, fall: 0, most: 48 },
     spiky: { radius: 0.3, stuns: false, fall: 0, most: 40 },
     crate: { radius: 0.45, stuns: false, fall: 3.5, most: 6 },
@@ -532,7 +661,7 @@ export const FLIGHT_HOME: FlightPlan = {
     fall: 3,
     gone: -1,
     radius: 0.6,
-    coffee: { seconds: 6, every: 0.24, heat: 0.1 },
+    coffee: { seconds: 6, pace: 0.6, heat: 1.25 },
     buddy: { seconds: 10, orbit: 1.4, every: 2.5, radius: 0.5 },
     wide: { seconds: 7, spread: 0.55 },
     patch: { seconds: 1.2 }

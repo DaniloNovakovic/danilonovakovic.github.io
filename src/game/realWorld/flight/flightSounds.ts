@@ -1,4 +1,4 @@
-import type { FlightEvent } from '@/game/core/realWorld/flight';
+import type { FlightEvent, WeaponName } from '@/game/core/realWorld/flight';
 import type { RealWorldAudio } from '../realWorldAudio';
 
 /** The blaster fires most of the time: its tick stays soft, under everything else. */
@@ -19,6 +19,10 @@ const DROPPED_GAIN = 0.1;
 const PICKED_UP_GAIN = 0.18;
 const SWEPT_GAIN = 0.08;
 const WIND_UP_GAIN = 0.035;
+/** A weapon picked up, switched to, or a level lost (#278). */
+const ARMED_GAIN = 0.16;
+const SWITCHED_GAIN = 0.06;
+const LEVEL_LOST_GAIN = 0.14;
 /** At most one of each sound this often: a few drones popped (or saucers struck) in one frame are one sound. */
 const SOUND_GAP = 0.05;
 
@@ -36,7 +40,10 @@ export interface FlightSounds {
  * drops, a bright rising fifth as it's picked up, and the buddy's whisk as it
  * sweeps up a shot (#242). Knock-outs are layered (#277): a thump, a crunch of
  * noise, the sputter, the bubble's bloop; the blaster hisses as it overheats
- * and clicks ready again (#276). Each is varied a
+ * and clicks ready again (#276). Each weapon fires its own sound (#278): the
+ * blaster's tick, the mop's swish of noise, coffee's tiny plip, the lance's
+ * buzz (its shots come so fast it hums); a weapon picked up rings three
+ * rising notes, switching clicks, and a level lost falls two. Each is varied a
  * little; every one also shows on screen (audio rule 1).
  */
 export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
@@ -129,9 +136,15 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     crunch(vary(2400), POP_GAIN, 0.12);
     tone('square', vary(420), 60, POP_GAIN * 0.7, 0.18);
   });
+  /** Each weapon's shot (#278): it reads apart by ear, not only by its shape. */
+  const fire: Record<WeaponName, () => void> = {
+    stun: () => tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07),
+    mop: () => crunch(vary(900), FIRE_GAIN * 2.5, 0.14),
+    drip: () => tone('sine', vary(1900), 2600, FIRE_GAIN * 0.8, 0.03),
+    lance: () => tone('sawtooth', vary(180), 190, FIRE_GAIN * 0.6, 0.07)
+  };
   /** Each event's sound; one without a sound isn't here. */
   const sounds: Partial<Record<FlightEvent['type'], () => void>> = {
-    fired: () => tone('triangle', vary(1300), 500, FIRE_GAIN, 0.07),
     // Overheated: a falling hiss and a dull clunk; cooled, a small rising click, ready again (#276).
     overheated: () => {
       crunch(5000, HEAT_GAIN, 0.5);
@@ -158,12 +171,23 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     }),
     swept: spaced(() => tone('square', vary(2200), 900, SWEPT_GAIN, 0.05)),
     // A wind-up (#279): a soft rising breath, quiet under the rest; it also shows as the ring of marks.
-    windUp: spaced(() => tone('sine', vary(240), 480, WIND_UP_GAIN, 0.35))
+    windUp: spaced(() => tone('sine', vary(240), 480, WIND_UP_GAIN, 0.35)),
+    weaponDropped: spaced(() => tone('triangle', vary(900), 1100, DROPPED_GAIN, 0.25)),
+    armed: () => {
+      for (const [k, ratio] of [1, 1.26, 1.5].entries())
+        tone('square', 440 * ratio, 440 * ratio, ARMED_GAIN / 2, 0.1, k * 0.08);
+    },
+    switched: () => tone('square', 700, 900, SWITCHED_GAIN, 0.04),
+    levelLost: () => {
+      tone('triangle', 520, 400, LEVEL_LOST_GAIN, 0.12);
+      tone('triangle', 400, 260, LEVEL_LOST_GAIN, 0.18, 0.12);
+    }
   };
 
   return {
     play(event) {
-      sounds[event.type]?.();
+      if (event.type === 'fired') fire[event.weapon]();
+      else sounds[event.type]?.();
     }
   };
 }

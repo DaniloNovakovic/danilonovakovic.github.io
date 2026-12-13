@@ -155,6 +155,21 @@ describe('dropping', () => {
     expect(now.powerUps.drops).toHaveLength(1);
   });
 
+  /** Under a power-up drifting down near him, else under the nearest ship still flying. */
+  const aimFor = (plan: FlightPlan, now: Flight) => {
+    const drop = now.powerUps.drops.map((d) => powerUpSeenAt(plan, d)).find(({ y }) => y < 9 && y > now.ship.y);
+    if (drop) return drop;
+    const flying = [
+      ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
+      ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
+      ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)]))
+    ].filter((at): at is Vec => !!at && Math.abs(at.x) < 7.5);
+    return flying.reduce<Vec | null>(
+      (best, at) => (!best || Math.abs(at.x - now.ship.x) < Math.abs(best.x - now.ship.x) ? at : best),
+      null
+    );
+  };
+
   it('a seeded run of the real flight, shot at and downed now and then, drops all four, and they can be picked up', () => {
     const plan = FLIGHT_HOME;
     const dropped = new Set<PowerUpKind>();
@@ -162,19 +177,7 @@ describe('dropping', () => {
     let now = startFlight(SHIP_SKIPPED, plan);
     for (let t = 0; t < 600 && now.phase !== 'cleared'; t += DT) {
       if (now.phase === 'downed') now = tryAgain(now, plan);
-      // Under a power-up drifting down near him, else under the nearest ship still flying.
-      const drop = now.powerUps.drops.map((d) => powerUpSeenAt(plan, d)).find(({ y }) => y < 9 && y > now.ship.y);
-      const flying = [
-        ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
-        ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
-        ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)]))
-      ].filter((at): at is Vec => !!at && Math.abs(at.x) < 7.5);
-      const target =
-        drop ??
-        flying.reduce<Vec | null>(
-          (best, at) => (!best || Math.abs(at.x - now.ship.x) < Math.abs(best.x - now.ship.x) ? at : best),
-          null
-        );
+      const target = aimFor(plan, now);
       const way = dodge(now) ?? (target ? Math.sign(Math.round((target.x - now.ship.x) * 4)) : 0);
       const step = stepFlight(plan, now, { ...STILL, keys: { x: way, y: 0 } }, DT);
       now = step.flight;
@@ -259,10 +262,12 @@ describe('picking one up', () => {
 describe('coffee', () => {
   const fired = (flight: Flight, seconds: number) => count(fly(flight, seconds).events, 'fired');
 
-  it('the blaster fires every `coffee.every` seconds instead of every `blaster.every`', () => {
+  it('the weapon held fires `coffee.pace` times as often apart: faster', () => {
     const start = startFlight(SHIP_SKIPPED, CALM);
     expect(fired(start, 1.9)).toBe(1 + Math.floor(1.9 / FLIGHT_HOME.blaster.every));
-    expect(fired(boosted(start, 'coffee'), 1.9)).toBe(1 + Math.floor(1.9 / P.coffee.every));
+    expect(fired(boosted(start, 'coffee'), 1.9)).toBe(
+      1 + Math.floor(1.9 / (P.coffee.pace * FLIGHT_HOME.blaster.every))
+    );
   });
 
   it('lasts `coffee.seconds`, then the blaster is back to its own pace', () => {
@@ -372,7 +377,9 @@ describe('the field holds only so much', () => {
   it('room for every shot in the air with coffee and the wide stun on together', () => {
     const { field, blaster, projectiles } = FLIGHT_HOME;
     const flying = field.depth / blaster.speed;
-    expect(projectiles.stroke.most).toBeGreaterThanOrEqual(3 * (Math.floor(flying / P.coffee.every) + 1));
+    expect(projectiles.stroke.most).toBeGreaterThanOrEqual(
+      3 * (Math.floor(flying / (P.coffee.pace * blaster.every)) + 1)
+    );
   });
 
   it('never more drops than that, whatever goes', () => {

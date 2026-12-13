@@ -57,9 +57,59 @@ describe('the flight’s controls', () => {
     const { host, controls } = setup(true);
     key('keydown', 'KeyD');
     key('keydown', 'Space');
+    key('keydown', 'Digit2');
+    key('keydown', 'KeyE');
+    controls.pick('mop');
     pointer(host, 'pointerdown', 0, 0);
     pointer(host, 'pointermove', 100, 0);
-    expect(controls.take(0.05)).toEqual({ keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: false });
+    expect(controls.take(0.05)).toEqual({
+      keys: { x: 0, y: 0 },
+      drag: { x: 0, y: 0 },
+      fire: false,
+      auto: false,
+      pick: null,
+      cycle: 0
+    });
+  });
+});
+
+describe('switching weapons (#278)', () => {
+  let controls: FlightControls | undefined;
+  afterEach(() => {
+    controls?.dispose();
+    document.body.innerHTML = '';
+  });
+  const setup = () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    controls = createFlightInput(host, { isBlocked: () => false, pause: vi.fn() });
+    return { host, controls };
+  };
+
+  it('1 to 4 pick a slot, once', () => {
+    const { controls } = setup();
+    key('keydown', 'Digit3');
+    expect(controls.take(0.05).pick).toBe('drip');
+    expect(controls.take(0.05).pick).toBeNull();
+    key('keydown', 'Digit4');
+    expect(controls.take(0.05).pick).toBe('lance');
+  });
+
+  it('Q and E, or the wheel, step to the last or next weapon', () => {
+    const { host, controls } = setup();
+    key('keydown', 'KeyE');
+    expect(controls.take(0.05).cycle).toBe(1);
+    key('keydown', 'KeyQ');
+    expect(controls.take(0.05).cycle).toBe(-1);
+    host.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
+    expect(controls.take(0.05).cycle).toBe(1);
+    expect(controls.take(0.05).cycle).toBe(0);
+  });
+
+  it('a weapon chip tapped picks it', () => {
+    const { controls } = setup();
+    controls.pick('lance');
+    expect(controls.take(0.05).pick).toBe('lance');
   });
 });
 

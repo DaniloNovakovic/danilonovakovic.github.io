@@ -1,3 +1,4 @@
+// fallow-ignore-file complexity -- a headless smoke script, run by hand (pnpm rw:flight), not under unit coverage.
 // Headless smoke check for Flight Home (OB5, #239, #240, #241, #242), on top of `window.__flightDebug`.
 // See docs/runtime-modes.md ("Flight Debug Hook"). Run directly:
 //
@@ -333,7 +334,46 @@ async function snapKnockOut(world, { saucers, t }, snaps) {
  * saves a greyscale shot the first time both kinds of shot are, out in the open;
  * `meterShown`: a searchlight's "?" showed on screen (with `meter`, saved as a shot).
  */
-export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp } = {}) {
+/**
+ * Weapons (#278): with two or more his, 1 picks the stun blaster and E steps
+ * to the next one he has. Whether both took (and the slot it was back on).
+ */
+async function trySwitching(page) {
+  const press = (code) =>
+    page.evaluate((code) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+      return window.__flightDebug.step(0.05).weapons.held;
+    }, code);
+  const first = await press('Digit1');
+  const next = await press('KeyE');
+  return first === 'stun' && next !== 'stun';
+}
+
+/**
+ * Watches the weapons as he flies (#278): the most he had at once; once he
+ * has two, on keys, whether switching took (null until then, and on touch);
+ * with `weapon`, a shot of the field the first time another weapon fires.
+ */
+function watchWeapons(world, { touch, weapon }) {
+  const arms = { most: 0, switched: null, shown: !weapon, since: null };
+  arms.note = async (state) => {
+    arms.most = Math.max(arms.most, Object.values(state.weapons.levels).filter((level) => level > 0).length);
+    if (arms.most > 1 && arms.switched === null && !touch) arms.switched = await trySwitching(world.page);
+    if (arms.shown || state.weapons.held === 'stun') return void (arms.since = null);
+    // A moment after he switched: what's in the air is the new weapon's.
+    arms.since ??= state.t;
+    if (state.t - arms.since < 0.8 || state.t < arms.since) return;
+    arms.shown = true;
+    await world.shot(weapon);
+  };
+  return arms;
+}
+
+export async function flyHome(
+  world,
+  { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp, weapon } = {}
+) {
   const { page } = world;
   const snaps = [
     { out: knockOut, after: 0, until: 0.12 },
@@ -347,6 +387,7 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
   let greyed = !grey;
   let meterShown = false;
   let windUpShown = false;
+  const arms = watchWeapons(world, { touch, weapon });
   let state = await page.evaluate(() => window.__flightDebug.state());
   for (let t = 0; t < max && state.phase !== 'cleared'; t += 0.1) {
     downs += await tryAgainIfDowned(page, state);
@@ -358,6 +399,7 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
     if (!meterShown) meterShown = await lookForMeter(world, state, meter);
     if (!windUpShown) windUpShown = await lookForWindUp(world, state, windUp);
     await snapKnockOut(world, state, snaps);
+    await arms.note(state);
     state = await steer(page, wayToNearest(state), state);
   }
   await keyStep(page, 0);
@@ -371,6 +413,9 @@ export async function flyHome(world, { touch = false, max = MAX_SECONDS, grey, m
     greyed: greyed && !!grey,
     meterShown,
     windUpShown,
+    weapons: arms.most,
+    switched: arms.switched,
+    weaponShown: arms.shown && !!weapon,
     gentle: state.gentle
   };
 }
@@ -406,10 +451,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const knockOut = path.join(temp, 'flight-knock-out.jpg');
     const bubble = path.join(temp, 'flight-bubble.jpg');
     const windUp = path.join(temp, 'flight-wind-up.jpg');
-    const { state, downs, waves, most, picked, dropped, greyed, meterShown, windUpShown, gentle } = await flyHome(
-      world,
-      { touch, grey, meter, knockOut, bubble, windUp }
-    );
+    const weapon = path.join(temp, 'flight-weapon.jpg');
+    const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon });
+    const { state, downs, waves, most, picked, dropped, greyed, meterShown, windUpShown, gentle } = flown;
     // The story beat, then the card.
     if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
@@ -442,6 +486,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       fireButton: touch ? hit.shots > 0 : hit.shots === 0,
       overheated: touch || (heat.locked && heat.firedAgain),
       scored: state.score > 0,
+      // A weapon picked up on the way (#278), and on keys, 1 and E switch.
+      weaponPickedUp: flown.weapons > 1,
+      switched: touch || flown.switched === true,
       noErrors: world.errors.length === 0
     };
     const failed = Object.keys(checks).filter((name) => !checks[name]);
@@ -471,6 +518,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         searchlight: meterShown ? meter : null,
         windUp: windUpShown ? windUp : null,
         gentle,
+        weapons: { most: flown.weapons, switched: flown.switched, final: state.weapons },
+        weapon: flown.weaponShown ? weapon : null,
         powerUps: [powerUpShot, powerUpGrey]
       })
     );

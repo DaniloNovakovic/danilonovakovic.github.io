@@ -15,8 +15,20 @@ import {
 } from './flightPlan';
 import { fireVolleys, type PatternEvent } from './patterns';
 import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps, type PowerUpStep } from './powerUps';
-import { addProjectiles, flyProjectiles, launch, meets, type Projectile } from './projectiles';
+import { addProjectiles, flyProjectiles, meets, type Projectile } from './projectiles';
 import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
+import {
+  arsenalForWave,
+  levelOf,
+  startArsenal,
+  stepArsenal,
+  switchWeapon,
+  volley,
+  type Arsenal,
+  type WeaponEvent,
+  type WeaponInput,
+  type WeaponName
+} from './weapons';
 
 /**
  * Flight Home (OB5, Act 5; #239, the tracer): Danilo flies the alien ship home
@@ -25,8 +37,8 @@ import { startSearchlights, stepSearchlights, type Searchlight, type Searchlight
  * (`searchlight.ts`), knocked-out ships now and then dropping power-ups
  * (`powerUps.ts`). They attack in bullet patterns, telegraphed (`patterns.ts`,
  * #279), and everything that flies goes through one projectile system
- * (`projectiles.ts`). His blaster fires while the fire button's held, heating as
- * it goes, or by itself on a touch screen (#276). Each hit and knock-out says
+ * (`projectiles.ts`). His weapon (`weapons.ts`, #278) fires while the fire
+ * button's held, heating as it goes, or by itself on a touch screen (#276). Each hit and knock-out says
  * how it should feel, as events: debris, a hit-stop, a score (#277). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
  * Downed, everything holds still until Try again, from the start of the wave.
@@ -84,8 +96,12 @@ export interface Flight {
   gentle: boolean;
   /** Danilo's shots, flying up the field (`projectiles.ts`). */
   shots: readonly Projectile[];
-  /** Seconds until the blaster fires again. */
+  /** Seconds until the weapon fires again. */
   reload: number;
+  /** His weapons (#278): which he has, at what level, which is in his hands, and any drifting down. */
+  arsenal: Arsenal;
+  /** What he had as the wave began: Try again goes back to that. */
+  waveArsenal: Arsenal;
   /** The blaster's heat, 0..1 (#276): fired from the fire button, it heats; full, it locks out. */
   heat: number;
   /** Seconds left of an overheat's lockout; 0, it fires. */
@@ -122,7 +138,7 @@ export interface Flight {
  * held (Space or the left mouse button); `auto`, a touch screen, where the
  * blaster fires by itself, as it always has, and never heats.
  */
-export interface FlightInput {
+export interface FlightInput extends WeaponInput {
   keys: Vec;
   drag: Vec;
   fire: boolean;
@@ -133,7 +149,7 @@ export interface FlightInput {
 export type Impact = 'chip' | 'burst';
 
 export type FlightEvent =
-  | { type: 'fired' }
+  | { type: 'fired'; weapon: WeaponName }
   | { type: 'overheated' }
   | { type: 'cooled' }
   | { type: 'popped'; drone: number; at: Vec }
@@ -149,6 +165,7 @@ export type FlightEvent =
   /** Points for a knock-out, where it went; `score`, the total after. */
   | { type: 'scored'; at: Vec; points: number; score: number }
   | PowerUpEvent
+  | WeaponEvent
   | { type: 'wave'; wave: number }
   | { type: 'hit' }
   | { type: 'downed' }
@@ -185,15 +202,18 @@ function waveEnemies(
 
 /**
  * The flight from the start of wave `wave` (the first, unless a Try again
- * says otherwise), `score` to its name, the fire `gentle` or not.
+ * says otherwise), `score` to its name, the fire `gentle` or not, with
+ * `arsenal`'s weapons (the stun blaster alone, as the run starts).
  */
 export function startFlight(
   outcome: ShipOutcome = SHIP_SKIPPED,
   plan: FlightPlan = FLIGHT_HOME,
   wave = 0,
   score = 0,
-  gentle = false
+  gentle = false,
+  arsenal: Arsenal = startArsenal()
 ): Flight {
+  const armed = arsenalForWave(arsenal);
   return {
     outcome,
     phase: 'flying',
@@ -203,6 +223,8 @@ export function startFlight(
     gentle,
     shots: [],
     reload: 0,
+    arsenal: armed,
+    waveArsenal: armed,
     heat: 0,
     locked: 0,
     score,
@@ -262,12 +284,14 @@ export function podSeenAt({ pods, waves }: FlightPlan, flight: Flight, i: number
 }
 
 /**
- * Downed: the wave again from its start, the ship's outcome and the score it
- * began with kept, the fire as gentle as it was (or `gentle`, if asked).
+ * Downed: the wave again from its start, the ship's outcome, the score and
+ * the weapons it began with kept, the fire as gentle as it was (or `gentle`, if asked).
  * Anything else, as it was.
  */
 export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME, gentle = flight.gentle): Flight {
-  return flight.phase === 'downed' ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore, gentle) : flight;
+  return flight.phase === 'downed'
+    ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore, gentle, flight.waveArsenal)
+    : flight;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -358,40 +382,52 @@ function cool(
   return { firing: locked <= 0 && (input.auto || input.fire), heat, locked };
 }
 
-/** What the trigger needs of the frame: the controls, the clock, the ship, its shots so far, what the power-ups make of the blaster. */
+/** What the trigger needs of the frame: the controls, the clock, the ship, the weapon held, its shots so far, what the power-ups make of it. */
 interface TriggerFrame {
   input: FlightInput;
   dt: number;
   ship: Vec;
+  arsenal: Arsenal;
   shots: Projectile[];
-  effects: Pick<PowerUpStep, 'every' | 'heat' | 'muzzles'>;
+  effects: Pick<PowerUpStep, 'pace' | 'heat' | 'muzzles'>;
   events: FlightEvent[];
 }
 
+/** Whether all of `more` has room on `shots` (each kind's `most`): a volley flies whole or not at all. */
+function roomFor({ projectiles }: FlightPlan, shots: readonly Projectile[], more: readonly Projectile[]) {
+  const count = (list: readonly Projectile[], kind: Projectile['kind']) =>
+    list.reduce((n, each) => n + (each.kind === kind ? 1 : 0), 0);
+  return more.every(({ kind }) => count(shots, kind) + count(more, kind) <= projectiles[kind].most);
+}
+
 /**
- * The blaster (#276): it fires a volley onto `shots` while its trigger's
- * held (or by itself), unless it's locked out or the field's full; fired
- * from the fire button, each volley heats it, and full, it locks out. Let
- * go, it's ready: the next press fires at once.
+ * The trigger (#276, #278): the held weapon fires a volley onto `shots`
+ * while it's held (or by itself), unless it's locked out or the field's
+ * full; fired from the fire button, each volley heats it, and full, it locks
+ * out. Let go, it's ready: the next press fires at once. Which weapon, at
+ * what level, is all data (`weapons.ts`).
  */
-function pullTrigger(plan: FlightPlan, flight: Flight, { input, dt, ship, shots, effects, events }: TriggerFrame) {
+function pullTrigger(plan: FlightPlan, flight: Flight, frame: TriggerFrame) {
+  const { input, dt, ship, arsenal, shots, effects, events } = frame;
   const trigger = cool(plan, flight, input, dt, events);
   let { heat, locked } = trigger;
   let reload = flight.reload - dt;
-  if (!trigger.firing) return { reload: Math.max(reload, 0), heat, locked };
-  if (reload > EPSILON || shots.length + effects.muzzles.length > plan.projectiles.stroke.most)
-    return { reload, heat, locked };
-  const up = { x: 0, y: plan.blaster.speed };
-  shots.push(...effects.muzzles.map((dx) => launch('stroke', { x: ship.x + dx, y: ship.y + NOSE }, up)));
-  reload = Math.max(reload, 0) + effects.every;
-  events.push({ type: 'fired' });
-  if (!input.auto) heat += effects.heat;
+  const { firing } = trigger;
+  if (!firing) return { reload: Math.max(reload, 0), heat, locked, firing, arsenal };
+  if (reload > EPSILON) return { reload, heat, locked, firing, arsenal };
+  const more = volley(plan, arsenal, { x: ship.x, y: ship.y + NOSE }, effects.muzzles);
+  if (!roomFor(plan, shots, more)) return { reload, heat, locked, firing, arsenal };
+  shots.push(...more);
+  const level = levelOf(plan, arsenal);
+  reload = Math.max(reload, 0) + plan.blaster.every * level.pace * effects.pace;
+  events.push({ type: 'fired', weapon: arsenal.held });
+  if (!input.auto) heat += plan.blaster.heat.perShot * level.heat * effects.heat;
   if (heat >= 1 - EPSILON) {
     heat = 1;
     locked = plan.blaster.heat.lockout;
     events.push({ type: 'overheated' });
   }
-  return { reload, heat, locked };
+  return { reload, heat, locked, firing, arsenal: { ...arsenal, volleys: arsenal.volleys + 1 } };
 }
 
 /**
@@ -414,14 +450,15 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
 
   // Everything in the air flies on (a fresh shot leaves the nose once they've hit what they reached).
   const shots = flyProjectiles(plan, flight.shots, ship, dt);
-  /** The first of Danilo's shots that reached `at` (`radius` big) this frame, spent; false if none did. */
+  /** The first of Danilo's shots that reached `at` (`radius` big) this frame, spent: how hard it landed; 0 if none did. */
   const spendShotOn = (at: Vec, radius: number) => {
     const shot = shots.findIndex((each) => meets(each, at, radius + plan.projectiles[each.kind].radius, dt));
-    if (shot >= 0) shots.splice(shot, 1);
-    return shot >= 0;
+    if (shot < 0) return 0;
+    const [spent] = shots.splice(shot, 1);
+    return spent.damage ?? 1;
   };
   const stunnedOut = (p: Projectile) =>
-    plan.projectiles[p.kind].stuns && spendShotOn(p, plan.projectiles[p.kind].radius);
+    plan.projectiles[p.kind].stuns && spendShotOn(p, plan.projectiles[p.kind].radius) > 0;
   // A soft one a shot reaches is stunned out of the air (and the shot is spent); the rest it passes through.
   const incoming = flyProjectiles(plan, flight.incoming, ship, dt).filter((p) => {
     if (!stunnedOut(p)) return true;
@@ -433,7 +470,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const drones = flight.drones.map((popped, i) => {
     if (popped !== null) return popped;
     const at = droneAt(sweep, i, t);
-    if (!at || !spendShotOn(at, sweep.radius)) return null;
+    if (!at || spendShotOn(at, sweep.radius) <= 0) return null;
     events.push({ type: 'popped', drone: i, at });
     return t;
   });
@@ -446,22 +483,24 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     nextDive = t + formation.dive.every;
   };
   if (dive && diveProgress(formation, dive, t) >= 1) endDive();
-  // A saucer a shot reaches is struck; struck enough, knocked out, and its pilot pops out in a bubble.
+  // A saucer a shot reaches is struck as hard as the shot lands; struck enough, knocked out, and its pilot pops out in a bubble.
   const bubbles = [...flight.bubbles];
-  const strike = ({ hits }: Saucer, s: number, at: Vec): Saucer => {
-    if (hits + 1 < formation.toughness) {
+  const strike = (saucer: Saucer, s: number, at: Vec, damage: number): Saucer => {
+    const hits = saucer.hits + damage;
+    if (hits < formation.toughness - EPSILON) {
       events.push({ type: 'struck', saucer: s, at });
-      return { hits: hits + 1, out: null };
+      return { hits, out: null };
     }
     events.push({ type: 'knockedOut', saucer: s, at });
     bubbles.push({ from: at, t });
     if (dive?.saucer === s) endDive();
-    return { hits: hits + 1, out: { t, at } };
+    return { hits, out: { t, at } };
   };
   const saucers = flight.saucers.map((saucer, s): Saucer => {
     if (saucer.out) return saucer;
     const at = saucerAt(plan, s, dive, t);
-    return spendShotOn(at, formation.radius) ? strike(saucer, s, at) : saucer;
+    const damage = spendShotOn(at, formation.radius);
+    return damage > 0 ? strike(saucer, s, at, damage) : saucer;
   });
   // The searchlight saucers' cones look for Danilo; a full "?" fires a tractor beam.
   const swept = stepSearchlights(plan, flight.searchlights, { t, dt, ship, spendShotOn, bubbles, events });
@@ -478,7 +517,9 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
 
   const score = feelImpacts(plan, events, flight.score);
   const effects = stepPowerUps(plan, flight.powerUps, { dt, ship: swept.ship, incoming, events });
-  const { reload, heat, locked } = pullTrigger(plan, flight, { input, dt, ship, shots, effects, events });
+  const held = switchWeapon(flight.arsenal, input, events);
+  const trigger = pullTrigger(plan, flight, { input, dt, ship, arsenal: held, shots, effects, events });
+  const { reload, heat, locked } = trigger;
 
   // Bubbles drift off the field and are gone; never more than the view draws (the oldest goes first).
   const later = { ...flight, t };
@@ -495,6 +536,13 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed);
   if (hits) events.push({ type: 'hit' });
   const hurt = stepHurt(flight.hurt, hits, dt, effects.healing);
+  const arsenal = stepArsenal(plan, trigger.arsenal, {
+    dt,
+    ship: swept.ship,
+    firing: trigger.firing,
+    hit: hits > 0,
+    events
+  });
 
   const next: Flight = {
     ...flight,
@@ -502,6 +550,7 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     ship: swept.ship,
     shots,
     reload,
+    arsenal,
     heat,
     locked,
     score,
@@ -528,8 +577,21 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     events.push({ type: 'cleared' });
     return { flight: { ...next, phase: 'cleared' }, events };
   }
-  // The next wave comes on: Danilo where he is, his meter and blaster as they are, the last wave's bubbles gone.
+  // The next wave comes on: Danilo where he is, his meter and weapons as they are, the last wave's bubbles and weapon drops gone.
   const wave = flight.wave + 1;
   events.push({ type: 'wave', wave });
-  return { flight: { ...next, wave, t: 0, ...waveEnemies(plan, wave), bubbles: [], waveScore: score }, events };
+  const fresh = arsenalForWave(arsenal);
+  return {
+    flight: {
+      ...next,
+      wave,
+      t: 0,
+      ...waveEnemies(plan, wave),
+      bubbles: [],
+      waveScore: score,
+      arsenal: fresh,
+      waveArsenal: fresh
+    },
+    events
+  };
 }

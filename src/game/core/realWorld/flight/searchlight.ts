@@ -101,8 +101,8 @@ export interface SearchlightFrame {
   t: number;
   dt: number;
   ship: Vec;
-  /** The first of Danilo's shots that reached `at` this frame, spent; false if none did. */
-  spendShotOn(at: Vec, radius: number): boolean;
+  /** The first of Danilo's shots that reached `at` this frame, spent: how hard it landed; 0 if none did. */
+  spendShotOn(at: Vec, radius: number): number;
   bubbles: { push(bubble: { from: Vec; t: number }): unknown };
   events: { push(event: SearchlightEvent): unknown };
 }
@@ -123,9 +123,9 @@ export function stepSearchlights(
   let beamed = 0;
   // One beam at a time: while one holds, the other meters don't fill (never two hits at once).
   let looks = looking(plan, lights, t);
-  const strike = (light: Searchlight, i: number, at: Vec): Searchlight => {
-    const hits = light.hits + 1;
-    if (hits < plan.toughness) {
+  const strike = (light: Searchlight, i: number, at: Vec, damage: number): Searchlight => {
+    const hits = light.hits + damage;
+    if (hits < plan.toughness - 1e-9) {
       events.push({ type: 'searchlightStruck', searchlight: i, at });
       return { ...light, hits };
     }
@@ -136,7 +136,8 @@ export function stepSearchlights(
   const searchlights = lights.map((light, i): Searchlight => {
     if (light.out) return light;
     const at = hoverAt(plan, i, t);
-    if (spendShotOn(at, plan.radius)) return strike(light, i, at);
+    const damage = spendShotOn(at, plan.radius);
+    if (damage > 0) return strike(light, i, at, damage);
     if (beaming(plan, light, t)) {
       ship = { x: ship.x, y: Math.min(band.y1, ship.y + (plan.beam.pull / plan.beam.seconds) * dt) };
       return light;

@@ -92,7 +92,9 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   power-up drifting down near him and holding Space like a player minding the
   heat. It saves the first saucer knocked out and its pilot's bubble
   (`flight-knock-out.jpg`, `flight-bubble.jpg`, #277) and checks the score went
-  up. `RW_ORIGIN=http://localhost:5199` runs it on another port when 5173 is
+  up. It checks a weapon is picked up on the way and, on keys, that 1 and E
+  switch weapons (#278), saving `flight-weapon.jpg` the first time another
+  weapon fires. `RW_ORIGIN=http://localhost:5199` runs it on another port when 5173 is
   taken (another checkout's server). It checks at least one power-up dropped by
   a ship is picked up (`picked` in its output: each one, in order), the fled crew's pods drift by, a bubble drifts off,
   both kinds of shot fly, a searchlight's "?" shows on screen and its tractor
@@ -240,7 +242,9 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
   `bubbles` drifting off, the fled crew's `pods` (one per pod, `null` when it
   isn't on the field: always, unless the crew fled), `heat` (`{ level, locked }`:
   the blaster's heat 0..1 and the seconds left of an overheat's lockout, #276),
-  `score` (#277), `shots`, the soft
+  `score` (#277), `weapons` (#278: `{ held, levels, drops }`, the weapon in
+  Danilo's hands, each one's level, `0` while it isn't his, and each weapon drop
+  drifting down as `{ weapon, x, y }`), `shots`, the soft
   `bolts` (shots stun them out of the air), the `spikes` (they can't) and
   the `thrown` crates and spanners (`{ kind, x, y }`, dodge-only, #279),
   `windUps` (each shooter winding up a pattern: `{ shooter, index, pattern,

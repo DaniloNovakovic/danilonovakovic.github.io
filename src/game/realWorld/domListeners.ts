@@ -1,6 +1,11 @@
 export interface DomListeners {
-  /** Listen for `type` on `target` until `removeAll()`. */
-  on<E extends Event>(target: EventTarget, type: string, handler: (event: E) => void): void;
+  /** Listen for `type` on `target` until `removeAll()` (`options`: e.g. not passive, to stop a wheel scrolling the page). */
+  on<E extends Event>(
+    target: EventTarget,
+    type: string,
+    handler: (event: E) => void,
+    options?: AddEventListenerOptions
+  ): void;
   removeAll(): void;
 }
 
@@ -8,8 +13,8 @@ export interface DomListeners {
 export function createDomListeners(): DomListeners {
   const listeners: Array<[EventTarget, string, EventListener]> = [];
   return {
-    on(target, type, handler) {
-      target.addEventListener(type, handler as EventListener);
+    on(target, type, handler, options) {
+      target.addEventListener(type, handler as EventListener, options);
       listeners.push([target, type, handler as EventListener]);
     },
     removeAll() {

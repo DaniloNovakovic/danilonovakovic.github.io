@@ -155,8 +155,9 @@ export const gameShellMessages = {
     tryAgain: 'Try again',
     /** Flight Home (OB5): the second stage, from the pilot seat. */
     flight: {
-      hintKeys: 'WASD or arrows to steer · hold Space or click to fire · Esc pauses',
-      hintTouch: 'Drag anywhere to steer · it fires by itself',
+      hintKeys:
+        'WASD or arrows to steer · hold Space or click to fire · 1–4, Q/E or the wheel switch weapons · Esc pauses',
+      hintTouch: 'Drag anywhere to steer · it fires by itself · tap a weapon to switch',
       downed: 'Too many hits. The ship shudders, the stars swim… You pull it back together at the start of the wave.',
       /** The accessibility option (#279), offered once downed: fewer enemy shots, slower, from now on. */
       tryGentler: 'Try again, gentler fire',

@@ -20,6 +20,8 @@ export interface Projectile extends Vec {
   /** It turns after Danilo up to `turn` radians a second, for `homes` seconds more; 0, it flies straight. */
   turn: number;
   homes: number;
+  /** How hard it lands (Danilo's, #278: his weapon's damage); unset, 1. */
+  damage?: number;
 }
 
 /** A fresh projectile of `kind` from `from` at `velocity` (metres a second; `y` up the field); turning after Danilo, with `homing`. */
@@ -48,7 +50,7 @@ function turnToward({ x, y, vx, vy }: Projectile, to: Vec, most: number): Vec {
 /**
  * `list` flown `dt` seconds on: each one moves, a falling one falls faster,
  * a homing one turns after `ship` while it still homes; anything that's left
- * the field is gone.
+ * the field, or outlived its `life`, is gone.
  */
 export function flyProjectiles(
   { field, projectiles: rules }: FlightPlan,
@@ -70,7 +72,9 @@ export function flyProjectiles(
       age: p.age + dt,
       homes: Math.max(0, p.homes - dt)
     };
-    const onField = next.y >= GONE.below && next.y <= field.depth && Math.abs(next.x) <= field.width / 2 + GONE.side;
+    const spent = next.age > (rules[p.kind].life ?? Infinity);
+    const onField =
+      !spent && next.y >= GONE.below && next.y <= field.depth && Math.abs(next.x) <= field.width / 2 + GONE.side;
     if (onField) flown.push(next);
   }
   return flown;
