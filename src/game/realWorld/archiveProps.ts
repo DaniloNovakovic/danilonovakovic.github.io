@@ -69,11 +69,11 @@ function dustFilm(kit: PropKit, w: number, d: number, seed: number) {
   const map = paintedTexture(Math.round(w * 160), Math.round(d * 160), (g) => {
     const { width, height } = g.canvas;
     const random = seededRandom(seed);
-    g.fillStyle = 'rgba(200,196,184,0.35)';
+    g.fillStyle = 'rgba(196,192,182,0.3)';
     g.fillRect(0, 0, width, height);
-    for (let i = 0; i < width * height * 0.02; i++) {
-      g.fillStyle = `rgba(214,210,198,${0.3 + random() * 0.5})`;
-      g.fillRect(random() * width, random() * height, 1 + random() * 2, 1 + random() * 2);
+    for (let i = 0; i < width * height * 0.012; i++) {
+      g.fillStyle = `rgba(210,206,194,${0.25 + random() * 0.35})`;
+      g.fillRect(random() * width, random() * height, 1 + random(), 1 + random());
     }
   });
   const film = noInk(mesh(new PlaneGeometry(w, d), kit.toon(0xffffff, { map, transparent: true, depthWrite: false })));
@@ -135,7 +135,7 @@ function drawScanPrintout(g: CanvasRenderingContext2D) {
   for (let x = 0; x < w; x += 12) g.strokeRect(x, 0, 0, h);
   for (let y = 0; y < h; y += 12) g.strokeRect(0, y, w, 0);
   g.strokeStyle = '#2a4a8a';
-  g.lineWidth = 1.5;
+  g.lineWidth = 3;
   // A box drawn as a wireframe: its two faces, their corners joined, and a diagonal across each face.
   const box = (x: number, y: number, bw: number, bh: number, dx: number, dy: number) => {
     g.strokeRect(x, y, bw, bh);
@@ -157,8 +157,8 @@ function drawScanPrintout(g: CanvasRenderingContext2D) {
     g.stroke();
   };
   // The handle, long and thin, and the head across its end, with the claw.
-  box(w * 0.12, h * 0.46, w * 0.56, h * 0.08, 10, 8);
-  box(w * 0.66, h * 0.26, w * 0.12, h * 0.46, 10, 8);
+  box(w * 0.08, h * 0.46, w * 0.6, h * 0.1, 18, 14);
+  box(w * 0.66, h * 0.22, w * 0.12, h * 0.52, 18, 14);
   g.beginPath();
   g.moveTo(w * 0.78, h * 0.3);
   g.quadraticCurveTo(w * 0.9, h * 0.24, w * 0.9, h * 0.12);
@@ -217,7 +217,7 @@ export function scanBench(kit: PropKit) {
   const book = sketchbook(kit);
   book.position.set(-0.5, 0.94, 0);
   book.rotation.y = -0.2;
-  const printout = paperFlat(kit, 0.3, 0.21, drawScanPrintout);
+  const printout = paperFlat(kit, 0.36, 0.26, drawScanPrintout);
   printout.position.set(0.8, 0.945, 0.12);
   printout.rotation.z = -0.12;
   const intake = paperFlat(kit, 0.18, 0.09, drawIntakeTag);
