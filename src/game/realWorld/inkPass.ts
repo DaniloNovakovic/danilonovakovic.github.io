@@ -10,6 +10,8 @@ import {
   Vector2,
   Vector3,
   WebGLRenderTarget,
+  Matrix4,
+  type IUniform,
   type Object3D,
   type PerspectiveCamera,
   type WebGLRenderer
@@ -46,10 +48,19 @@ export interface InkLook {
   grain?: number;
 }
 
+/** A step painted on every surface after lighting, before the ink: `glsl` defines `vec3 overlay(vec3 colour, vec3 world, vec3 normal)`. */
+export interface ScreenOverlay {
+  uniforms: Record<string, IUniform>;
+  glsl: string;
+}
+
 const TONES: Record<InkTone, number> = { colour: 0, hatch: 1 };
 
 const FRAGMENT = /* glsl */ `
   uniform sampler2D tColor, tDepth, tNormal;
+  #ifdef OVERLAY
+  uniform mat4 projInv, camWorld;
+  #endif
   uniform vec2 res;
   uniform float thick, wobble, near, far, boil, spacing, spot, grain;
   uniform vec3 ink, paper, levels;
@@ -102,6 +113,13 @@ const FRAGMENT = /* glsl */ `
     // The ink thins out with distance, like a pen lifting.
     float fade = clamp(1.15 - d0 / 34.0, 0.35, 1.0);
     vec3 c = texture2D(tColor, vUv).rgb;
+  #ifdef OVERLAY
+    // Each pixel's place in the world and its facing, for a step painted on the surfaces (#292).
+    vec4 v = projInv * vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).x * 2.0 - 1.0, 1.0);
+    vec3 world = (camWorld * vec4(v.xyz / v.w, 1.0)).xyz;
+    vec3 normal = normalize(mat3(camWorld) * (texture2D(tNormal, vUv).xyz * 2.0 - 1.0));
+    c = overlay(c, world, normal);
+  #endif
   #if TONE == 1
     vec2 p = vUv * res;
     float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
@@ -130,13 +148,15 @@ export interface InkPass {
  * Screen-space ink (ADR-0007): edges come from depth and normals, so the line
  * keeps one weight at any distance, with a slight hand-drawn wobble. `look`
  * turns the fills into pen hatching on a black card (#274);
- * left out, it's the ship's look.
+ * left out, it's the ship's look. `overlay`: a step painted on every
+ * surface after lighting, before the ink (the cameras' coverage, #292).
  */
 export function createInkPass(
   renderer: WebGLRenderer,
   camera: PerspectiveCamera,
   ink: number,
-  look: InkLook = {}
+  look: InkLook = {},
+  overlay?: ScreenOverlay
 ): InkPass {
   const size = new Vector2();
   const colorTarget = new WebGLRenderTarget(1, 1, { depthTexture: new DepthTexture(1, 1) });
@@ -145,8 +165,11 @@ export function createInkPass(
   const line = look.line ?? LINE_CSS_PX;
   const spacing = look.spacing ?? 5;
   const material = new ShaderMaterial({
-    defines: { TONE: TONES[look.tone ?? 'colour'] },
+    defines: { TONE: TONES[look.tone ?? 'colour'], ...(overlay ? { OVERLAY: 1 } : {}) },
     uniforms: {
+      ...overlay?.uniforms,
+      projInv: { value: new Matrix4() },
+      camWorld: { value: new Matrix4() },
       tColor: { value: colorTarget.texture },
       tDepth: { value: colorTarget.depthTexture },
       tNormal: { value: normalTarget.texture },
@@ -164,7 +187,7 @@ export function createInkPass(
       grain: { value: look.grain ?? 0 }
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: FRAGMENT
+    fragmentShader: overlay ? FRAGMENT.replace('varying vec2 vUv;', `varying vec2 vUv;\n${overlay.glsl}`) : FRAGMENT
   });
   const quadGeometry = new PlaneGeometry(2, 2);
   const quadScene = new Scene();
@@ -183,6 +206,8 @@ export function createInkPass(
       material.uniforms.thick.value = line * renderer.getPixelRatio();
       material.uniforms.spacing.value = spacing * renderer.getPixelRatio();
       material.uniforms.boil.value = boil;
+      material.uniforms.projInv.value.copy(view.projectionMatrixInverse);
+      material.uniforms.camWorld.value.copy(view.matrixWorld);
       renderer.setRenderTarget(colorTarget);
       renderer.render(scene, view);
 
