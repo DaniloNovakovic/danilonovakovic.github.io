@@ -53,22 +53,50 @@ function tag(kit: PropKit, subject: number, x: number, y: number, z: number) {
   return label;
 }
 
-/** A claw hammer lying on its side. */
+/** Dust: a colour greyed toward the pale film that settles on anything left out long enough. */
+function dusty(color: number, amount = 0.35) {
+  const dust = 0xb8b4a8;
+  const mix = (shift: number) => {
+    const a = (color >> shift) & 0xff;
+    const b = (dust >> shift) & 0xff;
+    return Math.round(a + (b - a) * amount) << shift;
+  };
+  return mix(16) | mix(8) | mix(0);
+}
+
+/** A film of dust, speckled and see-through, laid over a top `w` × `d`. */
+function dustFilm(kit: PropKit, w: number, d: number, seed: number) {
+  const map = paintedTexture(Math.round(w * 160), Math.round(d * 160), (g) => {
+    const { width, height } = g.canvas;
+    const random = seededRandom(seed);
+    g.fillStyle = 'rgba(200,196,184,0.35)';
+    g.fillRect(0, 0, width, height);
+    for (let i = 0; i < width * height * 0.02; i++) {
+      g.fillStyle = `rgba(214,210,198,${0.3 + random() * 0.5})`;
+      g.fillRect(random() * width, random() * height, 1 + random() * 2, 1 + random() * 2);
+    }
+  });
+  const film = noInk(mesh(new PlaneGeometry(w, d), kit.toon(0xffffff, { map, transparent: true, depthWrite: false })));
+  film.rotation.x = -Math.PI / 2;
+  return film;
+}
+
+/** A claw hammer lying on its side, dusty. */
 function hammer(kit: PropKit) {
   const group = new Group();
-  const handle = mesh(new CylinderGeometry(0.025, 0.03, 0.4, 6), kit.toon(0x8a5a3a), 0, 0.03, 0);
+  const handle = mesh(new CylinderGeometry(0.025, 0.03, 0.4, 6), kit.toon(dusty(0x8a5a3a)), 0, 0.03, 0);
   handle.rotation.z = Math.PI / 2;
   group.add(handle);
-  group.add(mesh(new BoxGeometry(0.06, 0.05, 0.16), kit.toon(NIGHT_LAB.steel), 0.22, 0.03, 0));
+  group.add(mesh(new BoxGeometry(0.06, 0.05, 0.16), kit.toon(dusty(NIGHT_LAB.steel)), 0.22, 0.03, 0));
   return group;
 }
 
-/** A sketchbook, shut, the hammer page tucked in so a corner shows. */
+/** A sketchbook, shut, the hammer page tucked in so a corner shows; dust on the cover. */
 function sketchbook(kit: PropKit) {
   const group = new Group();
-  group.add(mesh(new BoxGeometry(0.3, 0.03, 0.38), kit.toon(0x2a2f4a), 0, 0.015, 0));
+  group.add(mesh(new BoxGeometry(0.3, 0.03, 0.38), kit.toon(dusty(0x2a2f4a, 0.45)), 0, 0.015, 0));
   const page = noInk(
-    mesh(new PlaneGeometry(0.24, 0.3), kit.toon(0xffffff, { map: sketchTexture() }), 0.04, 0.032, -0.03)
+    mesh(new PlaneGeometry(0.24, 0.3), kit.toon(dusty(0xffffff, 0.2), { map: sketchTexture() }), 0.04, 0.032, -0.03)
   );
   page.rotation.x = -Math.PI / 2;
   group.add(page);
@@ -76,28 +104,126 @@ function sketchbook(kit: PropKit) {
 }
 
 /**
+ * The intake tag, long since filled in (#261): the paper gone yellow, a line
+ * of the ship's script, the subject's number, and a tick beside it for
+ * "scanned". No date anyone could read: how long ago is left open.
+ */
+function drawIntakeTag(g: CanvasRenderingContext2D) {
+  g.fillStyle = '#e4d7b4';
+  g.fillRect(0, 0, 96, 48);
+  glyphs(g, 4, 4, 52, 3, seededRandom(261));
+  g.fillStyle = INK;
+  g.font = 'bold 26px monospace';
+  g.textBaseline = 'middle';
+  g.fillText('3', 60, 24);
+  g.strokeStyle = '#2a7a4a';
+  g.lineWidth = 3.5;
+  g.beginPath();
+  g.moveTo(76, 24);
+  g.lineTo(82, 32);
+  g.lineTo(92, 12);
+  g.stroke();
+}
+
+/** The scan printout (#261): the same hammer, drawn as the scanner saw it, a wireframe on gridded paper. */
+function drawScanPrintout(g: CanvasRenderingContext2D) {
+  const { width: w, height: h } = g.canvas;
+  g.fillStyle = '#eef0e8';
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(90,120,170,0.25)';
+  g.lineWidth = 1;
+  for (let x = 0; x < w; x += 12) g.strokeRect(x, 0, 0, h);
+  for (let y = 0; y < h; y += 12) g.strokeRect(0, y, w, 0);
+  g.strokeStyle = '#2a4a8a';
+  g.lineWidth = 1.5;
+  // A box drawn as a wireframe: its two faces, their corners joined, and a diagonal across each face.
+  const box = (x: number, y: number, bw: number, bh: number, dx: number, dy: number) => {
+    g.strokeRect(x, y, bw, bh);
+    g.strokeRect(x + dx, y - dy, bw, bh);
+    g.beginPath();
+    for (const [cx, cy] of [
+      [x, y],
+      [x + bw, y],
+      [x, y + bh],
+      [x + bw, y + bh]
+    ]) {
+      g.moveTo(cx, cy);
+      g.lineTo(cx + dx, cy - dy);
+    }
+    g.moveTo(x, y);
+    g.lineTo(x + bw, y + bh);
+    g.moveTo(x + dx, y - dy);
+    g.lineTo(x + bw + dx, y + bh - dy);
+    g.stroke();
+  };
+  // The handle, long and thin, and the head across its end, with the claw.
+  box(w * 0.12, h * 0.46, w * 0.56, h * 0.08, 10, 8);
+  box(w * 0.66, h * 0.26, w * 0.12, h * 0.46, 10, 8);
+  g.beginPath();
+  g.moveTo(w * 0.78, h * 0.3);
+  g.quadraticCurveTo(w * 0.9, h * 0.24, w * 0.9, h * 0.12);
+  g.stroke();
+  // A line of script at the foot, and the subject's number.
+  glyphs(g, 8, h - 22, w * 0.6, 1, seededRandom(3));
+  g.fillStyle = INK;
+  g.font = 'bold 16px monospace';
+  g.textBaseline = 'middle';
+  g.fillText('3', w - 22, h - 14);
+}
+
+/** A sheet of paper `w` × `d` lying flat, face up, painted by `paint`. */
+function paperFlat(kit: PropKit, w: number, d: number, paint: (g: CanvasRenderingContext2D) => void) {
+  const map = paintedTexture(Math.round(w * 640), Math.round(d * 640), paint);
+  const sheet = noInk(mesh(new PlaneGeometry(w, d), kit.toon(0xffffff, { map })));
+  sheet.rotation.x = -Math.PI / 2;
+  return sheet;
+}
+
+/**
  * The scanning bench by the door: a ring that passes over what's laid under
- * it. On it now, tagged subject 3: a hammer and a sketchbook.
+ * it. On it, tagged subject 3: a hammer and a sketchbook, what Danilo had on
+ * him when he was taken (#261). The bench reads as long finished, not
+ * tonight's work: dust over everything, the ring parked at the end of its
+ * rails under a dust cover with its lamp dark, an old intake tag with a
+ * "scanned" tick, and the scan's printout by the hammer, the same hammer as a
+ * wireframe: the sim's hammer was built from it.
  */
 export function scanBench(kit: PropKit) {
   const group = new Group();
-  const steel = kit.toon(NIGHT_LAB.steel);
-  group.add(mesh(new BoxGeometry(3.4, 0.08, 0.9), kit.toon(NIGHT_LAB.wall), 0, 0.9));
+  const steel = kit.toon(dusty(NIGHT_LAB.steel, 0.2));
+  group.add(mesh(new BoxGeometry(3.4, 0.08, 0.9), kit.toon(dusty(NIGHT_LAB.wall, 0.15)), 0, 0.9));
   for (const sx of [-1.55, 1.55]) group.add(mesh(new BoxGeometry(0.12, 0.86, 0.8), steel, sx, 0.43));
-  // The scanning ring, on rails along the bench.
+  const film = dustFilm(kit, 3.36, 0.86, 261);
+  film.position.y = 0.942;
+  group.add(film);
+  // The scanning ring, parked at the end of its rails, its lamp off.
   const ring = new Group();
-  ring.position.set(0.6, 0.94, 0);
+  ring.position.set(1.35, 0.94, 0);
   for (const sz of [-0.4, 0.4]) ring.add(mesh(new BoxGeometry(0.08, 0.6, 0.06), steel, 0, 0.3, sz));
   ring.add(mesh(new BoxGeometry(0.08, 0.08, 0.86), steel, 0, 0.6, 0));
-  ring.add(mesh(new BoxGeometry(0.02, 0.02, 0.7), kit.toon(NIGHT_LAB.fluid), -0.05, 0.55, 0));
+  ring.add(mesh(new BoxGeometry(0.02, 0.02, 0.7), kit.toon(NIGHT_LAB.cable), -0.05, 0.55, 0));
+  // Its dust cover: a cloth sagging over the frame, hanging past the sides.
+  const cloth = kit.toon(dusty(0x6a7a9a, 0.4));
+  ring.add(mesh(new BoxGeometry(0.24, 0.05, 0.98), cloth, 0, 0.66, 0));
+  for (const sz of [-0.47, 0.47]) {
+    const drape = mesh(new BoxGeometry(0.22, 0.46, 0.04), cloth, 0, 0.42, sz);
+    drape.rotation.x = sz > 0 ? 0.08 : -0.08;
+    ring.add(drape);
+  }
   group.add(ring);
   const tool = hammer(kit);
-  tool.position.set(0.45, 0.94, 0.05);
+  tool.position.set(0.25, 0.94, 0.05);
   tool.rotation.y = 0.3;
   const book = sketchbook(kit);
-  book.position.set(-0.4, 0.94, 0);
+  book.position.set(-0.5, 0.94, 0);
   book.rotation.y = -0.2;
-  group.add(tool, book, tag(kit, 3, 0.85, 0.95, 0.3), tag(kit, 3, -0.12, 0.98, 0.15));
+  const printout = paperFlat(kit, 0.3, 0.21, drawScanPrintout);
+  printout.position.set(0.8, 0.945, 0.12);
+  printout.rotation.z = -0.12;
+  const intake = paperFlat(kit, 0.18, 0.09, drawIntakeTag);
+  intake.position.set(0.3, 0.946, 0.3);
+  intake.rotation.z = 0.15;
+  group.add(tool, book, printout, intake, tag(kit, 3, -0.22, 0.98, 0.15));
   return group;
 }
 
