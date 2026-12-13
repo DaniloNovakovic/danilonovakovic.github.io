@@ -159,7 +159,11 @@ export type FurnitureKind =
   | 'bookshelf'
   | 'pinboard'
   | 'whiteboard'
-  | 'plant';
+  | 'plant'
+  // Its reading corner (#260): where the lead studies the drawings.
+  | 'readingChair'
+  | 'sideTable'
+  | 'coatStand';
 
 /** Which way a piece's front looks. */
 export type Facing = 'north' | 'east' | 'south' | 'west';
@@ -287,7 +291,11 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   bookshelf: { width: 3, depth: 0.6, top: 2 },
   pinboard: { width: 3, depth: 0.05, top: 2.1 },
   whiteboard: { width: 1.9, depth: 0.05, top: 2.15 },
-  plant: { radius: 0.4, top: 1.2 }
+  plant: { radius: 0.4, top: 1.2 },
+  // The reading corner (#260): an armchair, the side table by it, the coat stand by the door.
+  readingChair: { radius: 0.5, top: 0.95 },
+  sideTable: { width: 1.1, depth: 0.6, top: 0.62 },
+  coatStand: { radius: 0.3, top: 1.8 }
 };
 
 /** The four grid neighbours, as (dx, dz) steps: east, west, south, north. */
@@ -463,17 +471,25 @@ const RESEARCH_ROOMS: readonly Furniture[] = [
   { kind: 'scanBench', x: 34.5, z: 27.6, facing: 'south' },
   { kind: 'storeShelf', x: 33, z: 31.6, facing: 'south' },
   { kind: 'storeWallShelf', x: 33, z: 35.4, facing: 'north' },
-  // The lead researcher's office, the one room about the aliens themselves: the desk in the far corner
-  // from the door, its back to the wall, facing the way in; its chair; a chair for whoever's called in;
-  // its books; the hammer sketches pinned on the wall opposite; a plant.
+  // The lead researcher's office, the one room about the aliens themselves, and about the lead coming round
+  // to subject 3 being a person, not a specimen (#260): the desk in the far corner from the door, its back to
+  // the wall, facing the way in; its chair; a chair for whoever's called in; its books; a plant.
   { kind: 'officeDesk', x: 46, z: 33, facing: 'north' },
   { kind: 'chair', x: 46, z: 34.4, facing: 'north' },
   { kind: 'chair', x: 46, z: 30.8, facing: 'south' },
   { kind: 'bookshelf', x: 42.4, z: 31, facing: 'east' },
+  { kind: 'plant', x: 43, z: 35.3, facing: 'north' },
+  // The corkboard on the wall opposite (#260): subject 3's own drawings from the sim, pinned in order as
+  // evidence, the lead's notes under them.
   { kind: 'pinboard', x: 53.97, z: 32, facing: 'west' },
   // By its books, where it can see from the desk: the conclusion it keeps crossing out.
   { kind: 'whiteboard', x: 42.03, z: 28.3, facing: 'east' },
-  { kind: 'plant', x: 53, z: 35, facing: 'north' }
+  // The reading corner (#260), where it studies the drawings: the armchair, its back to the south wall, the
+  // door in view past its right shoulder (not in line with it), the corkboard on its right; the side table
+  // (a lamp, switched off; a cold mug; the printed sketches; its notebook, open); its coat on the stand by the door.
+  { kind: 'readingChair', x: 50.4, z: 35.2, facing: 'north' },
+  { kind: 'sideTable', x: 51.85, z: 35.4, facing: 'north' },
+  { kind: 'coatStand', x: 53.45, z: 29.2, facing: 'west' }
 ];
 
 /** The research floor's corridor's breaker circuit (#263): its two cameras and its night lights. */

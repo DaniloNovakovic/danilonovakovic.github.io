@@ -45,7 +45,9 @@ const notes: Mark[] = [
   { kind: 'note', label: 'each thing tagged with its subject', x: 27.6, z: 34.8 },
   { kind: 'note', label: 'on the bench: a hammer, a sketchbook (subject 3)', x: 27.6, z: 30.2 },
   { kind: 'note', label: 'its family photo on the desk', x: 42.6, z: 34.9 },
-  { kind: 'note', label: 'a conclusion, crossed out, again', x: 42.6, z: 29.4 },
+  { kind: 'note', label: 'crossed out, again: “Subject 3 is aware?”', x: 42.6, z: 29.4 },
+  { kind: 'note', label: 'its drawings, pinned in order, the lead’s notes', x: 50.4, z: 31.4 },
+  { kind: 'note', label: 'reading corner: lamp off, cold mug, printed sketches', x: 47.4, z: 35.6 },
   { kind: 'note', label: 'lit by its monitor wall, no strip', x: 12, z: 28.4 },
   { kind: 'note', label: 'a desk lamp left on', x: 47.6, z: 36.4 }
 ];
@@ -80,6 +82,13 @@ export const UPPER_DRAFT: BlockoutPlan = {
       x: DECK_ESCAPE.drones.errand.charger.x,
       z: DECK_ESCAPE.drones.errand.charger.z
     },
+    // Pages left open (#262, #260): read by leaning in over them, out of the corridor cameras' sight.
+    ...DECK_ESCAPE.upstairs.readables.map(({ id, face }) => ({
+      kind: 'console' as const,
+      label: id === 'shiftJournal' ? 'the night watch’s shift journal' : 'the lead’s notebook',
+      x: face.x,
+      z: face.z
+    })),
     ...notes
   ],
   focus: { x0: -3, z0: -3, x1: 60, z1: 39 }
@@ -98,6 +107,7 @@ export const UPPER_NOTES = [
   'Built (#234): the two cameras on the corridor’s north wall, the west one looking down the corridor at the gowning room’s door, the east one at the office’s. Each door has the corridor’s night light over it (where the draft had one night light mid-corridor, Danilo moved it to the doors: a camera sees only a few steps into the dark), so the middle of the corridor is dark, and so is the way under each camera. Their sweeps leave a clear way through if you time it; shot, one is dead for good. No terminal up here.',
   'The vent stays as built: its duct runs inside the service chase between the lab and the lift, and the rooms wrap round it.',
   'Built (#257): the landing shrinks to a goods-in bay that fits its job. What comes up the lift waits on wall shelving (pod fluid, folded coats), signed for on the clipboard hung by the lift. The lift drone’s upstairs charger is here (who cleans upstairs): it parks on it between jobs, after its sweep and before it rides down. One hint, pinned by the ward list: a maintenance notice, the corridor cameras on night mode and their breaker in the service chase.',
+  'Built (#260, #262): the lead’s office tells its story, the lead coming round to subject 3 being a person, not a specimen. The corkboard opposite the desk holds subject 3’s own drawings from the sim, pinned in order as evidence (the street, the hobbies room, Cicka, Cicka asleep), a red string from a photo of pod 3 through every pin, and the lead’s notes under them, from “stimulus response?” to “it draws for itself.” The whiteboard’s tries are struck through (a specimen, a pattern, a tool-user) and the one left standing is a question: “Subject 3 is aware?” The empty side is the lead’s reading corner: an armchair (back to the south wall, the door in view past its shoulder, not in line with it), a side table with a lamp (off), a cold mug, the printed sketches and its notebook open (on human night sight, #266), and its lab coat on a stand by the door. The plant moves to the desk’s corner. In the analysis room, the night watch’s shift journal lies open on the far workstation, out of the corridor cameras’ sight: aim at a page and you lean in over it, as at the logger (no card, no collection).',
   'Built (#263): the chase’s walk-in end, off the corridor through a sliding door by the bay, clear of the duct: the corridor’s maintenance breaker on its north wall, in view from the door, under the chase’s own work light. Pulled, the corridor’s two cameras and its night lights are off for 40 s, then back on; the logger notes a power fault in the corridor. The cause of the notice, and of the dark.'
 ];
 

@@ -25,10 +25,12 @@ function stroke(g: CanvasRenderingContext2D, points: Array<[number, number]>) {
   g.stroke();
 }
 
-/** The drawn street of the portfolio, as the aliens saw it: paper, ink, cracks, then the black. */
-function drawOldWorld(g: CanvasRenderingContext2D) {
-  g.fillStyle = '#f4f1ea';
-  g.fillRect(0, 0, W, H);
+/**
+ * The drawn street of the portfolio, whole: houses, a START sign, a little
+ * stick figure, in ink on a 320 × 200 page. Its paper is whatever's under
+ * it: the monitor's, or a sketchbook page's on the lead's corkboard (#260).
+ */
+export function drawStreet(g: CanvasRenderingContext2D) {
   g.strokeStyle = INK;
   g.lineWidth = 3;
   g.lineJoin = 'round';
@@ -71,6 +73,13 @@ function drawOldWorld(g: CanvasRenderingContext2D) {
     [280, 126],
     [302, 122]
   ]);
+}
+
+/** The drawn street of the portfolio, as the aliens saw it: paper, ink, cracks, then the black. */
+function drawOldWorld(g: CanvasRenderingContext2D) {
+  g.fillStyle = '#f4f1ea';
+  g.fillRect(0, 0, W, H);
+  drawStreet(g);
   // The screen destroyer's cracks, and the black eating the picture.
   g.lineWidth = 2;
   for (let i = 0; i < 9; i++) {

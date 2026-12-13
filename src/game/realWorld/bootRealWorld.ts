@@ -19,6 +19,7 @@ import {
   corridorPowerOut,
   eyeOf,
   isInside,
+  isUpstairsScreen,
   LAB_AREA,
   LAB_ROOM,
   liftOpenAt,
@@ -57,7 +58,7 @@ import { buildRoom, showAutoDoors, type BuiltRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
 import { createDeckActors } from './deckActors';
 import { createDeckCameras } from './deckCameras';
-import { createDeckScreens, type ScreenText } from './deckScreens';
+import { createDeckScreens, type Readout, type ScreenText } from './deckScreens';
 import { createEscapePods } from './escapePods';
 import { createCoffeeMachine } from './coffeeMachine';
 import { createRealWorldAudio } from './realWorldAudio';
@@ -70,6 +71,7 @@ import { startFrameLoop } from './frameLoop';
 import { createCoverageOverlay } from './coverageOverlay';
 import { createInkPass } from './inkPass';
 import { createInput } from './input';
+import { createReadables, type PageWords } from './readables';
 import { createLiftRide } from './liftRide';
 import { wordLog } from './logWords';
 import { createThrowing } from './throwing';
@@ -78,7 +80,7 @@ import { makeToon, NIGHT_LAB } from './toon';
 import { mountWebGLCanvas } from './webglCanvas';
 
 /** The logger upstairs (#233), stepped up to like a terminal: its screen prints this escape. */
-function loggerReadout(lab: BuiltRoom, text: ScreenText) {
+function loggerReadout(lab: BuiltRoom, text: ScreenText): Readout[] {
   const screen = lab.root.getObjectByName(LOGGER_SCREEN_MESH);
   if (!(screen instanceof Mesh)) return [];
   return [{ id: LOGGER_SCREEN, screen, lines: (now: Escape) => wordLog(escapeLog(DECK_ESCAPE, now), text.log) }];
@@ -95,8 +97,11 @@ export interface RealWorldCallbacks {
   onStoryStop(stop: StoryStopId, outcome: ShipOutcome): void;
 }
 
-/** Words the real world shows, from the i18n messages. */
-export type RealWorldText = PromptText & ArmouryText & ShipAlertText & ScreenText;
+/** Words the real world shows, from the i18n messages; `pages`, what's left open upstairs to read (#262), by plan id. */
+export type RealWorldText = PromptText &
+  ArmouryText &
+  ShipAlertText &
+  ScreenText & { pages: Readonly<Record<string, PageWords>> };
 
 export interface RealWorldHandle {
   /** Call from a click: unpauses and takes pointer lock back (desktop). */
@@ -269,10 +274,11 @@ export function bootRealWorld(
     text,
     isTouch,
     { onChoose: choose, onBack: stepBack },
-    loggerReadout(lab, text)
+    // Upstairs: the logger (#233), and the pages left open (#262, #260), leaned in over like its screen.
+    [...loggerReadout(lab, text), ...createReadables(lab, DECK_ESCAPE.upstairs.readables, text.pages)]
   );
-  /** At a screen (on the deck, or the logger upstairs): the mouse is for its pointer, the keys for its choices. */
-  const atScreen = () => !!escape.screen && (escape.screen === LOGGER_SCREEN ? upstairs() : onDeck());
+  /** At a screen (on the deck, or the logger or a page upstairs): the mouse is for its pointer, the keys for its choices. */
+  const atScreen = () => !!escape.screen && (isUpstairsScreen(escape.screen) ? upstairs() : onDeck());
   const fixtures = createFixtures(host, text, isTouch, lab.vent, {
     onWake(dock) {
       escape = wakeDrone(DECK_ESCAPE, escape, dock);
@@ -463,7 +469,7 @@ export function bootRealWorld(
       // The ship's alert, on whichever floor he's on: seen, and heard unless he's been caught.
       shipAlert.show(escape, alarmHacking(), seconds, listener());
     }
-    // Upstairs, the logger's screen (#233).
+    // Upstairs, the logger's screen (#233) and the pages left open (#262).
     if (upstairs()) {
       screens.show(escape, null, explorer.walker);
       upstairsCameras.show(escape, explorer.walker, dt);
