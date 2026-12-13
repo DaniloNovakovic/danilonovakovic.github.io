@@ -1,9 +1,11 @@
 import {
+  bossAt,
   diverAt,
   droneAt,
   hoverAt,
   slotAt,
   type Attack,
+  type BossName,
   type Dive,
   type Emitter,
   type EnemyShot,
@@ -11,17 +13,19 @@ import {
   type Pace,
   type Pattern,
   type PatternName,
-  type Vec
+  type Vec,
+  type WaveTune
 } from './flightPlan';
 import { flyProjectiles, launch, type Projectile } from './projectiles';
+import { stagePlanOf } from './stages';
 
 /**
  * Enemy bullet patterns (#279), as data: a pattern (`plan.fire.patterns`) is
  * a wind-up, the telegraph, then its emitters fire (fans, rings, sweeps,
  * walls with a gap, homing shots, things thrown). Each enemy's attack
- * (`sweep.attack`, `formation.attack`, `formation.dive`, `searchlight.attack`)
- * says how often and which patterns, in turn; each wave's pace and the gentle
- * option scale it. Everything here is a function of the clock, the enemies
+ * (`sweep.attack`, `formation.attack`, `formation.dive`, `searchlight.attack`,
+ * each big ship's `attack`) says how often and which patterns, in turn; each
+ * stage's pace (#280) and the gentle option scale it. Everything here is a function of the clock, the enemies
  * and a seed, so a run fires the same every time, and the view's telegraphs
  * (`windUpsSeen`) come from the same timetable as the shots.
  *
@@ -29,8 +33,8 @@ import { flyProjectiles, launch, type Projectile } from './projectiles';
  * the incoming list (`projectiles.ts`).
  */
 
-/** Who fires: a sweep drone, a saucer in the formation's grid, the saucer diving, a searchlight saucer. */
-export type Shooter = 'drone' | 'saucer' | 'diver' | 'searchlight';
+/** Who fires: a sweep drone, a saucer in the formation's grid, the saucer diving, a searchlight saucer, a big ship (#280). */
+export type Shooter = 'drone' | 'saucer' | 'diver' | 'searchlight' | 'boss';
 
 /** A shooter started winding up `pattern` (its telegraph), at `at`. */
 export interface PatternEvent {
@@ -48,6 +52,8 @@ export interface Armed {
   drones: readonly (number | null)[];
   saucers: readonly { out: unknown }[];
   searchlights: readonly { out: unknown }[];
+  /** The wave's big ship, if it has one (#280). */
+  boss: { name: BossName; out: unknown } | null;
   dive: Dive | null;
 }
 
@@ -166,23 +172,42 @@ export function volleyShots(plan: FlightPlan, volley: Volley): VolleyShot[] {
   return shots;
 }
 
-/** `plan` with every enemy holding its fire: a wave's moves alone. */
-export function holdFire(plan: FlightPlan): FlightPlan {
-  const quiet = (attack: Attack): Attack => ({ ...attack, every: Infinity });
-  const { sweep, formation, searchlight } = plan;
+/** An enemy's part of the plan (or a wave's tuning of it), holding its fire: no beat, no dive volley. */
+function quietPart<T extends { attack?: Attack; dive?: { pattern: PatternName | null } }>(part: T): T {
   return {
-    ...plan,
-    sweep: { ...sweep, attack: quiet(sweep.attack) },
-    formation: { ...formation, attack: quiet(formation.attack), dive: { ...formation.dive, pattern: null } },
-    searchlight: { ...searchlight, attack: quiet(searchlight.attack) }
+    ...part,
+    ...(part.attack && { attack: { ...part.attack, every: Infinity } }),
+    ...(part.dive && { dive: { ...part.dive, pattern: null } })
   };
 }
 
-/** How hard the fire comes in `wave`: its pace, and the gentle option's on top. */
-export function paceOf({ fire }: FlightPlan, wave: number, gentle: boolean): Pace {
-  const pace = fire.pace[Math.min(wave, fire.pace.length - 1)] ?? { density: 1, speed: 1 };
+/** `plan` with every enemy holding its fire, in every wave: a wave's moves alone. */
+export function holdFire(plan: FlightPlan): FlightPlan {
+  const { sweep, formation, searchlight, bosses, stages } = plan;
+  const quietTune = (tune: WaveTune): WaveTune => ({
+    ...(tune.sweep && { sweep: quietPart(tune.sweep) }),
+    ...(tune.formation && { formation: quietPart(tune.formation) }),
+    ...(tune.searchlight && { searchlight: quietPart(tune.searchlight) })
+  });
+  return {
+    ...plan,
+    sweep: quietPart(sweep),
+    formation: quietPart(formation),
+    searchlight: quietPart(searchlight),
+    bosses: { carrier: quietPart(bosses.carrier), core: quietPart(bosses.core) },
+    stages: stages.map((stage) => ({
+      ...stage,
+      waves: stage.waves.map((wave) => (wave.tune ? { ...wave, tune: quietTune(wave.tune) } : wave))
+    }))
+  };
+}
+
+/** How hard the fire comes in `wave`: its stage's pace (#280), and the gentle option's on top. */
+export function paceOf(plan: FlightPlan, wave: number, gentle: boolean): Pace {
+  const { pace } = stagePlanOf(plan, wave);
   if (!gentle) return pace;
-  return { density: pace.density * fire.gentle.density, speed: pace.speed * fire.gentle.speed };
+  const { gentle: softer } = plan.fire;
+  return { density: pace.density * softer.density, speed: pace.speed * softer.speed };
 }
 
 /** A shooter that can fire now: who, which, and where. */
@@ -210,6 +235,11 @@ const WHERE: Record<Shooter, Where> = {
   },
   searchlight: ({ searchlight }, armed, index, t) =>
     !armed.searchlights[index]?.out && t >= searchlight.arrive ? hoverAt(searchlight, index, t) : null,
+  boss({ bosses }, { boss }, _index, t) {
+    if (!boss || boss.out) return null;
+    const rules = bosses[boss.name];
+    return t >= rules.arrive ? bossAt(rules, t) : null;
+  },
   diver: ({ formation }, armed, index, t) =>
     inFlight(armed, index) && armed.dive?.saucer === index ? diverAt(formation, armed.dive, t) : null,
   saucer: ({ formation }, armed, index, t) =>
@@ -224,7 +254,8 @@ function shootingAt(plan: FlightPlan, armed: Armed, t: number): Shooting[] {
       shooter: armed.dive?.saucer === index ? ('diver' as const) : ('saucer' as const),
       index
     })),
-    ...armed.searchlights.map((_, index) => ({ shooter: 'searchlight' as const, index }))
+    ...armed.searchlights.map((_, index) => ({ shooter: 'searchlight' as const, index })),
+    ...(armed.boss ? [{ shooter: 'boss' as const, index: 0 }] : [])
   ];
   const shooting: Shooting[] = [];
   for (const who of everyone) {
@@ -241,15 +272,19 @@ interface Timed {
   key: number;
 }
 
-const SHOOTER_CODE: Record<Shooter, number> = { drone: 1, saucer: 2, diver: 3, searchlight: 4 };
+const SHOOTER_CODE: Record<Shooter, number> = { drone: 1, saucer: 2, diver: 3, searchlight: 4, boss: 5 };
 
 /** Each shooter's own beat, so they don't all fire together. */
 const phaseOf = (index: number) => (index * 0.618) % 1;
 
 /** The attack a shooter that fires on a beat follows, and from when (once it's in). */
-function beatOf({ sweep, formation, searchlight }: FlightPlan, shooter: Exclude<Shooter, 'diver'>) {
+function beatOf({ sweep, formation, searchlight, bosses }: FlightPlan, shooter: Exclude<Shooter, 'diver'>, armed: Armed) {
   if (shooter === 'drone') return { attack: sweep.attack, offset: 0 };
   if (shooter === 'saucer') return { attack: formation.attack, offset: formation.arrive };
+  if (shooter === 'boss' && armed.boss) {
+    const rules = bosses[armed.boss.name];
+    return { attack: rules.attack, offset: rules.arrive };
+  }
   return { attack: searchlight.attack, offset: searchlight.arrive };
 }
 
@@ -279,7 +314,7 @@ function onTheBeat(
 /** The volleys of `who` between `from` and `to` (see `onTheBeat`): the diver's one, or those on its beat. */
 function timetable(plan: FlightPlan, armed: Armed, who: Shooting, span: { from: number; to: number }): Timed[] {
   const pace = paceOf(plan, armed.wave, armed.gentle);
-  if (who.shooter !== 'diver') return onTheBeat(plan, beatOf(plan, who.shooter), who, pace, span);
+  if (who.shooter !== 'diver') return onTheBeat(plan, beatOf(plan, who.shooter, armed), who, pace, span);
   const { dive } = plan.formation;
   if (!dive.pattern || !armed.dive) return [];
   const start = armed.dive.from + dive.fireAt;

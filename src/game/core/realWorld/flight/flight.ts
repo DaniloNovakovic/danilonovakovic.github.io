@@ -13,10 +13,12 @@ import {
   type FlightPlan,
   type Vec
 } from './flightPlan';
+import { startBoss, stepBoss, type Boss, type BossEvent } from './boss';
 import { fireVolleys, type PatternEvent } from './patterns';
 import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps, type PowerUpStep } from './powerUps';
 import { addProjectiles, flyProjectiles, meets, type Projectile } from './projectiles';
 import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
+import { firstWave, NO_STATS, runOf, stagePlanOf, tally, waveIn, waveOf, type StageStats } from './stages';
 import {
   arsenalForWave,
   levelOf,
@@ -32,16 +34,19 @@ import {
 
 /**
  * Flight Home (OB5, Act 5; #239, the tracer): Danilo flies the alien ship home
- * across a flat field through the plan's waves in order (#240, #241): the
- * drone sweep, the crewed formation, then the searchlight saucers
- * (`searchlight.ts`), knocked-out ships now and then dropping power-ups
+ * across a flat field through the plan's stages in order (#280, `stages.ts`),
+ * each a few waves (#240, #241): drone sweeps, crewed formations, searchlight
+ * saucers (`searchlight.ts`) and the big ships (`boss.ts`), each stage
+ * ending on its set-piece, then a results card (stats only) until he flies
+ * on. Knocked-out ships now and then drop power-ups
  * (`powerUps.ts`). They attack in bullet patterns, telegraphed (`patterns.ts`,
  * #279), and everything that flies goes through one projectile system
  * (`projectiles.ts`). His weapon (`weapons.ts`, #278) fires while the fire
  * button's held, heating as it goes, or by itself on a touch screen (#276). Each hit and knock-out says
  * how it should feel, as events: debris, a hit-stop, a score (#277). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
- * Downed, everything holds still until Try again, from the start of the wave.
+ * Downed, everything holds still until Try again, from the checkpoint: the
+ * start of the stage (or wherever a dev start began).
  */
 
 /** What the ship hands the flight at the pilot seat: if the crew fled by pod, their pods drift by. */
@@ -81,13 +86,20 @@ export interface Bubble {
   t: number;
 }
 
-/** `cleared`: past the last wave, the story stop. */
-export type FlightPhase = 'flying' | 'downed' | 'cleared';
+/** `results`: a stage done, its card up until he flies on (`nextStage`). `cleared`: past the last wave, the story stop. */
+export type FlightPhase = 'flying' | 'downed' | 'results' | 'cleared';
+
+/** Where Try again starts (#280): the wave (a stage's first), with the score and weapons he had then. */
+export interface Checkpoint {
+  wave: number;
+  score: number;
+  arsenal: Arsenal;
+}
 
 export interface Flight {
   outcome: ShipOutcome;
   phase: FlightPhase;
-  /** Which of the plan's `waves` is being flown. */
+  /** Which wave of the run is being flown, counting straight through the stages (`stages.ts`). */
   wave: number;
   /** Seconds into the wave. */
   t: number;
@@ -100,21 +112,24 @@ export interface Flight {
   reload: number;
   /** His weapons (#278): which he has, at what level, which is in his hands, and any drifting down. */
   arsenal: Arsenal;
-  /** What he had as the wave began: Try again goes back to that. */
-  waveArsenal: Arsenal;
+  /** Where Try again goes back to (#280). */
+  checkpoint: Checkpoint;
+  /** The stage so far, for its results card (#280). */
+  stats: StageStats;
   /** The blaster's heat, 0..1 (#276): fired from the fire button, it heats; full, it locks out. */
   heat: number;
   /** Seconds left of an overheat's lockout; 0, it fires. */
   locked: number;
-  /** Points for what's been knocked out (#277), and what it was as the wave began: Try again goes back to that. */
+  /** Points for what's been knocked out (#277). */
   score: number;
-  waveScore: number;
   /** Each drone of the sweep: when it was popped (`t`), or null while it flies. None outside the sweep. */
   drones: readonly (number | null)[];
   /** Each saucer of the formation; none outside it. */
   saucers: readonly Saucer[];
   /** Each searchlight saucer of its wave (`searchlight.ts`); none outside it. */
   searchlights: readonly Searchlight[];
+  /** The wave's big ship (`boss.ts`); null outside its wave. */
+  boss: Boss | null;
   /** The saucer breaking off to dive at Danilo, if one is. */
   dive: Dive | null;
   /** When (`t`) the next one may break off, and how many have so far (the columns take turns). */
@@ -157,6 +172,7 @@ export type FlightEvent =
   | { type: 'knockedOut'; saucer: number; at: Vec }
   | { type: 'shotDown'; at: Vec }
   | SearchlightEvent
+  | BossEvent
   | PatternEvent
   /** A shot landed on `enemy` at `at`: pieces fly off it (#277). */
   | { type: 'debris'; enemy: Enemy; at: Vec; impact: Impact }
@@ -167,6 +183,8 @@ export type FlightEvent =
   | PowerUpEvent
   | WeaponEvent
   | { type: 'wave'; wave: number }
+  /** Stage `stage` is done (#280): its results, for the card. */
+  | { type: 'stageCleared'; stage: number; stats: StageStats }
   | { type: 'hit' }
   | { type: 'downed' }
   | { type: 'cleared' };
@@ -180,30 +198,34 @@ const EPSILON = 1e-9;
 /** Shots leave from the ship's nose. */
 const NOSE = 0.6;
 
-/** Wave `wave`'s enemies, as it starts: the sweep's drones, the formation's saucers or the searchlights. */
+/** Wave `wave`'s enemies, as it starts (as its tuning has them): the sweep's drones, the formation's saucers, the searchlights or a big ship. */
 function waveEnemies(
-  plan: FlightPlan,
+  base: FlightPlan,
   wave: number
-): Pick<Flight, 'drones' | 'saucers' | 'searchlights' | 'dive' | 'nextDive' | 'dives'> {
-  const name = plan.waves[wave];
+): Pick<Flight, 'drones' | 'saucers' | 'searchlights' | 'boss' | 'dive' | 'nextDive' | 'dives'> {
+  const { kind } = waveOf(base, wave);
+  const plan = waveIn(base, wave);
   const { formation } = plan;
   return {
-    drones: name === 'droneSweep' ? Array.from({ length: plan.sweep.count }, () => null) : [],
+    drones: kind === 'droneSweep' ? Array.from({ length: plan.sweep.count }, () => null) : [],
     saucers:
-      name === 'formation'
+      kind === 'formation'
         ? Array.from({ length: formation.columns * formation.rows }, () => ({ hits: 0, out: null }))
         : [],
-    searchlights: name === 'searchlight' ? startSearchlights(plan.searchlight) : [],
+    searchlights: kind === 'searchlight' ? startSearchlights(plan.searchlight) : [],
+    boss: kind === 'carrier' || kind === 'core' ? startBoss(plan, kind) : null,
     dive: null,
-    nextDive: formation.arrive,
+    // A formation that never dives (`dive.every` Infinity, the relay station's gun line) never starts one.
+    nextDive: Number.isFinite(formation.dive.every) ? formation.arrive : Infinity,
     dives: 0
   };
 }
 
 /**
- * The flight from the start of wave `wave` (the first, unless a Try again
- * says otherwise), `score` to its name, the fire `gentle` or not, with
- * `arsenal`'s weapons (the stun blaster alone, as the run starts).
+ * The flight from the start of wave `wave` (the first, unless a Try again or
+ * a stage's start says otherwise), `score` to its name, the fire `gentle` or
+ * not, with `arsenal`'s weapons (the stun blaster alone, as the run starts).
+ * It's the checkpoint Try again goes back to.
  */
 export function startFlight(
   outcome: ShipOutcome = SHIP_SKIPPED,
@@ -224,11 +246,11 @@ export function startFlight(
     shots: [],
     reload: 0,
     arsenal: armed,
-    waveArsenal: armed,
+    checkpoint: { wave, score, arsenal: armed },
+    stats: NO_STATS,
     heat: 0,
     locked: 0,
     score,
-    waveScore: score,
     ...waveEnemies(plan, wave),
     incoming: [],
     bubbles: [],
@@ -277,21 +299,32 @@ export function bubbleSeenAt({ bubble: { drift, pop, wobble } }: FlightPlan, fli
   };
 }
 
-/** Where the fled crew's pod `i` is seen: only if they fled, only in the pods' wave, while it's crossing. */
-export function podSeenAt({ pods, waves }: FlightPlan, flight: Flight, i: number): Vec | null {
-  if (!flight.outcome.crewFled || waves[flight.wave] !== pods.wave || i >= pods.count) return null;
+/** Where the fled crew's pod `i` is seen: only if they fled, only in the run's first wave of the pods' kind, while it's crossing. */
+export function podSeenAt(plan: FlightPlan, flight: Flight, i: number): Vec | null {
+  const { pods } = plan;
+  if (!flight.outcome.crewFled || flight.wave !== firstWave(plan, pods.wave) || i >= pods.count) return null;
   return podAt(pods, i, flight.t);
 }
 
 /**
- * Downed: the wave again from its start, the ship's outcome, the score and
- * the weapons it began with kept, the fire as gentle as it was (or `gentle`, if asked).
- * Anything else, as it was.
+ * Downed: back to the checkpoint (#280), the start of the stage, with the
+ * ship's outcome, and the score and weapons he had there; the fire as gentle
+ * as it was (or `gentle`, if asked). Anything else, as it was.
  */
 export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME, gentle = flight.gentle): Flight {
-  return flight.phase === 'downed'
-    ? startFlight(flight.outcome, plan, flight.wave, flight.waveScore, gentle, flight.waveArsenal)
-    : flight;
+  if (flight.phase !== 'downed') return flight;
+  const { wave, score, arsenal } = flight.checkpoint;
+  return startFlight(flight.outcome, plan, wave, score, gentle, arsenal);
+}
+
+/**
+ * The results card read (#280): the next stage from its start, a fresh
+ * checkpoint, with the score and weapons he has (anything drifting down
+ * gone, the meter full). Anything but a stage's results, as it was.
+ */
+export function nextStage(flight: Flight, plan: FlightPlan = FLIGHT_HOME): Flight {
+  if (flight.phase !== 'results') return flight;
+  return startFlight(flight.outcome, plan, flight.wave + 1, flight.score, flight.gentle, flight.arsenal);
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -330,12 +363,15 @@ function nextDiver(
 }
 
 /** Which enemy each hit or knock-out was, by the event that says so, and whether it was knocked out. */
-const LANDED: Partial<Record<FlightEvent['type'], { enemy: Enemy; out: boolean }>> = {
+const LANDED: Partial<Record<FlightEvent['type'], { enemy: Enemy | 'boss'; out: boolean }>> = {
   popped: { enemy: 'drone', out: true },
+  launchPopped: { enemy: 'drone', out: true },
   struck: { enemy: 'saucer', out: false },
   knockedOut: { enemy: 'saucer', out: true },
   searchlightStruck: { enemy: 'searchlight', out: false },
-  searchlightOut: { enemy: 'searchlight', out: true }
+  searchlightOut: { enemy: 'searchlight', out: true },
+  bossStruck: { enemy: 'boss', out: false },
+  bossOut: { enemy: 'boss', out: true }
 };
 
 /**
@@ -349,12 +385,14 @@ function feelImpacts({ knockOut }: FlightPlan, events: FlightEvent[], score: num
     const landed = LANDED[event.type];
     if (!landed || !('at' in event)) continue;
     const at = { ...event.at };
-    events.push({ type: 'debris', enemy: landed.enemy, at, impact: landed.out ? 'burst' : 'chip' });
+    const enemy = landed.enemy === 'boss' && 'boss' in event ? event.boss : landed.enemy;
+    if (enemy === 'boss') continue;
+    events.push({ type: 'debris', enemy, at, impact: landed.out ? 'burst' : 'chip' });
     if (!landed.out) continue;
-    const points = knockOut.points[landed.enemy];
+    const points = knockOut.points[enemy];
     score += points;
     events.push({ type: 'scored', at, points, score });
-    hitStop = Math.max(hitStop, knockOut.hitStop[landed.enemy]);
+    hitStop = Math.max(hitStop, knockOut.hitStop[enemy]);
   }
   if (hitStop > 0) events.push({ type: 'hitStop', seconds: hitStop });
   return score;
@@ -441,8 +479,10 @@ function pullTrigger(plan: FlightPlan, flight: Flight, frame: TriggerFrame) {
  * A wave done, the next starts; after the last, it's cleared. Downed or
  * cleared, it holds still (the same flight back).
  */
-export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
+export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
   if (flight.phase !== 'flying') return { flight, events: [] };
+  // The wave's enemies as its tuning has them (#280).
+  const plan = waveIn(base, flight.wave);
   const { field, sweep, formation, most } = plan;
   const events: FlightEvent[] = [];
   const t = flight.t + dt;
@@ -504,13 +544,23 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   });
   // The searchlight saucers' cones look for Danilo; a full "?" fires a tractor beam.
   const swept = stepSearchlights(plan, flight.searchlights, { t, dt, ship, spendShotOn, bubbles, events });
+  // The big ship: struck, its drones diving (`boss.ts`).
+  const big = stepBoss(plan, flight.boss, { t, ship: swept.ship, spendShotOn, bubbles, events });
   let dives = flight.dives;
   if (!dive && t >= nextDive) {
     dive = nextDiver(plan, saucers, dives, ship, t);
     if (dive) dives += 1;
   }
   // Whoever's left fires: each on its beat, its pattern telegraphed first (#279).
-  const armed = { wave: flight.wave, gentle: flight.gentle, drones, saucers, searchlights: swept.searchlights, dive };
+  const armed = {
+    wave: flight.wave,
+    gentle: flight.gentle,
+    drones,
+    saucers,
+    searchlights: swept.searchlights,
+    boss: big.boss,
+    dive
+  };
   const volleys = fireVolleys(plan, armed, { from: flight.t, to: t }, ship);
   addProjectiles(plan, incoming, volleys.shots);
   events.push(...volleys.events);
@@ -533,10 +583,11 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
   const graced = flight.hurt.sinceHit < plan.ship.grace;
   const reaches = (p: Projectile) => near(p, ship, plan.ship.radius + plan.projectiles[p.kind].radius);
   const missed = graced ? effects.incoming : effects.incoming.filter((p) => !reaches(p));
-  const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed);
+  const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed + big.rams);
   if (hits) events.push({ type: 'hit' });
   const hurt = stepHurt(flight.hurt, hits, dt, effects.healing);
   const arsenal = stepArsenal(plan, trigger.arsenal, {
+    offer: stagePlanOf(plan, flight.wave).weapon,
     dt,
     ship: swept.ship,
     firing: trigger.firing,
@@ -557,41 +608,42 @@ export function stepFlight(plan: FlightPlan, flight: Flight, input: FlightInput,
     drones,
     saucers,
     searchlights: swept.searchlights,
+    boss: big.boss,
     dive,
     nextDive,
     dives,
     incoming: missed,
     bubbles: drifting,
     powerUps: effects.powerUps,
-    hurt
+    hurt,
+    stats: tally(flight.stats, events)
   };
   if (isDowned(hurt)) {
     events.push({ type: 'downed' });
     return { flight: { ...next, phase: 'downed' }, events };
   }
-  const waveDone = [...drones, ...saucers.map(({ out }) => out), ...swept.searchlights.map(({ out }) => out)].every(
-    (gone) => gone !== null
-  );
+  const waveDone = [
+    ...drones,
+    ...saucers.map(({ out }) => out),
+    ...swept.searchlights.map(({ out }) => out),
+    ...(big.boss ? [big.boss.out] : [])
+  ].every((gone) => gone !== null);
   if (!waveDone) return { flight: next, events };
-  if (flight.wave + 1 >= plan.waves.length) {
+  if (flight.wave + 1 >= runOf(base).length) {
     events.push({ type: 'cleared' });
     return { flight: { ...next, phase: 'cleared' }, events };
+  }
+  // The stage's set-piece done (#280): its results card, holding still until he flies on (`nextStage`).
+  const done = waveOf(base, flight.wave);
+  if (done.last) {
+    events.push({ type: 'stageCleared', stage: done.stage, stats: next.stats });
+    return { flight: { ...next, phase: 'results', shots: [], incoming: [] }, events };
   }
   // The next wave comes on: Danilo where he is, his meter and weapons as they are, the last wave's bubbles and weapon drops gone.
   const wave = flight.wave + 1;
   events.push({ type: 'wave', wave });
-  const fresh = arsenalForWave(arsenal);
   return {
-    flight: {
-      ...next,
-      wave,
-      t: 0,
-      ...waveEnemies(plan, wave),
-      bubbles: [],
-      waveScore: score,
-      arsenal: fresh,
-      waveArsenal: fresh
-    },
+    flight: { ...next, wave, t: 0, ...waveEnemies(base, wave), bubbles: [], arsenal: arsenalForWave(arsenal) },
     events
   };
 }

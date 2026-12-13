@@ -16,11 +16,12 @@ import { holdFire } from './patterns';
 import { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, startPowerUps, stepPowerUps, type PowerUpFrame } from './powerUps';
 import { launch, type Projectile } from './projectiles';
 import { searchlightSeenAt } from './searchlight';
+import { firstWave } from './stages';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 const P = FLIGHT_HOME.powerUps;
-const FORMATION = FLIGHT_HOME.waves.indexOf('formation');
+const FORMATION = firstWave(FLIGHT_HOME, 'formation');
 
 /** Nothing shoots back and no cone can see: Danilo is never hit. */
 const QUIET: FlightPlan = (() => {

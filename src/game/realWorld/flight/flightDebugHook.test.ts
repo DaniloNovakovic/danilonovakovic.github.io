@@ -6,6 +6,7 @@ import {
   installFlightDebugHook,
   type FlightDebugTarget
 } from './flightDebugHook';
+import { firstWave } from '@/game/core/realWorld/flight';
 
 const STILL = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 
@@ -53,7 +54,7 @@ describe('__flightDebug', () => {
   });
 
   it('reads the formation: the saucers, the diver, the bubbles, the fled crew’s pods', () => {
-    const formation = FLIGHT_HOME.waves.indexOf('formation');
+    const formation = firstWave(FLIGHT_HOME, 'formation');
     const start = startFlight({ ...SHIP_SKIPPED, crewFled: true }, FLIGHT_HOME, formation);
     const flight: Flight = {
       ...start,
@@ -74,7 +75,7 @@ describe('__flightDebug', () => {
   });
 
   it('reads the searchlights: their meters, cones and beams', () => {
-    const wave = FLIGHT_HOME.waves.indexOf('searchlight');
+    const wave = firstWave(FLIGHT_HOME, 'searchlight');
     const start = startFlight(SHIP_SKIPPED, FLIGHT_HOME, wave);
     const flight: Flight = {
       ...start,

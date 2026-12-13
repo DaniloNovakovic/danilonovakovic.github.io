@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_SKIPPED, startFlight, stepFlight, type Flight, type FlightEvent, type FlightInput } from './flight';
 import { diverAt, FLIGHT_HOME, slotAt, type FlightPlan, type Pattern, type PatternName, type Vec } from './flightPlan';
 import { holdFire, lanesThrough, paceOf, volleyShots, windUpsSeen, type Volley } from './patterns';
+import { firstWave, runOf, stageStart, waveIn } from './stages';
 
 const DT = 1 / 60;
 const PATTERNS = Object.keys(FLIGHT_HOME.fire.patterns) as PatternName[];
@@ -111,18 +112,18 @@ describe('each pattern fires what its definition says', () => {
   });
 });
 
-/** Every difficulty: each wave's pace, normal and gentle. */
-const DIFFICULTIES = FLIGHT_HOME.fire.pace.flatMap((_, wave) =>
-  [false, true].map((gentle) => ({ wave, gentle, label: `wave ${wave}${gentle ? ', gentle' : ''}` }))
+/** Every difficulty: each stage's pace (#280), normal and gentle. */
+const DIFFICULTIES = FLIGHT_HOME.stages.flatMap((_, stage) =>
+  [false, true].map((gentle) => ({
+    wave: stageStart(FLIGHT_HOME, stage),
+    gentle,
+    label: `stage ${stage + 1}${gentle ? ', gentle' : ''}`
+  }))
 );
 const ACROSS = [-7, -3.5, 0, 2.5, 7];
-/**
- * Where `pattern` is fired from, by whoever fires it: across the field, at
- * each height they fire from (each row of the sweep and of the grid, the
- * searchlights' line, and where a diver is as its wind-up ends, from each row).
- */
-function firedFrom(pattern: PatternName): Vec[] {
-  const { sweep, formation, searchlight, fire } = FLIGHT_HOME;
+/** The heights `pattern` is fired from in one wave (as its tuning has it). */
+function heightsIn(plan: FlightPlan, pattern: PatternName): number[] {
+  const { sweep, formation, searchlight, fire } = plan;
   const grid = Array.from({ length: formation.rows }, (_, row) => slotAt(formation, row * formation.columns, 60).y);
   const heights = [
     ...(sweep.attack.patterns.includes(pattern) ? sweep.rows : []),
@@ -134,7 +135,19 @@ function firedFrom(pattern: PatternName): Vec[] {
     for (let row = 0; row < formation.rows; row++)
       heights.push(diverAt(formation, { saucer: row * formation.columns, from: 0, x: 0 }, fires).y);
   }
-  return ACROSS.flatMap((x) => heights.map((y) => ({ x, y })));
+  return heights;
+}
+
+/**
+ * Where `pattern` is fired from, by whoever fires it, in any wave of the run
+ * (#280): across the field, at each height they fire from (each row of the
+ * sweep and of the grid, the searchlights' line, where a diver is as its
+ * wind-up ends, from each row, and the big ships).
+ */
+function firedFrom(pattern: PatternName): Vec[] {
+  const heights = new Set(runOf(FLIGHT_HOME).flatMap((_, wave) => heightsIn(waveIn(FLIGHT_HOME, wave), pattern)));
+  for (const boss of Object.values(FLIGHT_HOME.bosses)) if (boss.attack.patterns.includes(pattern)) heights.add(boss.y);
+  return ACROSS.flatMap((x) => [...heights].map((y) => ({ x, y })));
 }
 /** Where Danilo may be: anywhere in his band. */
 const SHIP: Vec[] = ACROSS.flatMap((x) => [1, 2, 4, 6].map((y) => ({ x, y })));
@@ -170,9 +183,9 @@ describe('always a gap', () => {
 });
 
 describe('the difficulty curve', () => {
-  it('rises wave by wave; gentle means fewer shots, slower', () => {
-    const paces = FLIGHT_HOME.fire.pace.map((_, wave) => paceOf(FLIGHT_HOME, wave, false));
-    expect(paces).toHaveLength(FLIGHT_HOME.waves.length);
+  it('rises stage by stage (#280), each wave at its stage\'s pace; gentle means fewer shots, slower', () => {
+    const paces = runOf(FLIGHT_HOME).map((_, wave) => paceOf(FLIGHT_HOME, wave, false));
+    runOf(FLIGHT_HOME).forEach(({ stage }, wave) => expect(paces[wave]).toEqual(FLIGHT_HOME.stages[stage].pace));
     for (let wave = 1; wave < paces.length; wave++) {
       expect(paces[wave].density).toBeGreaterThanOrEqual(paces[wave - 1].density);
       expect(paces[wave].speed).toBeGreaterThanOrEqual(paces[wave - 1].speed);
@@ -186,7 +199,7 @@ describe('the difficulty curve', () => {
 
   it('a gentle run of a wave fires fewer shots than a normal one, and slower', () => {
     const run = (gentle: boolean) => {
-      let flight = startFlight(SHIP_SKIPPED, UNARMED, FLIGHT_HOME.waves.indexOf('formation'), 0, gentle);
+      let flight = startFlight(SHIP_SKIPPED, UNARMED, firstWave(FLIGHT_HOME, 'formation'), 0, gentle);
       let fired = 0;
       let fastest = 0;
       for (let t = 0; t < 40; t += DT) {
@@ -231,7 +244,7 @@ describe('seeded runs repeat', () => {
 
   it('another seed, another run', () => {
     const reseeded: FlightPlan = { ...UNARMED, fire: { ...UNARMED.fire, seed: UNARMED.fire.seed + 1 } };
-    const wave = FLIGHT_HOME.waves.indexOf('formation');
+    const wave = firstWave(FLIGHT_HOME, 'formation');
     const last = (plan: FlightPlan) => flyLog(plan, wave, 30).map(({ flight }) => flight.incoming);
     expect(last(reseeded)).not.toEqual(last(UNARMED));
   });
@@ -240,7 +253,7 @@ describe('seeded runs repeat', () => {
 describe('every volley is telegraphed', () => {
   /** One searchlight saucer, firing on its beat (it never breaks off to dive). */
   const ONE: FlightPlan = { ...UNARMED, searchlight: { ...UNARMED.searchlight, count: 1 } };
-  const FORMATION = FLIGHT_HOME.waves.indexOf('searchlight');
+  const FORMATION = firstWave(FLIGHT_HOME, 'searchlight');
 
   it('a wind-up, then its first shot exactly `telegraph` later; never a shot without one', () => {
     const frames = flyLog(ONE, FORMATION, 60);

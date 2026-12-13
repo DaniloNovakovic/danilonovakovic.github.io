@@ -10,10 +10,11 @@ import {
 } from './flight';
 import { FLIGHT_HOME, hoverAt, type FlightPlan } from './flightPlan';
 import { beamSeenAt, coneSeenAt, searchlightSeenAt } from './searchlight';
+import { firstWave, stageOf } from './stages';
 
 const DT = 1 / 60;
 const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
-const SEARCHLIGHT = FLIGHT_HOME.waves.indexOf('searchlight');
+const SEARCHLIGHT = firstWave(FLIGHT_HOME, 'searchlight');
 
 /**
  * One searchlight saucer, in the middle, its cone starting straight down the
@@ -54,8 +55,8 @@ function fly(flight: Flight, seconds: number, plan = ONE, until?: (f: Flight) =>
 }
 
 describe('the waves', () => {
-  it('the searchlight saucers are the third wave, the last before the story stop', () => {
-    expect(FLIGHT_HOME.waves).toEqual(['droneSweep', 'formation', 'searchlight']);
+  it('the searchlight saucers come on in stage 2, the wreck field', () => {
+    expect(FLIGHT_HOME.stages[stageOf(FLIGHT_HOME, SEARCHLIGHT)].name).toBe('wreckField');
     const start = startFlight(SHIP_SKIPPED, FLIGHT_HOME, SEARCHLIGHT);
     expect(start.searchlights).toHaveLength(FLIGHT_HOME.searchlight.count);
     expect(start.saucers).toHaveLength(0);
