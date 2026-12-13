@@ -39,7 +39,6 @@ export {
   aimedDock,
   aimedSwitch,
   canPick,
-  canPullBreaker,
   corridorPowerOut,
   choiceStatus,
   cameraPlansOn,

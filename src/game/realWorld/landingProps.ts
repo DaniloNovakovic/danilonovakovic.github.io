@@ -145,7 +145,7 @@ export function clipboard(kit: PropKit) {
  * cameras are on night mode, and their breaker is in the service chase. Big
  * enough to read from the middle of the bay. Its wording is Danilo's to sign off.
  */
-export const MAINTENANCE_NOTICE = [
+const MAINTENANCE_NOTICE = [
   'MAINTENANCE',
   'Corridor cameras:',
   'NIGHT MODE.',
