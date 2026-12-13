@@ -14,6 +14,7 @@ import {
 import type { FlightPlan, Vec } from './flightPlan';
 import { powerUpSeenAt } from './powerUps';
 import { searchlightSeenAt } from './searchlight';
+import { chunksSeen } from './space';
 import { waveIn } from './stages';
 
 /**
@@ -25,13 +26,18 @@ import { waveIn } from './stages';
 export const DT = 1 / 60;
 export const STILL: FlightInput = { keys: { x: 0, y: 0 }, drag: { x: 0, y: 0 }, fire: false, auto: true };
 
-/** Which way to sidestep a shot about to land on him; null if none is. */
-function dodge({ incoming, ship }: Flight): number | null {
-  const threat = incoming.find((p) => {
+/** Which way to sidestep a shot about to land on him, or a wreck chunk drifting down onto him (#275); null if none is. */
+function dodge(plan: FlightPlan, now: Flight): number | null {
+  const { incoming, ship } = now;
+  const shot = incoming.find((p) => {
     if (p.vy >= 0) return false;
     const soon = (p.y - ship.y) / -p.vy;
     return soon > -0.1 && soon < 0.9 && Math.abs(p.x + p.vx * Math.max(0, soon) - ship.x) < 1.3;
   });
+  const chunk = chunksSeen(plan, now).find(
+    ({ at, radius }) => at.y > ship.y - radius && at.y - ship.y < radius + 3 && Math.abs(at.x - ship.x) < radius + 1.3
+  );
+  const threat = shot ?? chunk?.at;
   if (!threat) return null;
   const away = Math.sign(ship.x - threat.x) || 1;
   return Math.abs(ship.x + away * 2) > 7 ? -away : away;
@@ -64,7 +70,7 @@ function aimFor(plan: FlightPlan, now: Flight): Vec | null {
 /** The pilot's controls this frame; `lean` metres off under his target (a Try again flies it a little differently). */
 function pilot(plan: FlightPlan, now: Flight, lean = 0): FlightInput {
   const target = aimFor(plan, now);
-  const way = dodge(now) ?? (target ? Math.sign(Math.round((target.x + lean - now.ship.x) * 4)) : 0);
+  const way = dodge(plan, now) ?? (target ? Math.sign(Math.round((target.x + lean - now.ship.x) * 4)) : 0);
   return { ...STILL, keys: { x: way, y: 0 } };
 }
 
