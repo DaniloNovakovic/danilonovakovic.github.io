@@ -4,7 +4,6 @@ import {
   finishAt,
   finishSpan,
   footprintsOf,
-  isSolidAt,
   NEIGHBOURS,
   REAL_WORLD_CELL,
   type CellCenter,
@@ -40,32 +39,46 @@ const DOOR_FLOORS = new Set(['A', 'S', 'L', 'F', 'P']);
 
 /** Every rib in `room`, clear of its furniture and of everything in `keepClear` used on its walls. */
 export function wallRibs(room: RealWorldRoom, keepClear: readonly CellCenter[] = []): WallRib[] {
-  const footprints = footprintsOf(room);
   const ribs: WallRib[] = [];
   room.walls.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
-      const floor = char === '.';
-      if (!floor && !DOOR_FLOORS.has(char)) return;
+      if (char !== '.' && !DOOR_FLOORS.has(char)) return;
       const cell = { x: (xi + 0.5) * REAL_WORLD_CELL, z: (zi + 0.5) * REAL_WORLD_CELL };
-      const ribbed = (xi + zi) % 3 === 0;
       for (const side of NEIGHBOURS) {
-        const [dx, dz] = side;
-        const wallX = cell.x + dx * REAL_WORLD_CELL;
-        const wallZ = cell.z + dz * REAL_WORLD_CELL;
-        if (!isSolidAt(room.walls, wallX, wallZ) || cellAt(room.walls, wallX, wallZ) !== '#') continue;
-        // Only plain floor is done up: where its finish stops halfway along the wall, it ends at a rib.
-        const span = floor && finishAt(room, cell.x, cell.z) ? finishSpan(room, cell.x, cell.z, side) : 0;
-        if (!ribbed && !span) continue;
-        const x = cell.x + dx * (REAL_WORLD_CELL / 2 - RIB_DEPTH / 2);
-        const z = cell.z + dz * (REAL_WORLD_CELL / 2 - RIB_DEPTH / 2);
-        // A rib would cut through a notice board or a rack set against the wall.
-        if (floor && footprints.some((footprint) => distanceTo(footprint, x, z) < RIB_CLEARANCE)) continue;
-        if (keepClear.some((used) => Math.hypot(used.x - x, used.z - z) < USED_CLEARANCE)) continue;
-        ribs.push({ x, z, cell, side });
+        const rib = ribAt(room, cell, side, (xi + zi) % 3 === 0, char === '.');
+        if (rib && isClear(room, rib, char === '.', keepClear)) ribs.push(rib);
       }
     });
   });
   return ribs;
+}
+
+/**
+ * The rib on the plain wall from `cell` towards `side`, if one goes there:
+ * on a `ribbed` cell, or (plain `floor`, done up) where its finish stops
+ * halfway along that wall.
+ */
+function ribAt(
+  room: RealWorldRoom,
+  cell: CellCenter,
+  side: readonly [number, number],
+  ribbed: boolean,
+  floor: boolean
+): WallRib | null {
+  const [dx, dz] = side;
+  const wallX = cell.x + dx * REAL_WORLD_CELL;
+  const wallZ = cell.z + dz * REAL_WORLD_CELL;
+  if (cellAt(room.walls, wallX, wallZ) !== '#') return null;
+  const span = floor && finishAt(room, cell.x, cell.z) ? finishSpan(room, cell.x, cell.z, side) : 0;
+  if (!ribbed && !span) return null;
+  const out = REAL_WORLD_CELL / 2 - RIB_DEPTH / 2;
+  return { x: cell.x + dx * out, z: cell.z + dz * out, cell, side };
+}
+
+/** Clear of furniture against the wall (a rib would cut through a notice board or a rack) and of what's used. */
+function isClear(room: RealWorldRoom, { x, z }: WallRib, floor: boolean, keepClear: readonly CellCenter[]) {
+  if (floor && footprintsOf(room).some((footprint) => distanceTo(footprint, x, z) < RIB_CLEARANCE)) return false;
+  return !keepClear.some((used) => Math.hypot(used.x - x, used.z - z) < USED_CLEARANCE);
 }
 
 /** Whether (x, z) is inside `rib`. */
