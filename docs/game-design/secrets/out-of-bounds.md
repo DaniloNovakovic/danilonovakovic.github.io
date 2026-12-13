@@ -854,6 +854,25 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      terminal up here. In the core: `Escape.upstairsCameras`, stepped with
      the deck's while Danilo is upstairs (`stepCameras`, `cameraPlansOn`,
      `camerasOn`); drawn by `createDeckCameras(lab, …, 'upper')`.
+   - **The goods-in bay and the corridor's breaker** (#257, #263). The
+     landing shrinks to a **goods-in bay** (two cells wide): deliveries wait
+     on wall shelving (pod fluid, folded coats), a signed-for clipboard hangs
+     by the lift's doors, and the lift drone's **upstairs charger** sits under
+     the ward list: done sweeping, the drone parks on it about 12 s
+     (`ErrandPlan.charger`) before the pad and the ride down. A
+     **maintenance notice** pinned by the ward list says the corridor cameras
+     are on night mode and their breaker is in the service chase. No
+     collectable. The **service chase** gets a walk-in end (two cells, clear
+     of the duct) behind a sliding door off the corridor by the bay, lit by its
+     own work light; the labelled **breaker** on its north wall is in view
+     from the door. Hold the action on its handle to pull it: the corridor's
+     two cameras go off (the camera rule's own `hacked` state, for
+     `upstairs.breaker.seconds`, 40 s) and its night lights with them
+     (strips on the `corridor` circuit, cut while either camera is hacked:
+     `corridorPowerOut`, `circuitOff`), so darker is safer through the
+     light model itself. Then both come back on. It can't be pulled again
+     while the power's out, or once both cameras are shot. The logger notes
+     "power fault, corridor". Throwables and the other options are cut.
    - **The end of OB4.** Sit in the pilot seat: stars. "To be continued."
 
    **As built (#189): the antechamber and the control room** (since #213

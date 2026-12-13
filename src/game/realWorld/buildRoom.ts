@@ -112,7 +112,7 @@ import {
   type PropKit
 } from './labProps';
 import { brainScanScreen, oldWorldScreen } from './labScreens';
-import { deliveryCart, wardList } from './landingProps';
+import { clipboard, corridorBreaker, deliveryCart, goodsShelf, maintenanceNotice, wardList } from './landingProps';
 import { files, leadDesk, logger, monitorWall, workstation } from './analysisProps';
 import {
   bookshelf,
@@ -527,7 +527,8 @@ function addPools(root: Group, strips: readonly Strip[], tinted: Color[]) {
 /**
  * A room's own strips, with pools of light under them. Those that wait on a
  * door (`whileOpen`) go in a group of their own for each kind of door, off
- * until it opens: returned by the door's kind.
+ * until it opens: returned by the door's kind. Those on a breaker's circuit
+ * (`circuit`, #263) go in one for each circuit, on until it's cut.
  */
 function addRoomStrips(root: Group, strips: readonly Strip[], material: Material, tinted: Color[]): Map<string, Group> {
   const gated = new Map<string, Group>();
@@ -541,14 +542,16 @@ function addRoomStrips(root: Group, strips: readonly Strip[], material: Material
     }
     return group;
   };
-  for (const strip of strips) addStrip(groupFor(strip.whileOpen), strip, material);
+  const gateOf = (strip: Strip) => strip.whileOpen ?? strip.circuit;
+  for (const strip of strips) addStrip(groupFor(gateOf(strip)), strip, material);
   for (const door of [undefined, ...gated.keys()])
     for (const emergency of [false, true])
       addPools(
         groupFor(door),
-        strips.filter((strip) => strip.whileOpen === door && !!strip.emergency === emergency),
+        strips.filter((strip) => gateOf(strip) === door && !!strip.emergency === emergency),
         tinted
       );
+  for (const { circuit } of strips) if (circuit) groupFor(circuit).visible = true;
   return gated;
 }
 
@@ -835,6 +838,10 @@ const BUILD: Readonly<Record<FurnitureKind, (kit: PropKit, nth: number) => Objec
   deckDirectory: (kit) => deckDirectory(kit),
   deliveryCart: (kit) => deliveryCart(kit),
   wardList: (kit) => wardList(kit),
+  goodsShelf: (kit) => goodsShelf(kit),
+  clipboard: (kit) => clipboard(kit),
+  maintenanceNotice: (kit) => maintenanceNotice(kit),
+  corridorBreaker: (kit) => corridorBreaker(kit),
   monitorWall: (kit) => monitorWall(kit),
   workstation: (kit, nth) => workstation(kit, nth),
   leadDesk: (kit) => leadDesk(kit),

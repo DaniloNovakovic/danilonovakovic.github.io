@@ -71,7 +71,7 @@ export function shipOutcome(escape: Escape): ShipOutcome {
 export const SHIP_SKIPPED: ShipOutcome = {
   stuns: 0,
   crewFled: false,
-  record: { shots: 0, struck: [], stunned: [], alarms: 0, searches: 0, standDowns: 0 }
+  record: { shots: 0, struck: [], stunned: [], alarms: 0, searches: 0, standDowns: 0, powerFaults: 0 }
 };
 
 /** A crewed saucer: hits taken, and once knocked out, when and where it sputtered out. */

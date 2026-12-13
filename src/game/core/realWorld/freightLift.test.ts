@@ -178,7 +178,8 @@ describe('the freight lift', () => {
   });
 
   it('comes up for the landing’s call panel and takes Danilo down to the lobby, a checkpoint', () => {
-    const game = play(firstDroneOut(), LAB_ROOM, { x: 49.2, z: 13.4 });
+    // By the call panel, beside the lift's doors.
+    const game = play(firstDroneOut(), LAB_ROOM, { x: 46.2, z: 13.4 });
     const { panel } = QUIET.lift;
     expect(aimedUpstairs(QUIET, game.escape, viewFrom(game.explorer.walker, panel))).toBe('call');
     game.set(operate(QUIET, game.escape, 'call'));

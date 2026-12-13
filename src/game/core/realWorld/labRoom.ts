@@ -52,11 +52,12 @@ const LAB_WALLS: RealWorldMap = [
   '#.......#    #..#',
   // Its doors open south onto the landing.
   'M.......#     #F###',
-  // The service chase (cols 9–13): the vent's duct runs inside it. Then the landing.
-  'M.......#     #...#',
-  '#.......V     #...#',
-  // The lab's south wall: its door into the gowning room, and the viewing window onto the corridor.
-  '###S#GG########...#',
+  // The service chase (cols 9–14): the vent's duct runs inside its north wall. Then the goods-in bay (#257).
+  'M.......# #####..##',
+  // The chase's walk-in end (cols 11–12, clear of the duct), off the corridor: the corridor's breaker (#263).
+  '#.......V##..##..##',
+  // The lab's south wall: its door into the gowning room, the viewing window onto the corridor, the chase's door.
+  '###S#GG#####P##..##',
   // The gowning room (cols 1–3), its door east onto the corridor; the corridor from the landing west.
   '#...P.............#',
   // Off the corridor (#233): the analysis room, the reference store, the lead researcher's office.
@@ -136,9 +137,14 @@ export type FurnitureKind =
   | 'commsConsole'
   | 'captainsChair'
   | 'emergencySuits'
-  // The research floor's landing (#232).
+  // The research floor's landing (#232), a goods-in bay since #257.
   | 'deliveryCart'
   | 'wardList'
+  | 'goodsShelf'
+  | 'clipboard'
+  | 'maintenanceNotice'
+  // The service chase's maintenance breaker for the corridor (#263).
+  | 'corridorBreaker'
   // The rooms off its corridor (#233): the analysis room, the reference store, the lead's office.
   | 'monitorWall'
   | 'workstation'
@@ -254,6 +260,13 @@ const SHAPE: Readonly<Record<FurnitureKind, Shape>> = {
   // ward list pinned flat on the wall.
   deliveryCart: { width: 2, depth: 1, top: 1.1 },
   wardList: { width: 1.6, depth: 0.05, top: 2 },
+  // The goods-in bay (#257): deliveries waiting on wall shelving, nobody sees over it; the signed-for clipboard
+  // and the maintenance notice flat on the wall.
+  goodsShelf: { width: 2.6, depth: 0.7, top: 2.2 },
+  clipboard: { width: 0.3, depth: 0.04, top: 1.6 },
+  maintenanceNotice: { width: 0.7, depth: 0.04, top: 1.9 },
+  // The service chase (#263): the corridor's breaker panel, flat on the wall.
+  corridorBreaker: { width: 1.2, depth: 0.2, top: 2 },
   // The analysis room (#233). A desk's `facing` is the way whoever sits at it looks. The monitor wall, a
   // screen per subject, along the south wall; a workstation, its chair tucked in behind; the lead's desk;
   // the logger, a cabinet with its screen and printer, nobody sees over; the filing cabinets.
@@ -338,6 +351,11 @@ export interface RealWorldRoom {
    * stands on alarm (`underAlarm` in `stealth.ts`) has it.
    */
   alarmLit?: boolean;
+  /**
+   * Breaker circuits cut (#263): their strips are off. Never in a plan: the
+   * room as it stands with a breaker pulled (`circuitOff`) has it.
+   */
+  circuitsOff?: readonly string[];
 }
 
 /** A light strip in the ceiling, over (x, z). */
@@ -349,6 +367,10 @@ export interface Strip {
    * the armoury's, `A`): off while one is still shut in the room's walls.
    */
   whileOpen?: string;
+  /**
+   * On a breaker's circuit (#263): off while the room has it cut (`circuitOff`).
+   */
+  circuit?: string;
   /**
    * An emergency floor light (the pod corridor's, #214), not a ceiling strip:
    * a small lamp in the floor, throwing a small pool.
@@ -451,6 +473,9 @@ const RESEARCH_ROOMS: readonly Furniture[] = [
   { kind: 'plant', x: 53, z: 35, facing: 'north' }
 ];
 
+/** The research floor's corridor's breaker circuit (#263): its two cameras and its night lights. */
+export const CORRIDOR_CIRCUIT = 'corridor';
+
 /** The lab itself, inside the research floor: the room Danilo wakes in. */
 export const LAB_AREA: Area = { x0: 0, z0: 0, x1: 27, z1: 21 };
 
@@ -475,13 +500,23 @@ export const LAB_ROOM: RealWorldRoom = {
     // The way out: deliveries by the door, and a stack screening the vent.
     { kind: 'crates', x: 6.8, z: 17.2, facing: 'south' },
     { kind: 'crates', x: 20.6, z: 17.2, facing: 'west' },
-    // The landing (#232): the pad a drone parks on for the lift, the call panel by the lift's doors (going
-    // down, anyone can press it), a delivery of pod fluid and clean coats on its way to the gowning room,
-    // the rota and the ward list on the wall: four subjects, one line just flagged.
+    // The goods-in bay (#232, #257): what comes up the lift waits here. The pad a drone parks on for the lift,
+    // the call panel by the lift's doors (going down, anyone can press it), the signed-for clipboard hung by
+    // them; on the east wall the rota and the ward list (four subjects, one line just flagged), the
+    // maintenance notice pinned beside it (the corridor cameras on night mode, their breaker in the chase), the
+    // shelving: pod fluid and folded coats. Under the ward list, out of the way in from the lift, the lift
+    // drone's upstairs charger, where it waits between jobs.
     { kind: 'dronePad', x: 46.5, z: 13.8, facing: 'south' },
-    { kind: 'callPanel', x: 49.2, z: 12.03, facing: 'south' },
-    { kind: 'deliveryCart', x: 51.6, z: 19.6, facing: 'west' },
-    { kind: 'wardList', x: 53.95, z: 16.5, facing: 'west' },
+    { kind: 'callPanel', x: 45.03, z: 13, facing: 'east' },
+    { kind: 'clipboard', x: 45.02, z: 15.6, facing: 'east' },
+    { kind: 'wardList', x: 50.97, z: 13.6, facing: 'west' },
+    { kind: 'maintenanceNotice', x: 50.97, z: 15.3, facing: 'west' },
+    { kind: 'droneCharger', x: 50.45, z: 13.2, facing: 'west' },
+    { kind: 'goodsShelf', x: 50.6, z: 19.6, facing: 'west' },
+    // The service chase's walk-in end (#263): the corridor's breaker on the north wall, in view from its door;
+    // spare cable at the far end.
+    { kind: 'corridorBreaker', x: 37.5, z: 15.1, facing: 'south' },
+    { kind: 'cableSpools', x: 34.2, z: 16.4, facing: 'east' },
     // The gowning room: nobody goes in to the subjects in what they wore at breakfast. Clean coats, a sink,
     // a bin for used coats.
     { kind: 'coatRack', x: 3.4, z: 22.5, facing: 'east' },
@@ -503,12 +538,15 @@ export const LAB_ROOM: RealWorldRoom = {
     // office's. Between them the corridor is dark. The gowning room's light is on a sensor, and stays off.
     { x: 45, z: 7.5 },
     { x: 49.5, z: 16.5 },
-    { x: 16.5, z: 22.5 },
-    { x: 52.5, z: 22.5 }
+    { x: 16.5, z: 22.5, circuit: CORRIDOR_CIRCUIT },
+    { x: 52.5, z: 22.5, circuit: CORRIDOR_CIRCUIT },
+    // The service chase's work light, over its breaker (#263): on its own circuit, not the corridor's.
+    { x: 36, z: 16.5 }
   ],
   finishes: [
     { area: { x0: 42, z0: 6, x1: 48, z1: 9 }, finish: 'service' },
-    { area: { x0: 45, z0: 12, x1: 54, z1: 21 }, finish: 'service' },
+    { area: { x0: 45, z0: 12, x1: 51, z1: 21 }, finish: 'service' },
+    { area: { x0: 33, z0: 15, x1: 39, z1: 18 }, finish: 'service' },
     { area: { x0: 3, z0: 21, x1: 12, z1: 24 }, finish: 'tiles' },
     { area: { x0: 3, z0: 27, x1: 24, z1: 36 }, finish: 'panelling' },
     { area: { x0: 27, z0: 27, x1: 39, z1: 36 }, finish: 'service' },
@@ -603,13 +641,28 @@ export function unlocked(room: RealWorldRoom, doors = 'L'): RealWorldRoom {
   return open;
 }
 
+const circuitRooms = new WeakMap<RealWorldRoom, Map<string, RealWorldRoom>>();
+/**
+ * `room` with breaker circuit `circuit` cut (#263): its strips off, for
+ * anyone looking (`lightAt`), not only as drawn. The same object each time.
+ */
+export function circuitOff(room: RealWorldRoom, circuit: string): RealWorldRoom {
+  if (room.circuitsOff?.includes(circuit)) return room;
+  let byCircuit = circuitRooms.get(room);
+  if (!byCircuit) circuitRooms.set(room, (byCircuit = new Map()));
+  let cut = byCircuit.get(circuit);
+  if (!cut) byCircuit.set(circuit, (cut = { ...room, circuitsOff: [...(room.circuitsOff ?? []), circuit] }));
+  return cut;
+}
+
 const stripsOnByRoom = new WeakMap<RealWorldRoom, readonly Strip[]>();
 /** The room's strips that are on: one that waits on a door is off while that door is still shut. */
 export function stripsOn(room: RealWorldRoom): readonly Strip[] {
   let on = stripsOnByRoom.get(room);
   if (!on) {
     const shut = (door: string) => room.walls.some((row) => row.includes(door));
-    on = (room.strips ?? []).filter(({ whileOpen }) => !whileOpen || !shut(whileOpen));
+    const cut = (circuit: string | undefined) => !!circuit && !!room.circuitsOff?.includes(circuit);
+    on = (room.strips ?? []).filter(({ whileOpen, circuit }) => (!whileOpen || !shut(whileOpen)) && !cut(circuit));
     stripsOnByRoom.set(room, on);
   }
   return on;

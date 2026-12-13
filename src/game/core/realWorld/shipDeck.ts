@@ -412,8 +412,8 @@ export const DECK_ESCAPE: EscapePlan = {
   lift: {
     deck: { car: DECK_CAR, doors: { x: 19.5, z: 13.5 }, pad: { x: 16.5, z: 13.7 }, park: { x: 24, z: 13.5 } },
     upper: { car: LAB_ROOM.liftCar!, doors: { x: 46.5, z: 10.5 }, pad: { x: 46.5, z: 13.8 }, park: { x: 45, z: 7.5 } },
-    // On the landing's north wall, by the lift's doors, at hand height.
-    panel: { x: 49.2, y: 1.3, z: 12.08 },
+    // On the goods-in bay's west wall, beside the lift's doors (in view as they open, #271), at hand height.
+    panel: { x: 45.08, y: 1.3, z: 13 },
     checkpoint: 'lobby'
   },
   // The logger's screen upstairs (#233): on its cabinet, by the analysis room's door, facing west.
@@ -441,7 +441,10 @@ export const DECK_ESCAPE: EscapePlan = {
         period: 12,
         start: 6
       }
-    ]
+    ],
+    // The corridor's maintenance breaker in the service chase (#263): its handle, on the panel's face. Pulled,
+    // the corridor's two cameras and its night lights go off for 40 s, then come back on.
+    breaker: { handle: { x: 37.65, y: 1.55, z: 15.25 }, seconds: 40 }
   },
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.
@@ -507,6 +510,8 @@ export const DECK_ESCAPE: EscapePlan = {
         { x: 15.2, z: 7.6, wait: 1.5 }
       ],
       sweepSeconds: 25,
+      // The goods-in bay's charger (#257), under the ward list: parked on it, facing out, between jobs.
+      charger: { x: 50.35, z: 13.2, wait: 12, look: WEST },
       labDoor: { x: 10.5, z: 19.5 }
     }
   },

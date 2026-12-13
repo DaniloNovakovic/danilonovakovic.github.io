@@ -26,6 +26,8 @@ export interface EscapeRecord {
   searches: number;
   /** Times it went back to `calm`, coming down on its own or called off from a terminal. */
   standDowns: number;
+  /** Times the corridor's breaker upstairs was pulled (#263): to the ship, a power fault. */
+  powerFaults: number;
 }
 
 /** The logger, upstairs (#233): its screen, in the research floor's own coordinates. */
@@ -39,7 +41,14 @@ export const startRecord = (guards: readonly GuardPlan[]): EscapeRecord => ({
   stunned: guards.map(() => false),
   alarms: 0,
   searches: 0,
-  standDowns: 0
+  standDowns: 0,
+  powerFaults: 0
+});
+
+/** The corridor's breaker pulled (#263): the ship's sensors log a power fault. */
+export const recordPowerFault = (record: EscapeRecord): EscapeRecord => ({
+  ...record,
+  powerFaults: record.powerFaults + 1
 });
 
 /** A shot fired: `target` the alien it hit (null for none), `stunned` whether that left it stunned. */
@@ -78,7 +87,7 @@ type FixedLine = 'header' | 'woke' | 'vent' | 'deck' | 'armed' | 'noStuns' | 'co
 /** One line of the log, as data: the runtime words it. */
 export type LogLine =
   | { line: FixedLine }
-  | { line: 'shots' | 'alarms' | 'searches' | 'standDowns'; count: number }
+  | { line: 'shots' | 'alarms' | 'searches' | 'standDowns' | 'powerFaults'; count: number }
   | { line: 'stunned' | 'struck' | 'letBe'; who: Subject }
   | { line: 'cameraDead'; camera: string };
 
@@ -100,7 +109,7 @@ const alienLine = (record: EscapeRecord, i: number): AlienLine =>
 /**
  * The log of this escape, in order: how it began (always, since the logger
  * is reached only after it), the blaster taken, the shots, the aliens
- * stunned and those hit but standing, the cameras shot dead, the alarms (and
+ * stunned and those hit but standing, the cameras shot dead, the corridor's power faults (#263), the alarms (and
  * the searches and stand-downs after them), the aliens left alone, a line when nobody was stunned, and that it goes on.
  */
 export function escapeLog(plan: EscapePlan, { armed, record, cameras, upstairsCameras }: Escape): LogLine[] {
@@ -115,6 +124,7 @@ export function escapeLog(plan: EscapePlan, { armed, record, cameras, upstairsCa
   const dead = (plans: EscapePlan['hack']['cameras'], states: Escape['cameras']): LogLine[] =>
     plans.filter((_, i) => states[i].state === 'dead').map(({ id }) => ({ line: 'cameraDead', camera: id }));
   lines.push(...dead(plan.hack.cameras, cameras), ...dead(plan.upstairs.cameras, upstairsCameras));
+  if (record.powerFaults) lines.push({ line: 'powerFaults', count: record.powerFaults });
   for (const line of ['alarms', 'searches', 'standDowns'] as const)
     if (record[line]) lines.push({ line, count: record[line] });
   lines.push(...byLine('letBe'));

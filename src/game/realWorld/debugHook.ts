@@ -9,10 +9,13 @@ import {
   hit,
   hurtLevel,
   isDowned,
+  LAB_ROOM,
   meterOf,
   quietLeft,
   screenOf,
   SHIP_DECK,
+  startExplorer,
+  startSearch,
   taskProgress,
   volley,
   type AlertLevel,
@@ -189,6 +192,12 @@ export interface RealWorldDebugState {
  * what's given changes. The rules take it from there on the next `step()`.
  */
 export interface RealWorldStage {
+  /**
+   * By guard index: brought up to the research floor (#257, #263), standing
+   * here and searching round it, as an officer answering an alarm up there
+   * would. Room-local metres of the research floor.
+   */
+  upstairs?: Record<number, { x: number; z: number; yaw?: number }>;
   /** The ship's alert at this level, its quiet spell just started ('calm' calls it off). */
   shipAlert?: AlertLevel;
   /** By panel id (`post`, `breakRoom`): hacked or not. */
@@ -214,9 +223,11 @@ export interface RealWorldDebugHook {
   /**
    * Move Danilo in the room he's in (room-local metres), standing still;
    * keeps his facing when `yaw` (and `pitch`, up is +) are omitted. Under
-   * automation the mouse can't look, so this is how a check aims.
+   * automation the mouse can't look, so this is how a check aims. `floor`
+   * ('deck' or 'upper', the research floor round the lab) moves him to that
+   * floor's room first, in its own metres: how a check gets upstairs.
    */
-  teleport(x: number, z: number, yaw?: number, pitch?: number): void;
+  teleport(x: number, z: number, yaw?: number, pitch?: number, floor?: Floor): void;
   /**
    * Freeze the game clock: nothing moves until `step()` or `resume()`. No pause
    * card. Look input (a mouse or touch drag) waits, and the next `step()` turns the view by it.
@@ -300,7 +311,25 @@ function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): E
         fled.includes(i) ? { ...guard, state: 'gone', patrol: { ...guard.patrol, moving: false } } : guard
       )
     };
-  return stageRecord(next, stage);
+  return stageRecord(stageUpstairs(plan, next, stage), stage);
+}
+
+/** Each guard `stage.upstairs` names on the research floor where asked, searching round it. */
+function stageUpstairs(plan: EscapePlan, escape: Escape, { upstairs }: RealWorldStage): Escape {
+  if (!upstairs) return escape;
+  const room = plan.upstairs.room;
+  const guards = escape.guards.map((guard, i) => {
+    const at = upstairs[i];
+    if (!at) return guard;
+    const moved: Guard = {
+      ...guard,
+      floor: 'upper',
+      task: null,
+      patrol: { ...guard.patrol, x: at.x, z: at.z, yaw: at.yaw ?? guard.patrol.yaw, moving: false }
+    };
+    return startSearch(room, moved, at, escape.labDoorOpen);
+  });
+  return { ...escape, guards };
 }
 
 /** The logger's record as `stage` leaves it: one laid down stunned was hit, and stunned. */
@@ -439,8 +468,10 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         waking: target.waking()
       };
     },
-    teleport(x, z, yaw, pitch) {
-      const explorer = target.explorer();
+    teleport(x, z, yaw, pitch, floor) {
+      const room = floor === 'upper' ? LAB_ROOM : floor === 'deck' ? SHIP_DECK : null;
+      const now = target.explorer();
+      const explorer = room && room !== now.room ? startExplorer(room) : now;
       target.place({ ...explorer, walker: { x, z, vx: 0, vz: 0 }, fall: null }, yaw, pitch);
     }
   };

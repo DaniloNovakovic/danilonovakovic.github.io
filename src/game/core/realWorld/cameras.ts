@@ -9,7 +9,8 @@ import { hasLineOfFire, noticeRate, sightRange, STEALTH, type Eye } from './stea
  * side to side. They see the way the aliens do, with the same "?" meter
  * (and, in dev mode, pink cone): far in the light, a few steps in the dark. Making Danilo out, a
  * camera stops and stares; full, it raises the ship's alarm itself (`shipAlert`).
- * Hacked from a terminal, it's off for half a minute; shot, it's dead for good.
+ * Hacked from a terminal, it's off for half a minute; its breaker pulled (upstairs, #263), the
+ * same way off, for as long as the breaker keeps it; shot, it's dead for good.
  */
 export const CAMERA = {
   /** Hacked off from a terminal, this long before it comes back on. */
@@ -61,9 +62,9 @@ export const meterOf = (camera: Camera) => (camera.state === 'noticing' ? camera
 /** Whether it's watching: not hacked off or shot. */
 export const isWatching = (camera: Camera) => camera.state === 'sweeping' || camera.state === 'noticing';
 
-/** Hacked off for `CAMERA.offSeconds` (again, if it already was). A dead one stays dead. */
-export const hackCamera = (camera: Camera): Camera =>
-  camera.state === 'dead' ? camera : { state: 'hacked', phase: camera.phase, left: CAMERA.offSeconds };
+/** Hacked off for `seconds` (again, if it already was): from a terminal, or its power cut (#263). A dead one stays dead. */
+export const hackCamera = (camera: Camera, seconds: number = CAMERA.offSeconds): Camera =>
+  camera.state === 'dead' ? camera : { state: 'hacked', phase: camera.phase, left: seconds };
 
 /** Switched back on early (#202): a hacked one sweeps again from where it was. */
 export const switchOnCamera = (camera: Camera): Camera =>
