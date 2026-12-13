@@ -120,11 +120,30 @@ function Card({ message, lines, action, onAction, secondary, onSecondary, dim = 
   );
 }
 
+/** The cards whose only way on is back to the portfolio: the story stop (dimmed over the view), no WebGL, a failed load. */
+function WayBackCard({ status, onGiveUp }: { status: Status; onGiveUp: () => void }) {
+  const text = getMessages().gameShell.realWorld;
+  const messages: Partial<Record<Status, string>> = {
+    toBeContinued: text.flight.toBeContinued,
+    noWebGL: text.noWebGL,
+    loadFailed: text.loadFailed
+  };
+  const message = messages[status];
+  if (!message) return null;
+  return <Card alert message={message} action={text.back} onAction={onGiveUp} dim={status === 'toBeContinued'} />;
+}
+
+/** Back to fullscreen, and the flight on to its next stage (#280). */
+function flyOnIn(flight: FlightHandle | null) {
+  requestFullscreenQuietly();
+  flight?.nextStage();
+}
+
 /** What the flight tells the takeover: paused, downed, a stage's results (#280), the story stop. */
 function flightCallbacks(
   onPausedChange: (paused: boolean) => void,
   setStatus: (status: Status) => void,
-  setResults: (results: StageResults) => void
+  setResults: (results: StageResults | null) => void
 ): FlightCallbacks {
   return {
     onPausedChange,
@@ -239,8 +258,8 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
   };
   /** A results card read (#280): the next stage. */
   const flyOn = () => {
-    requestFullscreenQuietly();
-    (handle.current as FlightHandle | null)?.nextStage();
+    flyOnIn(handle.current as FlightHandle | null);
+    setResults(null);
     setStatus('running');
   };
   const giveUp = () => {
@@ -271,12 +290,9 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           dim
         />
       )}
-      {status === 'results' && <ResultsCard results={results} onFlyOn={flyOn} />}
-      {status === 'toBeContinued' && (
-        <Card alert message={text.flight.toBeContinued} action={text.back} onAction={giveUp} dim />
-      )}
-      {status === 'noWebGL' && <Card alert message={text.noWebGL} action={text.back} onAction={giveUp} />}
-      {status === 'loadFailed' && <Card alert message={text.loadFailed} action={text.back} onAction={giveUp} />}
+      {/* A stage's results (#280): up from onStageCleared until it's read. */}
+      <ResultsCard results={results} onFlyOn={flyOn} />
+      <WayBackCard status={status} onGiveUp={giveUp} />
     </div>
   );
 }

@@ -153,19 +153,24 @@ function firedFrom(pattern: PatternName): Vec[] {
 const SHIP: Vec[] = ACROSS.flatMap((x) => [1, 2, 4, 6].map((y) => ({ x, y })));
 
 describe('always a gap', () => {
-  it.each(DIFFICULTIES)('every pattern, from anywhere, at Danilo anywhere: $label', ({ wave, gentle }) => {
-    const { speed } = paceOf(FLIGHT_HOME, wave, gentle);
-    const closed: string[] = [];
-    for (const pattern of PATTERNS)
-      for (const from of firedFrom(pattern))
-        for (const ship of SHIP)
-          for (const key of [1, 2, 3]) {
-            const lanes = lanesThrough(FLIGHT_HOME, { pattern, from, ship, key, speed });
-            if (!lanes.some(({ x0, x1 }) => x1 - x0 >= FLIGHT_HOME.fire.lane))
-              closed.push(`${pattern} from ${from.x},${from.y} at ${ship.x},${ship.y}`);
-          }
-    expect(closed).toEqual([]);
-  });
+  it.each(DIFFICULTIES)(
+    'every pattern, from anywhere, at Danilo anywhere: $label',
+    ({ wave, gentle }) => {
+      const { speed } = paceOf(FLIGHT_HOME, wave, gentle);
+      const closed: string[] = [];
+      for (const pattern of PATTERNS)
+        for (const from of firedFrom(pattern))
+          for (const ship of SHIP)
+            for (const key of [1, 2, 3]) {
+              const lanes = lanesThrough(FLIGHT_HOME, { pattern, from, ship, key, speed });
+              if (!lanes.some(({ x0, x1 }) => x1 - x0 >= FLIGHT_HOME.fire.lane))
+                closed.push(`${pattern} from ${from.x},${from.y} at ${ship.x},${ship.y}`);
+            }
+      expect(closed).toEqual([]);
+      // Every pattern from every height of every wave of the run (#280): a few seconds of flying shots each.
+    },
+    30_000
+  );
 
   it('the checker finds a wall with no gap closed, and a gap where the wall left one', () => {
     const shut: Pattern = {
