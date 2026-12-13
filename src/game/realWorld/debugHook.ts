@@ -327,6 +327,19 @@ function layDown(plan: EscapePlan, i: number, guard: Guard, at: { x: number; z: 
   return { ...down, patrol: { ...down.patrol, x: at.x, z: at.z, yaw: at.yaw ?? down.patrol.yaw, moving: false } };
 }
 
+/** What guard is busy with: drawing on Danilo or firing, running to raise the alarm, reviving a body. */
+function guardBusy(plan: EscapePlan, guard: Guard): Pick<RealWorldDebugGuard, 'fight' | 'raising' | 'reviving'> {
+  const { task } = guard;
+  return {
+    fight:
+      guard.state === 'drawing' || guard.state === 'firing'
+        ? { phase: guard.state, seconds: guard.fight, shots: volley(guard.fight) }
+        : null,
+    raising: task?.kind === 'raise' ? { panel: plan.alarm.panels[task.panel].id, progress: taskProgress(guard) } : null,
+    reviving: task?.kind === 'revive' ? { body: task.body, progress: taskProgress(guard) } : null
+  };
+}
+
 export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorldDebugHook {
   const plan = DECK_ESCAPE;
   let paused = false;
@@ -374,15 +387,7 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           onBreak: escape.breakTime?.errands[i]?.phase ?? null,
           hits: guard.hits,
           stunned: guard.state === 'stunned',
-          fight:
-            guard.state === 'drawing' || guard.state === 'firing'
-              ? { phase: guard.state, seconds: guard.fight, shots: volley(guard.fight) }
-              : null,
-          raising:
-            guard.task?.kind === 'raise'
-              ? { panel: plan.alarm.panels[guard.task.panel].id, progress: taskProgress(guard) }
-              : null,
-          reviving: guard.task?.kind === 'revive' ? { body: guard.task.body, progress: taskProgress(guard) } : null
+          ...guardBusy(plan, guard)
         })),
         doorOpen: escape.doorOpen,
         cageOpen: escape.cageOpen,
