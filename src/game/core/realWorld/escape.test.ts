@@ -973,6 +973,18 @@ describe('the bridge checkpoint and the bridge (#189, #213)', () => {
     expect(bot.caughtEver).toBe(false);
   });
 
+  it('raises the same hull breach from the bridge’s abandon-ship panel, behind the navigator’s back (#271)', () => {
+    const panel = PLAN.hack.terminals.find(({ id }) => id === 'bridge')!;
+    expect(panel.choices).toEqual(['breach']);
+    const bot = sneak({ escape: { ...startEscape(PLAN), checkpoint: antechamber }, at: { x: 53.5, z: 52.7 } });
+    expect(bot.aimAt(panel.face)).toBe('terminal:bridge');
+    bot.use('terminal:bridge', 1).hack('breach');
+    expect(choiceStatus(bot.escape, 'breach')).toBe('on');
+    expect(crewOf(bot.escape).map(({ state }) => state)).toEqual(['fleeing', 'fleeing', 'fleeing', 'fleeing']);
+    bot.waitUntil((escape) => crewOf(escape).every(({ state }) => state === 'gone'), 60);
+    expect(bot.caughtEver).toBe(false);
+  });
+
   it('launches the pods one by one, as each of the crew gets in', () => {
     const bot = atTheScreen().hack('breach');
     bot.waitUntil((escape) => crewOf(escape).some(({ state }) => state === 'gone'), 60);
