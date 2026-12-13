@@ -167,7 +167,7 @@ export function createDeckCameras(
   const sparkMaterial = new LineBasicMaterial({ color: NIGHT_LAB.strip });
   const sparks = sparkBurst(sparkMaterial, kit.reducedMotion);
   deck.root.add(sparks.lines);
-  const views: CameraView[] = plans.map(({ lens, look }, i) => {
+  const views: CameraView[] = plans.map(({ lens, look }) => {
     const body = securityCamera(kit, look + Math.PI);
     body.root.position.set(lens.x, lens.y, lens.z);
     const cone = sightCone();
