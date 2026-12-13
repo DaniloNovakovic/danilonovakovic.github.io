@@ -110,6 +110,8 @@ describe('real-world debug hook', () => {
       guards: [
         {
           kind: 'researcher',
+          floor: 'deck',
+          liftLeg: null,
           x: 16.2,
           z: 5.3,
           yaw: expect.any(Number),
@@ -126,6 +128,8 @@ describe('real-world debug hook', () => {
         },
         {
           kind: 'officer',
+          floor: 'deck',
+          liftLeg: null,
           x: 16,
           z: 39.6,
           yaw: expect.any(Number),
@@ -143,6 +147,8 @@ describe('real-world debug hook', () => {
         // Up at the bridge (#213): the checkpoint's desk guard (dozing) and runner, the pilot, the navigator.
         ...DECK_ESCAPE.guards.slice(2).map(({ kind, route: { posts } }) => ({
           kind,
+          floor: 'deck',
+          liftLeg: null,
           x: posts[0].x,
           z: posts[0].z,
           yaw: expect.any(Number),

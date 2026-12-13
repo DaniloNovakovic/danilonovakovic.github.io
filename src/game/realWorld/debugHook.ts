@@ -27,6 +27,7 @@ import {
   type EscapePlan,
   type EscapeRecord,
   type Floor,
+  type LiftTrip,
   type LiftDoors,
   type Explorer,
   type Guard,
@@ -76,6 +77,10 @@ export interface RealWorldDebugTarget {
 
 export interface RealWorldDebugGuard {
   kind: GuardKind;
+  /** The floor it's on (#269): an officer can come up by the lift to answer an alarm. */
+  floor: Floor;
+  /** In the lift (#269): which leg of the ride; null when it isn't riding. */
+  liftLeg: LiftTrip['leg'] | null;
   x: number;
   z: number;
   yaw: number;
@@ -350,6 +355,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
         checkpoint: plan.checkpoints[escape.checkpoint]?.id ?? null,
         guards: escape.guards.map((guard, i) => ({
           kind: plan.guards[i].kind,
+          floor: guard.floor,
+          liftLeg: guard.task?.kind === 'lift' ? guard.task.leg : null,
           x: guard.patrol.x,
           z: guard.patrol.z,
           yaw: guard.patrol.yaw,

@@ -100,7 +100,15 @@ export {
   beaconsOf,
   type GuardKind
 } from './stealth';
-export { callFor, isDozing, isFighting, SUSPICIOUS, type Guard, type GuardState } from './guardBehaviour';
+export {
+  callFor,
+  isDozing,
+  isFighting,
+  SUSPICIOUS,
+  type Guard,
+  type GuardState,
+  type LiftTrip
+} from './guardBehaviour';
 export { clearLine } from './hearing';
 export { doorOpenersOn } from './slidingDoors';
 export type { Noise } from './throwables';
