@@ -166,17 +166,19 @@ export function maintenanceNotice(kit: PropKit) {
     g.textBaseline = 'middle';
     g.fillText(MAINTENANCE_NOTICE[0], 128, 27);
     g.fillStyle = '#1a1a1a';
-    g.font = 'bold 30px sans-serif';
+    g.font = 'bold 27px sans-serif';
     MAINTENANCE_NOTICE.slice(1).forEach((line, i) => g.fillText(line, 128, 88 + i * 46));
   });
   const group = new Group();
   group.add(noInk(mesh(new PlaneGeometry(0.64, 0.8), kit.toon(0xffffff, { map }), 0, 1.5, 0.004)));
-  group.add(mesh(new CylinderGeometry(0.02, 0.02, 0.02, 6), kit.toon(0xc0392b), 0, 1.86, 0.01).rotateX(Math.PI / 2));
+  group.add(mesh(new CylinderGeometry(0.02, 0.02, 0.02, 6), kit.toon(0xc0392b), 0.27, 1.87, 0.01).rotateX(Math.PI / 2));
   return group;
 }
 
 /** The breaker's handle (#263), by name: the runtime drops it while the corridor's power is off. */
 export const BREAKER_HANDLE = 'corridorBreakerHandle';
+/** Its status lamp, by name: lit while the power's on. */
+export const BREAKER_LAMP = 'corridorBreakerLamp';
 /** How far the handle swings down, pulled (radians). */
 export const BREAKER_PULLED = 2.6;
 
@@ -202,7 +204,9 @@ export function corridorBreaker(kit: PropKit) {
   });
   group.add(noInk(mesh(new PlaneGeometry(0.9, 0.22), kit.toon(0xffffff, { map }), -0.05, 1.86, 0.062)));
   // Its status lamp: lit while the power's on (the runtime's).
-  group.add(noInk(mesh(new BoxGeometry(0.08, 0.08, 0.03), kit.toon(NIGHT_LAB.fluid), 0.45, 1.86, 0.07)));
+  const lamp = noInk(mesh(new BoxGeometry(0.08, 0.08, 0.03), kit.toon(NIGHT_LAB.fluid), 0.45, 1.86, 0.07));
+  lamp.name = BREAKER_LAMP;
+  group.add(lamp);
   // The handle on its pivot: a hazard-yellow grip, up for on.
   const handle = new Group();
   handle.name = BREAKER_HANDLE;

@@ -34,7 +34,9 @@ const room = LAB_ROOM;
 const notes: Mark[] = [
   { kind: 'note', label: 'freight lift: up from the lobby by the storeroom', x: 44, z: 7.4 },
   { kind: 'note', label: 'call panel: reads a crew tag, or a drone’s', x: 51.4, z: 13.6 },
-  { kind: 'note', label: 'service chase: the vent duct runs inside', x: 31, z: 14 },
+  { kind: 'note', label: 'service chase: the vent duct in its north wall', x: 31, z: 10.6 },
+  { kind: 'note', label: 'goods-in bay: deliveries, the drone’s charger', x: 51.4, z: 21.4 },
+  { kind: 'note', label: 'maintenance notice: cameras on night mode, breaker in the chase', x: 46, z: 19.6 },
   { kind: 'note', label: 'gowning: coat on, hands washed, then the lab', x: 3.6, z: 23.6 },
   { kind: 'note', label: 'viewing window: your smashed pod', x: 15.6, z: 20.6 },
   { kind: 'note', label: 'dark: the night lights are at the doors', x: 31.6, z: 23.6 },
@@ -66,6 +68,18 @@ export const UPPER_DRAFT: BlockoutPlan = {
     })),
     { kind: 'dock', label: 'drone, riding up', x: 46.5, z: 13.8 },
     { kind: 'console', label: 'the logger', x: DECK_ESCAPE.logger.face.x, z: DECK_ESCAPE.logger.face.z },
+    {
+      kind: 'console',
+      label: 'corridor breaker: cameras and night lights off 40 s',
+      x: DECK_ESCAPE.upstairs.breaker.handle.x,
+      z: DECK_ESCAPE.upstairs.breaker.handle.z
+    },
+    {
+      kind: 'dock',
+      label: 'drone charger',
+      x: DECK_ESCAPE.drones.errand.charger.x,
+      z: DECK_ESCAPE.drones.errand.charger.z
+    },
     ...notes
   ],
   focus: { x0: -3, z0: -3, x1: 60, z1: 39 }
@@ -82,7 +96,9 @@ export const UPPER_NOTES = [
   'The lead researcher’s office, the one room about the aliens themselves: the desk in the far corner from the door, its back to the wall, facing the way in; a chair for whoever’s called in; its books; its family’s photo on the desk; the hammer sketches pinned on the wall opposite, where it looks up at them; a conclusion it keeps crossing out, on the whiteboard by its books.',
   'Built (#233), and where the game went past the draft: each workstation has its chair tucked in behind it, and the lead has a chair at each desk; the crossed-out conclusion is on a whiteboard by the bookshelf (where draft 3 noted it), big enough to read from across the room; the analysis room and the office are lit by their furniture (the monitor wall, the desk lamp), not by ceiling strips. Aim at the logger and you step up to its screen, as at the terminals downstairs: it prints this escape from the escape’s own record.',
   'Built (#234): the two cameras on the corridor’s north wall, the west one looking down the corridor at the gowning room’s door, the east one at the office’s. Each door has the corridor’s night light over it (where the draft had one night light mid-corridor, Danilo moved it to the doors: a camera sees only a few steps into the dark), so the middle of the corridor is dark, and so is the way under each camera. Their sweeps leave a clear way through if you time it; shot, one is dead for good. No terminal up here.',
-  'The vent stays as built: its duct runs inside the service chase between the lab and the lift, and the rooms wrap round it.'
+  'The vent stays as built: its duct runs inside the service chase between the lab and the lift, and the rooms wrap round it.',
+  'Built (#257): the landing shrinks to a goods-in bay that fits its job. What comes up the lift waits on wall shelving (pod fluid, folded coats), signed for on the clipboard hung by the lift. The lift drone’s upstairs charger is here (who cleans upstairs): it parks on it between jobs, after its sweep and before it rides down. One hint, pinned by the ward list: a maintenance notice, the corridor cameras on night mode and their breaker in the service chase.',
+  'Built (#263): the chase’s walk-in end, off the corridor through a sliding door by the bay, clear of the duct: the corridor’s maintenance breaker on its north wall, in view from the door, under the chase’s own work light. Pulled, the corridor’s two cameras and its night lights are off for 40 s, then back on; the logger notes a power fault in the corridor. The cause of the notice, and of the dark.'
 ];
 
 export const UPPER_MAP: ShipMap = {

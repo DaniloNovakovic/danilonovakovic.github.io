@@ -92,10 +92,12 @@ export async function openRealWorld(browser, { origin = ORIGIN, query = '?armed=
     step: (seconds) => rw((s) => window.__realWorldDebug.step(s), seconds),
     /** What a frame costs to draw here: median ms, draw calls, triangles, meshes, lights. */
     renderStats: (frames) => rw((f) => window.__realWorldDebug.renderStats(f ?? undefined), frames ?? null),
-    teleport: (x, z, yaw, pitch) =>
+    /** `floor` ('deck' or 'upper') moves Danilo onto that floor first: 'upper' is the research floor round the lab. */
+    teleport: (x, z, yaw, pitch, floor) =>
       rw(
-        ([x, z, yaw, pitch]) => window.__realWorldDebug.teleport(x, z, yaw ?? undefined, pitch ?? undefined),
-        [x, z, yaw ?? null, pitch ?? null]
+        ([x, z, yaw, pitch, floor]) =>
+          window.__realWorldDebug.teleport(x, z, yaw ?? undefined, pitch ?? undefined, floor ?? undefined),
+        [x, z, yaw ?? null, pitch ?? null, floor ?? null]
       ),
     /** Stand at (x, z) and aim the crosshair at guard `i`'s chest; one frame on. */
     aimAt: (i, x, z) =>

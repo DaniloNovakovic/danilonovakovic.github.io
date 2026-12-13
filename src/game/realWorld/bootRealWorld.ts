@@ -50,7 +50,7 @@ import {
 } from '@/game/core/realWorld';
 import { shipOutcome, type ShipOutcome } from '@/game/core/realWorld/flight';
 import { LOGGER_SCREEN_MESH } from './analysisProps';
-import { BREAKER_HANDLE, BREAKER_PULLED } from './landingProps';
+import { BREAKER_HANDLE, BREAKER_LAMP, BREAKER_PULLED } from './landingProps';
 import { createArmoury, type ArmouryText } from './armoury';
 import { buildRoom, showAutoDoors, type BuiltRoom } from './buildRoom';
 import { installRealWorldDebugHook } from './debugHook';
@@ -178,6 +178,7 @@ export function bootRealWorld(
   const lab = buildRoom(LAB_ROOM, reducedMotion);
   /** The corridor's breaker handle in the service chase (#263): down while the corridor's power is off. */
   const breakerHandle = lab.root.getObjectByName(BREAKER_HANDLE);
+  const breakerLamp = lab.root.getObjectByName(BREAKER_LAMP);
   // The deck in two parts, each shown on its own (#189): the bridge checkpoint, the bridge and the pod corridor (#213), and the rest.
   const deck = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: false } });
   const bridge = buildRoom(SHIP_DECK, reducedMotion, { lights: false, part: { area: BRIDGE_AREA, inside: true } });
@@ -461,6 +462,7 @@ export function bootRealWorld(
       const powerOut = corridorPowerOut(escape);
       lab.setStripsOn(CORRIDOR_CIRCUIT, !powerOut);
       if (breakerHandle) breakerHandle.rotation.x = powerOut ? BREAKER_PULLED : 0;
+      if (breakerLamp) breakerLamp.visible = !powerOut;
     }
     if (!onDeck()) {
       held.show(escape.charge, dt, seconds);
