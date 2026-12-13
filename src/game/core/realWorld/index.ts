@@ -96,6 +96,7 @@ export {
   callFor,
   isDozing,
   isFighting,
+  startSearch,
   SUSPICIOUS,
   type Guard,
   type GuardState,

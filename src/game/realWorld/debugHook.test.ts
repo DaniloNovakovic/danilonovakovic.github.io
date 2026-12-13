@@ -410,6 +410,28 @@ describe('real-world debug hook', () => {
     expect(hook.stage({ shipAlert: 'calm' }).shipAlert.level).toBe('calm');
   });
 
+  it('teleports Danilo onto the other floor when given one: upstairs, the research floor round the lab', () => {
+    const world = fakeWorld();
+    const hook = createRealWorldDebugHook(world.target);
+
+    // The goods-in bay, facing the lift's doors.
+    hook.teleport(49.5, 15, 0, 0, 'upper');
+    expect(world.explorer.room).toBe(LAB_ROOM);
+    expect(hook.state().danilo).toEqual({ room: 'lab', x: 49.5, z: 15, yaw: 0, pitch: 0 });
+
+    hook.teleport(20, 22, undefined, undefined, 'deck');
+    expect(world.explorer.room).toBe(SHIP_DECK);
+    expect(hook.state().danilo).toMatchObject({ room: 'deck', x: 20, z: 22 });
+  });
+
+  it('stages an alien upstairs: on the research floor where asked, searching round it', () => {
+    const hook = createRealWorldDebugHook(fakeWorld().target);
+
+    const staged = hook.stage({ upstairs: { 0: { x: 30, z: 22.5, yaw: Math.PI / 2 } } });
+    expect(staged.guards[0]).toMatchObject({ floor: 'upper', x: 30, z: 22.5, state: 'searching' });
+    expect(staged.guards[1].floor).toBe('deck');
+  });
+
   it('stages a body: an alien laid down stunned where asked, and the rules take it from there', () => {
     const hook = createRealWorldDebugHook(fakeWorld().target);
 
