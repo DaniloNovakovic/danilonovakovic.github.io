@@ -711,11 +711,18 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      there).
    - **Cameras.** They sweep slowly with the aliens' "?" meter.
      Full, the camera raises the alarm itself. Hacked off for ~30 s, or shot
-     (1 hit, sparks, gone for good, but loud). **Coverage** (#270): at the
-     terminal that switches them, every camera's coverage is drawn on the
-     floor in green diagonal hatching (seen in its live feed on the screen),
-     so it's never mistaken for an alien's; while one is hacked off, its
-     coverage shows dimmed, so you can see what's open to you. Coverage is
+     (1 hit, sparks, gone for good, but loud). **Coverage** (#270, #292): once
+     Danilo has stepped up to the terminal that switches them (its feeds show
+     him the cameras), every camera's coverage is painted in green diagonal
+     hatching on everything it sees, in the world: floor, walls, doors and
+     props, so it's never mistaken for an alien's. Full strength while it
+     watches, dimmed while it's hacked off, gone once it's shot; never in the
+     terminal's feeds (looking through the camera, you don't need it). A
+     surface counts as seen where someone standing against it would be seen,
+     if it faces the lens and isn't above it (`surfaceCovered` in
+     `core/realWorld/coverage.ts`); the renderer paints it per pixel by the
+     same sum, as a step of the ink pass (`realWorld/coverageOverlay.ts`), apart
+     from the lighting. Coverage is
      the whole sweep: every spot where its look would see you at some point
      of it, from the light you'd stand in, stopped by walls, shut doors and
      anything tall, through interior glass (`cameraCoverage` in
