@@ -101,6 +101,7 @@ export const gameShellMessages = {
       titles: {
         corridor: 'CORRIDOR SECURITY',
         antechamber: 'BRIDGE SECURITY',
+        bridge: 'ABANDON SHIP',
         pa: 'PA · BREAK ROOM',
         logger: 'LOGGER · SENSOR RECORD'
       },

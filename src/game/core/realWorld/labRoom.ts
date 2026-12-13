@@ -507,8 +507,8 @@ export const LAB_ROOM: RealWorldRoom = {
     // shelving: pod fluid and folded coats. Under the ward list, out of the way in from the lift, the lift
     // drone's upstairs charger, where it waits between jobs.
     { kind: 'dronePad', x: 46.5, z: 13.8, facing: 'south' },
-    { kind: 'callPanel', x: 49.2, z: 12.03, facing: 'south' },
-    { kind: 'clipboard', x: 45.03, z: 14.9, facing: 'east' },
+    { kind: 'callPanel', x: 45.03, z: 13, facing: 'east' },
+    { kind: 'clipboard', x: 45.02, z: 15.6, facing: 'east' },
     { kind: 'wardList', x: 50.97, z: 13.6, facing: 'west' },
     { kind: 'maintenanceNotice', x: 50.97, z: 15.3, facing: 'west' },
     { kind: 'droneCharger', x: 50.45, z: 13.2, facing: 'west' },

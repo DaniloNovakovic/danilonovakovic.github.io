@@ -801,7 +801,13 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      lobby sets the **lobby checkpoint** (ranked below the armoury, so it
      never replaces a later one). The vent's duct still runs inside the
      service chase; its far end passes inside the landing's west wall, drawn
-     from the duct as open.
+     from the duct as open. The car (#256, `liftCar.ts`) is one steel box on
+     both floors: bumper rails, checker plate, a caged light, a tag panel and
+     a floor indicator by each doorway. It has both floors' doorways (the
+     deck's in its west end, the landing's in its south side), so riding never
+     swaps a wall for doors. Its doors show shutting before it leaves; on the
+     way the landings' light slides past the doors' seam and the indicator
+     changes floor halfway (under reduced motion, a cut with the hum).
    - **The rooms off the research floor's corridor** (#233, built to draft 3,
      which now reads them from `LAB_ROOM`). Each a workplace first, with
      sliding doors (`P`). The **analysis room**: the monitor wall (a screen
@@ -820,7 +826,11 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      was stunned; "logging continues". Clinical, never judging; wording in the
      i18n messages, for Danilo's sign-off. The **reference store** (dark): the
      scanning bench by the door (a hammer and a sketchbook, tagged subject
-     3), shelves with an aisle (a teddy beside a rifle, a wedding photo
+     3: what Danilo had on him when taken, scanned long ago, #261; the bench
+     reads as long finished: dust on everything, the ring parked under a dust
+     cover with its lamp off, a yellowed intake tag with a "scanned" tick, and
+     the scan printout by the hammer showing it as a wireframe, the sim's
+     hammer built from it; no readable date, so #141 stays open), shelves with an aisle (a teddy beside a rifle, a wedding photo
      beside a war headline). The **lead's office**: the desk in the far
      corner facing the door, its family's photo, a desk lamp left on (the
      room's one light), a visitor's chair, a bookshelf, a plant, the hammer

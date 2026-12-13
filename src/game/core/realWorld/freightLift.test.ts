@@ -12,7 +12,7 @@ import {
   type Escape
 } from './escape';
 import { floorOf, rideLift, startExplorer, stepExplorer, type Explorer } from './explorer';
-import { liftOpenAt } from './freightLift';
+import { carOpenings, LIFT_RIDE_SECONDS, liftIndicator, liftOpenAt, liftShownOpen, startLift } from './freightLift';
 import { aimedFixture, type Opened } from './interactions';
 import { isInside, LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
@@ -178,7 +178,8 @@ describe('the freight lift', () => {
   });
 
   it('comes up for the landing’s call panel and takes Danilo down to the lobby, a checkpoint', () => {
-    const game = play(firstDroneOut(), LAB_ROOM, { x: 49.2, z: 13.4 });
+    // By the call panel, beside the lift's doors.
+    const game = play(firstDroneOut(), LAB_ROOM, { x: 46.2, z: 13.4 });
     const { panel } = QUIET.lift;
     expect(aimedUpstairs(QUIET, game.escape, viewFrom(game.explorer.walker, panel))).toBe('call');
     game.set(operate(QUIET, game.escape, 'call'));
@@ -221,6 +222,39 @@ describe('the freight lift', () => {
     game.waitUntil(() => game.escape.labDoorOpen, 90);
     game.walk([46.5, 8], [46.5, 11], [46.5, 22.5], [13.5, 22.5], [10.5, 22.5], [10.5, 16.5]);
     expect(isInside({ x0: 3, z0: 3, x1: 24, z1: 18 }, game.explorer.walker.x, game.explorer.walker.z)).toBe(true);
+  });
+});
+
+describe('the car (#256)', () => {
+  it('is the same car on both floors: each floor’s doorway is in its walls on both, at the same spot', () => {
+    const { deck, upper } = carOpenings(QUIET.lift);
+    // The deck's doors in the west end, the landing's in the south side of the east half.
+    expect(deck).toEqual({ x: 0, z: 1.5, out: [-1, 0] });
+    expect(upper).toEqual({ x: 4.5, z: 3, out: [0, 1] });
+    // Same size on both floors, so the same spot in the car is the same spot in its walls.
+    const size = (floor: 'deck' | 'upper') => {
+      const { car } = QUIET.lift[floor];
+      return [car.x1 - car.x0, car.z1 - car.z0];
+    };
+    expect(size('deck')).toEqual(size('upper'));
+  });
+
+  it('shows its doors shutting as soon as it’s off, so they’re shut before it leaves', () => {
+    const game = play(wakeDrone(QUIET, firstDroneOut(), 1));
+    game.walk(...TO_LOBBY);
+    game.waitUntil(() => liftShownOpen(game.escape.lift, 'deck'), 60);
+    game.walk([19.5, 13.3], [22.5, 12.8]);
+    game.waitUntil(() => game.escape.lift.doors === 'closing', 20);
+    expect(liftOpenAt(game.escape.lift)).toBe('deck');
+    expect(liftShownOpen(game.escape.lift, 'deck')).toBe(false);
+  });
+
+  it('changes floor on the indicator halfway up, an arrow the way it’s going, and none once there', () => {
+    const moving = { ...startLift(), floor: 'upper' as const, doors: 'moving' as const };
+    expect(liftIndicator({ ...moving, t: 0.2 })).toEqual({ floor: 'deck', going: 'up' });
+    expect(liftIndicator({ ...moving, t: LIFT_RIDE_SECONDS - 0.2 })).toEqual({ floor: 'upper', going: 'up' });
+    expect(liftIndicator({ ...moving, floor: 'deck', t: 0.2 })).toEqual({ floor: 'upper', going: 'down' });
+    expect(liftIndicator(startLift())).toEqual({ floor: 'deck', going: null });
   });
 });
 

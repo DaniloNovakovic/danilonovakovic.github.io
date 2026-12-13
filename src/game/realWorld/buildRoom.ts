@@ -22,11 +22,9 @@ import {
   autoDoorOpen,
   autoDoorsOf,
   cellAt,
-  distanceTo,
   ductCells,
   finishAt,
   finishSpan,
-  footprintsOf,
   furnitureOf,
   isInside,
   isSolidAt,
@@ -48,13 +46,16 @@ import {
   type AutoDoor,
   type CellCenter,
   type Facing,
-  type Footprint,
   type FurnitureKind,
   type RealWorldMap,
   type RealWorldRoom,
   type Strip,
   type VentDuct,
-  type WallFinish
+  type WallFinish,
+  RIB_DEPTH,
+  RIB_WIDTH,
+  wallRibs,
+  type WallRib
 } from '@/game/core/realWorld';
 import { helm, navConsole, pilotSeat, starField, windowGlass } from './bridgeProps';
 import { buildVent, type LabVent } from './buildVent';
@@ -179,8 +180,6 @@ interface Cell {
   char: string;
   cx: number;
   cz: number;
-  /** Some floor cells get wall ribs, so the ink has shapes to find. */
-  ribbed: boolean;
 }
 
 interface CellMaterials {
@@ -718,16 +717,12 @@ function addFinish(
   root.add(face);
 }
 
-/** How close furniture can be to where a rib would go before the rib is left out. */
-const RIB_CLEARANCE = 0.4;
-
 function addFloorCell(
   root: Group,
   room: RealWorldRoom,
-  { cx, cz, ribbed }: Cell,
+  { cx, cz }: Cell,
   materials: CellMaterials,
-  finish: Material | null = null,
-  against: readonly Footprint[] = []
+  finish: Material | null = null
 ) {
   const map = room.walls;
   for (const side of NEIGHBOURS) {
@@ -740,26 +735,12 @@ function addFloorCell(
     if (wall !== '#') continue;
     const span = finish ? finishSpan(room, cx, cz, side) : 0;
     if (finish) addFinish(root, cx, cz, side, finish, span);
-    // A finish that stops halfway ends at a rib. No rib in front of a vent,
-    // door, cage or monitor: they sit mid-face, where a rib would.
-    if (ribbed || span) addRib(root, cx, cz, side, materials.wall, against);
   }
 }
 
-/** A rib up the wall face from cell (cx, cz) towards `side`, unless furniture stands against it there. */
-function addRib(
-  root: Group,
-  cx: number,
-  cz: number,
-  [dx, dz]: readonly [number, number],
-  material: Material,
-  against: readonly Footprint[]
-) {
-  const x = cx + dx * (CELL / 2 - 0.15);
-  const z = cz + dz * (CELL / 2 - 0.15);
-  // A rib would cut through a notice board or a rack set against the wall.
-  if (against.some((footprint) => distanceTo(footprint, x, z) < RIB_CLEARANCE)) return;
-  const rib = new Mesh(new BoxGeometry(dx ? 0.3 : 0.4, H, dz ? 0.3 : 0.4), material);
+/** A rib up the wall (#271: where `wallRibs` puts them, never in front of anything used). */
+function addRib(root: Group, { x, z, side: [dx] }: WallRib, material: Material) {
+  const rib = new Mesh(new BoxGeometry(dx ? RIB_DEPTH : RIB_WIDTH, H, dx ? RIB_WIDTH : RIB_DEPTH), material);
   rib.position.set(x, H / 2, z);
   root.add(rib);
 }
@@ -1105,6 +1086,8 @@ export interface BuildOptions {
    * between the parts are built in both: each needs them, seen from its side.
    */
   part?: { area: Area; inside: boolean };
+  /** What's used on the walls (#271: a terminal's screen, a panel): no rib goes up in front of it. */
+  keepClear?: readonly CellCenter[];
 }
 
 /**
@@ -1279,7 +1262,6 @@ export function buildRoom(
       }
     }
   };
-  const footprints = footprintsOf(room);
   const finishMaterial = finishMaterials(kit);
   /** How the walls round a floor cell are done up, if its room says. */
   const finishMaterialAt = (x: number, z: number) => {
@@ -1296,17 +1278,22 @@ export function buildRoom(
   };
   map.forEach((row, zi) => {
     [...row].forEach((char, xi) => {
-      const cell = { char, cx: (xi + 0.5) * CELL, cz: (zi + 0.5) * CELL, ribbed: (xi + zi) % 3 === 0 };
+      const cell = { char, cx: (xi + 0.5) * CELL, cz: (zi + 0.5) * CELL };
       if (!keep(cell.cx, cell.cz, char)) return;
       const build = special[char];
       if (build) return build(cell);
       if (char === '#' && ductCrosses(duct, cell.cx, cell.cz)) return addWallFaces(root, map, cell, materials);
       if (isSolidAt(map, cell.cx, cell.cz))
         return addWallCell(root, map, cell, materials, wallFixture(kit, char, monitors));
-      addFloorCell(root, room, cell, materials, finishOf(cell), footprints);
+      // The freight lift's car is lined by its own steel box (`liftCar`, #256): no finish, skirting or ribs behind it.
+      if (room.liftCar && isInside(room.liftCar, cell.cx, cell.cz)) return;
+      addFloorCell(root, room, cell, materials, finishOf(cell));
       gridStrip(cell, xi, zi);
     });
   });
+  for (const rib of wallRibs(whole, options.keepClear)) {
+    if (keep(rib.cell.x, rib.cell.z, cellAt(map, rib.cell.x, rib.cell.z))) addRib(root, rib, materials.wall);
+  }
   const gated = room.strips ? addRoomStrips(root, room.strips, materials.strip, tinted) : new Map<string, Group>();
   const tintLight = lightTinter(tinted);
   addFurniture(root, room, kit);

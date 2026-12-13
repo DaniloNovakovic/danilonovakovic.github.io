@@ -78,7 +78,9 @@ const DECK_CAR = { x0: 21, z0: 12, x1: 27, z1: 15 };
  *   onto the pod corridor.
  * - **the bridge** (#213, #214), further east: the ops room, its north wall
  *   glass (`G`) onto the pod corridor, the navigator's console against it,
- *   comms with a message waiting for the captain, and the captain's empty
+ *   comms with a message waiting for the captain, the abandon-ship panel
+ *   (#271: the same hull breach as the checkpoint's) on the wall facing the
+ *   glass, and the captain's empty
  *   chair with its back to the cockpit bulkhead; the cockpit forward of it
  *   behind its own door, the pilot in the pilot seat before a window of stars
  *   (`W`), its back to the door.
@@ -410,8 +412,8 @@ export const DECK_ESCAPE: EscapePlan = {
   lift: {
     deck: { car: DECK_CAR, doors: { x: 19.5, z: 13.5 }, pad: { x: 16.5, z: 13.7 }, park: { x: 24, z: 13.5 } },
     upper: { car: LAB_ROOM.liftCar!, doors: { x: 46.5, z: 10.5 }, pad: { x: 46.5, z: 13.8 }, park: { x: 45, z: 7.5 } },
-    // On the landing's north wall, by the lift's doors, at hand height.
-    panel: { x: 49.2, y: 1.3, z: 12.08 },
+    // On the goods-in bay's west wall, beside the lift's doors (in view as they open, #271), at hand height.
+    panel: { x: 45.08, y: 1.3, z: 13 },
     checkpoint: 'lobby'
   },
   // The logger's screen upstairs (#233): on its cabinet, by the analysis room's door, facing west.
@@ -538,7 +540,11 @@ export const DECK_ESCAPE: EscapePlan = {
       { id: 'corridor', face: { x: 3.08, y: 1.3, z: 49.5 }, choices: ['cameras', 'door', 'alarm'] },
       // The checkpoint's damage-control panel (#213), by the bulkhead door, as ships keep them, in the dark:
       // the hull-breach alarm, and the alarm system.
-      { id: 'antechamber', face: { x: 36.08, y: 1.3, z: 46.4 }, choices: ['breach', 'alarm'] }
+      { id: 'antechamber', face: { x: 36.08, y: 1.3, z: 46.4 }, choices: ['breach', 'alarm'] },
+      // The bridge's abandon-ship panel (#271), where the crew in command would raise it: in the ops room, on
+      // its south wall between comms and the captain's chair, across from the glass and the pods beyond it. In
+      // view from both its doors. The same hull breach as the checkpoint's panel.
+      { id: 'bridge', face: { x: 53.5, y: 1.3, z: 53.92 }, choices: ['breach'] }
     ],
     cameras: [
       // They guard what matters to the crew (#211): the west one, on the spine's north wall, the service
