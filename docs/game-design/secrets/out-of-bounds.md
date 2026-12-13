@@ -826,7 +826,11 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      was stunned; "logging continues". Clinical, never judging; wording in the
      i18n messages, for Danilo's sign-off. The **reference store** (dark): the
      scanning bench by the door (a hammer and a sketchbook, tagged subject
-     3), shelves with an aisle (a teddy beside a rifle, a wedding photo
+     3: what Danilo had on him when taken, scanned long ago, #261; the bench
+     reads as long finished: dust on everything, the ring parked under a dust
+     cover with its lamp off, a yellowed intake tag with a "scanned" tick, and
+     the scan printout by the hammer showing it as a wireframe, the sim's
+     hammer built from it; no readable date, so #141 stays open), shelves with an aisle (a teddy beside a rifle, a wedding photo
      beside a war headline). The **lead's office**: the desk in the far
      corner facing the door, its family's photo, a desk lamp left on (the
      room's one light), a visitor's chair, a bookshelf, a plant, the hammer
