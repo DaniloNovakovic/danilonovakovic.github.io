@@ -136,7 +136,7 @@ describe('the fire button and its heat (#276)', () => {
 
   it('held, it fires at once and then every `every` seconds, each shot heating it', () => {
     const first = stepFlight(QUIET, startFlight(), FIRING, DT);
-    expect(first.events).toContainEqual({ type: 'fired' });
+    expect(first.events).toContainEqual({ type: 'fired', weapon: 'stun' });
     expect(first.flight.heat).toBeCloseTo(perShot);
     const { flight, events } = fly(first.flight, 1, FIRING, { plan: QUIET });
     const fired = count(events, 'fired');
@@ -173,8 +173,8 @@ describe('the fire button and its heat (#276)', () => {
       powerUps: { ...flight.powerUps, left: { ...flight.powerUps.left, coffee: 30 } }
     });
     const { events } = fly(coffee(startFlight()), 30, FIRING, { plan: QUIET, until: (now) => now.locked > 0 });
-    expect(FLIGHT_HOME.powerUps.coffee.heat).toBeGreaterThan(perShot);
-    expect(count(events, 'fired')).toBe(Math.ceil(1 / FLIGHT_HOME.powerUps.coffee.heat - 1e-9));
+    expect(FLIGHT_HOME.powerUps.coffee.heat).toBeGreaterThan(1);
+    expect(count(events, 'fired')).toBe(Math.ceil(1 / (FLIGHT_HOME.powerUps.coffee.heat * perShot) - 1e-9));
     expect(count(events, 'fired')).toBeLessThan(toFull);
   });
 
@@ -317,7 +317,7 @@ describe('the field holds only so much', () => {
     for (let t = 0; t < 10; t += DT) {
       now = stepFlight(plan, now, held(Math.sign(Math.sin(t * 3)), 0), DT).flight;
       if (now.phase === 'downed') now = tryAgain(now, plan);
-      expect(now.shots.length).toBeLessThanOrEqual(most.stroke);
+      expect(now.shots.filter(({ kind }) => kind === 'stroke').length).toBeLessThanOrEqual(most.stroke);
       expect(now.incoming.filter(({ kind }) => kind === 'spiky').length).toBeLessThanOrEqual(most.spiky);
     }
   });

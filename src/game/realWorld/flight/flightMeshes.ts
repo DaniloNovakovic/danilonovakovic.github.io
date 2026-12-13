@@ -179,6 +179,48 @@ export const shotMesh = () => {
 };
 
 /**
+ * Danilo's other weapons' shots (#278), in the same white pen, each its own
+ * shape so they read apart without colour: the mop's swipe a short curved
+ * smear (bristle ticks along it), coffee's drip a little teardrop, the
+ * searchlight lance's beam a long double rule. Each faces up the field (-z),
+ * on a pivot the view turns the way it flies.
+ */
+export function mopSwipe() {
+  const root = new Group();
+  const arc = noInk(new Mesh(new TorusGeometry(0.26, 0.04, 4, 12, Math.PI * 0.7), glow(FLIGHT_COLOURS.shot)));
+  // Flat on the field, bowed forward (up the field).
+  arc.rotation.set(-Math.PI / 2, 0, Math.PI * 0.15);
+  arc.position.z = 0.18;
+  root.add(arc);
+  for (const angle of [0.3, 0.5, 0.7].map((turn) => turn * Math.PI)) {
+    const tick = noInk(new Mesh(new BoxGeometry(0.03, 0.03, 0.14), glow(FLIGHT_COLOURS.shot)));
+    tick.position.set(Math.cos(angle) * 0.26, 0, 0.18 - Math.sin(angle) * 0.26 + 0.09);
+    tick.rotation.y = Math.PI / 2 - angle;
+    root.add(tick);
+  }
+  return root;
+}
+
+export function coffeeDrip() {
+  const root = new Group();
+  root.add(noInk(new Mesh(new SphereGeometry(0.09, 8, 6), glow(FLIGHT_COLOURS.shot))));
+  // The point trails behind it.
+  const tail = noInk(new Mesh(new ConeGeometry(0.085, 0.2, 8), glow(FLIGHT_COLOURS.shot)));
+  tail.rotation.x = -Math.PI / 2;
+  tail.position.z = 0.13;
+  root.add(tail);
+  return root;
+}
+
+export function lanceBeam() {
+  const root = new Group();
+  for (const x of [-0.07, 0.07]) {
+    root.add(place(noInk(new Mesh(new BoxGeometry(0.035, 0.02, 1.7), glow(FLIGHT_COLOURS.shot))), x));
+  }
+  return root;
+}
+
+/**
  * A soft shot (#240): a smooth round blot of hot pink in a pen ring, the ring
  * turned to face a camera tilted `tilt` radians down. The blaster stuns it out of the air.
  */

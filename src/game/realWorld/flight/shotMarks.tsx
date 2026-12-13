@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   windUpsSeen,
   type Flight,
+  type EnemyShot,
   type FlightPlan,
   type Projectile,
   type ProjectileKind
@@ -27,8 +28,8 @@ const star = (cx: number, cy: number, r: number) =>
     return `${cx + Math.cos(angle) * reach},${cy + Math.sin(angle) * reach}`;
   }).join(' ');
 
-/** Each kind's shape, about `r` across, at (`cx`, `cy`). Danilo's own stroke isn't drawn here. */
-const SHAPES: Record<Exclude<ProjectileKind, 'stroke'>, (cx: number, cy: number, r: number) => ReactNode> = {
+/** Each kind's shape, about `r` across, at (`cx`, `cy`). Danilo's own shots aren't drawn here. */
+const SHAPES: Record<EnemyShot, (cx: number, cy: number, r: number) => ReactNode> = {
   /** A pink blot in a pen ring: the blaster can shoot it down. */
   soft: (cx, cy, r) => (
     <>
@@ -62,6 +63,8 @@ const SHAPES: Record<Exclude<ProjectileKind, 'stroke'>, (cx: number, cy: number,
   )
 };
 
+const isEnemyShot = (kind: ProjectileKind): kind is EnemyShot => kind in SHAPES;
+
 interface Scale {
   sx(x: number): number;
   sy(y: number): number;
@@ -71,7 +74,7 @@ interface Scale {
 export function ShotMark({ p, r, sx, sy }: { p: Projectile; r: number } & Scale) {
   const { x, y, vx, vy } = p;
   const colour = p.kind === 'soft' ? SOFT_CSS : HARD_CSS;
-  const shape = p.kind === 'stroke' ? null : SHAPES[p.kind](sx(x), sy(y), r);
+  const shape = isEnemyShot(p.kind) ? SHAPES[p.kind](sx(x), sy(y), r) : null;
   return (
     <g>
       <line x1={sx(x)} y1={sy(y)} x2={sx(x - vx * 0.3)} y2={sy(y - vy * 0.3)} stroke={colour} strokeOpacity={0.5} />

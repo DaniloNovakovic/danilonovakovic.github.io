@@ -23,6 +23,7 @@ export {
   FLIGHT_HOME,
   slotAt,
   sweepPath,
+  type DanilosShot,
   type Dive,
   type Enemy,
   type EnemyShot,
@@ -32,7 +33,8 @@ export {
   type ProjectileKind,
   type SearchlightPlan,
   type Vec,
-  type WaveName
+  type WaveName,
+  type WeaponName
 } from './flightPlan';
 export {
   holdFire,
@@ -47,6 +49,7 @@ export {
 } from './patterns';
 export { flyProjectiles, type Projectile } from './projectiles';
 export { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, type Drop, type PowerUps } from './powerUps';
+export { levelOf, owned, volley, WEAPONS, type Arsenal, type WeaponDrop } from './weapons';
 export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
 // Getting hit is OB4's meter.
 export { hurtLevel, type Hurt } from '../shootBack';

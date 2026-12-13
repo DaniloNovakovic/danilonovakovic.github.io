@@ -259,10 +259,12 @@ describe('picking one up', () => {
 describe('coffee', () => {
   const fired = (flight: Flight, seconds: number) => count(fly(flight, seconds).events, 'fired');
 
-  it('the blaster fires every `coffee.every` seconds instead of every `blaster.every`', () => {
+  it('the weapon held fires `coffee.pace` times as often apart: faster', () => {
     const start = startFlight(SHIP_SKIPPED, CALM);
     expect(fired(start, 1.9)).toBe(1 + Math.floor(1.9 / FLIGHT_HOME.blaster.every));
-    expect(fired(boosted(start, 'coffee'), 1.9)).toBe(1 + Math.floor(1.9 / P.coffee.every));
+    expect(fired(boosted(start, 'coffee'), 1.9)).toBe(
+      1 + Math.floor(1.9 / (P.coffee.pace * FLIGHT_HOME.blaster.every))
+    );
   });
 
   it('lasts `coffee.seconds`, then the blaster is back to its own pace', () => {
@@ -372,7 +374,9 @@ describe('the field holds only so much', () => {
   it('room for every shot in the air with coffee and the wide stun on together', () => {
     const { field, blaster, projectiles } = FLIGHT_HOME;
     const flying = field.depth / blaster.speed;
-    expect(projectiles.stroke.most).toBeGreaterThanOrEqual(3 * (Math.floor(flying / P.coffee.every) + 1));
+    expect(projectiles.stroke.most).toBeGreaterThanOrEqual(
+      3 * (Math.floor(flying / (P.coffee.pace * blaster.every)) + 1)
+    );
   });
 
   it('never more drops than that, whatever goes', () => {
