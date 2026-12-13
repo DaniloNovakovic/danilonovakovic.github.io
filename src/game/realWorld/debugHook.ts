@@ -27,6 +27,7 @@ import {
   type EscapePlan,
   type EscapeRecord,
   type Floor,
+  type Lift,
   type LiftTrip,
   type LiftDoors,
   type Explorer,
@@ -201,6 +202,11 @@ export interface RealWorldStage {
   /** For the logger (#233): shots fired, and times the ship went up to alarm, so far. */
   shots?: number;
   alarms?: number;
+  /**
+   * The freight lift (#256) as given, its state's clock from 0: `{ doors: 'open' }` stands it open where it is;
+   * `{ doors: 'closing', going: true }` takes whoever's in the car to the other floor.
+   */
+  lift?: Partial<Pick<Lift, 'floor' | 'doors' | 'going' | 'called'>>;
 }
 
 export interface RealWorldDebugHook {
@@ -267,6 +273,7 @@ const stagedAlert = (level: AlertLevel): Escape['shipAlert'] => (level === 'calm
 function stageEscape(plan: EscapePlan, escape: Escape, stage: RealWorldStage): Escape {
   let next = escape;
   if (stage.shipAlert) next = { ...next, shipAlert: stagedAlert(stage.shipAlert) };
+  if (stage.lift) next = { ...next, lift: { ...next.lift, ...stage.lift, t: 0 } };
   const { panels } = stage;
   if (panels)
     next = { ...next, panelsHacked: plan.alarm.panels.map(({ id }, i) => panels[id] ?? next.panelsHacked[i]) };
