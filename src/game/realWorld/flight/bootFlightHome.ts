@@ -11,17 +11,24 @@ import {
   type Points
 } from 'three';
 import {
+  armsAt,
   droneSeenAt,
   FLIGHT_HOME,
+  mostOf,
+  nextStage,
   podSeenAt,
   saucerSeenAt,
   SHIP_SKIPPED,
+  stageStart,
   startFlight,
   stepFlight,
   tryAgain,
+  waveIn,
   type Flight,
   type FlightEvent,
   type ShipOutcome,
+  type StageName,
+  type StageStats,
   type Vec
 } from '@/game/core/realWorld/flight';
 import { flyingPod } from '../bridgeProps';
@@ -34,6 +41,7 @@ import { makeToon } from '../toon';
 import { mountWebGLCanvas } from '../webglCanvas';
 import { installFlightDebugHook } from './flightDebugHook';
 import { createFlightInput } from './flightInput';
+import { BOSS_HEIGHT, createFlightBosses } from './flightBosses';
 import { createFlightBubbles } from './flightBubbles';
 import { createFlightHud } from './flightHud';
 import { createFlightImpacts, IMPACT_STYLE } from './flightImpacts';
@@ -64,13 +72,24 @@ export interface FlightCallbacks {
   onDowned(): void;
   /** The last wave is cleared: the end of this stretch for now, behind the story stop's card. */
   onCleared(): void;
+  /** A stage is done (#280): everything holds still behind its results card until `nextStage()`. */
+  onStageCleared(results: StageResults): void;
+}
+
+/** A stage's results card (#280): which stage, its stats (no score), and the stage after it. */
+export interface StageResults {
+  stage: StageName;
+  stats: StageStats;
+  next: StageName;
 }
 
 export interface FlightHandle {
   /** Call from a click: unpauses. */
   resume(): void;
-  /** Call from a click once downed: the wave again from its start; `gentle`, with the gentler fire from now on (#279). */
+  /** Call from a click once downed: back to the checkpoint, the stage's start (#280); `gentle`, with the gentler fire from now on (#279). */
   retry(gentle?: boolean): void;
+  /** Call from a click on a results card (#280): the next stage, from its start. */
+  nextStage(): void;
   /** Frees the WebGL context and every listener. */
   dispose(): void;
 }
@@ -82,16 +101,20 @@ export interface FlightOptions {
   crewFled?: boolean;
   /** Start with the gentler fire (#279): fewer enemy shots, slower. */
   gentle?: boolean;
+  /** Dev only: start at this stage (0, the first), with the weapons the earlier ones offer (#280). */
+  stage?: number;
 }
 
-const { field, formation } = FLIGHT_HOME;
+const { field } = FLIGHT_HOME;
+/** The most of each enemy any wave flies at once (#280): the meshes kept ready. */
+const MOST = mostOf(FLIGHT_HOME);
 /** Tilted top-down: about 60° down, from a little behind the ship. */
 const TILT = (60 * Math.PI) / 180;
 /** The camera looks at this far up the field. */
 const LOOK_AT_Y = field.depth * 0.42;
 /** Room left round the field on screen, in metres. */
 const MARGIN = 0.8;
-/** After the wave clears, a beat to see the last drone go before the card. */
+/** After the last wave or a stage's set-piece clears, a beat to see the last ship go before the card. */
 const STORY_BEAT_MS = 1500;
 /** Drones fly a little above the ship's plane; their rotors spin this fast (radians a second). */
 const DRONE_HEIGHT = 0.4;
@@ -100,9 +123,15 @@ const ROTOR_SPIN = 30;
 const SAUCER_HEIGHT = 0.6;
 const POD_HEIGHT = 1.4;
 /** Where each enemy flies, for what flies off it. */
-const ENEMY_HEIGHT = { drone: DRONE_HEIGHT, saucer: SAUCER_HEIGHT, searchlight: SAUCER_HEIGHT } as const;
+const ENEMY_HEIGHT = {
+  drone: DRONE_HEIGHT,
+  saucer: SAUCER_HEIGHT,
+  searchlight: SAUCER_HEIGHT,
+  carrier: BOSS_HEIGHT,
+  core: BOSS_HEIGHT
+} as const;
 /** Where each shooter winds up (#279). */
-const SHOOTER_HEIGHT = { ...ENEMY_HEIGHT, diver: SAUCER_HEIGHT } as const;
+const SHOOTER_HEIGHT = { ...ENEMY_HEIGHT, diver: SAUCER_HEIGHT, boss: BOSS_HEIGHT } as const;
 /** A knocked-out saucer sputters this long, wobbling and sinking away, before it's gone. */
 const SPUTTER = { sink: 1.2, wobble: 0.25 };
 /** Pods tumble (not under reduced motion). */
@@ -152,9 +181,9 @@ export function bootFlightHome(
 
   const toon = makeToon();
   const ship = danilosShip(toon);
-  const drones = Array.from({ length: FLIGHT_HOME.sweep.count }, () => sweepDrone(toon));
+  const drones = Array.from({ length: MOST.drones }, () => sweepDrone(toon));
   const kit: PropKit = { toon, animate: () => {}, reducedMotion };
-  const saucers = Array.from({ length: formation.columns * formation.rows }, () => crewedSaucer(toon));
+  const saucers = Array.from({ length: MOST.saucers }, () => crewedSaucer(toon));
   const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => flyingPod(kit));
   const projectiles = createFlightProjectiles(FLIGHT_HOME, toon, TILT, reducedMotion);
   const telegraphs = createFlightTelegraphs(FLIGHT_HOME, SHOOTER_HEIGHT, TILT, reducedMotion);
@@ -169,7 +198,8 @@ export function bootFlightHome(
   // A weapon chip tapped picks that weapon (#278).
   const weapons = createFlightWeapons(FLIGHT_HOME, host, reducedMotion, (weapon) => input.pick(weapon));
   const impacts = createFlightImpacts(toon, ENEMY_HEIGHT, reducedMotion);
-  playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root);
+  const bosses = createFlightBosses(FLIGHT_HOME, toon, reducedMotion);
+  playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root, bosses.root);
   scene.add(playfield);
   const hud = createFlightHud(host, reducedMotion);
 
@@ -179,9 +209,18 @@ export function bootFlightHome(
   const sounds = createFlightSounds(audio);
 
   const outcome = options.outcome ?? { ...SHIP_SKIPPED, crewFled: !!options.crewFled };
-  let flight: Flight = startFlight(outcome, FLIGHT_HOME, 0, 0, !!options.gentle);
+  // A dev start at a stage (#280) begins at its checkpoint, with the weapons the earlier stages offer.
+  const stage = Math.max(0, Math.min(options.stage ?? 0, FLIGHT_HOME.stages.length - 1));
+  let flight: Flight = startFlight(
+    outcome,
+    FLIGHT_HOME,
+    stageStart(FLIGHT_HOME, stage),
+    0,
+    !!options.gentle,
+    armsAt(FLIGHT_HOME, stage)
+  );
   let paused = false;
-  /** Downed or past the wave: holding still behind a card until a click. */
+  /** Downed, a stage's results, or past the last wave: holding still behind a card until a click. */
   const stopped = () => flight.phase !== 'flying';
   let storyBeat: ReturnType<typeof setTimeout> | undefined;
   /** Metres on the field per CSS pixel, where the ship flies: a drag moves it as far as the thumb went. */
@@ -236,6 +275,7 @@ export function bootFlightHome(
     else if (event.type === 'struck' || event.type === 'knockedOut') impacts.flash(`saucer:${event.saucer}`);
     else if (event.type === 'searchlightStruck' || event.type === 'searchlightOut')
       impacts.flash(`searchlight:${event.searchlight}`);
+    else if (event.type === 'bossStruck' || event.type === 'bossOut') impacts.flash('boss');
     else if (event.type === 'scored') hud.pop(event.at, SAUCER_HEIGHT, event.points);
     else if (event.type === 'hitStop')
       holding = Math.max(holding, reducedMotion ? Math.min(event.seconds, IMPACT_STYLE.reducedHitStop) : event.seconds);
@@ -250,6 +290,14 @@ export function bootFlightHome(
       } else if (event.type === 'cleared') {
         input.release();
         storyBeat = setTimeout(() => callbacks.onCleared(), STORY_BEAT_MS);
+      } else if (event.type === 'stageCleared') {
+        input.release();
+        const results: StageResults = {
+          stage: FLIGHT_HOME.stages[event.stage].name,
+          stats: event.stats,
+          next: FLIGHT_HOME.stages[event.stage + 1].name
+        };
+        storyBeat = setTimeout(() => callbacks.onStageCleared(results), STORY_BEAT_MS);
       }
     }
   };
@@ -312,6 +360,7 @@ export function bootFlightHome(
     const saucer = flight.saucers[s];
     root.visible = false;
     if (!saucer) return;
+    const { formation } = waveIn(FLIGHT_HOME, flight.wave);
     lights.forEach((light, i) => {
       light.material = i % formation.toughness < saucer.hits ? lightOut : lightOn;
     });
@@ -336,6 +385,7 @@ export function bootFlightHome(
     bubbles.show(flight, clock, camera);
     impacts.show(0);
     searchlights.show(flight, dt, clock, impacts.flashOf);
+    bosses.show(flight, clock, impacts.flashOf('boss'));
     powerUps.show(flight, clock);
     weapons.show(flight, clock);
     hud.show(flight, autoFire, clock);
@@ -391,6 +441,13 @@ export function bootFlightHome(
     retry(gentle) {
       if (flight.phase !== 'downed') return;
       flight = tryAgain(flight, FLIGHT_HOME, gentle ?? flight.gentle);
+      holding = 0;
+      impacts.clear();
+      show();
+    },
+    nextStage() {
+      if (flight.phase !== 'results') return;
+      flight = nextStage(flight, FLIGHT_HOME);
       holding = 0;
       impacts.clear();
       show();

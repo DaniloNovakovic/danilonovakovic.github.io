@@ -1,16 +1,21 @@
 import {
   beamSeenAt,
+  bossSeenAt,
   bubbleSeenAt,
   buddySeenAt,
   coneSeenAt,
   droneSeenAt,
   hurtLevel,
+  launchAt,
   podSeenAt,
   POWER_UP_KINDS,
   powerUpSeenAt,
   saucerSeenAt,
   searchlightSeenAt,
+  stagePlanOf,
+  waveOf,
   windUpsSeen,
+  type BossName,
   type EnemyShot,
   type Flight,
   type FlightPhase,
@@ -19,6 +24,8 @@ import {
   type PowerUpKind,
   type WeaponName,
   type Shooter,
+  type StageName,
+  type StageStats,
   type WaveName
 } from '@/game/core/realWorld/flight';
 import { stepInFrames } from '../frameLoop';
@@ -50,10 +57,25 @@ export interface FlightDebugTarget {
 }
 
 export interface FlightDebugState {
-  /** `flying`, `downed` (behind the Try again card) or `cleared` (past the last wave: the story stop). */
+  /** `flying`, `downed` (behind the Try again card), `results` (a stage's card, #280) or `cleared` (past the last wave: the story stop). */
   phase: FlightPhase;
-  /** Which wave is being flown: `droneSweep`, `formation`, then `searchlight`. */
+  /** Which kind of wave is being flown: `droneSweep`, `formation`, `searchlight`, `carrier` or `core`. */
   wave: WaveName;
+  /** Which stage (#280), 0 the first, and its name. */
+  stage: number;
+  stageName: StageName;
+  /** The stage so far, for its results card: knock-outs, hits taken, weapons found. */
+  stats: StageStats;
+  /** The wave's big ship (#280): which, where, hits of its toughness, when it was knocked out, and its launched drones. Null outside its wave. */
+  boss: {
+    name: BossName;
+    x: number;
+    y: number;
+    hits: number;
+    toughness: number;
+    out: number | null;
+    launched: Array<{ x: number; y: number }>;
+  } | null;
   /** Seconds into the wave. */
   t: number;
   /** Danilo's ship, in field metres: `x` across (0 the middle), `y` up the field from his end. */
@@ -187,7 +209,20 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
       const point = ({ x, y }: { x: number; y: number }) => ({ x, y });
       return {
         phase: flight.phase,
-        wave: plan.waves[flight.wave],
+        wave: waveOf(plan, flight.wave).kind,
+        stage: waveOf(plan, flight.wave).stage,
+        stageName: stagePlanOf(plan, flight.wave).name,
+        stats: { ...flight.stats },
+        boss: flight.boss && {
+          name: flight.boss.name,
+          ...point(bossSeenAt(plan, flight)!),
+          hits: flight.boss.hits,
+          toughness: plan.bosses[flight.boss.name].toughness,
+          out: flight.boss.out?.t ?? null,
+          launched: flight.boss.launched.map((launch) =>
+            point(launchAt(plan, plan.bosses[flight.boss!.name], launch, flight.t) ?? launch.from)
+          )
+        },
         t: flight.t,
         ship: { ...flight.ship },
         hurt: {

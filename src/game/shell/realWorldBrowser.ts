@@ -59,12 +59,20 @@ export function devStage(search: string): 'ship' | 'flight' {
 /**
  * Dev only: `&fled=1` on a flight start (`?oob=flight&fled=1`) flies as if the
  * crew had fled the ship by pod, so their pods drift by in the formation;
- * `&gentle=1` starts it with the gentler fire (#279).
+ * `&gentle=1` starts it with the gentler fire (#279); `&stage=2` (1 to 4) starts
+ * at that stage's checkpoint (#280), with the weapons the earlier ones offer.
  */
-export function devFlightOptions(search: string): Pick<FlightOptions, 'crewFled' | 'gentle'> {
+/** `&stage=N`, counting from 1, as the flight's stage index (from 0); none if it isn't a whole number from 1. */
+function stageAsked(query: URLSearchParams): { stage: number } | null {
+  const asked = Number(query.get('stage'));
+  return Number.isInteger(asked) && asked >= 1 ? { stage: asked - 1 } : null;
+}
+
+export function devFlightOptions(search: string): Pick<FlightOptions, 'crewFled' | 'gentle' | 'stage'> {
   const query = new URLSearchParams(search);
   return {
     ...(query.get('fled') === '1' ? { crewFled: true } : {}),
-    ...(query.get('gentle') === '1' ? { gentle: true } : {})
+    ...(query.get('gentle') === '1' ? { gentle: true } : {}),
+    ...(stageAsked(query) ?? {})
   };
 }

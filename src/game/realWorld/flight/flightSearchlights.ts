@@ -2,10 +2,12 @@ import { Color, Group, Vector3, type Camera } from 'three';
 import {
   beamSeenAt,
   coneSeenAt,
+  mostOf,
   searchlightSeenAt,
   type Flight,
   type FlightPlan,
-  type Vec
+  type Vec,
+  waveIn
 } from '@/game/core/realWorld/flight';
 import { CONE_ALERT_OPACITY, CONE_OPACITY, CONE_TINT } from '../sightCone';
 import { NIGHT_LAB, type Toon } from '../toon';
@@ -88,11 +90,12 @@ export function createFlightSearchlights(
   overlay: HTMLElement,
   reducedMotion: boolean
 ): FlightSearchlights {
+  // The cones' shape is the plan's own; how many, and how tough, are each wave's (#280).
   const { searchlight } = plan;
   const root = new Group();
   const lightOn = saucerLightOn();
   const lightOut = saucerLightOut();
-  const views = Array.from({ length: searchlight.count }, () => {
+  const views = Array.from({ length: mostOf(plan).searchlights }, () => {
     const saucer = crewedSaucer(toon);
     saucer.body.add(searchlightLamp());
     const cone = coneFan(searchlight.cone.range, searchlight.cone.halfAngle);
@@ -112,6 +115,7 @@ export function createFlightSearchlights(
     saucer.visible = false;
     view.at = null;
     if (!light) return;
+    const { searchlight } = waveIn(plan, flight.wave);
     lights.forEach((rim, k) => {
       rim.material = lostTo(k, lights.length, light.hits, searchlight.toughness) ? lightOut : lightOn;
     });

@@ -158,11 +158,25 @@ export const gameShellMessages = {
       hintKeys:
         'WASD or arrows to steer · hold Space or click to fire · 1–4, Q/E or the wheel switch weapons · Esc pauses',
       hintTouch: 'Drag anywhere to steer · it fires by itself · tap a weapon to switch',
-      downed: 'Too many hits. The ship shudders, the stars swim… You pull it back together at the start of the wave.',
+      downed: 'Too many hits. The ship shudders, the stars swim… You pull it back together at the start of the stage.',
       /** The accessibility option (#279), offered once downed: fewer enemy shots, slower, from now on. */
       tryGentler: 'Try again, gentler fire',
-      /** The cliffhanger, for now: the drone sweep is cleared. */
-      toBeContinued: 'The last drone pops into scrap. Ahead, stars, and somewhere past them, home. To be continued.'
+      /** The cliffhanger, for now: the mothership's escorts are cleared (#243's mothership comes next). */
+      toBeContinued:
+        'The last escort sputters off into the dark. Ahead, the mothership’s lights, and somewhere past them, home. To be continued.',
+      /** The run's stages (#280), by the plan's names. */
+      stages: {
+        leavingTheShip: 'Leaving the ship',
+        wreckField: 'The wreck field',
+        relayStation: 'The relay station',
+        mothership: 'The mothership'
+      },
+      /** A stage's results card (#280): stats only, no score. */
+      stageCleared: (stage: string) => `${stage}: clear.`,
+      knockOuts: (count: number) => `Knock-outs: ${count}`,
+      hitsTaken: (count: number) => `Hits taken: ${count}`,
+      weaponsFound: (count: number) => `Weapons found: ${count}`,
+      flyOn: (next: string) => `Fly on: ${next}`
     }
   }
 } as const;

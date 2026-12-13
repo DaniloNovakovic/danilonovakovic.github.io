@@ -21,7 +21,7 @@ const realWorld = vi.hoisted(() => {
 });
 vi.mock('@/game/realWorld', () => ({ bootRealWorld: realWorld.boot }));
 const flight = vi.hoisted(() => {
-  const handle = { resume: vi.fn(), retry: vi.fn(), dispose: vi.fn() };
+  const handle = { resume: vi.fn(), retry: vi.fn(), nextStage: vi.fn(), dispose: vi.fn() };
   let callbacks: FlightCallbacks | undefined;
   return {
     handle,
@@ -59,6 +59,7 @@ describe('RealWorldTakeover', () => {
     realWorld.handle.dispose.mockClear();
     flight.boot.mockClear();
     flight.handle.retry.mockClear();
+    flight.handle.nextStage.mockClear();
     flight.handle.dispose.mockClear();
   });
   afterEach(() => {
@@ -146,13 +147,13 @@ describe('RealWorldTakeover', () => {
       expect(flight.handle.dispose).toHaveBeenCalledTimes(1);
     });
 
-    it('downed in the flight, Try again restarts the wave', async () => {
+    it('downed in the flight, Try again restarts the stage (its checkpoint, #280)', async () => {
       withWebGL(true);
       render(<RealWorldTakeover onGiveUp={vi.fn()} />);
       await sitInThePilotSeat();
 
       act(() => flight.callbacks().onDowned());
-      expect(screen.getByRole('alert').textContent).toMatch(/start of the wave/i);
+      expect(screen.getByRole('alert').textContent).toMatch(/start of the stage/i);
       await userEvent.click(screen.getByRole('button', { name: /^try again$/i }));
       expect(flight.handle.retry).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('alert')).toBeNull();
@@ -168,6 +169,28 @@ describe('RealWorldTakeover', () => {
       expect(flight.handle.retry).toHaveBeenCalledWith(true);
       act(() => flight.callbacks().onDowned());
       expect(screen.queryByRole('button', { name: /gentler/i })).toBeNull();
+    });
+
+    it('a stage done, its results card shows stats only (no score), and flies on to the next (#280)', async () => {
+      withWebGL(true);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      await sitInThePilotSeat();
+
+      act(() =>
+        flight.callbacks().onStageCleared({
+          stage: 'wreckField',
+          stats: { knockOuts: 31, hits: 2, weaponsFound: 1 },
+          next: 'relayStation'
+        })
+      );
+      expect(screen.getByText(/the wreck field: clear/i)).toBeTruthy();
+      expect(screen.getByText('Knock-outs: 31')).toBeTruthy();
+      expect(screen.getByText('Hits taken: 2')).toBeTruthy();
+      expect(screen.getByText('Weapons found: 1')).toBeTruthy();
+      expect(screen.queryByText(/score/i)).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: /fly on: the relay station/i }));
+      expect(flight.handle.nextStage).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/clear\./i)).toBeNull();
     });
 
     it('the wave cleared is the story stop for now: to be continued, and the way back', async () => {
@@ -243,5 +266,7 @@ describe('dev start options', () => {
     expect(devFlightOptions('?rw=flight&fled=1')).toEqual({ crewFled: true });
     expect(devFlightOptions('?rw=flight')).toEqual({});
     expect(devFlightOptions('?rw=flight&gentle=1')).toEqual({ gentle: true });
+    expect(devFlightOptions('?rw=flight&stage=3')).toEqual({ stage: 2 });
+    expect(devFlightOptions('?rw=flight&stage=0')).toEqual({});
   });
 });

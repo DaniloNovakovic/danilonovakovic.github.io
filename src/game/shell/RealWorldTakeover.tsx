@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
-import type { FlightHandle, ShipOutcome } from '@/game/realWorld/flight';
+import type { FlightHandle, ShipOutcome, StageResults } from '@/game/realWorld/flight';
 import { getMessages } from '@/shared/i18n';
 import {
   devFlightOptions,
@@ -13,7 +13,7 @@ import {
 
 /** Which stage of the real world is running (ADR-0007, Act 5): the ship, then the flight home. */
 type Stage = 'ship' | 'flight';
-type Status = 'loading' | 'running' | 'paused' | 'caught' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
+type Status = 'loading' | 'running' | 'paused' | 'caught' | 'results' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
@@ -69,6 +69,8 @@ function RunningHud({ hint, crosshair }: { hint: string; crosshair: boolean }) {
 
 interface CardProps {
   message: string;
+  /** Lines under the message (a stage's stats, #280). */
+  lines?: readonly string[];
   action?: string;
   onAction?: () => void;
   /** A quieter second choice under the button (the flight's gentler fire, #279). */
@@ -79,7 +81,7 @@ interface CardProps {
 }
 
 /** A line of text over the black, with at most one button (focused), and maybe a quieter second one. */
-function Card({ message, action, onAction, secondary, onSecondary, dim = false, alert = false }: CardProps) {
+function Card({ message, lines, action, onAction, secondary, onSecondary, dim = false, alert = false }: CardProps) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);
   return (
@@ -88,6 +90,13 @@ function Card({ message, action, onAction, secondary, onSecondary, dim = false, 
       className={`absolute inset-0 flex flex-col items-center justify-center gap-4 px-4 text-center ${dim ? 'bg-[#050505]/70' : ''}`}
     >
       <p className="max-w-md">{message}</p>
+      {lines && (
+        <ul className="flex flex-col gap-1 text-sm">
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       {action && (
         <button
           ref={button}
@@ -128,6 +137,8 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
   const [stage, setStage] = useState<Stage>(firstStage);
   /** What the ship handed the flight at the pilot seat: takeover state, not the store. */
   const outcome = useRef<ShipOutcome | undefined>(undefined);
+  /** The flight's stage just done (#280), for its results card. */
+  const [results, setResults] = useState<StageResults | null>(null);
   const canRun = status !== 'noWebGL';
 
   useEffect(() => {
@@ -162,7 +173,15 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           if (cancelled) return;
           handle.current = bootFlightHome(
             element,
-            { onPausedChange, onDowned: () => setStatus('caught'), onCleared: () => setStatus('toBeContinued') },
+            {
+              onPausedChange,
+              onDowned: () => setStatus('caught'),
+              onCleared: () => setStatus('toBeContinued'),
+              onStageCleared: (done) => {
+                setResults(done);
+                setStatus('results');
+              }
+            },
             { outcome: outcome.current, ...devFlight() }
           );
           break;
@@ -194,6 +213,12 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
     (handle.current as FlightHandle | null)?.retry(gentler || undefined);
     setStatus('running');
   };
+  /** A results card read (#280): the next stage. */
+  const flyOn = () => {
+    requestFullscreenQuietly();
+    (handle.current as FlightHandle | null)?.nextStage();
+    setStatus('running');
+  };
   const giveUp = () => {
     exitFullscreenQuietly();
     onGiveUp();
@@ -219,6 +244,19 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
           onAction={() => tryAgain()}
           secondary={gentlerLabel(stage, gentle, text.flight.tryGentler)}
           onSecondary={() => tryAgain(true)}
+          dim
+        />
+      )}
+      {status === 'results' && results && (
+        <Card
+          message={text.flight.stageCleared(text.flight.stages[results.stage])}
+          lines={[
+            text.flight.knockOuts(results.stats.knockOuts),
+            text.flight.hitsTaken(results.stats.hits),
+            text.flight.weaponsFound(results.stats.weaponsFound)
+          ]}
+          action={text.flight.flyOn(text.flight.stages[results.next])}
+          onAction={flyOn}
           dim
         />
       )}

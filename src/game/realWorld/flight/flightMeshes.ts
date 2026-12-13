@@ -723,3 +723,129 @@ export function dropHalo(radius: number, colour: number) {
   ring.rotation.x = -Math.PI / 2;
   return ring;
 }
+
+/** A big ship's armour plates (#280): they come off hit by hit (`lostTo`), so how worn it is reads without a bar. */
+const BIG_PLATES = 10;
+
+/** A big ship's white hit flash, over its hull. */
+function bigFlash(radius: number) {
+  const flash = noInk(
+    new Mesh(
+      new SphereGeometry(radius, 16, 6),
+      new MeshBasicMaterial({
+        color: FLIGHT_COLOURS.flash,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        fog: false
+      })
+    )
+  );
+  flash.scale.y = 0.3;
+  flash.visible = false;
+  return flash;
+}
+
+/**
+ * The carrier (#280, stage 2's mid-boss): a long hatched hull across the
+ * field, a dark hangar mouth facing Danilo (+z) where its drones come out,
+ * a crewed bridge dome on top, rim lights, and armour plates down its back.
+ * `radius`: its size, for being hit.
+ */
+export function carrierHull(toon: Toon, radius: number) {
+  const root = new Group();
+  const body = new Group();
+  root.add(body);
+  const shell = toon(FLIGHT_COLOURS.saucer);
+  const dark = toon(FLIGHT_COLOURS.saucerDark);
+  const hull = new Mesh(new CapsuleGeometry(radius * 0.42, radius * 1.1, 4, 12), shell);
+  hull.rotation.z = Math.PI / 2;
+  hull.scale.set(1, 1, 0.45);
+  body.add(hull);
+  body.add(place(new Mesh(new BoxGeometry(radius * 0.9, radius * 0.22, radius * 0.18), dark), 0, -0.05, radius * 0.4));
+  body.add(
+    place(new Mesh(new CylinderGeometry(radius * 0.22, radius * 0.3, radius * 0.16, 12), dark), 0, radius * 0.2)
+  );
+  body.add(
+    noInk(
+      place(
+        new Mesh(new SphereGeometry(radius * 0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), glass(INK_TONES.solid, 0.3)),
+        0,
+        radius * 0.28
+      )
+    )
+  );
+  const lights = Array.from({ length: 8 }, (_, i) => {
+    const x = (i / 7 - 0.5) * radius * 1.5;
+    const light = noInk(
+      place(new Mesh(new SphereGeometry(0.1, 6, 4), glow(FLIGHT_COLOURS.saucerLight)), x, 0, radius * 0.24)
+    );
+    body.add(light);
+    return light;
+  });
+  const plates = Array.from({ length: BIG_PLATES }, (_, i) => {
+    const x = ((i % 5) / 4 - 0.5) * radius * 1.2;
+    const plate = place(
+      new Mesh(new BoxGeometry(radius * 0.22, 0.1, radius * 0.16), dark),
+      x,
+      radius * 0.17,
+      i < 5 ? -0.3 : 0.3
+    );
+    body.add(plate);
+    return plate;
+  });
+  const flash = bigFlash(radius * 1.05);
+  body.add(flash);
+  return { root, body, lights, plates, flash };
+}
+
+/**
+ * The relay station's core (#280, stage 3's set-piece): a hatched sphere in
+ * a ring, four spokes out to it, a red eye facing Danilo, lights round the
+ * ring and armour plates on the sphere. `radius`: its size, for being hit.
+ */
+export function stationCore(toon: Toon, radius: number) {
+  const root = new Group();
+  const body = new Group();
+  root.add(body);
+  const shell = toon(FLIGHT_COLOURS.drone);
+  const dark = toon(FLIGHT_COLOURS.droneDark);
+  const ring = new Mesh(new TorusGeometry(radius * 0.85, radius * 0.08, 6, 24), dark);
+  ring.rotation.x = Math.PI / 2;
+  body.add(ring, new Mesh(new SphereGeometry(radius * 0.45, 14, 8), shell));
+  for (const turn of [0, 0.25, 0.5, 0.75]) {
+    const spoke = new Mesh(new BoxGeometry(radius * 0.8, 0.08, 0.14), dark);
+    spoke.rotation.y = turn * Math.PI * 2;
+    spoke.position.set(Math.cos(turn * Math.PI * 2) * radius * 0.6, 0, -Math.sin(turn * Math.PI * 2) * radius * 0.6);
+    body.add(spoke);
+  }
+  body.add(noInk(place(new Mesh(new SphereGeometry(0.16, 8, 6), glow(FLIGHT_COLOURS.lens)), 0, 0, radius * 0.46)));
+  const lights = Array.from({ length: 12 }, (_, i) => {
+    const angle = ((i + 0.5) / 12) * Math.PI * 2;
+    const light = noInk(
+      place(
+        new Mesh(new SphereGeometry(0.09, 6, 4), glow(FLIGHT_COLOURS.saucerLight)),
+        Math.cos(angle) * radius * 0.85,
+        radius * 0.08,
+        Math.sin(angle) * radius * 0.85
+      )
+    );
+    body.add(light);
+    return light;
+  });
+  const plates = Array.from({ length: BIG_PLATES }, (_, i) => {
+    const angle = ((i + 0.5) / BIG_PLATES) * Math.PI * 2;
+    const plate = place(
+      new Mesh(new BoxGeometry(radius * 0.22, 0.08, radius * 0.16), dark),
+      Math.cos(angle) * radius * 0.38,
+      radius * 0.26,
+      Math.sin(angle) * radius * 0.38
+    );
+    plate.rotation.y = -angle;
+    body.add(plate);
+    return plate;
+  });
+  const flash = bigFlash(radius * 0.95);
+  body.add(flash);
+  return { root, body, lights, plates, flash };
+}
