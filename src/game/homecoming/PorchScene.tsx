@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Cicka, Danilo, EDGE_Y, SUN, Wife } from './porchFigures';
+import { Cicka, Danilo, Wife } from './porchFigures';
+import { EDGE_Y, SUN } from './porchGeometry';
 
 /**
  * The porch at dusk (#318), the true ending's one picture, painted like a

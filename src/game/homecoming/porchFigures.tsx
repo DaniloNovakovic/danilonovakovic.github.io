@@ -6,11 +6,6 @@
  * heads, long necks and backs: grown-ups, not cartoons. Nobody is named.
  */
 
-/** Where the low sun sits, so the rim light and the long shadows agree with the sky. */
-export const SUN = { x: 930, y: 512 } as const;
-/** The porch's front edge, where they sit with their feet on the step below. */
-export const EDGE_Y = 722;
-
 interface Paint {
   base: string;
   /** The coloured shadow on the side away from the sun. */
