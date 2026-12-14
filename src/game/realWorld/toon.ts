@@ -32,10 +32,10 @@ export function makeToon(): Toon {
   gradient.needsUpdate = true;
   const shared = new Map<number, MeshToonMaterial>();
   return (color, extra) => {
-    if (extra) return new MeshToonMaterial({ color, gradientMap: gradient, ...extra });
+    if (extra) return new MeshToonMaterial({ color, gradientMap: gradient, dithering: true, ...extra });
     let material = shared.get(color);
     if (!material) {
-      material = new MeshToonMaterial({ color, gradientMap: gradient });
+      material = new MeshToonMaterial({ color, gradientMap: gradient, dithering: true });
       shared.set(color, material);
     }
     return material;

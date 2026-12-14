@@ -11,6 +11,7 @@ import {
   Path,
   PlaneGeometry,
   PointLight,
+  SpotLight,
   RepeatWrapping,
   Shape,
   ShapeGeometry,
@@ -40,7 +41,6 @@ import {
   FLOOR_LIGHT,
   lightShapeOf,
   STRIP,
-  stripLight,
   VENT_CELL,
   type Area,
   type AutoDoor,
@@ -453,18 +453,27 @@ export function glowTexture(
   return texture;
 }
 
-/** A strip's own light: it lights whoever walks under it, and what's near. */
+/**
+ * A strip's own light (#291): a real light shining down and out, falling off
+ * as light does (the inverse square), so it lights the floor under it, the
+ * walls and whatever stands near, brightest close by, and fades out about
+ * where the core's `stripLight` does. A wide downlight, not a bulb: the
+ * walls by the panel aren't washed out, the floor under it is lit. One per
+ * strip: the deck has a few dozen lit at once, so no more.
+ */
 const STRIP_LIGHT = {
-  intensity: 3.2,
-  distance: (STRIP.length / 2 + STRIP.reach) * 1.8,
-  decay: 1.2,
-  y: H - 0.3
+  intensity: 70,
+  distance: (STRIP.length / 2 + STRIP.reach) * 1.6,
+  decay: 2,
+  angle: 0.9,
+  penumbra: 0.9,
+  y: H - 0.1
 };
 /** An emergency floor light's: low and weak, enough to light legs and the floor round it. */
 const FLOOR_LAMP_LIGHT = {
-  intensity: 1.4,
+  intensity: 0.9,
   distance: (FLOOR_LIGHT.length / 2 + FLOOR_LIGHT.reach) * 1.8,
-  decay: 1.2,
+  decay: 2,
   y: 0.3
 };
 
@@ -472,27 +481,16 @@ const FLOOR_LAMP_LIGHT = {
 const CEILING_GLOW = 0.7;
 
 /**
- * Under each strip: the pool of light it throws on the floor, the panel's own
- * shape grown soft (the core's `stripLight`, so what you see is what they see
- * you by); a glow on the ceiling round the panel, so it reads as giving off
- * light every way rather than down a beam; and a real light, so whoever
- * stands in it is lit, and less so the further out they stand. All of
+ * Round each strip: a real light, so the floor, the walls and whoever stands
+ * near are lit, less so the further off (#291: no painted pool on the floor;
+ * the light itself does it), and a glow on the ceiling round the panel, so it
+ * reads as giving off light every way rather than down a beam. All of
  * `strips` are one kind: ceiling strips, or emergency floor lights.
  */
 function addPools(root: Group, strips: readonly Strip[], tinted: Color[]) {
   if (!strips.length) return;
   const emergency = !!strips[0].emergency;
-  const shape = lightShapeOf(strips[0]);
-  const lamp = emergency ? FLOOR_LAMP_LIGHT : STRIP_LIGHT;
-  const poolSize = { width: shape.length + 2 * shape.reach, depth: shape.width + 2 * shape.reach };
-  const pool = new MeshBasicMaterial({
-    map: glowTexture(poolSize.width, poolSize.depth, (dx, dz) => stripLight(dx, dz, shape)),
-    transparent: true,
-    opacity: 0.3,
-    depthWrite: false,
-    blending: AdditiveBlending
-  });
-  const poolGeometry = new PlaneGeometry(poolSize.width, poolSize.depth);
+  const lamp = FLOOR_LAMP_LIGHT;
   const haloSize = { width: STRIP.length + 2 * CEILING_GLOW, depth: STRIP.width + 2 * CEILING_GLOW };
   const halo = new MeshBasicMaterial({
     map: glowTexture(haloSize.width, haloSize.depth, (dx, dz) => {
@@ -506,17 +504,21 @@ function addPools(root: Group, strips: readonly Strip[], tinted: Color[]) {
     blending: AdditiveBlending
   });
   const haloGeometry = new PlaneGeometry(haloSize.width, haloSize.depth);
-  tinted.push(pool.color, halo.color);
+  tinted.push(halo.color);
   for (const { x, z } of strips) {
-    const floor = new Mesh(poolGeometry, pool);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(x, 0.015, z);
-    floor.userData.noInk = true;
-    const light = new PointLight(NIGHT_LAB.strip, lamp.intensity, lamp.distance, lamp.decay);
-    light.position.set(x, lamp.y, z);
+    if (emergency) {
+      const light = new PointLight(NIGHT_LAB.strip, lamp.intensity, lamp.distance, lamp.decay);
+      light.position.set(x, lamp.y, z);
+      tinted.push(light.color);
+      root.add(light);
+      continue;
+    }
+    const { intensity, distance, angle, penumbra, decay, y } = STRIP_LIGHT;
+    const light = new SpotLight(NIGHT_LAB.strip, intensity, distance, angle, penumbra, decay);
+    light.position.set(x, y, z);
+    light.target.position.set(x, 0, z);
     tinted.push(light.color);
-    root.add(floor, light);
-    if (emergency) continue;
+    root.add(light, light.target);
     const ceiling = new Mesh(haloGeometry, halo);
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(x, H - 0.012, z);
