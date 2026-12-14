@@ -15,7 +15,7 @@ const WARM_WHITE = '#fbf3e4';
  */
 const DIVE_STYLE = {
   /** The atmosphere: a pale blue glow in from the edges, this strong at most. */
-  air: { colour: '200, 222, 240', most: 0.7 },
+  air: { colour: '214, 230, 242', most: 0.85 },
   /** Cloud banks: this many, each rushing out from the middle this many times over the dive. */
   clouds: { count: 6, rushes: 2.5, from: 0.3, to: 4.5 },
   /** Under reduced motion: how big the still clouds are, and how strong at most. */
@@ -54,7 +54,7 @@ export function createFlightDive(plan: FlightPlan, host: HTMLElement, reducedMot
   root.dataset.testid = 'flight-dive';
   root.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;';
   const air = document.createElement('div');
-  air.style.cssText = `position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center, rgba(${DIVE_STYLE.air.colour}, 0.15) 30%, rgba(${DIVE_STYLE.air.colour}, 1) 100%);`;
+  air.style.cssText = `position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center, rgba(${DIVE_STYLE.air.colour}, 0.4) 20%, rgba(${DIVE_STYLE.air.colour}, 1) 100%);`;
   const banks = Array.from({ length: DIVE_STYLE.clouds.count }, (_, i) => cloudBank(i));
   const white = document.createElement('div');
   white.style.cssText = `position:absolute;inset:0;opacity:0;background:${WARM_WHITE};`;

@@ -19,7 +19,7 @@ const EARTH_STYLE = {
   /** The approach (#317): it swings to the middle of the view and grows to fill it (`reduced`, under reduced motion: no rush at the screen). */
   fill: { normal: 0.8, reduced: 0.32 },
   tilted: { at: [0.32, 0.8], grown: [0.24, 0.66] },
-  side: { at: [0.7, 0.4], grown: [0.62, 0.3] },
+  side: { at: [0.64, 0.7], grown: [0.58, 0.6] },
   spin: 0.02
 } as const;
 

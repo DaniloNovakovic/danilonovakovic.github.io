@@ -1109,19 +1109,18 @@ than the last, and a new weapon on offer:
 - **Dev:** `?oob=flight&stage=3` starts at stage 3's checkpoint, with the
   weapons the earlier stages offer.
 - **Space as a place** (#275, decided 2026-12-12, built 2026-12-14): each
-  stage is flown somewhere. Earth is a small dot ahead from the start and
-  grows every stage (it reads as getting closer to home), and at the end it
-  **rises into view** under the field (#244, below). Each stage's look and hazard are plan data
-  (`StagePlan.space`: its landmarks, Earth's size, its hazard), drawn far
+  stage is flown somewhere. Earth comes into view at the relay station and
+  grows steadily from there (**Earth on the way**, #317, below). Each stage's look and hazard are plan data
+  (`StagePlan.space`: its landmarks, its hazard), drawn far
   below the field the way the stars are, so the camera looks down past the
   fight into space:
 
-  | Stage | Landmarks                                                    | Hazard          |
-  | ----- | ------------------------------------------------------------ | --------------- |
-  | 1     | the mothership's silhouette, shrinking away behind           | none (learning) |
-  | 2     | scrap drifting past at three depths                          | wreck chunks    |
-  | 3     | the alien relay station passing below, the Moon passing      | none (gun line) |
-  | 4     | the mothership's escorts, specks against a much bigger Earth | a light nebula  |
+  | Stage | Landmarks                                               | Hazard          |
+  | ----- | ------------------------------------------------------- | --------------- |
+  | 1     | the mothership's silhouette, shrinking away behind      | none (learning) |
+  | 2     | scrap drifting past at three depths                     | wreck chunks    |
+  | 3     | the alien relay station passing below, the Moon passing | none (gun line) |
+  | 4     | the mothership's escorts, specks against a bigger Earth | a light nebula  |
   - **Wreck chunks** (stage 2): four chunks drift slowly down the field
     (1.2 m/s, about half a minute round), wandering a little side to side,
     each coming on at its own time. They can't be destroyed, they **stop
@@ -1139,8 +1138,8 @@ than the last, and a new weapon on offer:
     mothership parts the nebula as it comes (a `fight` wave has no hazard).
   - **Motion**: landmarks pass on the stage's own clock (`Flight.stageT`),
     slower the deeper they are; under reduced motion everything in the
-    backdrop passes at 0.3 times the speed, the end cuts to Earth instead of
-    rising into it, and nothing flashes. The chunks' rules don't change.
+    backdrop passes at 0.3 times the speed, and nothing flashes. The chunks'
+    rules don't change.
   - Code: the rules in `core/realWorld/flight/space.ts` (`stepHazard`, one
     call in `stepFlight`; the nebula's shorter cones in `waveIn`), the view
     in `flight/flightSpace.ts` and `flight/spaceMeshes.ts` (every number in
@@ -1176,7 +1175,9 @@ again start without any.
 pod-shaped hangar and sweeps **tractor beams** across the field. You shoot
 out its beam emitters, never the hull, while it launches small waves and
 scoops up the bubbles. When every emitter is dark it gives up and turns
-away. **Earth rises into view** (#244), and the "To be continued." card comes up.
+away. Earth, there ahead since the relay station, comes on to fill the view,
+and Danilo **dives home** through the clouds to warm white (#317), where the
+homecoming (Act 6) begins.
 
 As built (#243, 2026-12-14; rules in `core/realWorld/flight/mothership.ts`,
 numbers in `plan.mothership`, drawn by `flight/flightMothership.ts` and
@@ -1220,7 +1221,7 @@ numbers in `plan.mothership`, drawn by `flight/flightMothership.ts` and
   fight if they fled in OB4: it wants them all back. A callback, never a threat.
 - **Every emitter dark**, it gives up: its small wave pops, it comes about
   and climbs off up the field over 3 s, the crew slumped in the gallery; then
-  the run's ending, Earth in view (below).
+  the run's ending, the dive home (below).
 - **Fair and readable**: no bullet patterns of its own (the beams and the
   small waves are the fight), nothing flashes, the halos don't breathe under
   reduced motion.
@@ -1231,35 +1232,63 @@ numbers in `plan.mothership`, drawn by `flight/flightMothership.ts` and
   (showing, on, and between beams with a small wave out and pods scooped).
   The scripted pilot in the tests fights it out in about a minute.
 
-**Earth in view** (#244, built 2026-12-14; rules in
-`core/realWorld/flight/ending.ts`, numbers in `plan.ending`). OB5's end and
-its cliffhanger:
+**Earth on the way** (#317, built 2026-12-14; rules in
+`core/realWorld/flight/home.ts`, numbers in `plan.earth`, drawn by
+`flight/flightEarth.ts`). Earth is the destination of the whole flight, not
+something that turns up at the end:
+
+- **It comes into view at the relay station** (stage 3), a speck beside the
+  Moon, and from then on it's always there. Before it, it isn't drawn.
+- **It grows slowly and steadily with how far home Danilo is**
+  (`Flight.homeward`, in waves): that runs at about a wave every 30 s while
+  he flies, never past the end of the wave he's on, three times as fast
+  while it's behind it (after a quick wave). It **never goes back**: results
+  cards hold it, and Try again and a checkpoint keep it where it got. Its
+  size is a function of that alone, from nothing as stage 3 starts to full
+  size (about 6° across) as the last wave ends, so there are no jumps
+  between stages, cards or restarts. A test flies the whole run, Try agains
+  and all, and checks it only ever grows, a little a frame.
+- **It's the farthest layer**: drawn 180 m off along a fixed direction from
+  the camera, past every landmark, so the stars stream past fast, the nebula
+  drifts slowly, and Earth barely slides (a few percent of the screen over
+  the whole way).
+- **Always ahead**, in each camera's direction of travel: tilted top-down
+  (stages 1–4), up-screen and a little right, behind the far end of the
+  field; side-on for the mothership (#243), right of the field (up the field
+  runs left to right) and above it, behind the mothership. One world
+  direction can't be ahead for both cameras (they're 90° apart), so as the
+  camera swings round Earth eases across with it, from one place to the other.
+- **Comfort**: it grows slowly enough to keep under reduced motion.
+
+**The dive home** (#317, built 2026-12-14; rules in
+`core/realWorld/flight/ending.ts`, numbers in `plan.ending`, drawn by
+`flight/flightEarth.ts` and `flight/flightDive.ts`). OB5's end is now OB6's
+opening; the "To be continued." card is gone:
 
 - **Once the mothership has climbed away** the flight is `cleared` and the
-  ending plays itself on its own clock (`Flight.homeT`), about 8 s: the
+  ending plays itself on its own clock (`Flight.homeT`), about 11.5 s: the
   controls let go (nothing fires, the ship holds still), the weapon chips and
-  the heat bar fade out (the score stays), and the camera, still side-on,
-  slowly **pulls back** (over 6 s, eased) to about 2.4 times as far, looking
-  further down past the field, while **Earth rises** from below the frame into
-  the lower two-thirds of the view under Danilo's ship (over 6 s, starting a
-  beat after the camera). The stage's landmarks and the nebula are gone:
-  nothing between Danilo and home.
-- **Then the story stop, `earthInView`**, about a second after Earth has
-  risen: the "To be continued." card over the dimmed view, and **Back to the
-  portfolio**. Its wording (in the i18n messages, `flight.toBeContinued`) is
-  for Danilo's sign-off: "The last emitter gutters out. The mothership comes
-  about, slow and heavy, and lets you go. You ease back in the seat. Below,
-  filling the window: Earth. Home. To be continued." It replaces the
-  temporary stop the mothership's slice ended on.
-- **Comfort**: under reduced motion the camera cuts to the pulled-back view
-  and Earth is already up (the card still waits for the ending's clock);
-  nothing flashes. `Esc` pauses the ending like any other moment of the
+  the heat bar fade out (the score stays), and the camera stays side-on. The
+  stage's landmarks and the nebula are gone: nothing between Danilo and home.
+- **Earth comes on** (from 0.5 s to 6.5 s, eased): it swings to the middle
+  of the view and grows to fill it, the only time it grows fast.
+- **The dive** (5.5 s to 10 s): the atmosphere's pale glow comes in from the
+  edges and banks of soft cloud rush out from the middle past Danilo.
+- **Warm white** (8.5 s to 11 s): it fades to warm white (`#fbf3e4`). The
+  ship is never shown landing.
+- **Then the story stop, `earthInView`**, at 11.5 s, holding on warm white
+  with no card text. The homecoming (#318) mounts the porch scene there;
+  until it does, only a quiet **Back to the portfolio** shows.
+- **Comfort**: under reduced motion nothing rushes. Earth comes on only to
+  about a third of the view, the clouds crossfade in, still, then the white.
+  Nothing flashes. `Esc` pauses the ending like any other moment of the
   flight, and the clock holds while paused.
-- **No afterlife hints**: Earth is just Earth, home (#141 waits for OB6).
-- **Dev**: `__flightDebug.skipToEnd()` stages the mothership turned away, so
-  the next frame begins the ending; `state().ending` reads it (seconds in,
-  how far the camera has pulled back, Earth's rise, the story stop).
-  Storybook: Real World/Flight/Space's **The end / Earth in view**.
+- **Dev**: `__flightDebug.skipToEnd()` stages the mothership turned away
+  with the whole way home flown, so the next frame begins the ending;
+  `state().ending` reads it (seconds in, how far Earth has come on, the
+  dive, the white, the story stop) and `state().earth` Earth on the way
+  (how far home, its size). Storybook: Real World/Flight/Space draws Earth
+  in each stage, and **The end** with Earth filling the view.
 
 **Getting hit.** OB4's rules: about 3 hits, shown as the blue fuzz at the
 screen edges, refilling while unhit. Downed means the tractor beam takes
@@ -1307,8 +1336,8 @@ with rounds, spin, a gap, homing). Who fires what:
 
 **Camera.** Fixed during play, and it moves only between phases
 (NieR-inspired): **tilted top-down** (about 60° down, a little behind the
-ship) for the waves, **side-on** for the mothership, a slow **pull back** for
-Earth in view (#244, above). Under reduced motion it cuts instead of swinging. It works in
+ship) for the waves, **side-on** for the mothership, staying side-on for the
+dive home (#317, above; #244's pull back went with the card). Under reduced motion it cuts instead of swinging. It works in
 portrait and landscape. As built (#243): as the mothership flies in, the
 camera swings round over 2.5 s to the field's side, about 35° down, so up the
 field runs left to right (Danilo on the left, the mothership on the right);
@@ -1362,9 +1391,9 @@ secret milestone:** players who stunned nobody in OB4 get a different way
 home, a dodge-the-ships run with no shooting (inspired by the genre, never a
 copy).
 
-**The afterlife (#141) waits for OB6.** OB5 is a straight flight home with no
-afterlife hints. What Earth _is_ gets settled before OB6, where the ending
-has to say it.
+**The afterlife (#141) is OB6's.** OB5 is a straight flight home with no
+afterlife hints; the dive home's warm white is where OB6's dream begins
+(settled 2026-12-14 in #141).
 
 **How it runs** (Architect, 2026-12-10; ADR-0007). Act 5 is a second stage of
 `RealWorldTakeover`, not a new app mode or a Phaser scene. Sitting in the
@@ -1477,16 +1506,16 @@ These are moods and mechanics. Don't recreate their content.
 Each milestone ships on its own and ends on a cliffhanger. Turn each one into
 GitHub issues (vertical slices) when it's ready to build.
 
-| #       | Milestone         | Ships                                                                                                                                                                                                               | Cliffhanger                 |
-| ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| **OB0** | Paper pass        | Answer the open questions above. Throwaway prototype: low-poly toon first-person look + Three.js fit (#144, #145; the screen-destroyer feel was settled by the #164 build, #143).                                   | —                           |
-| **OB1** | Walk Off the Page | Hobbies left void (Act 1), right-edge bug fixed, Debugging Tools pickup + hidden Backpack slot, point of no return                                                                                                  | Alert; the way back is shut |
-| **OB2** | Breakout          | Through the ransacked Basement up its ladder to the street, evil chick + pigeons with the hammer, screen cracks, layered screen destroyer (Act 3)                                                                   | Falling into black          |
-| **OB3** | Unplugged         | "Wake up" + fullscreen, pod wake-up, the 3D foundation (lazy Three.js chunk, renderer, controls, pause), no-weapon lab escape through vents and shadows (Act 4, steps 1–2)                                          | The blaster, out of reach   |
-| **OB4** | Armed             | Stun blaster, first-person fight through the ship to the control room (Act 4, steps 3–4). **Built** (#184–#189).                                                                                                    | Sitting in the pilot seat   |
-| **OB5** | Flight Home       | Invaders-style shooter in low-poly 3D, waves, power-ups, mothership boss (Act 5). Decided 2026-12-10; a second stage of the real-world takeover. **Built** (#239–#244): four stages, the mothership, Earth in view. | Earth in view               |
-| **OB6** | Homecoming        | Ending scene, credits, true-ending flag (Act 6)                                                                                                                                                                     | — the end                   |
-| —       | Street hint       | Negative-x space left of the `START` sign, first hint                                                                                                                                                               | "The edges aren't finished" |
+| #       | Milestone         | Ships                                                                                                                                                                                                            | Cliffhanger                 |
+| ------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| **OB0** | Paper pass        | Answer the open questions above. Throwaway prototype: low-poly toon first-person look + Three.js fit (#144, #145; the screen-destroyer feel was settled by the #164 build, #143).                                | —                           |
+| **OB1** | Walk Off the Page | Hobbies left void (Act 1), right-edge bug fixed, Debugging Tools pickup + hidden Backpack slot, point of no return                                                                                               | Alert; the way back is shut |
+| **OB2** | Breakout          | Through the ransacked Basement up its ladder to the street, evil chick + pigeons with the hammer, screen cracks, layered screen destroyer (Act 3)                                                                | Falling into black          |
+| **OB3** | Unplugged         | "Wake up" + fullscreen, pod wake-up, the 3D foundation (lazy Three.js chunk, renderer, controls, pause), no-weapon lab escape through vents and shadows (Act 4, steps 1–2)                                       | The blaster, out of reach   |
+| **OB4** | Armed             | Stun blaster, first-person fight through the ship to the control room (Act 4, steps 3–4). **Built** (#184–#189).                                                                                                 | Sitting in the pilot seat   |
+| **OB5** | Flight Home       | Invaders-style shooter in low-poly 3D, waves, power-ups, mothership boss (Act 5). Decided 2026-12-10; a second stage of the real-world takeover. **Built** (#239–#244, #317): four stages, mothership, the dive. | Warm white, then OB6        |
+| **OB6** | Homecoming        | Ending scene, credits, true-ending flag (Act 6)                                                                                                                                                                  | — the end                   |
+| —       | Street hint       | Negative-x space left of the `START` sign, first hint                                                                                                                                                            | "The edges aren't finished" |
 
 The street hint is independent and can ship any time after OB1. Everything else is in order.
 
