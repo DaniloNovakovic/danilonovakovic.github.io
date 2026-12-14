@@ -41,7 +41,7 @@ export const Escorts: Story = {
 };
 
 export const EarthReveal: Story = {
-  name: 'The end / Earth fills the view',
+  name: 'The end / Earth in view',
   args: { stage: 4, seconds: 120, end: true }
 };
 

@@ -13,10 +13,10 @@ const MARGIN = 0.8;
  * Fit the whole field on screen, `w` by `h` CSS pixels, in portrait or
  * landscape, tilted down from behind the ship: the camera goes to
  * `cameraAt`. Returns metres on the field per CSS pixel where the ship
- * flies (a drag moves it as far as the thumb went). Shared by the flight
- * and its backdrop's story (#275), so both see the same.
+ * flies (a drag moves it as far as the thumb went). `aimFlightCamera`'s
+ * starting place.
  */
-export function fitFlightCamera(
+function fitFlightCamera(
   { field }: Pick<FlightPlan, 'field'>,
   camera: PerspectiveCamera,
   cameraAt: Vector3,

@@ -34,7 +34,7 @@ const SPACE_STYLE = {
   /** Earth: ahead, low and to the right, `size` metres of radius for each unit of the stage's `earth`. */
   earth: { at: [20, -56, -84] as const, size: 3.2, grow: 1.5, spin: 0.02 },
   /** The end (#244): Earth rises from below into view, under the field, as the camera pulls back. */
-  reveal: { at: [0, -70, -60] as const, radius: 58 },
+  reveal: { at: [0, -62, -26] as const, radius: 48 },
   /** Stage 1: the mothership, below and behind, shrinking away as Danilo leaves it. */
   mothership: { at: [-16, -24, -6] as const, radius: 10, recede: 0.15, shrink: 20 },
   /** Stage 2: scrap drifting past at three depths, round and round. */
