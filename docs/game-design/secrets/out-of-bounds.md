@@ -1280,8 +1280,7 @@ opening; the "To be continued." card is gone:
 - **Warm white** (8.5 s to 11 s): it fades to warm white (`#fbf3e4`). The
   ship is never shown landing.
 - **Then the story stop, `earthInView`**, at 11.5 s, holding on warm white
-  with no card text. The homecoming (#318) mounts the porch scene there;
-  until it does, only a quiet **Back to the portfolio** shows.
+  with no card, and the homecoming (Act 6, #318) takes over from the white.
 - **Comfort**: under reduced motion nothing rushes. Earth comes on only to
   about a third of the view, the clouds crossfade in, still, then the white.
   Nothing flashes. `Esc` pauses the ending like any other moment of the
@@ -1410,13 +1409,60 @@ not the store.
 
 ### Act 6 — Homecoming (True Ending)
 
-A non-interactive or lightly interactive scene, framed as the **afterlife**:
-Ridge was the memory of the old life, and this is the moment everyone gets to
-share. The ship lands, the art turns back into warm sketch and watercolor, and
-you sit on a porch or rooftop playing guitar with **Cicka** and an unnamed girl
-with long black hair (your wife). No names appear anywhere. Let the player strum along with the
-existing guitar synth if that works. Then: _Thank you for playing._ Credits roll
-in handwriting.
+Decided with Danilo in #141 (2026-12-14), built in #318. **The homecoming is
+the afterlife, shown as a dream**, and never stated: nothing on screen says
+"dream", "afterlife" or whose it is. It reads through soft edges, warm light
+and time not quite moving. A personal scene: Cicka, the cat, is gone; the
+wife is not. It stays warm and tender, never morbid.
+
+- **Entry.** The flight's `earthInView` story stop fades the view to warm
+  white, and the porch shows through it. The ship is never seen landing.
+  (ADR-0007's homecoming amendment: not a takeover stage, its own lazy chunk.)
+- **The porch at dusk**, in a new cozy **watercolour**: a deliberate break
+  back to warmth from the flight's pen on black, still in the sketchbook
+  family (sepia ink lines that wobble a little, paper grain, soft washes with
+  a darker rim where the paint pooled). The house and its lit window and
+  porch lamp on the left, the dusk past the railing (a low sun, two washes of
+  hills, a few fireflies), a mug steaming on the boards. Danilo on the bench
+  with the guitar, his wife beside him (long black hair), and **Cicka**, the
+  pale cat from Ridge. **No names appear**, except Cicka's in the dedication.
+  The view sways very slightly (none under reduced motion). The two sit in
+  the middle of the picture so a phone's portrait crop keeps them.
+- **The line.** As the white lifts (3 s), _"Welcome back... we missed you."_
+  appears in handwriting, with no voice, and holds about 7 s. She turns from
+  the dusk to him, and Cicka pads over the boards in stepped strides and
+  settles at their feet.
+- **The song** (`core/homecoming/song.ts`): an original fingerpicked tune in
+  G major, 80 bpm, about 70 s, on the hobby room's guitar voice. Two bars of
+  intro (G, Cmaj7), an eight-bar verse (G Em C D G Em C–D G), an eight-bar
+  lift (C D Bm Em C D G G), a four-bar ending (G C G–D), and one slow strum of
+  G left to ring. The bass alternates on one and three, the G and B strings
+  pick between, the melody sits on the high E string. It's scheduled on the
+  audio clock a little ahead at a time. His strumming hand keeps the beat.
+- **Strumming along** is optional and never wrong: Space, F, J or the arrow
+  keys, or a tap anywhere on a phone, rings the chord playing at that moment
+  (G outside the song), down and up in turn, and a few pencil ticks lift off
+  the strings so it's seen as well as heard. Nothing is scored. A hint shows
+  for the song's first 8 s.
+- **The end.** The song ends and the light dims (4 s). _"Thank you for
+  playing."_ alone (5 s), then the **handwritten credits** roll up (22 s;
+  nameless lines, in the i18n messages for Danilo to rewrite), and the
+  dedication fades in and holds (7 s):
+  - _For Cicka, who will always be on the porch._
+  - _And for you, the reason I always come home._
+- **Afterwards** the true-ending flag is saved on the device
+  (`localStorage`, `homecoming/trueEnding.ts`) exactly when the credits
+  finish or are skipped, and the player is back at the static portfolio.
+  The console's `> hello?` hook (its own issue) reads it.
+- **Skip and `Esc`** work throughout: the first jumps to "Thank you for
+  playing." (the song stops, the light is down), the second past the credits
+  and home. So nobody leaves without the thanks, and the flag is set only
+  then. **Reduced motion**: no sway, and the credits fade in one line at a
+  time instead of rolling.
+- **All its words** are in the i18n messages (`gameShell.homecoming`).
+- **Dev**: `?oob=home` wakes straight onto the porch;
+  `window.__homecomingDebug` reads and jumps its clock; `pnpm rw:home`
+  (with `--reduced`) is its smoke check, from `earthInView` to the portfolio.
 
 ## Inspiration Boundaries
 

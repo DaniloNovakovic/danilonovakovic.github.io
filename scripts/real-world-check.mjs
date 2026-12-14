@@ -80,6 +80,20 @@ export async function launch() {
 }
 
 /**
+ * A fresh page at the checks' view size (`options` are Playwright context options), driven as
+ * webdriver, collecting uncaught page errors.
+ */
+export async function openCheckPage(browser, options = {}) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 600 }, ...options });
+  // Under webdriver the game never pauses for the pointer lock, a click acts, and the wake skips its rise.
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }));
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return { context, page, errors };
+}
+
+/**
  * Open the real world at `query` (e.g. `?armed=1`, `?rw=deck&at=13.5,35.4`),
  * click Wake up, and freeze the game clock: nothing moves until `step()`.
  * `context` takes Playwright context options: `{ hasTouch: true, isMobile: true }`, `{ reducedMotion: 'reduce' }`.
@@ -88,12 +102,7 @@ export async function openRealWorld(
   browser,
   { origin = devOrigin ?? 'http://localhost:5173', query = '?armed=1', context: options = {} } = {}
 ) {
-  const context = await browser.newContext({ viewport: { width: 960, height: 600 }, ...options });
-  // Under webdriver the game never pauses for the pointer lock, a click acts, and the wake skips its rise.
-  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }));
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const { context, page, errors } = await openCheckPage(browser, options);
   const params = new URLSearchParams(query.replace(/^\?/, ''));
   params.set('mode', 'interactive');
   params.set('oob', 'unplugged');

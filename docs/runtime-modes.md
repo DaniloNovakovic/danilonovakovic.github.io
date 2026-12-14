@@ -122,8 +122,8 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   (as it first shows, half grown, side-on behind the mothership). Then the dive
   home (#317): it steps through to the `earthInView` story stop, checking Earth
   came on, the dive went and the white came up in that order, saving
-  `flight-earth-dive.jpg` part way, and that the stop holds on warm white with
-  no card text (only the way back). On the way it
+  `flight-earth-dive.jpg` part way, and that the stop fades on warm white with
+  no card into the homecoming (#318). On the way it
   checks `Esc` pauses and resumes cleanly (`pauseAndResume`): flying, side-on
   in the mothership's fight and in the ending, the pause card up, the game
   clock held on the real clock while paused, and running again after **Click
@@ -132,6 +132,22 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   (it used to loop on one death under `--reduced`). Add `--touch` (drags steer) or `--reduced` (a hit
   doesn't roll the view; the camera cuts). Its `sitInThePilotSeat`, `takeAHit`, `lookAtPowerUps`
   and `flyHome` can be imported into a scratch script.
+- **The homecoming** (Act 6, #318): the flight's `earthInView` story stop fades the
+  takeover to warm white (`FadeToWarmWhite`), then the shell unmounts the takeover and
+  mounts the homecoming (`HomecomingHandOff`, its own lazy chunk), which starts on the
+  same white. `?mode=interactive&oob=home` opens on the black "Wake up" card, and waking
+  goes straight to the porch (the checkpoint leaves `rw=home` in the URL, read by
+  `devHome`). When the credits finish or are skipped it saves the true-ending flag
+  (`localStorage` key `out-of-bounds:true-ending`) and switches to the static
+  portfolio, as the takeover's way back does. Drive it through `window.__homecomingDebug`
+  ([Homecoming Debug Hook](#homecoming-debug-hook)). `pnpm rw:home`
+  (`scripts/homecoming-check.mjs`) is its smoke check: it wakes into the flight, calls
+  `skipToEnd()`, steps the ending to `earthInView`, watches the fade to white and the
+  porch take over, checks the line, her turn, Cicka settled, the song on and a Space
+  strum, `Esc` to the thanks (no flag yet), the credits (rolling, or one line at a time
+  under `--reduced`) and the dedication, then Skip home: the flag saved, the porch gone,
+  no page errors. It saves `homecoming-*.jpg` in the temp folder. Add `--reduced` for
+  reduced motion (no sway either).
 - Stopping a background `pnpm dev` on Windows leaves `vite` holding port 5173;
   free it with `Stop-Process` on the port's owner, or let the harness own vite.
 
@@ -316,6 +332,22 @@ As on the ship, pause first, then step. Held keys count during `step`
 follow the view: `ArrowUp`/`ArrowDown` steer across the field), and so
 does a drag: `pointerdown`, then `pointermove` on the canvas's parent moves
 the ship by as far as the pointer went on the next frame.
+
+### Homecoming Debug Hook
+
+The homecoming (Act 6, #318) has a dev-only hook, `window.__homecomingDebug`,
+installed when it mounts and removed on unmount. Source:
+`src/game/homecoming/homecomingDebugHook.ts`. Its clock is the wall clock
+(seconds since the porch began to show), so there's nothing to freeze; jump it.
+
+- `state()`: `t` (seconds in), `phase` (`arriving`, `together`, `thanks`,
+  `credits`, `done`), `white`, `line`, `wifeTurned`, `cicka` (0..1 on her way
+  over), `song`, `dim`, `credits` (0..1 rolled) and `strums` (strums along so far).
+  The timeline's numbers are `HOMECOMING_TIMES` in `src/game/core/homecoming/timeline.ts`.
+- `seek(t)`: jump the clock to `t` seconds in (the song follows when it crosses
+  into or out of it).
+- `skip()`: what Skip and `Esc` do: to the thanks, then to the end.
+- `strum()`: one strum along, as a key or a tap does.
 
 ## Transition Owners
 

@@ -24,6 +24,14 @@ const realWorld = vi.hoisted(() => ({ boot: vi.fn(() => ({ resume: vi.fn(), disp
 vi.mock('@/game/realWorld', () => ({ bootRealWorld: realWorld.boot }));
 const flight = vi.hoisted(() => ({ boot: vi.fn(() => ({ resume: vi.fn(), retry: vi.fn(), dispose: vi.fn() })) }));
 vi.mock('@/game/realWorld/flight', () => ({ bootFlightHome: flight.boot }));
+// The homecoming (#318) stands in as one button: it's done when clicked.
+vi.mock('@/game/homecoming', () => ({
+  Homecoming: ({ onDone }: { onDone: () => void }) => (
+    <button type="button" onClick={onDone}>
+      the porch at dusk
+    </button>
+  )
+}));
 
 let resizeObserverCallback: ResizeObserverCallback | undefined;
 let resizeObserverInstance: ResizeObserver | undefined;
@@ -838,7 +846,7 @@ describe('InteractiveApp', () => {
       await waitFor(() => expect(realWorld.boot).toHaveBeenCalledTimes(1));
     });
 
-    it('mends the glass on the way back to the portfolio from a story stop: no cracks over it', async () => {
+    it('mends the glass on the way home to the portfolio from the homecoming (#318): no cracks over it', async () => {
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never);
       const onSwitchToStatic = vi.fn();
       render(<InteractiveApp onSwitchToStatic={onSwitchToStatic} />);
@@ -850,13 +858,17 @@ describe('InteractiveApp', () => {
         unknown,
         { onStoryStop: (stop: string, outcome: unknown) => void }
       ];
-      // The pilot seat hands over to the flight home; Earth in view is its story stop (#244).
+      // The pilot seat hands over to the flight home; Earth in view is its story stop (#244), and it goes home.
       act(() => events.onStoryStop('pilotSeat', { stuns: 0, crewFled: false, record: null }));
       await waitFor(() => expect(flight.boot).toHaveBeenCalledTimes(1));
       const [, flown] = flight.boot.mock.calls[0] as unknown as [unknown, { onStoryStop: (stop: string) => void }];
       act(() => flown.onStoryStop('earthInView'));
 
-      await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
+      const porch = await screen.findByRole('button', { name: /the porch at dusk/i }, { timeout: 4000 });
+      // The real world is gone, its flight disposed.
+      expect(screen.queryByTestId('real-world')).toBeNull();
+      expect(flight.boot.mock.results[0]!.value.dispose).toHaveBeenCalled();
+      await userEvent.click(porch);
 
       expect(onSwitchToStatic).toHaveBeenCalledTimes(1);
       expect(bridgeStore.getState().screenDamage).toEqual({ smashes: 0, cardCracks: [], cracks: [] });

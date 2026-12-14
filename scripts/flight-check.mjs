@@ -23,7 +23,7 @@
 // isn't in view until the relay station, then only grows, never back, through Try again and results cards; it
 // saves JPEGs of Earth's first appearance, mid-flight and side-on behind the mothership. Then the dive home
 // (#317): Earth comes on to fill the view, the dive through the clouds (a crossfade under reduced motion), warm
-// white, the earthInView story stop holding on white with no card text; it saves a JPEG mid-dive. Esc pauses and resumes cleanly
+// white, then the earthInView story stop fades on white into the homecoming (#318), with no card; it saves a JPEG mid-dive. Esc pauses and resumes cleanly
 // as it flies, side-on in the mothership's fight and in the ending: the game clock holds while paused. It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
@@ -732,11 +732,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     });
     const { state, downs, waves, stages, cards, most, picked, dropped, greyed, meterShown, windUpShown, gentle } =
       flown;
-    // The dive home (#317): Earth comes on, the dive, warm white, then the story stop holding on white.
+    // The dive home (#317): Earth comes on, the dive, warm white, then the story stop.
     const diveShot = path.join(temp, 'flight-earth-dive.jpg');
     const ending = state.phase === 'cleared' ? await watchTheEnding(world, diveShot) : null;
-    const white = world.page.getByTestId('earth-in-view');
-    if (ending?.storyStop) await white.waitFor({ timeout: 10000 });
+    // Earth in view fades on warm white (no card) and the homecoming takes over (#318).
+    const white = world.page.getByTestId('fade-to-white');
     const onWhite = ending?.storyStop
       ? await white.evaluate((el) => ({
           background: getComputedStyle(el).backgroundColor,
@@ -744,6 +744,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           alert: !!document.querySelector('[role="alert"]')
         }))
       : null;
+    const home = ending?.storyStop ? world.page.getByTestId('homecoming') : null;
+    await home?.waitFor({ timeout: 15000 });
     const out = path.join(temp, 'flight-smoke.jpg');
     await world.shot(out);
     // Named, so a failed run says which part failed.
@@ -756,11 +758,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       earthGrows: !flown.earth.shrank && flown.earth.most > 0.9,
       earthShots: flown.earth.shots === 3,
       // The dive home (#317): Earth came on, the dive, the white, in order, all the way; the story stop holding
-      // on warm white with no card text (only the way back); Esc paused it cleanly on the way.
+      // on warm white with no card into the homecoming (#318); Esc paused it cleanly on the way.
       earthInView: ending?.storyStop === 'earthInView',
       dived: !!ending?.dived && !!ending?.inOrder && ending.approach === 1 && ending.white === 1,
-      onWhite:
-        onWhite?.background === 'rgb(251, 243, 228)' && onWhite.text === 'Back to the portfolio' && !onWhite.alert,
+      onWhite: onWhite?.background === 'rgb(251, 243, 228)' && onWhite.text === '' && !onWhite.alert,
+      homecoming: !!home && (await home.isVisible()),
       // Esc pauses and resumes cleanly (#244): flying, side-on in the mothership's fight, and in the ending.
       pausedFlying,
       pausedSideOn: flown.pausedSideOn === true,

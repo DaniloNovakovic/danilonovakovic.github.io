@@ -19,6 +19,7 @@ engine adapters belong to `adapters/`.
   orchestration for `pnpm game:console` (ADR-0006)
 - Out of Bounds real world (`realWorld/`): the lab plan (walls, furniture), walking and throwing
   rules for the lazy Three.js takeover (ADR-0007)
+- The homecoming (`homecoming/`): the true ending's timeline and its song, as plain data
 
 ## Depends on
 
