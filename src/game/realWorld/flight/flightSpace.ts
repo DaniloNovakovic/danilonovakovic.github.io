@@ -28,7 +28,7 @@ import {
  * (parallax); under reduced motion all of it passes `reduced` times as fast.
  * Speeds are metres a second toward Danilo's end, on the stage's clock.
  */
-export const SPACE_STYLE = {
+const SPACE_STYLE = {
   reduced: 0.3,
   /** Earth: ahead, low and to the right, `size` metres of radius for each unit of the stage's `earth`. */
   earth: { at: [20, -56, -84] as const, size: 3.2, grow: 1.5, spin: 0.02 },

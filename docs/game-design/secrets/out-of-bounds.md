@@ -1076,8 +1076,45 @@ than the last, and a new weapon on offer:
   9–10.
 - **Dev:** `?oob=flight&stage=3` starts at stage 3's checkpoint, with the
   weapons the earlier stages offer.
-- Landmarks and hazards per stage (#275) aren't built yet; the stages differ
-  by their enemies, fire and set-pieces for now.
+- **Space as a place** (#275, decided 2026-12-12, built 2026-12-14): each
+  stage is flown somewhere. Earth is a small dot ahead from the start and
+  grows every stage (it reads as getting closer to home), and the end's story
+  stop has it **fill the view**. Each stage's look and hazard are plan data
+  (`StagePlan.space`: its landmarks, Earth's size, its hazard), drawn far
+  below the field the way the stars are, so the camera looks down past the
+  fight into space:
+
+  | Stage | Landmarks                                                    | Hazard          |
+  | ----- | ------------------------------------------------------------ | --------------- |
+  | 1     | the mothership's silhouette, shrinking away behind           | none (learning) |
+  | 2     | scrap drifting past at three depths                          | wreck chunks    |
+  | 3     | the alien relay station passing below, the Moon passing      | none (gun line) |
+  | 4     | the mothership's escorts, specks against a much bigger Earth | a light nebula  |
+  - **Wreck chunks** (stage 2): four chunks drift slowly down the field
+    (1.2 m/s, about half a minute round), wandering a little side to side,
+    each coming on at its own time. They can't be destroyed, they **stop
+    shots both ways** (Danilo's and the enemies', so a chunk is also cover),
+    and touching one is a hit (one per hit's grace, like any other). Drawn
+    cross-hatched with a ring of orange hazard paint: colour is kept for what
+    can hurt, and the backdrop's scrap is darker so it never reads as one. A
+    test checks there's always a lane at least 4 m wide in Danilo's band, and
+    none reaches the band in a stage's first seconds.
+  - **A light nebula** (stage 4): Danilo sees clearly 12 m up the field; past
+    that a pen haze of loose strokes dims the far end (by at most 45%, never
+    hiding anything), and the searchlights' cones see only 0.65 times as far,
+    so low in the band their cones can't reach him: the nebula is cover too.
+  - Gravity wells and minefields were cut. No hazard fights a set-piece.
+  - **Motion**: landmarks pass on the stage's own clock (`Flight.stageT`),
+    slower the deeper they are; under reduced motion everything in the
+    backdrop passes at 0.3 times the speed, the end cuts to Earth instead of
+    growing into it, and nothing flashes. The chunks' rules don't change.
+  - Code: the rules in `core/realWorld/flight/space.ts` (`stepHazard`, one
+    call in `stepFlight`; the nebula's shorter cones in `waveIn`), the view
+    in `flight/flightSpace.ts` and `flight/spaceMeshes.ts` (every number in
+    `SPACE_STYLE`). Storybook: **Real World/Flight/Space** draws each stage's
+    backdrop in the flight's own camera and pen (and the end's reveal);
+    Real World/Flight's flat plan has the chunks stopping shots and the
+    nebula's short cones.
 
 **Power-ups** drop from knocked-out ships:
 
