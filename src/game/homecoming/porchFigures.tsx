@@ -83,47 +83,47 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
       {/* The guitar's body on his right, a curve of it past his hip. */}
       <Lit id="hc-guitar" d="M720 616 C752 612 772 636 770 668 C768 698 752 718 724 720 Z" paint={WOOD} shade={8} />
       <Lit id="hc-jeans" d="M648 708 L738 708 L748 726 L638 726 Z" paint={JEANS} shade={10} />
-      {/* Its long neck, out to his left and a little up, the headstock and its pegs out in the open. */}
-      <Lit id="hc-guitar-neck" d="M690 668 L580 638 L578 648 L690 678 Z" paint={NECK_WOOD} shade={3} rim={2} />
+      {/* Its long neck, out to his left and about 25° up, the headstock and its pegs out in the open. */}
+      <Lit id="hc-guitar-neck" d="M692 670 L561 608 L556 618 L688 679 Z" paint={NECK_WOOD} shade={3} rim={2} />
       <Lit
         id="hc-headstock"
-        d="M581 635 L562 627 Q555 627 555 634 L557 644 L579 648 Z"
+        d="M562 607 L549 600 Q543 601 544 607 L547 614 L557 619 Z"
         paint={NECK_WOOD}
         shade={4}
         rim={2}
       />
       <g fill="#e9c896">
-        <circle cx={575} cy={629} r={2.4} />
-        <circle cx={566} cy={626} r={2.4} />
-        <circle cx={573} cy={652} r={2.4} />
-        <circle cx={564} cy={649} r={2.4} />
+        <circle cx={557} cy={601} r={2.4} />
+        <circle cx={550} cy={597} r={2.4} />
+        <circle cx={555} cy={622} r={2.4} />
+        <circle cx={548} cy={618} r={2.4} />
       </g>
       {/* His back: broad shoulders, a narrower waist, rounded forward over the guitar. */}
       <Lit
         id="hc-sweater"
-        d="M652 720 C648 690 642 654 636 618 C632 596 632 580 642 572 C654 562 668 554 678 550 L706 550 C716 554 730 562 742 572 C752 580 754 596 750 618 C744 654 738 690 734 720 Z"
+        d="M652 720 C650 690 648 658 645 630 C642 606 632 584 642 572 C654 562 668 554 678 550 L706 550 C716 554 730 562 742 572 C752 580 754 596 750 618 C744 654 738 690 734 720 Z"
         paint={SWEATER}
         shade={20}
         rim={4}
       />
       <Lit id="hc-his-right-arm" d={strumArm} paint={SWEATER} shade={7} />
-      {/* His left arm: out and down to the elbow, back up to the neck. */}
+      {/* His left arm: out and down to an elbow held off his side, back up to the neck; sky shows between arm and body. */}
       <Lit
         id="hc-his-upper-arm"
-        d="M652 564 C632 568 618 584 610 604 C600 632 586 664 580 690 C578 706 598 712 610 702 C616 680 624 654 634 630 C640 616 646 608 654 600 Z"
+        d="M654 562 C638 560 624 566 619 576 L569 654 C561 668 569 684 585 682 C591 681 594 677 596 673 L648 592 Z"
         paint={SWEATER}
         shade={10}
         rim={3}
       />
       <Lit
         id="hc-his-forearm"
-        d="M588 698 C584 682 584 664 584 650 L600 647 C602 662 604 680 608 694 C602 704 592 706 588 698 Z"
+        d="M571 662 L604 630 L622 646 L592 678 C584 686 564 676 571 662 Z"
         paint={SWEATER}
         shade={6}
       />
       <Lit
         id="hc-his-left-hand"
-        d="M580 644 C580 634 588 630 596 632 C604 634 606 644 602 652 C598 658 584 656 580 644 Z"
+        d="M604 638 C604 628 612 624 620 626 C628 628 630 638 626 646 C622 652 608 650 604 638 Z"
         paint={SKIN}
         shade={4}
         rim={2}
@@ -161,9 +161,9 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
 function StrumMarks() {
   return (
     <g fill="none" stroke="#fff1cf" strokeLinecap="round" strokeWidth={4} opacity={0.85} data-testid="strum-marks">
-      <path d="M592 624 q-8 -14 2 -26" />
-      <path d="M568 616 q-14 -6 -14 -22" />
-      <path d="M614 628 q2 -16 14 -22" />
+      <path d="M592 598 q-8 -14 2 -26" />
+      <path d="M572 588 q-14 -6 -14 -22" />
+      <path d="M614 606 q2 -16 14 -22" />
     </g>
   );
 }
@@ -250,7 +250,7 @@ export function Wife({ turned }: { turned: boolean }) {
 function cickaPlace(come: number) {
   const steps = Math.round(come * 24);
   const s = steps / 24;
-  return { x: 1360 - s * 412, y: 868 - s * 146, scale: 1.25 - s * 0.3, stride: steps % 2 === 0 };
+  return { x: 1360 - s * 410, y: 868 - s * 146, scale: 1.25 - s * 0.3, stride: steps % 2 === 0 };
 }
 
 /**

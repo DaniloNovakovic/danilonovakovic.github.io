@@ -246,7 +246,9 @@ function PersonShadow({
       />
       <ellipse cx={lean} cy={84} rx={19} ry={12} />
       {/* His fretting arm, and the guitar's neck reaching out past it. */}
-      {guitar && <path d="M-46 62 L-102 12 L-84 6 L-36 48 Z M0 25 L-118 33 L-142 37 L-142 30 L-118 28 L0 20 Z" />}
+      {guitar && (
+        <path d="M-44 62 L-114 20 L-100 12 L-32 50 Z M-112 22 L-80 34 L-74 28 L-104 14 Z M0 26 L-136 44 L-150 48 L-150 42 L-136 39 L0 20 Z" />
+      )}
     </g>
   );
 }
@@ -277,7 +279,7 @@ function Fireflies() {
 }
 
 /** The couple sit this far right of where they are drawn, so the guitar stays inside a phone's crop. */
-const COUPLE_SHIFT = 50;
+const COUPLE_SHIFT = 58;
 
 /** Everything that never changes, drawn once. */
 const Backdrop = memo(function Backdrop() {
