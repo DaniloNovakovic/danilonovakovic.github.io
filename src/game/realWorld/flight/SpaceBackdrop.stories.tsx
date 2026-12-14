@@ -21,7 +21,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const LeavingTheShip: Story = {
-  name: 'Stage 1 / Leaving the ship: the mothership shrinking behind, Earth a speck ahead',
+  name: 'Stage 1 / Leaving the ship: the mothership shrinking behind, Earth not in view yet',
   args: { stage: 1, seconds: 4 }
 };
 
@@ -31,17 +31,17 @@ export const WreckField: Story = {
 };
 
 export const RelayStation: Story = {
-  name: 'Stage 3 / The relay station below, the Moon passing',
+  name: 'Stage 3 / The relay station below, the Moon passing, Earth come into view ahead',
   args: { stage: 3, seconds: 20 }
 };
 
 export const Escorts: Story = {
-  name: 'Stage 4 / The mothership’s escorts against Earth, in a light nebula',
+  name: 'Stage 4 / The mothership’s escorts against a bigger Earth, in a light nebula',
   args: { stage: 4, seconds: 20 }
 };
 
 export const EarthReveal: Story = {
-  name: 'The end / Earth in view',
+  name: 'The end / Earth come on to fill the view, as the dive begins',
   args: { stage: 4, seconds: 120, end: true }
 };
 

@@ -2,7 +2,6 @@ import { Group, PerspectiveCamera, Quaternion, Vector3, type BufferAttribute, ty
 import {
   armsAt,
   droneSeenAt,
-  endingAt,
   FLIGHT_HOME,
   mostOf,
   nextStage,
@@ -37,6 +36,8 @@ import { installFlightDebugHook } from './flightDebugHook';
 import { createFlightInput } from './flightInput';
 import { BOSS_HEIGHT, createFlightBosses } from './flightBosses';
 import { createFlightBubbles } from './flightBubbles';
+import { createFlightDive } from './flightDive';
+import { createFlightEarth } from './flightEarth';
 import { createFlightHud } from './flightHud';
 import { createFlightImpacts, IMPACT_STYLE } from './flightImpacts';
 import { createFlightMothership } from './flightMothership';
@@ -65,7 +66,7 @@ export interface FlightCallbacks {
   onPausedChange(paused: boolean): void;
   /** Bolts downed Danilo: everything holds still until `retry()`. */
   onDowned(): void;
-  /** The ending has played out (#244): Earth in view, the end of this stretch for now, behind the story stop's card. */
+  /** The ending has played out (#317): the dive home done, holding on warm white. */
   onStoryStop(stop: FlightStoryStop): void;
   /** A stage is done (#280): everything holds still behind its results card until `nextStage()`. */
   onStageCleared(results: StageResults): void;
@@ -202,12 +203,15 @@ export function bootFlightHome(
   const impacts = createFlightImpacts(toon, ENEMY_HEIGHT, reducedMotion);
   const bosses = createFlightBosses(FLIGHT_HOME, toon, reducedMotion);
   const mothership = createFlightMothership(FLIGHT_HOME, kit);
-  // Space as a place (#275): the stage's landmarks and Earth below, its wreck chunks or nebula on the field.
+  // Space as a place (#275): the stage's landmarks below, its wreck chunks or nebula on the field; Earth ahead (#317).
   const space = createFlightSpace(FLIGHT_HOME, toon, reducedMotion);
+  const earth = createFlightEarth(FLIGHT_HOME, toon, reducedMotion);
   playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root, bosses.root, space.field);
   playfield.add(mothership.root);
-  scene.add(space.backdrop, playfield);
+  scene.add(earth.root, space.backdrop, playfield);
   const hud = createFlightHud(host, reducedMotion);
+  // The dive home (#317), over everything else.
+  const dive = createFlightDive(FLIGHT_HOME, host, reducedMotion);
 
   const ink = createInkPass(renderer, camera, FLIGHT_INK.ink, FLIGHT_INK.pass);
   const haze = createHitHaze(host, reducedMotion);
@@ -246,8 +250,6 @@ export function bootFlightHome(
    */
   let side = 0;
   let turn = 0;
-  /** How far the camera has pulled back for Earth in view (#244): 0 not at all, 1 all the way. */
-  let back = 0;
   /** Which way the camera faces, before a fresh hit rolls it. */
   const facing = new Quaternion();
 
@@ -263,7 +265,7 @@ export function bootFlightHome(
   function aim() {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
-    ({ metresPerPixel, turn } = aimFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h, side, back));
+    ({ metresPerPixel, turn } = aimFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h, side));
     facing.copy(camera.quaternion);
   }
   /** The camera fixed during play, swinging only between phases: round to side-on as the mothership comes, `dt` seconds on. */
@@ -272,13 +274,6 @@ export function bootFlightHome(
     if (side === want) return;
     const step = dt / FLIGHT_HOME.mothership.swing;
     side = reducedMotion ? want : want > side ? Math.min(want, side + step) : Math.max(want, side - step);
-    aim();
-  };
-  /** Past the last wave (#244), the camera pulls slowly back on the ending's clock; under reduced motion it cuts there. */
-  const pullBack = () => {
-    const want = flight.phase !== 'cleared' ? 0 : reducedMotion ? 1 : endingAt(FLIGHT_HOME, flight.homeT).pullBack;
-    if (want === back) return;
-    back = want;
     aim();
   };
   const resizeObserver = new ResizeObserver(resize);
@@ -346,7 +341,6 @@ export function bootFlightHome(
     const step = stepFlight(FLIGHT_HOME, flight, controls, dt);
     swing(dt);
     flight = step.flight;
-    pullBack();
     // The effects' clock moves on first, so what this frame spawns is drawn as it starts.
     impacts.show(dt);
     onFlightEvents(step.events);
@@ -417,7 +411,9 @@ export function bootFlightHome(
     searchlights.show(flight, dt, clock, impacts.flashOf);
     bosses.show(flight, clock, impacts.flashOf('boss'));
     mothership.show(flight, clock, impacts.flashOf);
-    space.show(flight, dt);
+    space.show(flight);
+    earth.show(flight, { camera, at: cameraAt, facing, side }, clock);
+    dive.show(flight);
     powerUps.show(flight, clock);
     weapons.show(flight, clock);
     hud.show(flight, autoFire, clock);
@@ -458,7 +454,6 @@ export function bootFlightHome(
         paused: () => paused,
         roll: () => haze.jolt,
         side: () => side,
-        back: () => back,
         setFrozen(next) {
           frozen = next;
         },
@@ -496,6 +491,7 @@ export function bootFlightHome(
       input.dispose();
       audio.dispose();
       haze.dispose();
+      dive.dispose();
       searchlights.dispose();
       powerUps.dispose();
       weapons.dispose();

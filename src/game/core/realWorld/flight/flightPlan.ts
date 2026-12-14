@@ -114,15 +114,30 @@ export interface MothershipPlan extends Hover {
 }
 
 /**
- * Earth in view (#244), the run's end: once the mothership has turned away,
- * the camera slowly **pulls back** (over `pullBack`, seconds after it's
- * gone) and **Earth rises** into view (over `rise`), then the story stop,
- * `storyStop` seconds after it's gone. Each a span of the ending's clock.
+ * The dive home (#317), the run's end: once the mothership has turned away,
+ * Earth **comes on** (over `approach`, seconds after it's gone) to fill the
+ * view, Danilo **dives** through the atmosphere and clouds (over `dive`), it
+ * **fades to warm white** (over `white`), then the story stop, `storyStop`
+ * seconds after it's gone, holding on white. Each a span of the ending's clock.
  */
 export interface EndingPlan {
-  pullBack: { from: number; to: number };
-  rise: { from: number; to: number };
+  approach: { from: number; to: number };
+  dive: { from: number; to: number };
+  white: { from: number; to: number };
   storyStop: number;
+}
+
+/**
+ * Earth on the way home (#317): it comes into view as stage `appears`
+ * starts and grows steadily from there to the run's end. How far home
+ * Danilo has come (`Flight.homeward`, in waves) runs `pace` waves a second
+ * while he flies, never past the end of the wave he's on, and `catchUp`
+ * times as fast while it's behind it (a quick wave). It never goes back.
+ */
+export interface EarthPlan {
+  appears: StageName;
+  pace: number;
+  catchUp: number;
 }
 
 /**
@@ -163,7 +178,7 @@ export interface StagePlan {
   pace: Pace;
   weapon: WeaponName | null;
   waves: readonly WavePlan[];
-  /** Where it's flown (#275): what's out there to see, how big Earth is by now, and its hazard. */
+  /** Where it's flown (#275): what's out there to see, and its hazard. */
   space: SpacePlan;
 }
 
@@ -216,13 +231,11 @@ export interface NebulaPlan {
 export type HazardPlan = ChunksPlan | NebulaPlan;
 
 /**
- * Where a stage is flown (#275): its landmarks, Earth's size by then (it's
- * there from the start, small, and grows stage by stage: progress toward
- * home), and its hazard, if it has one.
+ * Where a stage is flown (#275): its landmarks and its hazard, if it has
+ * one. Earth isn't a stage's: it grows with the whole run (`plan.earth`, #317).
  */
 export interface SpacePlan {
   landmarks: readonly LandmarkName[];
-  earth: number;
   hazard: HazardPlan | null;
 }
 
@@ -581,7 +594,9 @@ export interface FlightPlan {
   searchlight: SearchlightPlan;
   bosses: Record<BossName, BossPlan>;
   mothership: MothershipPlan;
-  /** The run's end (#244): the camera pulls back, Earth rises, the story stop. */
+  /** Earth on the way (#317): which stage it comes into view in, how fast it grows. */
+  earth: EarthPlan;
+  /** The run's end (#317): Earth comes on, the dive, warm white, the story stop. */
   ending: EndingPlan;
   pods: PodsPlan;
   powerUps: PowerUpPlan;
@@ -833,8 +848,8 @@ export const FLIGHT_HOME: FlightPlan = {
       pace: { density: 1, speed: 1 },
       weapon: 'mop',
       waves: [{ kind: 'droneSweep' }, { kind: 'formation' }],
-      // No hazard: learning the controls. The mothership shrinks away behind; Earth a speck ahead.
-      space: { landmarks: ['mothership'], earth: 1, hazard: null }
+      // No hazard: learning the controls. The mothership shrinks away behind; Earth not in view yet (#317).
+      space: { landmarks: ['mothership'], hazard: null }
     },
     // The wreck field: the searchlights hunting him, then the mid-boss, the carrier, launching drones.
     {
@@ -849,7 +864,6 @@ export const FLIGHT_HOME: FlightPlan = {
       // Wreck chunks drift down through it: dodge them, hide behind them.
       space: {
         landmarks: ['wrecks'],
-        earth: 1.6,
         hazard: {
           kind: 'chunks',
           speed: 1.2,
@@ -888,7 +902,7 @@ export const FLIGHT_HOME: FlightPlan = {
         { kind: 'core' }
       ],
       // No hazard: the gun line is the challenge. The station below, the Moon passing.
-      space: { landmarks: ['relayStation', 'moon'], earth: 2.6, hazard: null }
+      space: { landmarks: ['relayStation', 'moon'], hazard: null }
     },
     // The mothership (#243): its escorts, all three kinds harder; then the mothership itself, a fight of its own.
     {
@@ -908,7 +922,6 @@ export const FLIGHT_HOME: FlightPlan = {
       // The mothership parts it as it comes: nothing veils the fight.
       space: {
         landmarks: ['escorts'],
-        earth: 4,
         hazard: { kind: 'nebula', clear: 12, dim: 0.45, searchlights: 0.65 }
       }
     }
@@ -967,8 +980,15 @@ export const FLIGHT_HOME: FlightPlan = {
     pods: { start: 6, gap: 1.6, seconds: 10, from: { x: 10, y: 9 }, to: { x: -10, y: 12 }, stagger: 0.5 },
     leaves: 3
   },
-  // Slow and eased: the fight's over, a breath before the card.
-  ending: { pullBack: { from: 0.3, to: 6.3 }, rise: { from: 1.2, to: 7.2 }, storyStop: 8.4 },
+  // Earth comes into view at the relay station, beside the Moon, and grows from there: about a wave every half minute.
+  earth: { appears: 'relayStation', pace: 1 / 30, catchUp: 3 },
+  // A breath after the fight, Earth comes on to fill the view, the dive through the clouds, warm white, then the story stop.
+  ending: {
+    approach: { from: 0.5, to: 6.5 },
+    dive: { from: 5.5, to: 10 },
+    white: { from: 8.5, to: 11 },
+    storyStop: 11.5
+  },
   sweep: {
     count: 12,
     speed: 6,

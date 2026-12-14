@@ -55,6 +55,7 @@ export {
 } from './patterns';
 export { flyProjectiles, type Projectile } from './projectiles';
 export { endingAt, storyStopOf, type FlightStoryStop } from './ending';
+export { earthSizeAt } from './home';
 export { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, type Drop, type PowerUps } from './powerUps';
 export { owned, volley, WEAPONS, type Arsenal, type WeaponDrop } from './weapons';
 export { bossSeenAt, launchAt, type Boss } from './boss';

@@ -3,15 +3,16 @@ import type { FlightPlan } from './flightPlan';
 import { flyProjectiles } from './projectiles';
 
 /**
- * Earth in view (#244), the run's end. Past the last wave (the mothership
+ * The dive home (#317), the run's end. Past the last wave (the mothership
  * turned away, the flight `cleared`), the ending plays out on its own clock
- * (`Flight.homeT`), with no controls: the camera slowly pulls back, Earth
- * rises into view, then the story stop, `earthInView` ("To be continued.").
- * The view draws it from `endingAt`; under reduced motion it cuts to the end
- * instead. The story stop is reached once, and from then on nothing moves.
+ * (`Flight.homeT`), with no controls: Earth comes on to fill the view (the
+ * only time it grows fast), Danilo dives through the atmosphere and clouds,
+ * it fades to warm white, then the story stop, `earthInView`, holding on
+ * white. The view draws it from `endingAt`; under reduced motion the dive
+ * doesn't rush, it crossfades. The story stop is reached once, and from then on nothing moves.
  */
 
-/** The flight's story stop: Earth in view, the end of OB5 for now. */
+/** The flight's story stop: home, on warm white, where the homecoming (OB6) begins. */
 export type FlightStoryStop = 'earthInView';
 
 /** How far along `span` the ending is, `t` seconds in: 0 before it, 1 after, eased in and out between. */
@@ -20,9 +21,16 @@ function eased({ from, to }: { from: number; to: number }, t: number): number {
   return f * f * (3 - 2 * f);
 }
 
-/** The ending `homeT` seconds in: how far the camera has pulled back and Earth has risen, each 0..1. */
-export function endingAt({ ending }: Pick<FlightPlan, 'ending'>, homeT: number): { pullBack: number; rise: number } {
-  return { pullBack: eased(ending.pullBack, homeT), rise: eased(ending.rise, homeT) };
+/** The ending `homeT` seconds in: how far Earth has come on, the dive has gone and the white has faded in, each 0..1. */
+export function endingAt(
+  { ending }: Pick<FlightPlan, 'ending'>,
+  homeT: number
+): { approach: number; dive: number; white: number } {
+  return {
+    approach: eased(ending.approach, homeT),
+    dive: eased(ending.dive, homeT),
+    white: eased(ending.white, homeT)
+  };
 }
 
 /** The story stop the flight has reached: `earthInView` once the ending has played out; null before. */

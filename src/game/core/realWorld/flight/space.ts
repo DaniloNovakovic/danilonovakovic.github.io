@@ -4,7 +4,7 @@ import { stagePlanOf, waveOf } from './stages';
 
 /**
  * Space as a place (#275): each stage's backdrop and hazard, from its plan
- * (`StagePlan.space`). The backdrop (landmarks, Earth's size) is only drawn;
+ * (`StagePlan.space`). The backdrop (its landmarks) is only drawn;
  * the hazards are rules. Two of them, at most one a stage:
  *
  * - **Wreck chunks** (the wreck field): they drift slowly down the field on
@@ -17,7 +17,7 @@ import { stagePlanOf, waveOf } from './stages';
  * Wired into `stepFlight` by one call (`stepHazard`).
  */
 
-/** Stage `stage`'s space: its landmarks, Earth's size, its hazard. */
+/** Stage `stage`'s space: its landmarks, its hazard. */
 export const spaceOf = (plan: FlightPlan, wave: number): SpacePlan => stagePlanOf(plan, wave).space;
 
 /** Wave `wave`'s hazard (its stage's), if it has one: none in a fight of its own (#243, the mothership parts the nebula). */

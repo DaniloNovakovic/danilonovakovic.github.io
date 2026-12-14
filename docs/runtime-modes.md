@@ -116,10 +116,14 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   beam fires (never two at once; `flight-searchlight.jpg` in the temp folder
   shows the meter), and saves a greyscale JPEG (`flight-shots-grey.jpg` in the temp folder) the
   first time soft and spiky shots are out in the open together, to see they
-  read apart by shape. Then the ending (#244): it steps through to the
-  `earthInView` story stop and on into the homecoming (#318), checking the camera
-  pulled back part way at first (all at once under reduced motion: it cuts) and
-  Earth rose, saving `flight-earth-rising.jpg` half way up. On the way it
+  read apart by shape. Earth (#317) must not show before the relay station
+  and must never shrink while flying (`state().earth`); it saves
+  `flight-earth-first.jpg`, `flight-earth-mid.jpg` and `flight-earth-side.jpg`
+  (as it first shows, half grown, side-on behind the mothership). Then the dive
+  home (#317): it steps through to the `earthInView` story stop, checking Earth
+  came on, the dive went and the white came up in that order, saving
+  `flight-earth-dive.jpg` part way, and that the stop fades on warm white with
+  no card into the homecoming (#318). On the way it
   checks `Esc` pauses and resumes cleanly (`pauseAndResume`): flying, side-on
   in the mothership's fight and in the ending, the pause card up, the game
   clock held on the real clock while paused, and running again after **Click
@@ -272,10 +276,12 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 - `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
   (`flying`, `downed` behind the Try again card, `results` behind a stage's
   results card, #280, `cleared` past the last wave: the ending, then the story stop),
-  `ending` (#244: `{ t, back, rise, storyStop }`, seconds into the ending, how far
-  the camera has pulled back as drawn, 1 at once under reduced motion, how far
-  Earth has risen on the ending's clock, and `'earthInView'` once the story
-  stop is reached, `null` before), `wave`
+  `ending` (#317: `{ t, approach, dive, white, storyStop }`, seconds into the
+  ending, how far Earth has come on to fill the view, the dive has gone and the
+  warm white has faded in, each 0..1 on the ending's clock, and `'earthInView'`
+  once the story stop is reached, `null` before), `earth` (#317:
+  `{ homeward, size }`, how far home in waves, never back, and Earth's size,
+  0 not in view yet to 1), `wave`
   (the kind: `droneSweep`, `formation`, `searchlight`, `carrier`, `core` or `mothership`),
   `stage` (0 the first) and `stageName`, `stats` (the stage so far:
   `{ knockOuts, hits, weaponsFound }`), `boss` (the wave's big ship:
@@ -315,9 +321,11 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
   the far end, `gap` metres apart, in place of any drifting down, to see them
   side by side; `letGo(0, [])` clears them away. Returns `state()`
 - `skipTo(kind)`: skips to the run's first wave of `kind` (`'mothership'`,
-  say), from its start, with the score and weapons he has. Returns `state()`
+  say), from its start, with the score and weapons he has (Earth as near as it
+  would be there, or nearer). Returns `state()`
 - `skipToEnd()`: stages the mothership's fight with every emitter dark and
-  it turned away, so the next frame begins the ending (#244). Returns `state()`
+  it turned away and the whole way home flown, so the next frame begins the
+  dive home (#317). Returns `state()`
 
 As on the ship, pause first, then step. Held keys count during `step`
 (`ArrowLeft`/`ArrowRight`/`KeyW`… `keydown` before, `keyup` after; side-on, #243, they
