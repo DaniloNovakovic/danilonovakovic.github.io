@@ -1,12 +1,13 @@
 import { memo } from 'react';
-import { Cicka, Danilo, INK, Wife } from './porchFigures';
+import { Cicka, Danilo, EDGE_Y, SUN, Wife } from './porchFigures';
 
 /**
- * The porch at dusk (#318), the true ending's one picture: a warm watercolour
- * break from the real world's pen on black, back in the sketchbook family
- * (hand-drawn ink, paper grain), but in colour, soft-edged and lamp-lit. The
- * house and its lamp on the left, the two of them on the bench in the middle
- * (inside any phone's crop), the dusk and the hills past the railing.
+ * The porch at dusk (#318), the true ending's one picture, painted like a
+ * picture book (#323): soft flat shapes, coloured shadows, warm light and a
+ * big sky. We stand behind them: the two of them sit on the porch step with
+ * their backs to us, a little left of centre (inside any phone's crop), facing
+ * the low sun; the house's edge and its lamp frame the left; the sky holds the
+ * handwritten line. Paper grain lies over it all.
  */
 export interface PorchMoment {
   wifeTurned: boolean;
@@ -20,7 +21,7 @@ export interface PorchMoment {
   dim: number;
 }
 
-/** The watercolour: washes wobble and bleed a little; ink wobbles less; paper grain over it all. */
+/** The paint: soft edges for the shapes, a watercolour bleed for the sky's clouds, paper grain over it all. */
 function Filters() {
   return (
     <defs>
@@ -29,117 +30,185 @@ function Filters() {
         <feDisplacementMap in="SourceGraphic" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G" />
         <feGaussianBlur stdDeviation="1.1" />
       </filter>
-      <filter id="hc-ink" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="1" seed="9" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.5" xChannelSelector="R" yChannelSelector="G" />
+      <filter id="hc-soft" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3" xChannelSelector="R" yChannelSelector="G" />
+        <feGaussianBlur stdDeviation="0.6" />
       </filter>
       <filter id="hc-grain" x="0" y="0" width="100%" height="100%">
         <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" />
         <feColorMatrix values="0 0 0 0 0.23  0 0 0 0 0.17  0 0 0 0 0.13  0 0 0 -1.1 0.7" />
       </filter>
       <linearGradient id="hc-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#5d5f96" />
-        <stop offset="0.38" stopColor="#a3799f" />
-        <stop offset="0.62" stopColor="#e7a07c" />
-        <stop offset="0.78" stopColor="#f6cf98" />
+        <stop offset="0" stopColor="#4a4c84" />
+        <stop offset="0.3" stopColor="#8670a4" />
+        <stop offset="0.46" stopColor="#d495a6" />
+        <stop offset="0.56" stopColor="#f4b893" />
+        <stop offset="0.62" stopColor="#fde0b4" />
+      </linearGradient>
+      <linearGradient id="hc-night" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#1b1838" />
+        <stop offset="0.6" stopColor="#3a2c58" />
+      </linearGradient>
+      <linearGradient id="hc-boards" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#c08f7c" />
+        <stop offset="1" stopColor="#7f5a74" />
       </linearGradient>
       <radialGradient id="hc-glow">
-        <stop offset="0" stopColor="#ffdf9e" stopOpacity="0.85" />
-        <stop offset="1" stopColor="#ffdf9e" stopOpacity="0" />
+        <stop offset="0" stopColor="#ffe3a8" stopOpacity="0.9" />
+        <stop offset="1" stopColor="#ffe3a8" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="hc-sunglow">
+        <stop offset="0" stopColor="#fff3d0" stopOpacity="0.95" />
+        <stop offset="0.25" stopColor="#ffd9a0" stopOpacity="0.6" />
+        <stop offset="1" stopColor="#ffb98f" stopOpacity="0" />
       </radialGradient>
     </defs>
   );
 }
 
-/** The dusk: the sky, the low sun, two washes of hills, a few fireflies. */
-function Dusk() {
+/** The sky, its clouds lit from below, and the sun, sinking as the light dims. */
+function Sky({ dim }: { dim: number }) {
+  const sunY = SUN.y + dim * 60;
   return (
     <g>
       <rect width="1600" height="900" fill="url(#hc-sky)" />
-      <circle cx="1210" cy="590" r="120" fill="url(#hc-glow)" />
+      <rect width="1600" height="900" fill="url(#hc-night)" opacity={dim * 0.8} />
+      <circle cx={SUN.x} cy={sunY} r="420" fill="url(#hc-sunglow)" opacity={1 - dim * 0.7} />
       <g filter="url(#hc-wash)">
-        <circle cx="1210" cy="590" r="46" fill="#fbe1a6" />
-        <path d="M480 640 Q760 560 1020 610 Q1260 540 1600 600 L1600 760 L480 760 Z" fill="#8d7aa0" opacity="0.8" />
-        <path d="M480 690 Q820 630 1120 676 Q1380 640 1600 668 L1600 780 L480 780 Z" fill="#6f7b84" opacity="0.85" />
+        <path
+          d="M1020 330 Q1120 300 1250 316 Q1380 296 1530 324 Q1470 344 1320 340 Q1170 352 1020 330 Z"
+          fill="#e9a7a4"
+          opacity="0.75"
+        />
+        <path
+          d="M1060 336 Q1200 348 1320 340 Q1440 342 1510 328 Q1430 352 1290 354 Q1160 358 1060 336 Z"
+          fill="#ffd2a0"
+          opacity="0.7"
+        />
+        <path
+          d="M380 262 Q520 236 700 250 Q820 240 900 258 Q800 272 640 270 Q500 280 380 262 Z"
+          fill="#b48ab4"
+          opacity="0.7"
+        />
+        <path
+          d="M430 268 Q600 276 760 268 Q840 266 890 260 Q820 282 660 284 Q520 286 430 268 Z"
+          fill="#f0b4a4"
+          opacity="0.6"
+        />
+        <path d="M1180 420 Q1290 404 1420 414 Q1360 428 1250 428 Z" fill="#f6c3a0" opacity="0.6" />
       </g>
-      <g className="homecoming-fireflies" fill="#ffe7a1">
-        <circle cx="1130" cy="640" r="3.5" />
-        <circle cx="1320" cy="610" r="3" />
-        <circle cx="1460" cy="660" r="3.5" />
-        <circle cx="1040" cy="580" r="2.5" />
+      <circle cx={SUN.x} cy={sunY} r="40" fill="#fff4d6" />
+      <g fill="#fff6e0">
+        <circle cx="1310" cy="150" r="3" opacity={0.4 + dim * 0.6} />
+        <circle cx="260" cy="120" r="2.2" opacity={0.2 + dim * 0.8} />
+        <circle cx="1490" cy="230" r="2" opacity={dim} />
       </g>
     </g>
   );
 }
 
-/** The house on the left: clapboards, a lit window, the door, the porch lamp. */
-function House() {
+/** Far hills, the fields falling away below the porch, a few trees, the light lying on them. */
+function Land() {
   return (
-    <g>
-      <g filter="url(#hc-wash)">
-        <rect x="-20" y="100" width="560" height="640" fill="#d8b58e" />
-        <rect x="150" y="300" width="230" height="200" fill="#ffd98c" />
-        <rect x="470" y="360" width="80" height="380" fill="#9a6a45" />
-      </g>
-      <g filter="url(#hc-ink)" stroke={INK} fill="none" strokeLinecap="round">
-        {[180, 240, 560, 620, 680].map((y) => (
-          <path key={y} d={`M0 ${y} L540 ${y + 4}`} strokeWidth={1.4} strokeOpacity={0.5} />
-        ))}
-        <rect x="150" y="300" width="230" height="200" strokeWidth={4} />
-        <path d="M265 300 L265 500 M150 400 L380 400" strokeWidth={3} />
-        <path d="M470 360 L470 740 M550 360 L550 740" strokeWidth={3.5} />
-        <circle cx="534" cy="560" r="4" fill={INK} />
-      </g>
-      <circle cx="610" cy="250" r="150" fill="url(#hc-glow)" />
-      <g filter="url(#hc-ink)" stroke={INK} strokeWidth={3}>
-        <path d="M610 110 L610 200" />
-        <path d="M590 200 L630 200 L622 244 L598 244 Z" fill="#ffe2a3" />
+    <g filter="url(#hc-soft)">
+      <path
+        d="M0 548 Q200 522 420 536 Q640 514 860 530 Q1080 512 1300 528 Q1460 518 1600 530 L1600 620 L0 620 Z"
+        fill="#a78ab4"
+      />
+      <path d="M0 574 Q260 556 520 566 Q780 548 1040 562 Q1300 552 1600 566 L1600 660 L0 660 Z" fill="#9a7aa6" />
+      <path d="M700 562 Q930 552 1180 562 Q930 570 700 562 Z" fill="#f6c9a6" opacity="0.7" />
+      <path d="M0 610 Q300 590 640 604 Q980 588 1300 600 Q1460 594 1600 602 L1600 740 L0 740 Z" fill="#87688f" />
+      <path d="M760 620 Q930 600 1100 618 Q1000 640 930 680 Q880 640 760 620 Z" fill="#d79a92" opacity="0.45" />
+      <g fill="#5f4570">
+        <path d="M1160 604 C1156 572 1176 556 1190 560 C1206 556 1222 576 1216 604 Z" />
+        <path d="M1222 606 C1220 586 1232 576 1242 580 C1254 578 1260 592 1256 606 Z" />
+        <path d="M380 606 C376 580 392 566 404 570 C418 566 430 584 424 606 Z" />
+        <path d="M1440 600 C1438 566 1458 550 1474 556 C1492 552 1506 572 1500 600 Z" />
       </g>
     </g>
   );
 }
 
-/** The porch: boards, the roof's edge and a post framing the view, the railing out to the dusk. */
+/** The vanishing point the boards run toward: the horizon, under the sun. */
+const VANISH = { x: 800, y: 540 };
+/** Where a board seam that meets the bottom of the picture at `x` meets the porch's edge. */
+const seamAtEdge = (x: number) => VANISH.x + ((x - VANISH.x) * (EDGE_Y - VANISH.y)) / (960 - VANISH.y);
+
+/** The house's edge, its lit window and the lamp, framing the left; the porch boards running out to the step. */
 function Porch() {
   return (
-    <g>
-      <g filter="url(#hc-wash)">
-        <path d="M-20 730 L1620 720 L1620 920 L-20 920 Z" fill="#b8865a" />
-        <rect x="-20" y="-10" width="1640" height="104" fill="#7d5638" />
-        <rect x="1470" y="80" width="46" height="660" fill="#8b6040" />
-        <rect x="1010" y="600" width="470" height="18" fill="#9c6c47" />
-      </g>
-      <g filter="url(#hc-ink)" stroke={INK} fill="none" strokeLinecap="round">
-        <path d="M-20 730 L1620 720" strokeWidth={4} />
-        {[790, 860].map((y) => (
-          <path key={y} d={`M-20 ${y} L1620 ${y - 8}`} strokeWidth={1.6} strokeOpacity={0.55} />
-        ))}
-        <path d="M-20 94 L1620 94" strokeWidth={5} />
-        <path d="M1470 94 L1470 730 M1516 94 L1516 728" strokeWidth={3.5} />
-        <path d="M1010 600 L1470 600 M1010 618 L1470 618" strokeWidth={3} />
-        {[1040, 1110, 1180, 1250, 1320, 1390, 1450].map((x) => (
-          <path key={x} d={`M${x} 618 L${x} 724`} strokeWidth={2.6} />
+    <g filter="url(#hc-soft)">
+      <rect x="-20" y={EDGE_Y} width="1640" height="200" fill="url(#hc-boards)" />
+      <g stroke="#6e4c68" strokeWidth="2.5" strokeOpacity="0.35">
+        {[-500, -250, 0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1850, 2100].map((x) => (
+          <path key={x} d={`M${seamAtEdge(x)} ${EDGE_Y} L${x} 960`} />
         ))}
       </g>
+      <rect x="-20" y={EDGE_Y - 4} width="1640" height="9" fill="#f1c597" />
+      {/* The house's corner, in its own soft shadow, and the window lit from inside. */}
+      <path d="M-20 -20 L262 -20 L262 726 L-20 732 Z" fill="#a98096" />
+      <g stroke="#916b88" strokeWidth="3" strokeOpacity="0.6">
+        {[140, 230, 320, 560, 650].map((y) => (
+          <path key={y} d={`M-20 ${y} L262 ${y + 2}`} />
+        ))}
+      </g>
+      <rect x="40" y="360" width="150" height="170" rx="4" fill="#ffd690" />
+      <path d="M115 360 L115 530 M40 445 L190 445" stroke="#a98096" strokeWidth="8" />
+      <rect x="262" y="-20" width="30" height="746" fill="#7c5a7a" />
+      <path d="M-20 -20 L760 -20 L744 24 L-20 44 Z" fill="#5c4262" />
+      {/* The lamp, hung from the eave. */}
+      <path d="M470 30 L470 168" stroke="#4a3452" strokeWidth="3" />
+      <path d="M456 166 L484 166 L480 176 L460 176 Z" fill="#4a3452" />
+      <path d="M460 176 L480 176 L488 214 L452 214 Z" fill="#ffe7ad" />
+      <path d="M448 214 L492 214 L486 222 L454 222 Z" fill="#4a3452" />
+      {/* Two mugs on the boards, near the lamp. */}
+      <path d="M520 772 l0 -28 q15 -5 30 0 l0 28 q-15 6 -30 0 z" fill="#efdcc6" />
+      <path d="M550 752 q12 0 10 10 q-2 8 -10 8" fill="none" stroke="#c9b0c0" strokeWidth="4" />
+      <path d="M566 784 l0 -24 q13 -4 26 0 l0 24 q-13 5 -26 0 z" fill="#c25f5c" />
     </g>
   );
 }
 
-/** Their bench, and two mugs on the boards beside it. */
-function Bench() {
+/** Light pooled on the boards: the lamp's, and the window's. */
+function Lamplight({ opacity }: { opacity: number }) {
   return (
-    <g>
-      <g filter="url(#hc-wash)">
-        <rect x="640" y="540" width="360" height="22" fill="#94633f" />
-        <rect x="630" y="640" width="380" height="24" fill="#a8744a" />
-      </g>
-      <g filter="url(#hc-ink)" stroke={INK} strokeWidth={3} fill="none" strokeLinecap="round">
-        <rect x="640" y="540" width="360" height="22" />
-        <rect x="630" y="640" width="380" height="24" />
-        <path d="M650 664 L650 740 M990 664 L990 740 M660 562 L660 640 M980 562 L980 640" />
-        <path d="M1040 742 l0 30 q16 6 32 0 l0 -30 z M1072 750 q12 2 10 12 q-2 8 -10 8" fill="#efe2cb" />
-        <path d="M1050 730 q-6 -10 2 -18 M1062 728 q6 -10 -2 -18" strokeWidth={1.6} strokeOpacity={0.6} />
-      </g>
+    <g opacity={opacity}>
+      <circle cx="470" cy="200" r="190" fill="url(#hc-glow)" />
+      <ellipse cx="420" cy="800" rx="340" ry="80" fill="url(#hc-glow)" opacity="0.6" />
+      <ellipse cx="200" cy="740" rx="160" ry="30" fill="url(#hc-glow)" opacity="0.4" />
+    </g>
+  );
+}
+
+/** The long shadow a shape standing on the porch's edge from `left` to `right` casts toward us, away from the sun. */
+function castShadow(left: number, right: number, length = 1.3) {
+  const far = (x: number) => x + (x - SUN.x) * length;
+  const y = EDGE_Y + (EDGE_Y - SUN.y) * length;
+  return `M${left} ${EDGE_Y} L${right} ${EDGE_Y} L${far(right)} ${y} L${far(left)} ${y} Z`;
+}
+
+/** Their long shadows (and Cicka's, once she sits), one flat plum shape so overlaps don't darken. */
+function Shadows({ cickaSettled }: { cickaSettled: boolean }) {
+  return (
+    <g fill="#5a3d6e" opacity="0.38" filter="url(#hc-soft)">
+      <path d={castShadow(630, 752)} />
+      <path d={castShadow(742, 862)} />
+      {cickaSettled && <path d={castShadow(926, 970, 0.9)} />}
+    </g>
+  );
+}
+
+/** A few fireflies over the fields, and two by the lamp. */
+function Fireflies() {
+  return (
+    <g className="homecoming-fireflies" fill="#ffeaa8">
+      <circle cx="1120" cy="640" r="3.5" />
+      <circle cx="1300" cy="590" r="3" />
+      <circle cx="1460" cy="660" r="3.5" />
+      <circle cx="1030" cy="600" r="2.5" />
+      <circle cx="560" cy="300" r="3" />
+      <circle cx="380" cy="640" r="2.5" />
     </g>
   );
 }
@@ -148,11 +217,8 @@ function Bench() {
 const Backdrop = memo(function Backdrop() {
   return (
     <>
-      <Filters />
-      <Dusk />
-      <House />
+      <Land />
       <Porch />
-      <Bench />
     </>
   );
 });
@@ -165,14 +231,21 @@ export function PorchScene({ wifeTurned, cicka, handUp, strummed, dim }: PorchMo
       className="absolute inset-0 h-full w-full"
       aria-hidden="true"
     >
+      <Filters />
+      <Sky dim={dim} />
       <Backdrop />
-      {/* The lamp and the window's light, pooled warm on the boards round the bench. */}
-      <ellipse cx="720" cy="760" rx="420" ry="70" fill="url(#hc-glow)" opacity="0.55" />
-      <Wife turned={wifeTurned} />
-      <Danilo handUp={handUp} strummed={strummed} />
-      <Cicka come={cicka} />
+      <Lamplight opacity={1} />
+      <Shadows cickaSettled={cicka >= 1} />
+      <g filter="url(#hc-soft)">
+        <Danilo handUp={handUp} strummed={strummed} />
+        <Wife turned={wifeTurned} />
+        <Cicka come={cicka} />
+      </g>
+      <Fireflies />
       <rect width="1600" height="900" filter="url(#hc-grain)" opacity="0.35" pointerEvents="none" />
-      <rect width="1600" height="900" fill="#1c1526" opacity={dim * 0.86} />
+      <rect width="1600" height="900" fill="#1c1526" opacity={dim * 0.8} />
+      {/* The lamp stays lit as the dusk goes. */}
+      <Lamplight opacity={dim * 0.5} />
     </svg>
   );
 }
