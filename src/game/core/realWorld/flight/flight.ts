@@ -55,7 +55,7 @@ import {
  * how it should feel, as events: debris, a hit-stop, a score (#277). Getting hit is
  * OB4's: about three hits down him, and the meter refills while he's unhit.
  * Downed, everything holds still until Try again, from the checkpoint: the
- * start of the stage (or wherever a dev start began).
+ * start of the stage (or wherever a dev start began), or of the mothership's fight.
  */
 
 /** What the ship hands the flight at the pilot seat: if the crew fled by pod, their pods drift by. */
@@ -329,7 +329,8 @@ export function podSeenAt(plan: FlightPlan, flight: Flight, i: number): Vec | nu
 }
 
 /**
- * Downed: back to the checkpoint (#280), the start of the stage, with the
+ * Downed: back to the checkpoint (#280), the start of the stage (or of a
+ * fight of its own, #243: the mothership's), with the
  * ship's outcome, and the score and weapons he had there; the fire as gentle
  * as it was (or `gentle`, if asked). Anything else, as it was.
  */

@@ -18,6 +18,7 @@ function fakeFlight(flight: Flight = startFlight()) {
     flight: () => world.flight,
     paused: () => false,
     roll: () => 0,
+    side: () => 0,
     setFrozen(frozen) {
       world.frozen = frozen;
     },
@@ -126,6 +127,33 @@ describe('__flightDebug', () => {
     expect(powerUps.drops.map(({ x }) => x)).toEqual([-6, -2, 2, 6]);
     expect(new Set(powerUps.drops.map(({ y }) => y)).size).toBe(1);
     expect(createFlightDebugHook(target).letGo(4, []).powerUps.drops).toEqual([]);
+  });
+
+  it('reads the mothership (#243): its emitters, its beams’ cycle and beams, and the camera', () => {
+    const fight = firstWave(FLIGHT_HOME, 'mothership');
+    const { arrive, beams, emitters } = FLIGHT_HOME.mothership;
+    const start = startFlight(SHIP_SKIPPED, FLIGHT_HOME, fight);
+    const flight: Flight = {
+      ...start,
+      t: arrive + beams.warn + 0.5,
+      mothership: {
+        ...start.mothership!,
+        emitters: emitters.map((_, i) => (i ? 0 : FLIGHT_HOME.mothership.emitter.toughness))
+      }
+    };
+    const { target } = fakeFlight(flight);
+    const state = createFlightDebugHook({ ...target, side: () => 1 }).state();
+    expect(state.wave).toBe('mothership');
+    expect(state.side).toBe(1);
+    expect(state.mothership).toMatchObject({ lit: emitters.length - 1, phase: 'beams', out: null, podsScooped: 0 });
+    expect(state.mothership!.emitters[0].dark).toBe(true);
+    expect(state.mothership!.beams).toHaveLength(emitters.length - 1);
+    expect(state.mothership!.beams.every(({ on }) => on)).toBe(true);
+    expect(createFlightDebugHook(fakeFlight().target).state().mothership).toBeNull();
+    // Skipped to, from its start.
+    const skipped = createFlightDebugHook(fakeFlight().target).skipTo('mothership');
+    expect(skipped).toMatchObject({ wave: 'mothership', t: 0, stage: 3 });
+    expect(skipped.mothership!.lit).toBe(emitters.length);
   });
 
   it('steps in 1/60 s frames and hands back the state', () => {

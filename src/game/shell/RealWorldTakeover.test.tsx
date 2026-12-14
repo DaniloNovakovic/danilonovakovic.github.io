@@ -153,7 +153,7 @@ describe('RealWorldTakeover', () => {
       await sitInThePilotSeat();
 
       act(() => flight.callbacks().onDowned());
-      expect(screen.getByRole('alert').textContent).toMatch(/start of the stage/i);
+      expect(screen.getByRole('alert').textContent).toMatch(/back where this stretch began/i);
       await userEvent.click(screen.getByRole('button', { name: /^try again$/i }));
       expect(flight.handle.retry).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('alert')).toBeNull();

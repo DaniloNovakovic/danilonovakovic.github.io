@@ -1,8 +1,15 @@
 import {
+  beamsSeen,
+  cycleAt,
+  emitterAt,
+  isDark,
+  mothershipAt,
   beamSeenAt,
   bossSeenAt,
   chunksSeen,
   bubbleSeenAt,
+  firstWave,
+  startFlight,
   buddySeenAt,
   coneSeenAt,
   droneSeenAt,
@@ -16,6 +23,7 @@ import {
   stagePlanOf,
   waveOf,
   windUpsSeen,
+  type BeamPhase,
   type BossName,
   type EnemyShot,
   type Flight,
@@ -49,6 +57,8 @@ export interface FlightDebugTarget {
   paused(): boolean;
   /** The view's roll from a fresh hit, in radians: always 0 under reduced motion. */
   roll(): number;
+  /** How far round to side-on the camera is (#243): 0 tilted top-down, 1 side-on. */
+  side(): number;
   /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
   setFrozen(frozen: boolean): void;
   /** Run one frame of the flight, `dt` seconds long, with whatever's held and dragged. */
@@ -60,7 +70,7 @@ export interface FlightDebugTarget {
 export interface FlightDebugState {
   /** `flying`, `downed` (behind the Try again card), `results` (a stage's card, #280) or `cleared` (past the last wave: the story stop). */
   phase: FlightPhase;
-  /** Which kind of wave is being flown: `droneSweep`, `formation`, `searchlight`, `carrier` or `core`. */
+  /** Which kind of wave is being flown: `droneSweep`, `formation`, `searchlight`, `carrier`, `core` or `mothership`. */
   wave: WaveName;
   /** Which stage (#280), 0 the first, and its name. */
   stage: number;
@@ -77,6 +87,26 @@ export interface FlightDebugState {
     out: number | null;
     launched: Array<{ x: number; y: number }>;
   } | null;
+  /**
+   * The mothership (#243): where it is; each emitter (where, hits of its
+   * toughness, dark or lit) and how many are lit; where its beams are in their
+   * cycle (`coming`, `warn`, `beams`, `rest`) and each beam (on, or only
+   * showing); its small wave's ships; how many pods it has scooped in; when
+   * every emitter went dark and it turned away (null until then). Null outside its fight.
+   */
+  mothership: {
+    x: number;
+    y: number;
+    emitters: Array<{ x: number; y: number; hits: number; toughness: number; dark: boolean }>;
+    lit: number;
+    phase: BeamPhase;
+    beams: Array<{ from: { x: number; y: number }; to: { x: number; y: number }; on: boolean }>;
+    launched: Array<{ x: number; y: number }>;
+    podsScooped: number;
+    out: number | null;
+  } | null;
+  /** The camera (#243): how far round to side-on it is, 0 tilted top-down to 1 side-on (it cuts under reduced motion). */
+  side: number;
   /** Seconds into the wave. */
   t: number;
   /** Danilo's ship, in field metres: `x` across (0 the middle), `y` up the field from his end. */
@@ -189,6 +219,35 @@ export interface FlightDebugHook {
    * side; `[]` clears them away. Returns `state()`.
    */
   letGo(gap?: number, kinds?: readonly PowerUpKind[]): FlightDebugState;
+  /**
+   * Skip to the run's first wave of `kind` (the mothership's fight, say,
+   * #243), from its start, with the score and weapons he has now. Returns `state()`.
+   */
+  skipTo(kind: WaveName): FlightDebugState;
+}
+
+/** The mothership as the hook reads it (#243); null outside its fight. */
+function mothershipState(plan: FlightPlan, flight: Flight): FlightDebugState['mothership'] {
+  const { mothership, t } = flight;
+  if (!mothership) return null;
+  const point = ({ x, y }: { x: number; y: number }) => ({ x, y });
+  const { toughness } = plan.mothership.emitter;
+  const emitters = mothership.emitters.map((hits, i) => ({
+    ...point(emitterAt(plan, i, mothership.out?.t ?? t)),
+    hits,
+    toughness,
+    dark: isDark(plan, mothership, i)
+  }));
+  return {
+    ...point(mothership.out?.at ?? mothershipAt(plan, t)),
+    emitters,
+    lit: emitters.filter(({ dark }) => !dark).length,
+    phase: cycleAt(plan, t).phase,
+    beams: beamsSeen(plan, flight).map(({ from, to, on }) => ({ from: point(from), to: point(to), on })),
+    launched: mothership.launched.map((launch) => point(launchAt(plan, plan.mothership, launch, t) ?? launch.from)),
+    podsScooped: mothership.pods.length,
+    out: mothership.out?.t ?? null
+  };
 }
 
 export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHook {
@@ -205,6 +264,13 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
       const middle = (kinds.length - 1) / 2;
       const drops = kinds.map((kind, i) => ({ kind, from: { x: (i - middle) * gap, y }, age: 0 }));
       target.stage({ ...flight, powerUps: { ...flight.powerUps, drops } });
+      return hook.state();
+    },
+    skipTo(kind) {
+      const { plan } = target;
+      const { outcome, score, gentle, arsenal } = target.flight();
+      const wave = Math.max(0, firstWave(plan, kind));
+      target.stage(startFlight(outcome, plan, wave, score, gentle, arsenal));
       return hook.state();
     },
     state() {
@@ -228,6 +294,8 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
             point(launchAt(plan, plan.bosses[flight.boss!.name], launch, flight.t) ?? launch.from)
           )
         },
+        mothership: mothershipState(plan, flight),
+        side: target.side(),
         t: flight.t,
         ship: { ...flight.ship },
         hurt: {

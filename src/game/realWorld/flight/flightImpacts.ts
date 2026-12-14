@@ -39,7 +39,10 @@ export const IMPACT_STYLE = {
   ring: {
     seconds: 0.35,
     from: 0.25,
-    reach: { drone: 1.5, saucer: 2.1, searchlight: 2.6, carrier: 6, core: 6, mothership: 3 } satisfies Record<Enemy, number>,
+    reach: { drone: 1.5, saucer: 2.1, searchlight: 2.6, carrier: 6, core: 6, mothership: 3 } satisfies Record<
+      Enemy,
+      number
+    >,
     band: 0.16,
     edge: 0.05,
     opacity: 0.9

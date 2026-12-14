@@ -1,4 +1,4 @@
-import { Group, PerspectiveCamera, Vector3, type BufferAttribute, type Object3D, type Points } from 'three';
+import { Group, PerspectiveCamera, Quaternion, Vector3, type BufferAttribute, type Object3D, type Points } from 'three';
 import {
   armsAt,
   droneSeenAt,
@@ -15,6 +15,7 @@ import {
   waveIn,
   type Flight,
   type FlightEvent,
+  type FlightInput,
   type ShipOutcome,
   type StageName,
   type StageStats,
@@ -28,13 +29,14 @@ import type { PropKit } from '../labProps';
 import { createRealWorldAudio } from '../realWorldAudio';
 import { makeToon } from '../toon';
 import { mountWebGLCanvas } from '../webglCanvas';
-import { fitFlightCamera, flightScene, TILT } from './flightView';
+import { aimFlightCamera, flightScene, TILT } from './flightView';
 import { installFlightDebugHook } from './flightDebugHook';
 import { createFlightInput } from './flightInput';
 import { BOSS_HEIGHT, createFlightBosses } from './flightBosses';
 import { createFlightBubbles } from './flightBubbles';
 import { createFlightHud } from './flightHud';
 import { createFlightImpacts, IMPACT_STYLE } from './flightImpacts';
+import { createFlightMothership } from './flightMothership';
 import {
   crewedSaucer,
   danilosShip,
@@ -111,7 +113,9 @@ const ENEMY_HEIGHT = {
   saucer: SAUCER_HEIGHT,
   searchlight: SAUCER_HEIGHT,
   carrier: BOSS_HEIGHT,
-  core: BOSS_HEIGHT
+  core: BOSS_HEIGHT,
+  // An emitter, under the mothership's hull (#243).
+  mothership: 1.1
 } as const;
 /** Where each shooter winds up (#279). */
 const SHOOTER_HEIGHT = { ...ENEMY_HEIGHT, diver: SAUCER_HEIGHT, boss: BOSS_HEIGHT } as const;
@@ -130,7 +134,18 @@ const BOIL_DRAWINGS = 64;
 function flashKeyOf(event: FlightEvent): string | null {
   if (event.type === 'struck' || event.type === 'knockedOut') return `saucer:${event.saucer}`;
   if (event.type === 'searchlightStruck' || event.type === 'searchlightOut') return `searchlight:${event.searchlight}`;
+  if (event.type === 'emitterStruck' || event.type === 'emitterDark') return `emitter:${event.emitter}`;
   return event.type === 'bossStruck' || event.type === 'bossOut' ? 'boss' : null;
+}
+
+/** The controls as the view has them (#243): the keys and a drag turned `turn` radians, so they move the ship as seen on screen. */
+function turned(input: FlightInput, turn: number): FlightInput {
+  if (!turn) return input;
+  const round = ({ x, y }: Vec): Vec => ({
+    x: x * Math.cos(turn) - y * Math.sin(turn),
+    y: x * Math.sin(turn) + y * Math.cos(turn)
+  });
+  return { ...input, keys: round(input.keys), drag: round(input.drag) };
 }
 
 /** The field's flat ground to the world: `x` across, up the field is -z. */
@@ -183,9 +198,11 @@ export function bootFlightHome(
   const weapons = createFlightWeapons(FLIGHT_HOME, host, reducedMotion, (weapon) => input.pick(weapon));
   const impacts = createFlightImpacts(toon, ENEMY_HEIGHT, reducedMotion);
   const bosses = createFlightBosses(FLIGHT_HOME, toon, reducedMotion);
+  const mothership = createFlightMothership(FLIGHT_HOME, kit);
   // Space as a place (#275): the stage's landmarks and Earth below, its wreck chunks or nebula on the field.
   const space = createFlightSpace(FLIGHT_HOME, toon, reducedMotion);
   playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root, bosses.root, space.field);
+  playfield.add(mothership.root);
   scene.add(space.backdrop, playfield);
   const hud = createFlightHud(host, reducedMotion);
 
@@ -217,14 +234,39 @@ export function bootFlightHome(
   let holding = 0;
   /** The blaster fires by itself (a touch screen): no heat bar. */
   let autoFire = false;
+  /**
+   * How far round to side-on the camera is (#243): 0 tilted top-down, 1
+   * side-on for the mothership. It swings between them (cuts under reduced
+   * motion); `turn`, which way the screen's right is on the field, so the
+   * keys and a drag follow the view.
+   */
+  let side = 0;
+  let turn = 0;
+  /** Which way the camera faces, before a fresh hit rolls it. */
+  const facing = new Quaternion();
 
   /** Fit the whole field on screen, in portrait or landscape, tilted down from behind the ship. */
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    metresPerPixel = fitFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h);
+    aim();
     ink.resize();
+  };
+  /** Place the camera `side` of the way round to side-on. */
+  function aim() {
+    const { clientWidth: w, clientHeight: h } = host;
+    if (!w || !h) return;
+    ({ metresPerPixel, turn } = aimFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h, side));
+    facing.copy(camera.quaternion);
+  }
+  /** The camera fixed during play, swinging only between phases: round to side-on as the mothership comes, `dt` seconds on. */
+  const swing = (dt: number) => {
+    const want = flight.mothership ? 1 : 0;
+    if (side === want) return;
+    const step = dt / FLIGHT_HOME.mothership.swing;
+    side = reducedMotion ? want : want > side ? Math.min(want, side + step) : Math.max(want, side - step);
+    aim();
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(host);
@@ -244,6 +286,7 @@ export function bootFlightHome(
   /** What a knock-out or a hit looks like (#277): the core says what happened; this draws it. */
   const feel = (event: FlightEvent) => {
     const flashing = flashKeyOf(event);
+    mothership.feel(event, clock);
     if (flashing) impacts.flash(flashing);
     else if (event.type === 'debris') impacts.spawn(event);
     else if (event.type === 'scored') hud.pop(event.at, SAUCER_HEIGHT, event.points);
@@ -283,9 +326,10 @@ export function bootFlightHome(
     }
     clock += dt;
     const before = flight.ship.x;
-    const controls = input.take(metresPerPixel);
+    const controls = turned(input.take(metresPerPixel), turn);
     autoFire = controls.auto;
     const step = stepFlight(FLIGHT_HOME, flight, controls, dt);
+    swing(dt);
     flight = step.flight;
     // The effects' clock moves on first, so what this frame spawns is drawn as it starts.
     impacts.show(dt);
@@ -356,6 +400,7 @@ export function bootFlightHome(
     impacts.show(0);
     searchlights.show(flight, dt, clock, impacts.flashOf);
     bosses.show(flight, clock, impacts.flashOf('boss'));
+    mothership.show(flight, clock, impacts.flashOf);
     space.show(flight, dt);
     powerUps.show(flight, clock);
     weapons.show(flight, clock);
@@ -368,7 +413,9 @@ export function bootFlightHome(
     telegraphs.show(flight);
     haze.show(flight.hurt, clock);
     // A fresh hit jolts the view, a knock-out shakes it (neither under reduced motion: both are 0).
-    camera.rotation.z = haze.jolt;
+    // Rolled about the view, whichever way the camera faces (#243: side-on, too).
+    camera.quaternion.copy(facing);
+    camera.rotateZ(haze.jolt);
     const shake = impacts.shake();
     camera.position.set(cameraAt.x + shake.x, cameraAt.y + shake.y, cameraAt.z);
   };
@@ -393,7 +440,8 @@ export function bootFlightHome(
         plan: FLIGHT_HOME,
         flight: () => flight,
         paused: () => paused,
-        roll: () => camera.rotation.z,
+        roll: () => haze.jolt,
+        side: () => side,
         setFrozen(next) {
           frozen = next;
         },

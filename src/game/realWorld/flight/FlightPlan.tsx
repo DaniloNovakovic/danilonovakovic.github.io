@@ -1,5 +1,13 @@
 import { useMemo } from 'react';
 import {
+  beamsSeen,
+  cycleAt,
+  emitterAt,
+  hangarAt,
+  isDark,
+  launchAt,
+  mothershipAt,
+  scoopSeenAt,
   chunksSeen,
   runOf,
   sightOf,
@@ -130,6 +138,11 @@ function whatsLeft(plan: Plan, flight: Flight) {
   const { kind } = waveOf(plan, flight.wave);
   if (kind === 'droneSweep') return `drones left ${flight.drones.filter((p) => p === null).length}/${plan.sweep.count}`;
   if (flight.boss) return `${flight.boss.name} hits ${flight.boss.hits}/${plan.bosses[flight.boss.name].toughness}`;
+  if (flight.mothership) {
+    const lit = flight.mothership.emitters.filter((_, i) => !isDark(plan, flight.mothership!, i)).length;
+    const turned = flight.mothership.out ? ' · turned away' : '';
+    return `emitters lit ${lit}/${flight.mothership.emitters.length} · beams ${cycleAt(plan, flight.t).phase} · pods scooped ${flight.mothership.pods.length}${turned}`;
+  }
   if (kind === 'searchlight') {
     const flying = flight.searchlights.filter(({ out }) => out === null).length;
     const meters = flight.searchlights.map(({ alert }) => `${Math.round(alert * 100)}%`).join(' ');
@@ -340,6 +353,111 @@ function Searchlights(props: LayerProps) {
   );
 }
 
+/** The tractor pink, as in the game. */
+const BEAM_PINK = '#ff5fa2';
+
+/**
+ * The mothership (#243): its hull (hatched: shots do nothing to it), the
+ * pod-shaped hangar, each emitter (pink while lit, a dot for each hit it can
+ * still take in tens; dark grey once shot out), its beams (a dashed line
+ * while they show where they'll come, a band as wide as what hits while
+ * they're on), its small wave's ships, and what the hangar is scooping in.
+ */
+function MothershipLayer({ plan, flight, sx, sy }: LayerProps) {
+  const { mothership } = flight;
+  if (!mothership) return null;
+  const rules = plan.mothership;
+  const t = mothership.out?.t ?? flight.t;
+  const middle = mothership.out?.at ?? mothershipAt(plan, t);
+  const hangar = hangarAt(plan, t);
+  return (
+    <g opacity={mothership.out ? 0.35 : 1}>
+      <defs>
+        <pattern id="hatch" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1={0} y1={0} x2={0} y2={6} stroke={INK} strokeWidth={1} />
+        </pattern>
+      </defs>
+      {beamsSeen(plan, flight).map(({ emitter, from, to, on }) => (
+        <line
+          key={emitter}
+          x1={sx(from.x)}
+          y1={sy(from.y)}
+          x2={sx(to.x)}
+          y2={sy(to.y)}
+          stroke={BEAM_PINK}
+          strokeWidth={on ? rules.beams.width * SCALE : 2}
+          strokeOpacity={on ? 0.6 : 0.8}
+          strokeDasharray={on ? undefined : '6 5'}
+        />
+      ))}
+      {rules.hull.map((part, k) => (
+        <circle
+          key={k}
+          cx={sx(middle.x + part.x)}
+          cy={sy(middle.y + part.y)}
+          r={part.radius * SCALE}
+          fill="url(#hatch)"
+          stroke={INK}
+          strokeWidth={1.5}
+        />
+      ))}
+      <rect
+        x={sx(hangar.x) - 0.95 * SCALE}
+        y={sy(hangar.y) - 0.3 * SCALE}
+        width={1.9 * SCALE}
+        height={0.6 * SCALE}
+        rx={0.3 * SCALE}
+        fill="#222"
+        stroke={PAPER}
+        strokeWidth={2}
+      />
+      {rules.emitters.map((_, i) => {
+        const at = emitterAt(plan, i, t);
+        const dark = isDark(plan, mothership, i);
+        const left = Math.ceil((rules.emitter.toughness - mothership.emitters[i]) / 10);
+        return (
+          <g key={i}>
+            <circle
+              cx={sx(at.x)}
+              cy={sy(at.y)}
+              r={rules.emitter.radius * SCALE}
+              fill={dark ? '#555' : BEAM_PINK}
+              stroke={INK}
+              strokeWidth={2}
+            />
+            <text x={sx(at.x)} y={sy(at.y) + 4} textAnchor="middle" fontSize={10} fill={PAPER}>
+              {dark ? '✕' : '●'.repeat(left)}
+            </text>
+          </g>
+        );
+      })}
+      {mothership.launched.map((launch, i) => {
+        const at = launchAt(plan, rules, launch, flight.t);
+        if (!at) return null;
+        const r = rules.launch.radius * SCALE;
+        return <ellipse key={i} cx={sx(at.x)} cy={sy(at.y)} rx={r} ry={r * 0.7} fill="#8a93b8" stroke={INK} />;
+      })}
+      {mothership.scooping.map((scoop, i) => {
+        const at = scoopSeenAt(plan, flight, scoop);
+        if (!at) return null;
+        return (
+          <g key={i}>
+            <line
+              x1={sx(at.x)}
+              y1={sy(at.y)}
+              x2={sx(hangar.x)}
+              y2={sy(hangar.y)}
+              stroke="#6b7bbf"
+              strokeDasharray="2 4"
+            />
+            <circle cx={sx(at.x)} cy={sy(at.y)} r={0.3 * SCALE} fill="#dbe4ff" stroke="#6b7bbf" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 /** The sweep's drones (#239), numbered; popped, a cross where each was hit. */
 function Drones({ plan, flight, sx, sy }: LayerProps) {
   const { sweep } = plan;
@@ -462,7 +580,8 @@ const WAVE_LABEL: Record<WaveName, string> = {
   formation: 'The formation',
   searchlight: 'The searchlight saucers',
   carrier: 'The carrier',
-  core: 'The relay station’s core'
+  core: 'The relay station’s core',
+  mothership: 'The mothership'
 };
 
 export interface FlightPlanProps {
@@ -484,6 +603,8 @@ export interface FlightPlanProps {
   drops?: boolean;
   /** Hits already taken as it starts (just now): to watch the hull patch mend one. */
   hits?: number;
+  /** Seen side-on, as the game does the mothership (#243): up the field to the right. */
+  side?: boolean;
 }
 
 export function FlightPlan({
@@ -495,7 +616,8 @@ export function FlightPlan({
   crewFled = false,
   on = NONE,
   drops = false,
-  hits = 0
+  hits = 0,
+  side = false
 }: FlightPlanProps) {
   const plan = useMemo<Plan>(() => (quiet ? holdFire(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
   const index = waveAt(plan, wave, (stage ?? 0) - 1);
@@ -514,57 +636,64 @@ export function FlightPlan({
   const line = [...path, path[0]].map(({ x, y }) => `${sx(x)},${sy(y)}`).join(' ');
   const hurt = hurtLevel(flight.hurt);
   const inSweep = waveOf(plan, flight.wave).kind === 'droneSweep';
+  const w = width * SCALE;
+  const h = (field.depth + 2) * SCALE;
+  // Side-on: turned a quarter clockwise, up the field to the right, as the game's camera sees it.
+  const turn = side ? `translate(${h},0) rotate(90)` : undefined;
 
   return (
     <figure style={{ margin: 16, fontFamily: 'ui-monospace, monospace', color: INK }}>
       <svg
-        width={width * SCALE}
-        height={(field.depth + 2) * SCALE}
+        width={side ? h : w}
+        height={side ? w : h}
         role="img"
-        aria-label={`${WAVE_LABEL[wave]}, ${seconds} s in`}
+        aria-label={`${WAVE_LABEL[wave]}, ${seconds} s in${side ? ', side-on' : ''}`}
         style={{ background: PAPER, border: `2px solid ${INK}` }}
       >
-        <rect
-          x={sx(-field.width / 2)}
-          y={sy(field.depth)}
-          width={field.width * SCALE}
-          height={field.depth * SCALE}
-          fill="#eef1f8"
-          stroke={INK}
-        />
-        <rect
-          x={sx(ship.band.x0)}
-          y={sy(ship.band.y1)}
-          width={(ship.band.x1 - ship.band.x0) * SCALE}
-          height={(ship.band.y1 - ship.band.y0) * SCALE}
-          fill="#dfe9d8"
-          stroke="#6b8f5a"
-          strokeDasharray="4 3"
-        />
-        {inSweep && <polyline points={line} fill="none" stroke="#9a9a9a" strokeDasharray="6 4" />}
-        <Hazard plan={plan} flight={flight} sx={sx} sy={sy} />
-        <Drones plan={plan} flight={flight} sx={sx} sy={sy} />
-        <Formation plan={plan} flight={flight} sx={sx} sy={sy} />
-        <Searchlights plan={plan} flight={flight} sx={sx} sy={sy} />
-        <PowerUps plan={plan} flight={flight} sx={sx} sy={sy} />
-        {flight.shots.map(({ x, y }, i) => (
-          <line key={i} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(y) + 10} stroke="#d9a63a" strokeWidth={3} />
-        ))}
-        {flight.incoming.map((p, i) => (
-          <ShotMark key={i} p={p} r={plan.projectiles[p.kind].radius * SCALE} sx={sx} sy={sy} />
-        ))}
-        <WindUps plan={plan} flight={flight} sx={sx} sy={sy} scale={SCALE} />
-        <polygon
-          points={[
-            [flight.ship.x, flight.ship.y + 0.9],
-            [flight.ship.x - 0.8, flight.ship.y - 0.5],
-            [flight.ship.x + 0.8, flight.ship.y - 0.5]
-          ]
-            .map(([x, y]) => `${sx(x)},${sy(y)}`)
-            .join(' ')}
-          fill="#5468a8"
-          stroke={INK}
-        />
+        <g transform={turn}>
+          <rect
+            x={sx(-field.width / 2)}
+            y={sy(field.depth)}
+            width={field.width * SCALE}
+            height={field.depth * SCALE}
+            fill="#eef1f8"
+            stroke={INK}
+          />
+          <rect
+            x={sx(ship.band.x0)}
+            y={sy(ship.band.y1)}
+            width={(ship.band.x1 - ship.band.x0) * SCALE}
+            height={(ship.band.y1 - ship.band.y0) * SCALE}
+            fill="#dfe9d8"
+            stroke="#6b8f5a"
+            strokeDasharray="4 3"
+          />
+          {inSweep && <polyline points={line} fill="none" stroke="#9a9a9a" strokeDasharray="6 4" />}
+          <Hazard plan={plan} flight={flight} sx={sx} sy={sy} />
+          <Drones plan={plan} flight={flight} sx={sx} sy={sy} />
+          <Formation plan={plan} flight={flight} sx={sx} sy={sy} />
+          <Searchlights plan={plan} flight={flight} sx={sx} sy={sy} />
+          <MothershipLayer plan={plan} flight={flight} sx={sx} sy={sy} />
+          <PowerUps plan={plan} flight={flight} sx={sx} sy={sy} />
+          {flight.shots.map(({ x, y }, i) => (
+            <line key={i} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(y) + 10} stroke="#d9a63a" strokeWidth={3} />
+          ))}
+          {flight.incoming.map((p, i) => (
+            <ShotMark key={i} p={p} r={plan.projectiles[p.kind].radius * SCALE} sx={sx} sy={sy} />
+          ))}
+          <WindUps plan={plan} flight={flight} sx={sx} sy={sy} scale={SCALE} />
+          <polygon
+            points={[
+              [flight.ship.x, flight.ship.y + 0.9],
+              [flight.ship.x - 0.8, flight.ship.y - 0.5],
+              [flight.ship.x + 0.8, flight.ship.y - 0.5]
+            ]
+              .map(([x, y]) => `${sx(x)},${sy(y)}`)
+              .join(' ')}
+            fill="#5468a8"
+            stroke={INK}
+          />
+        </g>
       </svg>
       <figcaption style={{ marginTop: 8, fontSize: 12 }}>
         {flight.t.toFixed(1)} s · {flight.phase} · {whatsLeft(plan, flight)} · hit meter {Math.round(hurt * 100)}% (
