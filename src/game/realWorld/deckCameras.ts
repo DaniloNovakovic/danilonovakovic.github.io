@@ -18,12 +18,12 @@ import {
   camerasOn,
   coverageGrid,
   isWatching,
-  lightAt,
   meterOf,
   SIGHT,
   sightFan,
   sightOf,
   sightRange,
+  visibilityAt,
   type Camera as CameraState,
   type CoverageGrid,
   type Escape,
@@ -190,13 +190,13 @@ export function createDeckCameras(
   const strengths = plans.map(() => 0);
   const toRoom = new Matrix4();
   let layer: CoverageLayer | null = null;
-  /** Camera `i`'s "?" meter and (dev only) its pink cone, as it watches; Danilo at `player`, standing in `light`. */
+  /** Camera `i`'s "?" meter and (dev only) its pink cone, as it watches; Danilo at `player`, as `visible` as he is there. */
   const showWatching = (
     i: number,
     camera: CameraState,
     escape: Escape,
     player: { x: number; z: number },
-    light: number,
+    visible: number,
     dt: number
   ) => {
     const view = views[i];
@@ -210,7 +210,7 @@ export function createDeckCameras(
     const { room, doorsOpen } = camerasOn(plan, escape, floor);
     const sight = sightOf(escape);
     const eye = cameraEye(plans[i], camera);
-    const sees = sightRange('camera', light, sight);
+    const sees = sightRange('camera', visible, sight);
     view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
     view.cone.cone.rotation.y = eye.yaw;
     const clear = sightFan(room, doorsOpen, 'camera', eye, [player], CONE_RAYS, sight);
@@ -224,7 +224,7 @@ export function createDeckCameras(
     show(escape, player, dt) {
       const { cameras, room, doorsOpen } = camerasOn(plan, escape, floor);
       const sight = sightOf(escape);
-      const light = lightAt(room, player.x, player.z);
+      const visible = visibilityAt(room, player.x, player.z);
       // The terminal reveals the deck's cameras; nothing upstairs reveals the research floor's.
       const revealed = floor === 'deck' && escape.camerasRevealed;
       cameras.forEach((camera, i) => {
@@ -239,7 +239,7 @@ export function createDeckCameras(
         strengths[i] = coverageStrength(camera, revealed);
         view.cone.cone.visible = watching && cones;
         view.marker.style.display = watching && meterOf(camera) > 0.02 ? 'flex' : 'none';
-        if (watching) showWatching(i, camera, escape, player, light, dt);
+        if (watching) showWatching(i, camera, escape, player, visible, dt);
       });
       // Worked out only once there's something to show.
       layer = strengths.some((s) => s > 0) ? { grid: gridFor(room, doorsOpen, sight), plans, strengths, toRoom } : null;

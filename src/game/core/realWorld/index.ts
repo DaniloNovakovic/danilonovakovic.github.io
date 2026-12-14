@@ -92,8 +92,8 @@ export {
 export { ARMOURY_CAMERA, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } from './shipDeck';
 export {
   clarity,
-  exposure,
   lightAt,
+  visibilityAt,
   SIGHT,
   sightFan,
   sightRange,

@@ -17,17 +17,16 @@ import {
   BLASTER,
   callFor,
   clarity,
-  exposure,
   floorRoom,
   GLIMPSE,
   inSeat,
   isDozing,
   isFighting,
-  lightAt,
   SIGHT,
   sightFan,
   sightOf,
   sightRange,
+  visibilityAt,
   SUSPICIOUS,
   volley,
   type Guard,
@@ -337,7 +336,7 @@ const eyeShape = (open: number) => {
 
 /**
  * The light gem, as an eye: how visible you are where you stand (the core's
- * `exposure`, #266), so the dark is something you can read on a phone. Shut
+ * `visibilityAt`, #266, #291), so the dark is something you can read on a phone. Shut
  * and navy in the dark, where the aliens make you out only up close (and the
  * view shaded round its edges); wide open, warm yellow and glowing in the light.
  */
@@ -414,8 +413,8 @@ function lightGem(overlay: HTMLElement) {
 /** Drawn as Danilo makes it out from `player`: the same rule as its look at him, the other way round (#266). */
 function shadeAsSeen(view: GuardView, guard: Guard, room: RealWorldRoom, player: { x: number; z: number }) {
   const { x, z } = guard.patrol;
-  const lit = lightAt(room, x, z);
-  view.shade.show(clarity('danilo', lit, Math.hypot(x - player.x, z - player.z)), exposure(lit));
+  const visible = visibilityAt(room, x, z);
+  view.shade.show(clarity('danilo', visible, Math.hypot(x - player.x, z - player.z)), visible);
 }
 
 export interface DeckActors {
@@ -547,7 +546,7 @@ export function createDeckActors(
   let cones = false;
   /**
    * A watching alien's pink cone (dev only, #270): how far it would make Danilo
-   * out where he stands, in `light`, the colour of its state.
+   * out where he stands, as `visible` as he is there, the colour of its state.
    */
   const showCone = (
     view: GuardView,
@@ -555,14 +554,14 @@ export function createDeckActors(
     escape: Escape,
     room: RealWorldRoom,
     player: { x: number; z: number },
-    light: number,
+    visible: number,
     dt: number
   ) => {
     view.cone.visible = cones;
     if (!cones) return;
     const { x, z, yaw } = guard.patrol;
     const sight = sightOf(escape);
-    const sees = sightRange(view.kind, light, sight);
+    const sees = sightRange(view.kind, visible, sight);
     view.sees += (sees - view.sees) * Math.min(1, dt * CONE_EASE);
     view.cone.position.set(x, 0, z);
     view.cone.rotation.y = yaw;
@@ -754,7 +753,7 @@ export function createDeckActors(
       // The floor as it stands: the service passage's door open once it's been hacked, for the cones as for the look;
       // the armoury's light on once its door is open; the emergency beacons on at alarm.
       const room = floorRoom(plan, escape, floor);
-      const light = lightAt(room, player.x, player.z);
+      const visible = visibilityAt(room, player.x, player.z);
       const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];
@@ -784,7 +783,7 @@ export function createDeckActors(
           return showMarker(view, guard, seconds, dt);
         }
         // Dev only (#270): in play, its attention reads from the alien itself and its marker.
-        showCone(view, guard, escape, room, player, light, dt);
+        showCone(view, guard, escape, room, player, visible, dt);
         showMarker(view, guard, seconds, dt);
       });
       if (floor !== 'deck') return;
@@ -797,7 +796,7 @@ export function createDeckActors(
       }
       if (escape.doorOpen) deck.serviceDoor?.setOpen(true);
       rings.step(dt);
-      gem.show(exposure(light));
+      gem.show(visible);
     },
     project(camera, width, height) {
       guards.forEach((view, i) => {

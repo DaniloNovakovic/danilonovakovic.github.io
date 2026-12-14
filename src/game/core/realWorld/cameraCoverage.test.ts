@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cameraCoverage, COVERAGE_STEP, covers, type CameraPlan } from './cameras';
 import { isSolidAt, seesThrough, type RealWorldRoom } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
-import { clarity, hasLineOfSight, lightAt, noticeRate, SIGHT, sightRange, STEALTH } from './stealth';
+import { clarity, hasLineOfSight, noticeRate, SIGHT, sightRange, STEALTH, visibilityAt } from './stealth';
 
 /**
  * A camera's coverage (#270), the green hatching at a terminal and under a
@@ -63,7 +63,7 @@ describe('a camera’s coverage (#270)', () => {
   it('covers a lit spot down its look, as the look would see someone there', () => {
     const point = pointOf(BEYOND);
     const distance = Math.hypot(point.x - CAM.lens.x, point.z - CAM.lens.z);
-    expect(clarity('camera', lightAt(OPEN, point.x, point.z), distance)).toBeGreaterThan(0);
+    expect(clarity('camera', visibilityAt(OPEN, point.x, point.z), distance)).toBeGreaterThan(0);
     expect(has(cameraCoverage(OPEN, false, CAM), point)).toBe(true);
   });
 
@@ -99,7 +99,7 @@ describe('a camera’s coverage (#270)', () => {
   it('beyond the glass in the dark, only its dark sight: 7 m off is out of it', () => {
     const point = pointOf(BEYOND);
     const distance = Math.hypot(point.x - CAM.lens.x, point.z - CAM.lens.z);
-    expect(clarity('camera', lightAt(GLASS_DARK, point.x, point.z), distance)).toBe(0);
+    expect(clarity('camera', visibilityAt(GLASS_DARK, point.x, point.z), distance)).toBe(0);
     expect(has(cameraCoverage(GLASS_DARK, false, CAM), point)).toBe(false);
   });
 
@@ -117,7 +117,7 @@ describe('a camera’s coverage (#270)', () => {
           }
           expect(has(covered, at)).toBe(seenInSweep(room, false, CAM, at));
           if (has(covered, at) && distance >= STEALTH.touch)
-            expect(clarity('camera', lightAt(room, x, z), distance)).toBeGreaterThan(0);
+            expect(clarity('camera', visibilityAt(room, x, z), distance)).toBeGreaterThan(0);
         }
       }
     }

@@ -30,7 +30,8 @@ export const BEACON_FLASH_HZ = 1.2;
 
 /** Each level's light: the lamps' colour, and how far the room's light shifts towards it. */
 const LOOK = {
-  calm: { lamp: 0x3a2f35, tint: 0xffffff, mix: 0 },
+  // Calm: a small standby glow over each door (#291), the ship's small lights; it lights nothing.
+  calm: { lamp: 0x3f9a80, tint: 0xffffff, mix: 0 },
   // Searching: steady amber, a little warmer than the strips. No beams, no pools: it lights nothing more.
   alert: { lamp: 0xffa640, tint: 0xffa640, mix: 0.3 },
   // Alarm: red, everything shifted well over to it.
@@ -127,7 +128,8 @@ function beaconAt({ x, z, alongZ }: AutoDoor, materials: BeaconMaterials): Beaco
 
 /**
  * The alarm, seen in the ship's light (#268): a beacon over every sliding
- * door, on both floors. Calm, the lamps are dark. Searching (`alert`), they
+ * door, on both floors. Calm, the lamps glow a dim standby green: small
+ * lights by the doors that light nothing. Searching (`alert`), they
  * glow a steady amber and the light shifts a little warmer. On alarm, they
  * turn red, two beams sweep round each (`BEACON_FLASH_HZ`, far under 3 Hz),
  * each throws a red pool on the floor, and the strips and the all-over light
