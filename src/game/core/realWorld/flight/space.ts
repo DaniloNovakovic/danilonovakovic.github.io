@@ -1,6 +1,6 @@
 import type { ChunksPlan, FlightPlan, HazardPlan, SpacePlan, Vec } from './flightPlan';
 import { meets, type Projectile } from './projectiles';
-import { stagePlanOf } from './stages';
+import { stagePlanOf, waveOf } from './stages';
 
 /**
  * Space as a place (#275): each stage's backdrop and hazard, from its plan
@@ -20,8 +20,9 @@ import { stagePlanOf } from './stages';
 /** Stage `stage`'s space: its landmarks, Earth's size, its hazard. */
 export const spaceOf = (plan: FlightPlan, wave: number): SpacePlan => stagePlanOf(plan, wave).space;
 
-/** Wave `wave`'s hazard (its stage's), if it has one. */
-export const hazardOf = (plan: FlightPlan, wave: number): HazardPlan | null => spaceOf(plan, wave).hazard;
+/** Wave `wave`'s hazard (its stage's), if it has one: none in a fight of its own (#243, the mothership parts the nebula). */
+export const hazardOf = (plan: FlightPlan, wave: number): HazardPlan | null =>
+  waveOf(plan, wave).fight ? null : spaceOf(plan, wave).hazard;
 
 /** The wreck chunks of wave `wave`'s stage; null if it has none. */
 export function chunksOf(plan: FlightPlan, wave: number): ChunksPlan | null {

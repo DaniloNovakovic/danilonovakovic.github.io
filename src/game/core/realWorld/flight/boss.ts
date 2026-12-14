@@ -44,8 +44,11 @@ export function startBoss(plan: FlightPlan, name: BossName): Boss {
 /** How far down the field a launched drone dives: a little past Danilo's end, then it's gone. */
 const PAST = 2;
 
+/** How a launched ship dives: how fast, how big. A carrier's drones, and the mothership's small waves (#243). */
+export type Launcher = { launch: { speed: number; radius: number } | null };
+
 /** Where launched drone `launch` is at `t`: diving in a straight line from the hangar; null once it's past Danilo's end. */
-export function launchAt({ ship }: FlightPlan, { launch }: BossPlan, { t: from, from: at, x }: Launch, t: number) {
+export function launchAt({ ship }: Pick<FlightPlan, 'ship'>, { launch }: Launcher, { t: from, from: at, x }: Launch, t: number) {
   if (!launch) return null;
   const to = { x, y: ship.band.y0 - PAST };
   const length = Math.hypot(to.x - at.x, to.y - at.y);
@@ -70,16 +73,26 @@ export interface BossFrame {
 
 const EPSILON = 1e-9;
 
-/** Its drones dive on: those past Danilo's end gone, those a shot reaches popped, one that reaches him a hit (`rams`). */
-function dive(plan: FlightPlan, rules: BossPlan, boss: Boss, frame: BossFrame) {
+/**
+ * Launched ships dive on: those past Danilo's end gone, those a shot reaches
+ * popped (`popped`, where), one that reaches him a hit (`rams`).
+ */
+export function diveOn(
+  plan: Pick<FlightPlan, 'ship'>,
+  rules: Launcher,
+  launches: readonly Launch[],
+  frame: Pick<BossFrame, 't' | 'ship' | 'spendShotOn' | 'events'>
+) {
   const { t, ship, spendShotOn, events } = frame;
   const reach = plan.ship.radius + (rules.launch?.radius ?? 0);
   let rams = 0;
-  const launched = boss.launched.filter((launch) => {
+  const popped: Vec[] = [];
+  const launched = launches.filter((launch) => {
     const at = launchAt(plan, rules, launch, t);
     if (!at) return false;
     if (spendShotOn(at, rules.launch?.radius ?? 0) > 0) {
       events.push({ type: 'launchPopped', at });
+      popped.push(at);
       return false;
     }
     if (Math.hypot(at.x - ship.x, at.y - ship.y) >= reach) return true;
@@ -87,7 +100,7 @@ function dive(plan: FlightPlan, rules: BossPlan, boss: Boss, frame: BossFrame) {
     rams += 1;
     return false;
   });
-  return { launched, rams };
+  return { launched, rams, popped };
 }
 
 /**
@@ -101,7 +114,7 @@ export function stepBoss(plan: FlightPlan, boss: Boss | null, frame: BossFrame):
   if (!boss || boss.out) return { boss, rams: 0 };
   const rules = plan.bosses[boss.name];
   const { t, events } = frame;
-  const { launched, rams } = dive(plan, rules, boss, frame);
+  const { launched, rams } = diveOn(plan, rules, boss.launched, frame);
   const at = bossAt(rules, t);
   const damage = t >= rules.arrive ? frame.spendShotOn(at, rules.radius) : 0;
   const hits = boss.hits + damage;

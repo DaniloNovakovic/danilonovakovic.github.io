@@ -58,6 +58,19 @@ export { buddySeenAt, POWER_UP_KINDS, powerUpSeenAt, type Drop, type PowerUps } 
 export { owned, volley, WEAPONS, type Arsenal, type WeaponDrop } from './weapons';
 export { bossSeenAt, launchAt, type Boss } from './boss';
 export {
+  beamsSeen,
+  cycleAt,
+  emitterAt,
+  hangarAt,
+  isDark,
+  mothershipAt,
+  scoopSeenAt,
+  type BeamPhase,
+  type BeamSeen,
+  type Mothership,
+  type Scoop
+} from './mothership';
+export {
   armsAt,
   firstWave,
   mostOf,

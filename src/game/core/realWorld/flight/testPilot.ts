@@ -12,6 +12,7 @@ import {
   type FlightInput
 } from './flight';
 import type { FlightPlan, Vec } from './flightPlan';
+import { beamsSeen, emitterAt, isDark } from './mothership';
 import { powerUpSeenAt } from './powerUps';
 import { searchlightSeenAt } from './searchlight';
 import { chunksSeen } from './space';
@@ -43,11 +44,39 @@ function dodge(plan: FlightPlan, now: Flight): number | null {
   return Math.abs(ship.x + away * 2) > 7 ? -away : away;
 }
 
+/**
+ * The mothership's beams (#243) about to reach him, showing or on: which way
+ * to the middle of the nearest lane between them (or a beam and the field's
+ * edge) wide enough to sit in; null if none is near him.
+ */
+function dodgeBeams(plan: FlightPlan, now: Flight): number | null {
+  const { ship } = now;
+  const xs = beamsSeen(plan, now)
+    .map(({ from, to }) => from.x + ((to.x - from.x) * (from.y - ship.y)) / (from.y - to.y))
+    .sort((a, b) => a - b);
+  if (!xs.some((x) => Math.abs(x - ship.x) < 1.5)) return null;
+  const { x0, x1 } = plan.ship.band;
+  const edges = [x0 - 0.6, ...xs, x1 + 0.6];
+  let best: number | null = null;
+  for (let k = 0; k + 1 < edges.length; k++) {
+    if (edges[k + 1] - edges[k] < 2.4) continue;
+    const middle = Math.max(x0, Math.min(x1, (edges[k] + edges[k + 1]) / 2));
+    if (best === null || Math.abs(middle - ship.x) < Math.abs(best - ship.x)) best = middle;
+  }
+  return best === null || Math.abs(best - ship.x) < 0.2 ? 0 : Math.sign(best - ship.x);
+}
+
 /** Everything still flying over the field, where it is. */
 function targets(plan: FlightPlan, now: Flight): Vec[] {
   const live = waveIn(plan, now.wave);
   const boss = now.boss && !now.boss.out ? now.boss : null;
+  const mothership = now.mothership && !now.mothership.out ? now.mothership : null;
   return [
+    // The mothership (#243): its lit emitters, and its small wave's ships.
+    ...(mothership?.emitters ?? []).flatMap((_, i) =>
+      isDark(plan, mothership!, i) ? [] : [emitterAt(plan, i, now.t)]
+    ),
+    ...(mothership?.launched ?? []).map((launch) => launchAt(plan, plan.mothership, launch, now.t)),
     ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
     ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
     ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)])),
@@ -70,7 +99,10 @@ function aimFor(plan: FlightPlan, now: Flight): Vec | null {
 /** The pilot's controls this frame; `lean` metres off under his target (a Try again flies it a little differently). */
 function pilot(plan: FlightPlan, now: Flight, lean = 0): FlightInput {
   const target = aimFor(plan, now);
-  const way = dodge(plan, now) ?? (target ? Math.sign(Math.round((target.x + lean - now.ship.x) * 4)) : 0);
+  const way =
+    dodgeBeams(plan, now) ??
+    dodge(plan, now) ??
+    (target ? Math.sign(Math.round((target.x + lean - now.ship.x) * 4)) : 0);
   return { ...STILL, keys: { x: way, y: 0 } };
 }
 

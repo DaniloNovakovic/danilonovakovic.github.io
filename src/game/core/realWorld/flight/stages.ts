@@ -122,6 +122,7 @@ const COUNTS: Partial<Record<string, keyof StageStats>> = {
   searchlightOut: 'knockOuts',
   bossOut: 'knockOuts',
   launchPopped: 'knockOuts',
+  emitterDark: 'knockOuts',
   hit: 'hits',
   armed: 'weaponsFound'
 };
