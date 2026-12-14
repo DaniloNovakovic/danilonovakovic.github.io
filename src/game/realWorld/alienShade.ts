@@ -14,8 +14,8 @@ const STEPS = 32;
 export interface AlienShade {
   /**
    * Draw it as Danilo makes it out: `clarity` (0..1, from the core's
-   * `clarity`) how clearly, `exposure` (0..1, the core's `exposure` of the
-   * light where it stands) how lit. Unclear, its body fades into the dark;
+   * `clarity`) how clearly, `exposure` (0..1, the core's `visibilityAt`
+   * where it stands) how lit. Unclear, its body fades into the dark;
    * its eyes glint and a rim of light catches its edge a little before the
    * rest of it can be made out, and the rim only in the dark.
    */

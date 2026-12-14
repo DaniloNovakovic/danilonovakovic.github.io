@@ -97,6 +97,13 @@ stealth falls out of the function**: you hide where nobody needs light. The
 later rooms reverse this (light placed for the cameras, the terminal put in a
 dark corner because the player needs one).
 
+Since #291 a light falls off gradually and walls stop it: a strip lights its
+own room, not the one behind the wall, and the floor between two strips
+3 m apart is dim, not dark (somewhat visible). Truly dark spots, where
+visibility is 0, are 3.5 m or more from any lit strip's edge, or behind a
+wall from it. Check a draft's light in the blockout's light overlay
+(`RoomPlan`), which draws `lightAt`.
+
 ### 7. Each room is its own place
 
 Each room has its own finish: warm panelling in the break room, tiles in the

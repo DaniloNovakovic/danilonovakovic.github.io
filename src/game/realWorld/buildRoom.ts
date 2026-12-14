@@ -462,6 +462,8 @@ export function glowTexture(
  * strip: the deck has a few dozen lit at once, so no more.
  */
 const STRIP_LIGHT = {
+  /** Warmer than the panel itself: on the navy walls and floor it still reads as the strips' warm light. */
+  color: 0xffb050,
   intensity: 70,
   distance: (STRIP.length / 2 + STRIP.reach) * 1.6,
   decay: 2,
@@ -513,8 +515,8 @@ function addPools(root: Group, strips: readonly Strip[], tinted: Color[]) {
       root.add(light);
       continue;
     }
-    const { intensity, distance, angle, penumbra, decay, y } = STRIP_LIGHT;
-    const light = new SpotLight(NIGHT_LAB.strip, intensity, distance, angle, penumbra, decay);
+    const { color, intensity, distance, angle, penumbra, decay, y } = STRIP_LIGHT;
+    const light = new SpotLight(color, intensity, distance, angle, penumbra, decay);
     light.position.set(x, y, z);
     light.target.position.set(x, 0, z);
     tinted.push(light.color);

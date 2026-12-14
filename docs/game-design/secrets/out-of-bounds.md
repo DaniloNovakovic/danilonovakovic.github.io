@@ -486,11 +486,17 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
    - **More than one way through.** Straight down the lit corridor past the
      researcher, or the long way round: north behind it, through the break
      room and the dark laundry, in along the lockers.
-   - **Light and shadow.** Each strip throws a pool of light on the floor,
-     drawn exactly as the rules have it, with a faint shaft of light down to
-     it and a real light in it: whoever stands in a pool is lit, whoever's
-     out of one is dark (on the deck the all-over light dims, so the strips
-     do the lighting). An alien sees you far off in a pool but only a few
+   - **Light and shadow** (#145, #291). Each strip is a real downlight: it
+     lights the floor under it, the walls and whoever stands near, bright
+     close by and falling off with distance (no painted pool on the floor;
+     on the deck the all-over light dims, so the strips do the lighting).
+     The rules' light (`lightAt`) falls off the same way, a bright core
+     and a dim tail out to 3.5 m from the panel's edge, and walls stop it
+     (interior glass doesn't). How visible you are (`visibilityAt`, 0..1)
+     shades with that light: a little light shows you only a little, more
+     the brighter it gets; it is 0 only where no light reaches. Every
+     watcher's sight range follows it, from its dark sight at 0 to its full
+     range at 1. An alien sees you far off in full light but only a few
      steps (3 m) in the dark, and only ahead of it (unless you walk into it).
      The dark doesn't make you invisible: stand right in front of one and it
      makes you out, just more slowly than in the light. Dark spots: between
@@ -577,12 +583,12 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      goes to look like any alien that heard one; the ship going above calm wakes it too.
      Woken, it stays awake until the next Try again.
    - **The eye.** At the bottom of the screen, an eye shows how visible you
-     are where you stand (`exposure`): shut and dark in the shadows, where
+     are where you stand (`visibilityAt`, the same value the aliens and cameras read): shut and dark in the shadows, where
      every alien makes you out only within its dark sight, wide open and
      glowing yellow in a pool of light.
    - **One visibility rule** (#266, decision (c)). `clarity` in
      `core/realWorld/stealth.ts` decides how clearly anyone makes out someone
-     at a distance, from how lit the one being seen stands: an alien looking
+     at a distance, from how visible the one being seen is where they stand (`visibilityAt`): an alien looking
      for Danilo, and Danilo looking at an alien. The renderer draws each alien
      by it (`alienShade.ts`): unlit and out of Danilo's dark sight it fades
      into the dark, its eye glints and a cold rim showing first as it gets
@@ -678,7 +684,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      calm: faster patrols, longer sight (more on `alarm`), dozers woken, no
      break-time hack. Every sneak route must still be possible on alarm.
    - **The alarm, seen and heard** (#268). A beacon over every sliding door
-     (`P`), on both floors, a lamp each side of it. `calm`: dark. `alert`: a
+     (`P`), on both floors, a lamp each side of it. `calm`: a dim standby green, a small light by the door that lights nothing (#291). `alert`: a
      steady amber glow, the light a little warmer, the PA's two falling
      chimes; it lights nothing more. `alarm`: red, two beams sweeping round
      each lamp (1.2 Hz, never past 3 Hz), the strips and all-over light
