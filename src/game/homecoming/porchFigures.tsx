@@ -83,21 +83,6 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
       {/* The guitar's body on his right, a curve of it past his hip. */}
       <Lit id="hc-guitar" d="M720 616 C752 612 772 636 770 668 C768 698 752 718 724 720 Z" paint={WOOD} shade={8} />
       <Lit id="hc-jeans" d="M648 708 L738 708 L748 726 L638 726 Z" paint={JEANS} shade={10} />
-      {/* Its long neck, out to his left and about 25° up, the headstock and its pegs out in the open. */}
-      <Lit id="hc-guitar-neck" d="M692 670 L561 608 L556 618 L688 679 Z" paint={NECK_WOOD} shade={3} rim={2} />
-      <Lit
-        id="hc-headstock"
-        d="M562 607 L549 600 Q543 601 544 607 L547 614 L557 619 Z"
-        paint={NECK_WOOD}
-        shade={4}
-        rim={2}
-      />
-      <g fill="#e9c896">
-        <circle cx={557} cy={601} r={2.4} />
-        <circle cx={550} cy={597} r={2.4} />
-        <circle cx={555} cy={622} r={2.4} />
-        <circle cx={548} cy={618} r={2.4} />
-      </g>
       {/* His back: broad shoulders, a narrower waist, rounded forward over the guitar. */}
       <Lit
         id="hc-sweater"
@@ -121,6 +106,21 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
         paint={SWEATER}
         shade={6}
       />
+      {/* Its long neck, out to his left and about 25° up, the headstock and its pegs out in the open. Drawn over his sleeve and under his hand, so the hand grips it. */}
+      <Lit id="hc-guitar-neck" d="M649 650 L561 608 L556 618 L649 661 Z" paint={NECK_WOOD} shade={3} rim={2} />
+      <Lit
+        id="hc-headstock"
+        d="M562 607 L549 600 Q543 601 544 607 L547 614 L557 619 Z"
+        paint={NECK_WOOD}
+        shade={4}
+        rim={2}
+      />
+      <g fill="#e9c896">
+        <circle cx={557} cy={601} r={2.4} />
+        <circle cx={550} cy={597} r={2.4} />
+        <circle cx={555} cy={622} r={2.4} />
+        <circle cx={548} cy={618} r={2.4} />
+      </g>
       <Lit
         id="hc-his-left-hand"
         d="M604 638 C604 628 612 624 620 626 C628 628 630 638 626 646 C622 652 608 650 604 638 Z"
