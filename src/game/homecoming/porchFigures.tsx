@@ -88,18 +88,18 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
         paint={WOOD}
         shade={10}
       />
-      <Lit id="hc-guitar-neck" d="M650 656 L522 592 L527 582 L656 646 Z" paint={NECK_WOOD} shade={4} rim={2} />
-      <Lit id="hc-headstock" d="M527 582 L500 568 Q492 574 497 586 L522 594 Z" paint={NECK_WOOD} shade={4} rim={2} />
+      <Lit id="hc-guitar-neck" d="M652 654 L552 582 L558 574 L658 644 Z" paint={NECK_WOOD} shade={4} rim={2} />
+      <Lit id="hc-headstock" d="M558 574 L540 554 Q531 556 532 566 L552 582 Z" paint={NECK_WOOD} shade={4} rim={2} />
       {/* His left arm out along the neck, the hand on it. */}
       <Lit
         id="hc-his-left-arm"
-        d="M644 552 C620 566 598 600 580 634 L596 646 C612 618 630 596 652 584 Z"
+        d="M644 552 C624 566 610 590 598 616 L612 628 C622 608 636 594 652 584 Z"
         paint={SWEATER}
         shade={8}
       />
       <Lit
         id="hc-his-left-hand"
-        d="M576 632 C584 626 598 632 598 642 C596 652 584 654 578 648 C572 644 572 636 576 632 Z"
+        d="M594 612 C602 606 616 612 616 622 C614 632 602 634 596 628 C590 624 590 616 594 612 Z"
         paint={SKIN}
         shade={5}
         rim={2}
@@ -111,30 +111,33 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
         d="M636 718 C628 676 622 612 630 576 Q636 552 664 546 L716 546 Q744 552 750 576 C756 612 752 676 744 718 Z"
         paint={SWEATER}
         shade={22}
+        rim={4}
       />
       <Lit id="hc-his-right-arm" d={elbow} paint={SWEATER} shade={8} />
       {/* A long neck and a small head, the hair cut short above it. */}
-      <Lit id="hc-his-neck" d="M680 494 L700 494 L703 550 L677 550 Z" paint={SKIN} shade={7} rim={2} />
-      <Lit
-        id="hc-his-ear-l"
-        d="M664 478 C668 474 672 478 672 486 C672 494 666 496 664 490 Z"
-        paint={SKIN}
-        shade={3}
-        rim={1}
-      />
-      <Lit
-        id="hc-his-ear-r"
-        d="M716 478 C712 474 708 478 708 486 C708 494 714 496 716 490 Z"
-        paint={SKIN}
-        shade={3}
-        rim={2}
-      />
-      <Lit
-        id="hc-his-hair"
-        d="M669 476 C668 456 678 450 690 450 C703 450 712 456 711 476 C711 492 705 502 697 506 L683 506 C675 502 669 492 669 476 Z"
-        paint={HIS_HAIR}
-        shade={8}
-      />
+      <Lit id="hc-his-neck" d="M679 506 L701 506 L705 550 L675 550 Z" paint={SKIN} shade={7} rim={2} />
+      <g transform="translate(0 7)">
+        <Lit
+          id="hc-his-ear-l"
+          d="M667 484 C670 481 673 484 673 490 C673 496 669 498 667 494 Z"
+          paint={SKIN}
+          shade={3}
+          rim={1}
+        />
+        <Lit
+          id="hc-his-ear-r"
+          d="M713 484 C710 481 707 484 707 490 C707 496 711 498 713 494 Z"
+          paint={SKIN}
+          shade={3}
+          rim={2}
+        />
+        <Lit
+          id="hc-his-hair"
+          d="M669 482 C668 462 678 456 690 456 C703 456 712 462 711 482 C711 498 705 506 697 510 L683 510 C675 506 669 498 669 482 Z"
+          paint={HIS_HAIR}
+          shade={8}
+        />
+      </g>
       {strummed && <StrumMarks />}
     </g>
   );
@@ -144,9 +147,9 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
 function StrumMarks() {
   return (
     <g fill="none" stroke="#fff1cf" strokeLinecap="round" strokeWidth={4} opacity={0.85} data-testid="strum-marks">
-      <path d="M600 664 q-14 -10 -10 -26" />
-      <path d="M622 640 q-6 -16 6 -30" />
-      <path d="M584 690 q-18 0 -26 -14" />
+      <path d="M588 646 q-14 -10 -10 -26" />
+      <path d="M612 606 q-6 -16 6 -30" />
+      <path d="M580 676 q-18 0 -26 -14" />
     </g>
   );
 }
@@ -167,12 +170,14 @@ const HAIR_LEANING =
 export function Wife({ turned }: { turned: boolean }) {
   return (
     <g>
-      <Lit
-        id="hc-skirt"
-        d="M740 726 C742 706 756 692 774 688 L828 688 C848 692 860 706 864 726 Z"
-        paint={SKIRT}
-        shade={16}
-      />
+      <g className="homecoming-skirt">
+        <Lit
+          id="hc-skirt"
+          d="M740 726 C742 706 756 692 774 688 L828 688 C848 692 860 706 864 726 Z"
+          paint={SKIRT}
+          shade={16}
+        />
+      </g>
       <g transform={turned ? 'rotate(-5 800 722)' : undefined}>
         <Lit
           id="hc-cardigan"
@@ -186,9 +191,9 @@ export function Wife({ turned }: { turned: boolean }) {
           paint={CARDIGAN}
           shade={6}
         />
-        <g data-testid={turned ? 'wife-turned' : 'wife-looking-out'}>
+        <g data-testid={turned ? 'wife-turned' : 'wife-looking-out'} transform={turned ? undefined : 'translate(0 8)'}>
           <g className="homecoming-hair">
-            <Lit id="hc-her-hair" d={turned ? HAIR_LEANING : HAIR_LOOKING_OUT} paint={HER_HAIR} shade={10} rim={3} />
+            <Lit id="hc-her-hair" d={turned ? HAIR_LEANING : HAIR_LOOKING_OUT} paint={HER_HAIR} shade={10} rim={4} />
           </g>
         </g>
       </g>
@@ -200,7 +205,7 @@ export function Wife({ turned }: { turned: boolean }) {
 function cickaPlace(come: number) {
   const steps = Math.round(come * 24);
   const s = steps / 24;
-  return { x: 1420 - s * 470, y: 868 - s * 146, scale: 1.25 - s * 0.3, stride: steps % 2 === 0 };
+  return { x: 1360 - s * 415, y: 868 - s * 146, scale: 1.25 - s * 0.3, stride: steps % 2 === 0 };
 }
 
 /**

@@ -186,6 +186,56 @@ html.screen-destroyer-active canvas {
   .homecoming-fireflies circle:nth-child(2n) {
     animation-delay: -2.5s;
   }
+  /* Her hair and skirt stir in the evening air; Cicka's tail flicks now and then. */
+  .homecoming-hair,
+  .homecoming-skirt,
+  .homecoming-tail {
+    transform-box: fill-box;
+  }
+  .homecoming-hair {
+    transform-origin: 50% 0;
+    animation: homecoming-hair 6s ease-in-out infinite alternate;
+  }
+  .homecoming-skirt {
+    transform-origin: 50% 100%;
+    animation: homecoming-skirt 7s ease-in-out infinite alternate;
+  }
+  .homecoming-tail {
+    transform-origin: 0 100%;
+    animation: homecoming-tail 4s ease-in-out infinite;
+  }
+}
+
+@keyframes homecoming-hair {
+  from {
+    transform: skewX(-1.2deg);
+  }
+  to {
+    transform: skewX(1.2deg);
+  }
+}
+
+@keyframes homecoming-skirt {
+  from {
+    transform: scaleX(0.99);
+  }
+  to {
+    transform: scaleX(1.02);
+  }
+}
+
+@keyframes homecoming-tail {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+  80% {
+    transform: rotate(-10deg);
+  }
+  90% {
+    transform: rotate(6deg);
+  }
 }
 
 @keyframes homecoming-sway {

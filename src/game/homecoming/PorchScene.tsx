@@ -51,8 +51,8 @@ function Filters() {
         <stop offset="0.6" stopColor="#3a2c58" />
       </linearGradient>
       <linearGradient id="hc-boards" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#c08f7c" />
-        <stop offset="1" stopColor="#7f5a74" />
+        <stop offset="0" stopColor="#cf9a7c" />
+        <stop offset="1" stopColor="#845d78" />
       </linearGradient>
       <radialGradient id="hc-glow">
         <stop offset="0" stopColor="#ffe3a8" stopOpacity="0.9" />
@@ -99,8 +99,9 @@ function Sky({ dim }: { dim: number }) {
         <path d="M1180 420 Q1290 404 1420 414 Q1360 428 1250 428 Z" fill="#f6c3a0" opacity="0.6" />
       </g>
       <circle cx={SUN.x} cy={sunY} r="40" fill="#fff4d6" />
+      <circle cx="1372" cy="222" r="60" fill="url(#hc-glow)" opacity={0.35 + dim * 0.4} />
+      <path d="M1370 196 a26 26 0 1 0 24 38 a21 21 0 1 1 -24 -38 Z" fill="#fff3da" opacity={0.8 + dim * 0.2} />
       <g fill="#fff6e0">
-        <circle cx="1310" cy="150" r="3" opacity={0.4 + dim * 0.6} />
         <circle cx="260" cy="120" r="2.2" opacity={0.2 + dim * 0.8} />
         <circle cx="1490" cy="230" r="2" opacity={dim} />
       </g>
@@ -119,7 +120,6 @@ function Land() {
       <path d="M0 574 Q260 556 520 566 Q780 548 1040 562 Q1300 552 1600 566 L1600 660 L0 660 Z" fill="#9a7aa6" />
       <path d="M700 562 Q930 552 1180 562 Q930 570 700 562 Z" fill="#f6c9a6" opacity="0.7" />
       <path d="M0 610 Q300 590 640 604 Q980 588 1300 600 Q1460 594 1600 602 L1600 740 L0 740 Z" fill="#87688f" />
-      <path d="M760 620 Q930 600 1100 618 Q1000 640 930 680 Q880 640 760 620 Z" fill="#d79a92" opacity="0.45" />
       <g fill="#5f4570">
         <path d="M1160 604 C1156 572 1176 556 1190 560 C1206 556 1222 576 1216 604 Z" />
         <path d="M1222 606 C1220 586 1232 576 1242 580 C1254 578 1260 592 1256 606 Z" />
@@ -153,15 +153,16 @@ function Porch() {
           <path key={y} d={`M-20 ${y} L262 ${y + 2}`} />
         ))}
       </g>
+      <ellipse cx="115" cy="445" rx="150" ry="140" fill="url(#hc-glow)" opacity="0.35" />
       <rect x="40" y="360" width="150" height="170" rx="4" fill="#ffd690" />
       <path d="M115 360 L115 530 M40 445 L190 445" stroke="#a98096" strokeWidth="8" />
       <rect x="262" y="-20" width="30" height="746" fill="#7c5a7a" />
       <path d="M-20 -20 L760 -20 L744 24 L-20 44 Z" fill="#5c4262" />
       {/* The lamp, hung from the eave. */}
-      <path d="M470 30 L470 168" stroke="#4a3452" strokeWidth="3" />
-      <path d="M456 166 L484 166 L480 176 L460 176 Z" fill="#4a3452" />
-      <path d="M460 176 L480 176 L488 214 L452 214 Z" fill="#ffe7ad" />
-      <path d="M448 214 L492 214 L486 222 L454 222 Z" fill="#4a3452" />
+      <path d="M380 34 L380 188" stroke="#4a3452" strokeWidth="3" />
+      <path d="M366 186 L394 186 L390 196 L370 196 Z" fill="#4a3452" />
+      <path d="M370 196 L390 196 L398 234 L362 234 Z" fill="#ffe7ad" />
+      <path d="M358 234 L402 234 L396 242 L364 242 Z" fill="#4a3452" />
       {/* Two mugs on the boards, near the lamp. */}
       <path d="M520 772 l0 -28 q15 -5 30 0 l0 28 q-15 6 -30 0 z" fill="#efdcc6" />
       <path d="M550 752 q12 0 10 10 q-2 8 -10 8" fill="none" stroke="#c9b0c0" strokeWidth="4" />
@@ -174,8 +175,8 @@ function Porch() {
 function Lamplight({ opacity }: { opacity: number }) {
   return (
     <g opacity={opacity}>
-      <circle cx="470" cy="200" r="190" fill="url(#hc-glow)" />
-      <ellipse cx="420" cy="800" rx="340" ry="80" fill="url(#hc-glow)" opacity="0.6" />
+      <circle cx="380" cy="220" r="150" fill="url(#hc-glow)" />
+      <ellipse cx="400" cy="790" rx="320" ry="74" fill="url(#hc-glow)" opacity="0.6" />
       <ellipse cx="200" cy="740" rx="160" ry="30" fill="url(#hc-glow)" opacity="0.4" />
     </g>
   );
@@ -183,18 +184,28 @@ function Lamplight({ opacity }: { opacity: number }) {
 
 /** The long shadow a shape standing on the porch's edge from `left` to `right` casts toward us, away from the sun. */
 function castShadow(left: number, right: number, length = 1.3) {
-  const far = (x: number) => x + (x - SUN.x) * length;
-  const y = EDGE_Y + (EDGE_Y - SUN.y) * length;
-  return `M${left} ${EDGE_Y} L${right} ${EDGE_Y} L${far(right)} ${y} L${far(left)} ${y} Z`;
+  const far = (x: number, t: number) => x + (x - SUN.x) * length * t;
+  const y = (t: number) => EDGE_Y + (EDGE_Y - SUN.y) * length * t;
+  const mid = (left + right) / 2;
+  const half = (right - left) / 2;
+  // Wide at the base, narrowing to the shoulders, a round head at the far end.
+  const [l1, r1] = [far(mid - half * 0.9, 0.62), far(mid + half * 0.9, 0.62)];
+  const [l2, r2] = [far(mid - half * 0.3, 0.8), far(mid + half * 0.3, 0.8)];
+  const tip = far(mid, 1);
+  return [
+    `M${left} ${EDGE_Y} L${right} ${EDGE_Y} L${r1} ${y(0.62)} Q${r1} ${y(0.72)} ${r2} ${y(0.8)}`,
+    `Q${r2 + half * 0.4} ${y(1)} ${tip} ${y(1)} Q${l2 - half * 0.4} ${y(1)} ${l2} ${y(0.8)}`,
+    `Q${l1} ${y(0.72)} ${l1} ${y(0.62)} Z`
+  ].join(' ');
 }
 
 /** Their long shadows (and Cicka's, once she sits), one flat plum shape so overlaps don't darken. */
 function Shadows({ cickaSettled }: { cickaSettled: boolean }) {
   return (
     <g fill="#5a3d6e" opacity="0.38" filter="url(#hc-soft)">
-      <path d={castShadow(630, 752)} />
-      <path d={castShadow(742, 862)} />
-      {cickaSettled && <path d={castShadow(926, 970, 0.9)} />}
+      <path d={castShadow(630 + COUPLE_SHIFT, 752 + COUPLE_SHIFT)} />
+      <path d={castShadow(742 + COUPLE_SHIFT, 862 + COUPLE_SHIFT)} />
+      {cickaSettled && <path d={castShadow(924, 976, 0.7)} />}
     </g>
   );
 }
@@ -212,6 +223,9 @@ function Fireflies() {
     </g>
   );
 }
+
+/** The couple sit this far right of where they are drawn, so the guitar stays inside a phone's crop. */
+const COUPLE_SHIFT = 30;
 
 /** Everything that never changes, drawn once. */
 const Backdrop = memo(function Backdrop() {
@@ -237,8 +251,10 @@ export function PorchScene({ wifeTurned, cicka, handUp, strummed, dim }: PorchMo
       <Lamplight opacity={1} />
       <Shadows cickaSettled={cicka >= 1} />
       <g filter="url(#hc-soft)">
-        <Danilo handUp={handUp} strummed={strummed} />
-        <Wife turned={wifeTurned} />
+        <g transform={`translate(${COUPLE_SHIFT} 0)`}>
+          <Danilo handUp={handUp} strummed={strummed} />
+          <Wife turned={wifeTurned} />
+        </g>
         <Cicka come={cicka} />
       </g>
       <Fireflies />
