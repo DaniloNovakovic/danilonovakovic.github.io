@@ -32,7 +32,7 @@ export const gameShellMessages = {
     loading: 'Opening your eyes…',
     paused: 'Paused.',
     keepGoing: 'Click to keep going',
-    hintMouse: 'WASD to walk · mouse to look · Esc pauses',
+    hintMouse: 'WASD to walk · C to crouch · mouse to look · Esc pauses',
     hintTouch: 'Left thumb walks · right thumb looks',
     noWebGL: 'This browser can’t draw the real world (WebGL is off or missing).',
     loadFailed: 'The real world didn’t load. Reloading the page starts over.',
@@ -84,6 +84,9 @@ export const gameShellMessages = {
     pull: 'Pull',
     read: 'Read',
     fire: 'Fire',
+    /** The touch crouch button (#304): as Danilo stands, and crouched. */
+    crouch: 'Crouch',
+    stand: 'Stand',
     /** The PA panel's little screen by the galley sink. */
     paScreen: { idle: 'PA', hijacking: 'HIJACKING…', break: 'BREAK TIME' },
     /** What the PA says, as a caption: calling break time, and the chime that ends it. */

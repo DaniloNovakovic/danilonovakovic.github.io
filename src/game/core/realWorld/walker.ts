@@ -8,12 +8,13 @@ import {
 } from './labRoom';
 import { crawlAmount, isOpenDuct } from './vent';
 
-/** Someone walking on the floor plan: position and current velocity. */
+/** Someone walking on the floor plan: position and current velocity, and crouched or not (#304). */
 export interface Walker {
   x: number;
   z: number;
   vx: number;
   vz: number;
+  crouched?: boolean;
 }
 
 /**
@@ -30,6 +31,8 @@ export interface WalkInput {
 const ACCELERATION = 14;
 /** On hands and knees, world units per second. */
 export const REAL_WORLD_CRAWL_SPEED = 1.8;
+/** Crouched (#304), world units per second: slower than walking, a little quicker than crawling. */
+export const REAL_WORLD_CROUCH_SPEED = 2;
 
 /** What's open for walking through: the vent's grate, and the room's service doors. */
 export interface Ways {
@@ -71,7 +74,7 @@ function isBlocked(
  * Advance a walker by `dt` seconds. Each axis moves on its own, so walking
  * into a wall at an angle slides along it instead of sticking. With the vent
  * open, the walker can duck into the duct and crawls, slower, inside it;
- * an open service door is a doorway.
+ * an open service door is a doorway. Crouched, it walks slower (#304).
  */
 export function stepWalker(room: RealWorldRoom, walker: Walker, input: WalkInput, dt: number, ways = SHUT): Walker {
   let { forward, strafe } = input;
@@ -83,7 +86,8 @@ export function stepWalker(room: RealWorldRoom, walker: Walker, input: WalkInput
   const sin = Math.sin(input.yaw);
   const cos = Math.cos(input.yaw);
   const crawl = crawlAmount(room.vent, ways.vent, walker.x, walker.z);
-  const speed = REAL_WORLD_WALK_SPEED + (REAL_WORLD_CRAWL_SPEED - REAL_WORLD_WALK_SPEED) * crawl;
+  const upright = walker.crouched ? REAL_WORLD_CROUCH_SPEED : REAL_WORLD_WALK_SPEED;
+  const speed = upright + (REAL_WORLD_CRAWL_SPEED - upright) * crawl;
   const targetVx = (-sin * forward + cos * strafe) * speed;
   const targetVz = (-cos * forward - sin * strafe) * speed;
   const catchUp = 1 - Math.exp(-dt * ACCELERATION);
@@ -99,5 +103,5 @@ export function stepWalker(room: RealWorldRoom, walker: Walker, input: WalkInput
   const edgeZ = nextZ + Math.sign(vz) * r;
   if (!isBlocked(room, ways, x, nextZ, [x - r, edgeZ], [x + r, edgeZ])) z = nextZ;
 
-  return { x, z, vx, vz };
+  return { ...walker, x, z, vx, vz };
 }

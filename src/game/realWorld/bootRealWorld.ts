@@ -18,6 +18,7 @@ import {
   CORRIDOR_CIRCUIT,
   corridorPowerOut,
   eyeOf,
+  floorRoom,
   isInside,
   isUpstairsScreen,
   LAB_AREA,
@@ -38,6 +39,7 @@ import {
   startGlimpse,
   stepEscape,
   switchId,
+  setCrouched,
   stepExplorer,
   stepGlimpse,
   toRoom,
@@ -70,7 +72,8 @@ import { createHitHaze } from './hitHaze';
 import { startFrameLoop } from './frameLoop';
 import { createCoverageOverlay } from './coverageOverlay';
 import { createInkPass } from './inkPass';
-import { createInput } from './input';
+import { createNightVision, darkAround } from './nightVision';
+import { createInput, type CrouchText } from './input';
 import { createReadables, type PageWords } from './readables';
 import { createLiftRide } from './liftRide';
 import { wordLog } from './logWords';
@@ -99,6 +102,7 @@ export interface RealWorldCallbacks {
 
 /** Words the real world shows, from the i18n messages; `pages`, what's left open upstairs to read (#262), by plan id. */
 export type RealWorldText = PromptText &
+  CrouchText &
   ArmouryText &
   ShipAlertText &
   ScreenText & { pages: Readonly<Record<string, PageWords>> };
@@ -248,7 +252,9 @@ export function bootRealWorld(
   const haze = createHitHaze(host, reducedMotion);
   // What the cameras watch, painted on every surface they see once the terminal has shown them (#292): not in the feeds.
   const coverage = createCoverageOverlay();
-  const ink = createInkPass(renderer, camera, NIGHT_LAB.ink, {}, coverage);
+  const ink = createInkPass(renderer, camera, NIGHT_LAB.ink, { nightVision: true }, coverage);
+  // In full dark, the view goes to night vision (#305) rather than black.
+  const nightVision = createNightVision(reducedMotion);
 
   const startRoom = options.start === 'deck' ? SHIP_DECK : LAB_ROOM;
   let explorer: Explorer = startExplorer(startRoom);
@@ -384,7 +390,7 @@ export function bootRealWorld(
     host,
     canvas,
     fixtures.action,
-    { isTouch, automated: !!options.automated },
+    { isTouch, automated: !!options.automated, text },
     {
       isPaused: () => paused,
       isStopped: () => !!stopped,
@@ -398,7 +404,10 @@ export function bootRealWorld(
       pickAt: (x, y) => screens.pickAt(x, y),
       moveSelection: (by) => screens.moveSelection(by),
       pickSelected: () => screens.pickSelected(),
-      stepBack
+      stepBack,
+      toggleCrouch: () => {
+        explorer = setCrouched(explorer, !explorer.walker.crouched);
+      }
     }
   );
   const releaseInput = () => {
@@ -602,6 +611,23 @@ export function bootRealWorld(
     lab.setDark(shipDark);
   };
 
+  /**
+   * Night vision (#305), as dark as it is round him by the rules' light (the
+   * floor as it stands: the alarm's beacons, a pulled breaker). Not in the lab
+   * as built or down the duct, which have their own dark (`shipDark`).
+   */
+  const seeInTheDark = (dt: number) => {
+    const { walker } = explorer;
+    const room = floorRoom(DECK_ESCAPE, escape, onDeck() ? 'deck' : 'upper');
+    const dark = explorer.fall ? 0 : darkAround(room, walker.x, walker.z, yaw.rotation.y) * shipDark;
+    ink.setNight(nightVision.step(dark, dt), nightVision.seed);
+  };
+  /** Touch: the crouch button, wherever crouching does something (#304): on his feet, free to move. */
+  const showCrouch = (awake: number) => {
+    const free = awake >= 1 && !stopped && !explorer.fall && explorer.crawl === 0 && !atScreen();
+    input.showCrouch(free ? !!explorer.walker.crouched : null);
+  };
+
   // A room shown or hidden changes how many lights the shaders loop over: build
   // each set's shaders now, in the background, so the vent, the drop or the
   // bridge's door doesn't stutter.
@@ -680,6 +706,8 @@ export function bootRealWorld(
     const onGlass = screens.frame(camera, dt);
     held.setShown(escape.armed && !onGlass && !escape.storyStop);
     setAtmosphere(crawl, dt);
+    seeInTheDark(dt);
+    showCrouch(awake);
     showRooms();
     // Both hands to crawl: whatever was held is set down at the vent's mouth.
     if (crawl > CRAWL_HANDS && labThings.holding) labThings.putDown({ ...eye, y: PUT_DOWN_HEIGHT });

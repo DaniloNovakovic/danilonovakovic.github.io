@@ -23,13 +23,14 @@ import {
   sightFan,
   sightOf,
   sightRange,
-  visibilityAt,
+  visibilityOf,
   type Camera as CameraState,
   type CoverageGrid,
   type Escape,
   type EscapePlan,
   type Floor,
-  type RealWorldRoom
+  type RealWorldRoom,
+  type Seen
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
 import { COVERAGE_STRENGTH, type CoverageLayer } from './coverageOverlay';
@@ -125,7 +126,7 @@ function sparkBurst(material: LineBasicMaterial, reducedMotion: boolean) {
 
 export interface DeckCameras {
   /** Danilo is on this floor at `player` (room coordinates): the cameras as the escape has them. */
-  show(escape: Escape, player: { x: number; z: number }, dt: number): void;
+  show(escape: Escape, player: Seen, dt: number): void;
   /** Dev only: draw each watching camera's pink sight cone, for tuning (#270); off in play. */
   setCones(on: boolean): void;
   /** What the cameras' coverage shows on this floor now (#292), for the coverage overlay: null for nothing. */
@@ -224,7 +225,7 @@ export function createDeckCameras(
     show(escape, player, dt) {
       const { cameras, room, doorsOpen } = camerasOn(plan, escape, floor);
       const sight = sightOf(escape);
-      const visible = visibilityAt(room, player.x, player.z);
+      const visible = visibilityOf(room, player);
       // The terminal reveals the deck's cameras; nothing upstairs reveals the research floor's.
       const revealed = floor === 'deck' && escape.camerasRevealed;
       cameras.forEach((camera, i) => {

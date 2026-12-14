@@ -27,10 +27,12 @@ import {
   sightOf,
   sightRange,
   visibilityAt,
+  visibilityOf,
   SUSPICIOUS,
   volley,
   type Guard,
   type GuardState,
+  type Seen,
   type Escape,
   type EscapePlan,
   type Floor,
@@ -336,7 +338,7 @@ const eyeShape = (open: number) => {
 
 /**
  * The light gem, as an eye: how visible you are where you stand (the core's
- * `visibilityAt`, #266, #291), so the dark is something you can read on a phone. Shut
+ * `visibilityOf`, #266, #291: less crouched, #304), so the dark is something you can read on a phone. Shut
  * and navy in the dark, where the aliens make you out only up close (and the
  * view shaded round its edges); wide open, warm yellow and glowing in the light.
  */
@@ -428,7 +430,7 @@ export interface DeckActors {
    * escape has them, each on its own floor (an officer can come up by the lift, #269).
    * Upstairs, only the aliens up there are looked at; the deck's are left as they were.
    */
-  show(escape: Escape, player: { x: number; z: number }, seconds: number, dt: number, floor?: Floor): void;
+  show(escape: Escape, player: Seen, seconds: number, dt: number, floor?: Floor): void;
   /** Dev only: draw each watching alien's pink sight cone, for tuning (#270); off in play. */
   setCones(on: boolean): void;
   /** Put the markers over the aliens' heads, on screen. Call after the camera has moved. */
@@ -753,7 +755,8 @@ export function createDeckActors(
       // The floor as it stands: the service passage's door open once it's been hacked, for the cones as for the look;
       // the armoury's light on once its door is open; the emergency beacons on at alarm.
       const room = floorRoom(plan, escape, floor);
-      const visible = visibilityAt(room, player.x, player.z);
+      // How visible Danilo is (crouched, less, #304): the cones and the eye read what the aliens do.
+      const visible = visibilityOf(room, player);
       const sitter = inSeat(plan.bridge, escape.guards);
       escape.guards.forEach((guard, i) => {
         const view = guards[i];

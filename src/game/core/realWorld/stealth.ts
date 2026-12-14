@@ -48,6 +48,12 @@ export const STEALTH = {
   darkLight: 0.18,
   /** Under this visibility a spot is dim enough to hide in, for a search's hiding spots. */
   dim: 0.15,
+  /**
+   * Crouched (#304), Danilo is this much as visible as he'd be standing
+   * there: a dim spot hides him where standing wouldn't, but full light still
+   * shows him across a room.
+   */
+  crouched: 0.5,
   /** Someone at the edge of sight fades in over this many metres, from not made out to clear. */
   edgeFade: 2,
   /** How much slower the meter fills on someone in the dark than in full light. */
@@ -215,6 +221,19 @@ export function visibility(light: number): number {
  */
 export const visibilityAt = (room: RealWorldRoom, x: number, z: number) => visibility(lightAt(room, x, z));
 
+/** Someone looked for: where they stand, and whether they're crouched (#304). */
+export interface Seen extends CellCenter {
+  crouched?: boolean;
+}
+
+/**
+ * How visible `seen` is, 0..1: the light where they stand (`visibilityAt`),
+ * less if they're crouched (`STEALTH.crouched`). What every watcher reads
+ * of Danilo (`noticeRate`), and the eye on screen.
+ */
+export const visibilityOf = (room: RealWorldRoom, seen: Seen) =>
+  visibilityAt(room, seen.x, seen.z) * (seen.crouched ? STEALTH.crouched : 1);
+
 /**
  * How far `viewer` sees someone as `visible` as that (0..1): its dark
  * sight in the true dark, its full range in full light, and in between in
@@ -328,14 +347,14 @@ export function noticeRate(
   doorsOpen: boolean,
   kind: WatcherKind,
   eye: Eye,
-  player: CellCenter,
+  player: Seen,
   sight = 1
 ): number {
   const distance = Math.hypot(player.x - eye.x, player.z - eye.z);
   const { alertness } = SIGHT[kind];
   if (distance < STEALTH.touch)
     return hasLineOfSight(room, doorsOpen, eye, player) ? STEALTH.fillUpClose * alertness : 0;
-  const visible = visibilityAt(room, player.x, player.z);
+  const visible = visibilityOf(room, player);
   if (!clarity(kind, visible, distance, sight)) return 0;
   const range = sightRange(kind, visible, sight);
   const off = Math.abs(angleBetween(eye.yaw, yawTowards(eye.x, eye.z, player.x, player.z)));

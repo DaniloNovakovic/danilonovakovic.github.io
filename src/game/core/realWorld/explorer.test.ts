@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { eyeOf, FALL_SECONDS, startExplorer, stepExplorer, toRoom, type Explorer } from './explorer';
+import {
+  CROUCH_EYE,
+  eyeOf,
+  FALL_SECONDS,
+  setCrouched,
+  startExplorer,
+  stepExplorer,
+  toRoom,
+  type Explorer
+} from './explorer';
 import type { Opened } from './interactions';
 import { findCells, LAB_ROOM, REAL_WORLD_EYE_HEIGHT } from './labRoom';
 import { SHIP_DECK } from './shipDeck';
@@ -70,6 +79,33 @@ describe('getting around the real world', () => {
     expect(local.x).toBeCloseTo(SHIP_DECK.hatch!.x);
     expect(local.z).toBeCloseTo(SHIP_DECK.hatch!.z);
     expect(toRoom(LAB_ROOM, world)).toEqual(world);
+  });
+});
+
+describe('crouching (#304)', () => {
+  const SHUT: Opened = { grate: false, dropGrate: false, serviceDoor: false };
+  const still = { forward: 0, strafe: 0, yaw: 0 };
+  const settle = (from: Explorer, seconds = 0.5) => {
+    let explorer = from;
+    for (let t = 0; t < seconds; t += DT) explorer = stepExplorer(explorer, still, DT, SHUT);
+    return explorer;
+  };
+
+  it('gets down to a lower eye, not in a snap, and back up again', () => {
+    const down = setCrouched(startExplorer(LAB_ROOM), true);
+    const first = stepExplorer(down, still, DT, SHUT);
+    expect(eyeOf(first).y).toBeLessThan(REAL_WORLD_EYE_HEIGHT);
+    expect(eyeOf(first).y).toBeGreaterThan(CROUCH_EYE);
+    const crouched = settle(down);
+    expect(eyeOf(crouched).y).toBeCloseTo(CROUCH_EYE);
+    expect(crouched.walker.crouched).toBe(true);
+    const up = settle(setCrouched(crouched, false));
+    expect(eyeOf(up).y).toBeCloseTo(REAL_WORLD_EYE_HEIGHT);
+  });
+
+  it('can’t be started mid-fall', () => {
+    const falling: Explorer = { ...startExplorer(SHIP_DECK), fall: { fromY: 3, t: 0 } };
+    expect(setCrouched(falling, true)).toBe(falling);
   });
 });
 

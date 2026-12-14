@@ -1,7 +1,7 @@
 import type { Point3 } from './aim';
 import { rideTo, type Floor, type Lift, type LiftPlan } from './freightLift';
 import type { Opened } from './interactions';
-import { ARMOURY_DOOR, LAB_ROOM, unlocked, type RealWorldRoom } from './labRoom';
+import { ARMOURY_DOOR, LAB_ROOM, REAL_WORLD_EYE_HEIGHT, unlocked, type RealWorldRoom } from './labRoom';
 import { SHIP_DECK } from './shipDeck';
 import { crawlAmount, eyeHeightFor, isOverDrop } from './vent';
 import { stepWalker, type Walker, type WalkInput } from './walker';
@@ -18,29 +18,45 @@ export const floorOf = (room: RealWorldRoom): Floor => (room === SHIP_DECK ? 'de
 /** Dropping through a hatch: a short fall, no control. */
 export const FALL_SECONDS = 0.5;
 
+/** Crouched (#304): the eye this high, got down to (or back up from) in this long. */
+export const CROUCH_EYE = 1.05;
+const CROUCH_SECONDS = 0.2;
+
 /**
  * Where Danilo is in the real world: which room (its walker is in that
- * room's own coordinates), how far down on hands and knees, and a fall in
+ * room's own coordinates, crouched or not), how far down on hands and knees,
+ * how far down crouching (0..1, following `walker.crouched`), and a fall in
  * progress after dropping through a hatch (from what eye height, how far).
  */
 export interface Explorer {
   room: RealWorldRoom;
   walker: Walker;
   crawl: number;
+  crouch: number;
   fall: { fromY: number; t: number } | null;
 }
 
 export function startExplorer(room: RealWorldRoom): Explorer {
-  return { room, walker: { x: room.wake.x, z: room.wake.z, vx: 0, vz: 0 }, crawl: 0, fall: null };
+  return { room, walker: { x: room.wake.x, z: room.wake.z, vx: 0, vz: 0 }, crawl: 0, crouch: 0, fall: null };
+}
+
+/**
+ * Crouch, or stand up again (#304): lower and slower, and harder to see
+ * (`visibilityOf`). Not while falling; in the duct he crawls either way.
+ */
+export function setCrouched(explorer: Explorer, crouched: boolean): Explorer {
+  if (explorer.fall || !!explorer.walker.crouched === crouched) return explorer;
+  return { ...explorer, walker: { ...explorer.walker, crouched } };
 }
 
 const offsetOf = (room: RealWorldRoom) => room.offset ?? { x: 0, y: 0, z: 0 };
 
 /** Danilo's eye in the world. */
 export function eyeOf(explorer: Explorer): Point3 {
-  const { room, walker, crawl, fall } = explorer;
+  const { room, walker, crawl, crouch, fall } = explorer;
   const offset = offsetOf(room);
-  const standing = offset.y + eyeHeightFor(room.vent, crawl);
+  const ducked = crouch * (1 - crawl) * (REAL_WORLD_EYE_HEIGHT - CROUCH_EYE);
+  const standing = offset.y + eyeHeightFor(room.vent, crawl) - ducked;
   const y = fall ? fall.fromY + (standing - fall.fromY) * fall.t * fall.t : standing;
   return { x: offset.x + walker.x, y, z: offset.z + walker.z };
 }
@@ -71,12 +87,19 @@ export function stepExplorer(explorer: Explorer, input: WalkInput, dt: number, o
   const { room } = explorer;
   const { walls, service } = waysOf(room, opened);
   const walker = stepWalker(walls, explorer.walker, input, dt, { vent: opened.grate, doors: service });
-  const moved = { ...explorer, walker, crawl: crawlAmount(room.vent, opened.grate, walker.x, walker.z) };
+  const crawl = crawlAmount(room.vent, opened.grate, walker.x, walker.z);
+  const moved = { ...explorer, walker, crawl, crouch: crouchToward(explorer.crouch, walker, dt) };
   const below = DROPS_INTO.get(room);
   if (below && isOverDrop(room.vent, opened.dropGrate, walker.x, walker.z)) {
     return { ...startExplorer(below), fall: { fromY: eyeOf(moved).y, t: 0 } };
   }
   return moved;
+}
+
+/** How far down crouching, `dt` on: eased towards down or up, never a snap. */
+function crouchToward(crouch: number, walker: Walker, dt: number) {
+  const step = dt / CROUCH_SECONDS;
+  return walker.crouched ? Math.min(1, crouch + step) : Math.max(0, crouch - step);
 }
 
 /**
@@ -88,7 +111,7 @@ export function rideLift(explorer: Explorer, plan: LiftPlan, lift: Lift): Explor
   const from = floorOf(explorer.room);
   if (lift.doors !== 'moving' || !lift.riders.danilo || from === lift.floor) return explorer;
   const at = rideTo(plan, from, lift.floor, explorer.walker);
-  return { ...explorer, room: ROOM_OF[lift.floor], walker: { ...at, vx: 0, vz: 0 }, crawl: 0 };
+  return { ...explorer, room: ROOM_OF[lift.floor], walker: { ...explorer.walker, ...at, vx: 0, vz: 0 }, crawl: 0 };
 }
 
 /** A view in world coordinates, moved into `room`'s own. */

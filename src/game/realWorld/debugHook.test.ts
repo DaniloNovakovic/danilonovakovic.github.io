@@ -105,7 +105,7 @@ describe('real-world debug hook', () => {
     const hook = createRealWorldDebugHook(world.target);
 
     expect(hook.state()).toEqual({
-      danilo: { room: 'deck', x: 20.75, z: 22.5, yaw: 1.5, pitch: 0 },
+      danilo: { room: 'deck', x: 20.75, z: 22.5, yaw: 1.5, pitch: 0, crouched: false },
       checkpoint: 'storeroom',
       guards: [
         {
@@ -337,15 +337,24 @@ describe('real-world debug hook', () => {
     const hook = createRealWorldDebugHook(world.target);
 
     hook.teleport(4.4, 3.9);
-    expect(hook.state().danilo).toEqual({ room: 'deck', x: 4.4, z: 3.9, yaw: 1.5, pitch: 0 });
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 4.4, z: 3.9, yaw: 1.5, pitch: 0, crouched: false });
     expect(world.explorer.walker).toMatchObject({ vx: 0, vz: 0 });
 
     hook.teleport(17.3, 40, 2.23);
-    expect(hook.state().danilo).toEqual({ room: 'deck', x: 17.3, z: 40, yaw: 2.23, pitch: 0 });
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 17.3, z: 40, yaw: 2.23, pitch: 0, crouched: false });
 
     // Looking down at the desk's release button, say.
     hook.teleport(16.3, 39.9, Math.PI, -0.5);
     expect(hook.state().danilo).toMatchObject({ yaw: Math.PI, pitch: -0.5 });
+  });
+
+  it('crouches Danilo, as C does, and keeps him crouched through a teleport (#304)', () => {
+    const world = fakeWorld(startExplorer(SHIP_DECK));
+    const hook = createRealWorldDebugHook(world.target);
+    expect(hook.crouch(true).danilo.crouched).toBe(true);
+    hook.teleport(4.4, 3.9);
+    expect(hook.state().danilo.crouched).toBe(true);
+    expect(hook.crouch(false).danilo.crouched).toBe(false);
   });
 
   it('freezes the game clock, and steps it in frame-sized steps', () => {
@@ -417,7 +426,7 @@ describe('real-world debug hook', () => {
     // The goods-in bay, facing the lift's doors.
     hook.teleport(49.5, 15, 0, 0, 'upper');
     expect(world.explorer.room).toBe(LAB_ROOM);
-    expect(hook.state().danilo).toEqual({ room: 'lab', x: 49.5, z: 15, yaw: 0, pitch: 0 });
+    expect(hook.state().danilo).toEqual({ room: 'lab', x: 49.5, z: 15, yaw: 0, pitch: 0, crouched: false });
 
     hook.teleport(20, 22, undefined, undefined, 'deck');
     expect(world.explorer.room).toBe(SHIP_DECK);

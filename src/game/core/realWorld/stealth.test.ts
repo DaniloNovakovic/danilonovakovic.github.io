@@ -26,7 +26,8 @@ import {
   STEALTH,
   STRIP,
   stripLight,
-  visibilityAt
+  visibilityAt,
+  visibilityOf
 } from './stealth';
 
 const NORTH = 0;
@@ -365,5 +366,51 @@ describe('natural light and graded visibility (#291)', () => {
       }
     // Of the floor any light reaches, a good share is in between: neither hidden nor in full view.
     expect(shaded / lit).toBeGreaterThan(0.4);
+  });
+});
+
+describe('crouching (#304)', () => {
+  const POOL = { x: 13.5, z: 26.7 };
+
+  it('is one factor on the same visibility: less visible crouched, the light where he stands as ever', () => {
+    for (const z of [26.7, 27.7, 28.2, 28.7, 29.5]) {
+      const standing = visibilityAt(SHIP_DECK, 13.5, z);
+      expect(visibilityOf(SHIP_DECK, { x: 13.5, z })).toBe(standing);
+      expect(visibilityOf(SHIP_DECK, { x: 13.5, z, crouched: true })).toBeCloseTo(standing * STEALTH.crouched);
+    }
+  });
+
+  it('hides him in a dim spot where standing there would give him away, to aliens and cameras alike', () => {
+    // A dim spot just out of the corridor's pool: neither dark nor lit.
+    let z = POOL.z;
+    while (visibilityAt(SHIP_DECK, POOL.x, z) > 0.5) z += 0.05;
+    const dim = { x: POOL.x, z };
+    expect(visibilityAt(SHIP_DECK, dim.x, dim.z)).toBeGreaterThan(0.3);
+    let looked = 0;
+    for (const kind of ['researcher', 'officer', 'camera'] as const) {
+      const standing = sightRange(kind, visibilityOf(SHIP_DECK, dim));
+      const crouched = sightRange(kind, visibilityOf(SHIP_DECK, { ...dim, crouched: true }));
+      // Looking from between the two ranges, back up the corridor, facing him.
+      const eye = { x: dim.x, z: dim.z - (standing + crouched) / 2, yaw: SOUTH };
+      if (isSolidAt(SHIP_DECK.walls, eye.x, eye.z)) continue;
+      expect(noticeRate(SHIP_DECK, false, kind, eye, dim)).toBeGreaterThan(0);
+      expect(noticeRate(SHIP_DECK, false, kind, eye, { ...dim, crouched: true })).toBe(0);
+      looked++;
+    }
+    expect(looked).toBe(3);
+  });
+
+  it('still gives him away in full light: an alien a few steps off sees him crouched', () => {
+    const eye = { x: POOL.x, z: POOL.z - 4, yaw: SOUTH };
+    const crouched = { ...POOL, crouched: true };
+    expect(visibilityOf(SHIP_DECK, crouched)).toBe(STEALTH.crouched);
+    expect(noticeRate(SHIP_DECK, false, 'researcher', eye, crouched)).toBeGreaterThan(0);
+  });
+
+  it('is no cloak in the dark: right in front of one, they still make him out', () => {
+    const dark = { x: 13.5, z: 29.5, crouched: true };
+    expect(visibilityAt(SHIP_DECK, dark.x, dark.z)).toBeLessThan(0.05);
+    const eye = { x: dark.x, z: dark.z - 2, yaw: SOUTH };
+    expect(noticeRate(SHIP_DECK, false, 'researcher', eye, dark)).toBeGreaterThan(0);
   });
 });

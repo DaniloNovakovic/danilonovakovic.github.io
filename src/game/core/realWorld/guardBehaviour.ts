@@ -13,7 +13,16 @@ import {
   type Post,
   type Route
 } from './patrol';
-import { hasLineOfSight, noticeRate, STEALTH, throughGlass, visibilityAt, type Eye, type GuardKind } from './stealth';
+import {
+  hasLineOfSight,
+  noticeRate,
+  STEALTH,
+  throughGlass,
+  visibilityAt,
+  type Eye,
+  type GuardKind,
+  type Seen
+} from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -482,7 +491,7 @@ function sense(
   room: RealWorldRoom,
   plan: GuardPlan,
   guard: Guard,
-  player: CellCenter | null,
+  player: Seen | null,
   noises: readonly Noise[],
   doorsOpen: boolean,
   dt: number,
@@ -821,7 +830,7 @@ export function stepGuard(
   room: RealWorldRoom,
   plan: GuardPlan,
   guard: Guard,
-  player: CellCenter | null,
+  player: Seen | null,
   doorsOpen: boolean,
   dt: number,
   noises: readonly Noise[] = [],
