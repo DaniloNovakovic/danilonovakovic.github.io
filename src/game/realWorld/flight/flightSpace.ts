@@ -1,7 +1,6 @@
 import { Group, type Object3D } from 'three';
 import {
   chunksSeen,
-  endingAt,
   sightOf,
   spaceOf,
   type Flight,
@@ -10,7 +9,6 @@ import {
 } from '@/game/core/realWorld/flight';
 import { seededRandom, type Toon } from '../toon';
 import {
-  earthGlobe,
   escortShip,
   moonGlobe,
   mothershipSilhouette,
@@ -31,10 +29,6 @@ import {
  */
 const SPACE_STYLE = {
   reduced: 0.3,
-  /** Earth: ahead, low and to the right, `size` metres of radius for each unit of the stage's `earth`. */
-  earth: { at: [20, -56, -84] as const, size: 3.2, grow: 1.5, spin: 0.02 },
-  /** The end (#244): Earth rises from below into view, under the field, as the camera pulls back. */
-  reveal: { at: [0, -62, -26] as const, radius: 48 },
   /** Stage 1: the mothership, below and behind, shrinking away as Danilo leaves it. */
   mothership: { at: [-16, -24, -6] as const, radius: 10, recede: 0.15, shrink: 20 },
   /** Stage 2: scrap drifting past at three depths, round and round. */
@@ -65,21 +59,18 @@ const around = (start: number, t: number, from: number, to: number) =>
   from + ((((start - from + t) % (to - from)) + (to - from)) % (to - from));
 
 /**
- * Space for the flight (#275): the backdrop under the field (Earth growing
- * stage by stage, each stage's landmarks), the wreck chunks on the field, the
- * nebula's veil and wisps. `show` draws it all from the flight: which stage
- * (its plan's `space`), how far into it (`stageT`), and whether it's over
- * (the story stop: Earth fills the view). Under reduced motion it passes
- * slower and the end cuts to Earth rather than growing into it. Nothing flashes.
+ * Space for the flight (#275): the backdrop under the field (each stage's
+ * landmarks), the wreck chunks on the field, the nebula's veil and wisps.
+ * `show` draws it all from the flight: which stage (its plan's `space`), how
+ * far into it (`stageT`), and whether it's over (the dive home, #317: nothing
+ * between Danilo and Earth). Earth is `flightEarth.ts`'s. Under reduced
+ * motion it passes slower. Nothing flashes.
  */
 export function createFlightSpace(plan: FlightPlan, toon: Toon, reducedMotion: boolean) {
   const S = SPACE_STYLE;
   const pace = reducedMotion ? S.reduced : 1;
   const backdrop = new Group();
   const field = new Group();
-
-  const { root: earth, globe } = earthGlobe(toon);
-  backdrop.add(earth);
 
   const mothership = mothershipSilhouette(toon);
   const random = seededRandom(275);
@@ -139,20 +130,6 @@ export function createFlightSpace(plan: FlightPlan, toon: Toon, reducedMotion: b
   const chunks = Array.from({ length: most }, (_, i) => wreckChunk(toon, 7 + i));
   field.add(...chunks.map(({ root }) => root));
 
-  /** Earth's radius as drawn, eased toward the stage's. */
-  let earthNow = -1;
-
-  /** Earth at the stage's size, `ease` (0..1, eased already) of the way risen into the end's place. */
-  const showEarth = (target: number, ease: number, dt: number, t: number) => {
-    earthNow = earthNow < 0 ? target : earthNow + (target - earthNow) * Math.min(1, dt * S.earth.grow);
-    const [x0, y0, z0] = S.earth.at;
-    const [x1, y1, z1] = S.reveal.at;
-    earth.position.set(x0 + (x1 - x0) * ease, y0 + (y1 - y0) * ease, z0 + (z1 - z0) * ease);
-    earth.scale.setScalar(earthNow + (S.reveal.radius - earthNow) * ease);
-    // It turns slowly, and comes round to its continents for the reveal.
-    globe.rotation.y = t * S.earth.spin * (1 - ease);
-  };
-
   /** Each landmark where it is `t` (paced) seconds into its stage. */
   const place: Record<LandmarkName, (t: number) => void> = {
     mothership(t) {
@@ -192,14 +169,12 @@ export function createFlightSpace(plan: FlightPlan, toon: Toon, reducedMotion: b
     backdrop,
     /** On the field: the chunks and the veil (add to the playfield). */
     field,
-    /** Draw space as `flight` has it, `dt` seconds on (0: as it is, snapping Earth to its size). */
-    show(flight: Flight, dt: number) {
+    /** Draw space as `flight` has it. */
+    show(flight: Flight) {
       const space = spaceOf(plan, flight.wave);
       const t = flight.stageT * pace;
-      // The end (#244): Earth alone, rising as the ending's clock runs (cut to, under reduced motion).
+      // The dive home (#317): Earth alone.
       const cleared = flight.phase === 'cleared';
-      const rise = cleared ? (reducedMotion ? 1 : endingAt(plan, flight.homeT).rise) : 0;
-      showEarth(space.earth * S.earth.size, rise, dt, t);
       for (const name of Object.keys(landmarks) as LandmarkName[]) {
         const on = !cleared && space.landmarks.includes(name);
         landmarks[name].visible = on;

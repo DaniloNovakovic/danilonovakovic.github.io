@@ -8,6 +8,7 @@ import {
   bossSeenAt,
   chunksSeen,
   bubbleSeenAt,
+  earthSizeAt,
   endingAt,
   firstWave,
   runOf,
@@ -63,8 +64,6 @@ export interface FlightDebugTarget {
   roll(): number;
   /** How far round to side-on the camera is (#243): 0 tilted top-down, 1 side-on. */
   side(): number;
-  /** How far the camera has pulled back for Earth in view (#244): 0 not at all, 1 all the way (it cuts under reduced motion). */
-  back(): number;
   /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
   setFrozen(frozen: boolean): void;
   /** Run one frame of the flight, `dt` seconds long, with whatever's held and dragged. */
@@ -77,11 +76,13 @@ export interface FlightDebugState {
   /** `flying`, `downed` (behind the Try again card), `results` (a stage's card, #280) or `cleared` (past the last wave: the ending, then the story stop). */
   phase: FlightPhase;
   /**
-   * The ending (#244), past the last wave: seconds into it, how far the camera
-   * has pulled back (as drawn: it cuts under reduced motion) and Earth has risen
-   * (on the ending's clock), and the story stop once reached (null before).
+   * The dive home (#317), past the last wave: seconds into it, how far Earth
+   * has come on to fill the view, the dive has gone and the warm white has
+   * faded in (each 0..1, on the ending's clock), and the story stop once reached (null before).
    */
-  ending: { t: number; back: number; rise: number; storyStop: FlightStoryStop | null };
+  ending: { t: number; approach: number; dive: number; white: number; storyStop: FlightStoryStop | null };
+  /** Earth on the way (#317): how far home (in waves, never back) and its size, 0 (not in view yet) to 1. */
+  earth: { homeward: number; size: number };
   /** Which kind of wave is being flown: `droneSweep`, `formation`, `searchlight`, `carrier`, `core` or `mothership`. */
   wave: WaveName;
   /** Which stage (#280), 0 the first, and its name. */
@@ -290,9 +291,10 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
     },
     skipTo(kind) {
       const { plan } = target;
-      const { outcome, score, gentle, arsenal } = target.flight();
+      const { outcome, score, gentle, arsenal, homeward } = target.flight();
       const wave = Math.max(0, firstWave(plan, kind));
-      target.stage(startFlight(outcome, plan, wave, score, gentle, arsenal));
+      // Earth as near as he'd be there (#317), or nearer.
+      target.stage({ ...startFlight(outcome, plan, wave, score, gentle, arsenal), homeward: Math.max(homeward, wave) });
       return hook.state();
     },
     skipToEnd() {
@@ -303,6 +305,8 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
       const gone = { t: -plan.mothership.leaves, at: mothershipAt(plan, 0) };
       target.stage({
         ...fight,
+        // The whole way home flown (#317): Earth at its full size.
+        homeward: runOf(plan).length,
         mothership: { ...lit, emitters: lit.emitters.map(() => plan.mothership.emitter.toughness), out: gone }
       });
       return hook.state();
@@ -316,10 +320,10 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
         phase: flight.phase,
         ending: {
           t: flight.homeT,
-          back: target.back(),
-          rise: flight.phase === 'cleared' ? endingAt(plan, flight.homeT).rise : 0,
+          ...(flight.phase === 'cleared' ? endingAt(plan, flight.homeT) : { approach: 0, dive: 0, white: 0 }),
           storyStop: storyStopOf(plan, flight)
         },
+        earth: { homeward: flight.homeward, size: earthSizeAt(plan, flight.homeward) },
         wave: waveOf(plan, flight.wave).kind,
         stage: waveOf(plan, flight.wave).stage,
         stageName: stagePlanOf(plan, flight.wave).name,

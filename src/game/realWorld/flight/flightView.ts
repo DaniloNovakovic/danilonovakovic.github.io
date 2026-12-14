@@ -101,18 +101,9 @@ function sidePose({ field }: Pick<FlightPlan, 'field'>, camera: PerspectiveCamer
 }
 
 /**
- * Earth in view (#244): pulled all the way back, the camera is `distance`
- * times as far off, looks `drop` metres lower (down past the field, toward
- * Earth below it) and `pitch` radians further down: the field a small
- * stage up top, Earth risen under it.
- */
-const BACK = { distance: 2.4, drop: 14, pitch: 0.12 } as const;
-
-/**
  * The camera between its places: `side` 0 tilted top-down from behind the
  * ship (`fitFlightCamera`), 1 side-on for the mothership (#243), and
- * between, swinging round the field, eased; then `back` 0..1 of the way
- * pulled back for Earth in view (#244). Returns metres on the field per
+ * between, swinging round the field, eased. Returns metres on the field per
  * CSS pixel where the ship flies, as `fitFlightCamera` does, and which way
  * the screen's right is on the field (radians from +x toward up the field):
  * the keys and a drag follow the view.
@@ -123,27 +114,25 @@ export function aimFlightCamera(
   cameraAt: Vector3,
   w: number,
   h: number,
-  side: number,
-  back = 0
+  side: number
 ): { metresPerPixel: number; turn: number } {
   const tilted = fitFlightCamera(plan, camera, cameraAt, w, h);
-  if (side <= 0 && back <= 0) return { metresPerPixel: tilted, turn: 0 };
+  if (side <= 0) return { metresPerPixel: tilted, turn: 0 };
   const behind: Pose = {
     target: new Vector3(0, 0, -plan.field.depth * LOOK_AT),
     distance: cameraAt.distanceTo(new Vector3(0, 0, -plan.field.depth * LOOK_AT)),
     yaw: 0,
     pitch: TILT
   };
-  const across = side > 0 ? sidePose(plan, camera, cameraAt) : behind;
+  const across = sidePose(plan, camera, cameraAt);
   const ease = side * side * (3 - 2 * side);
   const distance = along(behind.distance, across.distance, ease);
   const pose: Pose = {
     target: behind.target.clone().lerp(across.target, ease),
-    distance: distance * along(1, BACK.distance, back),
+    distance,
     yaw: along(0, Math.PI / 2, ease),
-    pitch: along(TILT, SIDE.tilt, ease) + BACK.pitch * back
+    pitch: along(TILT, SIDE.tilt, ease)
   };
-  pose.target.y -= BACK.drop * back;
   placeAt(camera, cameraAt, pose);
   camera.updateProjectionMatrix();
   const tanH = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;

@@ -193,14 +193,17 @@ describe('RealWorldTakeover', () => {
       expect(screen.queryByText(/clear\./i)).toBeNull();
     });
 
-    it('Earth in view is the story stop (#244): to be continued, and the way back', async () => {
+    it('Earth in view is the story stop (#317): it holds on warm white, no card text, only the way back', async () => {
       withWebGL(true);
       const onGiveUp = vi.fn();
       render(<RealWorldTakeover onGiveUp={onGiveUp} />);
       await sitInThePilotSeat();
 
       act(() => flight.callbacks().onStoryStop('earthInView'));
-      expect(screen.getByRole('alert').textContent).toMatch(/to be continued/i);
+      const white = screen.getByTestId('earth-in-view');
+      expect(white.textContent).toBe('Back to the portfolio');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(/to be continued/i)).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
       expect(onGiveUp).toHaveBeenCalledTimes(1);
     });

@@ -13,7 +13,7 @@ import {
 
 /** Which stage of the real world is running (ADR-0007, Act 5): the ship, then the flight home. */
 type Stage = 'ship' | 'flight';
-type Status = 'loading' | 'running' | 'paused' | 'caught' | 'results' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
+type Status = 'loading' | 'running' | 'paused' | 'caught' | 'results' | 'earthInView' | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
@@ -120,17 +120,32 @@ function Card({ message, lines, action, onAction, secondary, onSecondary, dim = 
   );
 }
 
-/** The cards whose only way on is back to the portfolio: the story stop (dimmed over the view), no WebGL, a failed load. */
+/** The cards whose only way on is back to the portfolio: no WebGL, a failed load. */
 function WayBackCard({ status, onGiveUp }: { status: Status; onGiveUp: () => void }) {
   const text = getMessages().gameShell.realWorld;
   const messages: Partial<Record<Status, string>> = {
-    toBeContinued: text.flight.toBeContinued,
     noWebGL: text.noWebGL,
     loadFailed: text.loadFailed
   };
   const message = messages[status];
   if (!message) return null;
-  return <Card alert message={message} action={text.back} onAction={onGiveUp} dim={status === 'toBeContinued'} />;
+  return <Card alert message={message} action={text.back} onAction={onGiveUp} />;
+}
+
+/** The flight's story stop (#317): the dive home ends on warm white, and it holds there. Only the way back, quietly. */
+function EarthInView({ onGiveUp }: { onGiveUp: () => void }) {
+  const text = getMessages().gameShell.realWorld;
+  return (
+    <div data-testid="earth-in-view" className="absolute inset-0 flex items-end justify-center bg-[#fbf3e4] pb-8">
+      <button
+        type="button"
+        onClick={onGiveUp}
+        className="text-xs text-[#1a1a1a]/60 underline underline-offset-4 hover:text-[#1a1a1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1a1a1a]"
+      >
+        {text.back}
+      </button>
+    </div>
+  );
 }
 
 /** Back to fullscreen, and the flight on to its next stage (#280). */
@@ -148,7 +163,7 @@ function flightCallbacks(
   return {
     onPausedChange,
     onDowned: () => setStatus('caught'),
-    onStoryStop: () => setStatus('toBeContinued'),
+    onStoryStop: () => setStatus('earthInView'),
     onStageCleared(done) {
       setResults(done);
       setStatus('results');
@@ -292,6 +307,7 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
       )}
       {/* A stage's results (#280): up from onStageCleared until it's read. */}
       <ResultsCard results={results} onFlyOn={flyOn} />
+      {status === 'earthInView' && <EarthInView onGiveUp={giveUp} />}
       <WayBackCard status={status} onGiveUp={giveUp} />
     </div>
   );
