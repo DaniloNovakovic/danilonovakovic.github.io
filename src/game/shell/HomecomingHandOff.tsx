@@ -18,7 +18,7 @@ const Homecoming = lazy<ComponentType<{ onDone: () => void }>>(() =>
 );
 
 /** The warm white the flight fades into and the porch fades out of. */
-const WARM_WHITE = 'bg-[#fff6e8]';
+const WARM_WHITE = 'bg-[#fbf3e4]';
 /** How long the flight takes to fade to warm white. */
 const FADE_MS = 1800;
 

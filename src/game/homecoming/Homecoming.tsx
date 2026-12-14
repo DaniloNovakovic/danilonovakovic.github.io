@@ -171,7 +171,7 @@ export function Homecoming({ onDone }: { onDone: () => void }) {
       <div
         aria-hidden="true"
         style={{ opacity: moment.white, transitionDuration: `${TICK_MS}ms` }}
-        className="pointer-events-none absolute inset-0 bg-[#fff6e8] transition-opacity ease-linear"
+        className="pointer-events-none absolute inset-0 bg-[#fbf3e4] transition-opacity ease-linear"
       />
       <button
         type="button"

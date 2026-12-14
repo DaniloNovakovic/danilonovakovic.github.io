@@ -7,7 +7,7 @@ import type { HomecomingMoment } from '@/game/core/homecoming';
  *
  *   await page.evaluate(() => window.__homecomingDebug.seek(80))
  */
-export const HOMECOMING_DEBUG_GLOBAL = '__homecomingDebug';
+const HOMECOMING_DEBUG_GLOBAL = '__homecomingDebug';
 
 export interface HomecomingDebugState extends HomecomingMoment {
   /** Seconds into the homecoming. */

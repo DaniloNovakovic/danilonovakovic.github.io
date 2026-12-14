@@ -233,26 +233,33 @@ export function useGuitarSynth() {
     [getAudio, pluckAt]
   );
 
-  /** Keep strings whose fret did not move. Stop the ones that did. */
-  const holdChord = useCallback(
-    (frets: readonly (number | null)[]) => {
+  /** Visit each ringing string, with the new shape's fret, on the audio clock now. */
+  const forEachRinging = useCallback(
+    (
+      frets: readonly (number | null)[],
+      visit: (spec: GuitarStringSpec, voice: Voice, fret: number | null, now: number) => void
+    ) => {
       const context = getAudio();
       if (!context) return;
       const now = context.currentTime;
-      forEachVoice(voicesRef.current, frets, (spec, voice, fret) => {
-        if (fret === null || fret !== voice.fret) dampVoice(spec.number, now);
-      });
+      forEachVoice(voicesRef.current, frets, (spec, voice, fret) => visit(spec, voice, fret, now));
     },
-    [dampVoice, getAudio]
+    [getAudio]
+  );
+
+  /** Keep strings whose fret did not move. Stop the ones that did. */
+  const holdChord = useCallback(
+    (frets: readonly (number | null)[]) =>
+      forEachRinging(frets, (spec, voice, fret, now) => {
+        if (fret === null || fret !== voice.fret) dampVoice(spec.number, now);
+      }),
+    [dampVoice, forEachRinging]
   );
 
   /** Pitch-glide ringing strings. Used when the whole shape slides a fret. */
   const glide = useCallback(
-    (frets: readonly (number | null)[]) => {
-      const context = getAudio();
-      if (!context) return;
-      const now = context.currentTime;
-      forEachVoice(voicesRef.current, frets, (spec, voice, fret) => {
+    (frets: readonly (number | null)[]) =>
+      forEachRinging(frets, (spec, voice, fret, now) => {
         if (fret === null) {
           dampVoice(spec.number, now);
           return;
@@ -261,9 +268,8 @@ export function useGuitarSynth() {
         voice.source.playbackRate.cancelScheduledValues(now);
         voice.source.playbackRate.setTargetAtTime(voice.openRate * 2 ** (fret / 12), now, HAMMER_SECONDS);
         voice.fret = fret;
-      });
-    },
-    [dampVoice, getAudio]
+      }),
+    [dampVoice, forEachRinging]
   );
 
   /** Silence the chord and strike its lowest speaking string. Returns that string number. */

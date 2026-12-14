@@ -14,7 +14,7 @@
 // and nothing threw. It saves a clipped JPEG of each moment to the temp folder (homecoming-*.jpg).
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { ensureDevServer, launch } from './real-world-check.mjs';
+import { ensureDevServer, launch, openCheckPage } from './real-world-check.mjs';
 
 const VIEW = { width: 960, height: 600 };
 const FLAG = 'out-of-bounds:true-ending';
@@ -54,12 +54,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let browser;
   try {
     browser = await launch();
-    const context = await browser.newContext({ viewport: VIEW, ...(reduced ? { reducedMotion: 'reduce' } : {}) });
     // Under webdriver the takeover never asks for fullscreen or the pointer lock.
-    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }));
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    const { page, errors } = await openCheckPage(browser, reduced ? { reducedMotion: 'reduce' } : {});
     const shot = (name) =>
       page.screenshot({ path: file(name), type: 'jpeg', quality: 75, clip: { x: 0, y: 0, ...VIEW } });
 
