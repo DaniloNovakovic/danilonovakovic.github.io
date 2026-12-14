@@ -22,7 +22,7 @@ const CARRIER = firstWave(FLIGHT_HOME, 'carrier');
 const CORE = firstWave(FLIGHT_HOME, 'core');
 
 describe('the run, as data (#280)', () => {
-  it('is four stages, each ending on its set-piece: the formation, the carrier, the core, the mothership’s escorts', () => {
+  it('is four stages, each ending on its set-piece: the formation, the carrier, the core, the mothership', () => {
     expect(FLIGHT_HOME.stages.map(({ name }) => name)).toEqual([
       'leavingTheShip',
       'wreckField',
@@ -33,7 +33,7 @@ describe('the run, as data (#280)', () => {
       'formation',
       'carrier',
       'core',
-      'searchlight'
+      'mothership'
     ]);
     const run = runOf(FLIGHT_HOME);
     expect(run).toHaveLength(FLIGHT_HOME.stages.reduce((n, { waves }) => n + waves.length, 0));
@@ -103,6 +103,8 @@ describe('a scripted run of the whole flight (#280)', () => {
     console.info(`scripted run: ${Math.round(run.seconds)} s flown, ${run.downs} Try agains`);
     expect(run.flight.wave).toBe(runOf(FLIGHT_HOME).length - 1);
     expect(run.events.filter(({ type }) => type === 'bossOut')).toHaveLength(2);
+    // The run's last fight: the mothership's emitters all shot out (#243).
+    expect(run.events.filter(({ type }) => type === 'emittersDark')).toHaveLength(1);
   });
 
   it('each results card counts that stage’s knock-outs, hits and weapons found (since its last start)', () => {

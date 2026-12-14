@@ -39,7 +39,10 @@ export const IMPACT_STYLE = {
   ring: {
     seconds: 0.35,
     from: 0.25,
-    reach: { drone: 1.5, saucer: 2.1, searchlight: 2.6, carrier: 6, core: 6 } satisfies Record<Enemy, number>,
+    reach: { drone: 1.5, saucer: 2.1, searchlight: 2.6, carrier: 6, core: 6, mothership: 3 } satisfies Record<
+      Enemy,
+      number
+    >,
     band: 0.16,
     edge: 0.05,
     opacity: 0.9
@@ -56,7 +59,9 @@ export const IMPACT_STYLE = {
     saucer: [FLIGHT_COLOURS.saucer, FLIGHT_COLOURS.saucerDark, FLIGHT_COLOURS.saucer, FLIGHT_COLOURS.saucerLight],
     searchlight: [FLIGHT_COLOURS.saucer, FLIGHT_COLOURS.saucerDark, FLIGHT_COLOURS.saucer, NIGHT_LAB.brain],
     carrier: [FLIGHT_COLOURS.saucer, FLIGHT_COLOURS.saucerDark, FLIGHT_COLOURS.drone, FLIGHT_COLOURS.saucerLight],
-    core: [FLIGHT_COLOURS.drone, FLIGHT_COLOURS.droneDark, FLIGHT_COLOURS.saucerDark, FLIGHT_COLOURS.lens]
+    core: [FLIGHT_COLOURS.drone, FLIGHT_COLOURS.droneDark, FLIGHT_COLOURS.saucerDark, FLIGHT_COLOURS.lens],
+    // An emitter shot out (#243): hull shards and its tractor pink.
+    mothership: [FLIGHT_COLOURS.saucer, FLIGHT_COLOURS.saucerDark, NIGHT_LAB.brain, FLIGHT_COLOURS.saucerLight]
   } satisfies Record<Enemy, readonly number[]>
 };
 

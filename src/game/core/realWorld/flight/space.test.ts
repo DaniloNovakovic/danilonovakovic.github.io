@@ -191,9 +191,9 @@ describe('the light nebula (#275)', () => {
   const lightsIn = (wave: number) => waveIn(FLIGHT_HOME, wave).searchlight.cone.range;
   const escortLights = runOf(FLIGHT_HOME).findIndex(({ stage, kind }) => stage === 3 && kind === 'searchlight');
 
-  it('only in stage 4', () => {
-    runOf(FLIGHT_HOME).forEach(({ stage }, wave) =>
-      expect(hazardOf(FLIGHT_HOME, wave)?.kind === 'nebula').toBe(stage === 3)
+  it('only in stage 4, and parted for the mothership’s fight (#243)', () => {
+    runOf(FLIGHT_HOME).forEach(({ stage, kind }, wave) =>
+      expect(hazardOf(FLIGHT_HOME, wave)?.kind === 'nebula').toBe(stage === 3 && kind !== 'mothership')
     );
   });
 

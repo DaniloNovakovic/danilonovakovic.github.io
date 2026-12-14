@@ -124,7 +124,7 @@ function keyline(root: Group) {
 
 const glowMaterials = new Map<number, MeshBasicMaterial>();
 /** Unlit, for what glows: no shading, no ink. */
-function glow(colour: number) {
+export function glow(colour: number) {
   let material = glowMaterials.get(colour);
   if (!material) {
     material = new MeshBasicMaterial({ color: colour, fog: false });

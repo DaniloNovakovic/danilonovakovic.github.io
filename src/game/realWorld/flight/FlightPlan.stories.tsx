@@ -11,7 +11,7 @@ const meta = {
   component: FlightPlan,
   parameters: { layout: 'fullscreen' },
   argTypes: {
-    wave: { control: 'inline-radio', options: ['droneSweep', 'formation', 'searchlight'] },
+    wave: { control: 'inline-radio', options: ['droneSweep', 'formation', 'searchlight', 'mothership'] },
     seconds: { control: { type: 'range', min: 0, max: 60, step: 0.25 } },
     stage: { control: 'inline-radio', options: [1, 2, 3, 4] },
     shipX: { control: { type: 'range', min: -7.2, max: 7.2, step: 0.1 } },
@@ -95,4 +95,19 @@ export const WreckChunks: Story = {
 export const NebulaCones: Story = {
   name: 'Stage 4 / The nebula: the searchlights’ cones fall short, and Danilo sees less far',
   args: { wave: 'searchlight', stage: 4, seconds: 3.6, shipX: -2 }
+};
+
+export const MothershipBeams: Story = {
+  name: 'Stage 4 / The mothership, side-on: every other emitter beams, a resting one over each lane',
+  args: { wave: 'mothership', stage: 4, seconds: 7.6, shipX: -1.65, side: true }
+};
+
+export const MothershipBeamsShowing: Story = {
+  name: 'Stage 4 / The mothership, side-on: its beams show where they’ll come',
+  args: { wave: 'mothership', stage: 4, seconds: 4.8, shipX: -1.65, side: true }
+};
+
+export const MothershipResting: Story = {
+  name: 'Stage 4 / The mothership, side-on, between beams: a small wave out of the hangar, the pods scooped in',
+  args: { wave: 'mothership', stage: 4, seconds: 12.2, shipX: 3.3, side: true, crewFled: true }
 };

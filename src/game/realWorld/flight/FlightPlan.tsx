@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
+  cycleAt,
+  isDark,
   chunksSeen,
   runOf,
   sightOf,
@@ -29,6 +31,7 @@ import {
   type Vec,
   type WaveName
 } from '@/game/core/realWorld/flight';
+import { MothershipLayer } from './MothershipPlan';
 import { ShotMark, WindUps } from './shotMarks';
 
 /**
@@ -125,18 +128,70 @@ const incomingCaption = ({ incoming }: Flight) => {
   return `soft ${count('soft')} · spiky ${count('spiky')} · thrown ${count('crate') + count('spanner')}`;
 };
 
-/** What's left of the wave, for the caption. */
-function whatsLeft(plan: Plan, flight: Flight) {
-  const { kind } = waveOf(plan, flight.wave);
-  if (kind === 'droneSweep') return `drones left ${flight.drones.filter((p) => p === null).length}/${plan.sweep.count}`;
-  if (flight.boss) return `${flight.boss.name} hits ${flight.boss.hits}/${plan.bosses[flight.boss.name].toughness}`;
-  if (kind === 'searchlight') {
+type Left = (plan: Plan, flight: Flight) => string;
+
+const bossLeft: Left = (plan, { boss }) =>
+  boss ? `${boss.name} hits ${boss.hits}/${plan.bosses[boss.name].toughness}` : '';
+
+/** What's left of the mothership, for the caption: emitters lit, where its beams are, pods scooped in. */
+function mothershipLeft(plan: Plan, { mothership, t }: Flight) {
+  if (!mothership) return '';
+  const lit = mothership.emitters.filter((_, i) => !isDark(plan, mothership, i)).length;
+  const turned = mothership.out ? ' · turned away' : '';
+  const phase = cycleAt(plan, t).phase;
+  return `emitters lit ${lit}/${mothership.emitters.length} · beams ${phase} · pods scooped ${mothership.pods.length}${turned}`;
+}
+
+/** What's left of each kind of wave, for the caption. */
+const LEFT: Record<WaveName, Left> = {
+  droneSweep: (plan, flight) => `drones left ${flight.drones.filter((p) => p === null).length}/${plan.sweep.count}`,
+  formation: (_, flight) => {
+    const flying = flight.saucers.filter(({ out }) => out === null).length;
+    return `saucers left ${flying}/${flight.saucers.length} · bubbles ${flight.bubbles.length}`;
+  },
+  searchlight: (_, flight) => {
     const flying = flight.searchlights.filter(({ out }) => out === null).length;
     const meters = flight.searchlights.map(({ alert }) => `${Math.round(alert * 100)}%`).join(' ');
     return `searchlights left ${flying}/${flight.searchlights.length} · "?" ${meters}`;
-  }
-  const flying = flight.saucers.filter(({ out }) => out === null).length;
-  return `saucers left ${flying}/${flight.saucers.length} · bubbles ${flight.bubbles.length}`;
+  },
+  carrier: bossLeft,
+  core: bossLeft,
+  mothership: mothershipLeft
+};
+
+/** What's left of the wave, for the caption. */
+const whatsLeft = (plan: Plan, flight: Flight) => LEFT[waveOf(plan, flight.wave).kind](plan, flight);
+
+/**
+ * The page the field's drawn on, `w` by `h`; `side`, turned a quarter
+ * clockwise, up the field to the right, as the game's camera sees the
+ * mothership's fight (#243).
+ */
+function Page({
+  side,
+  w,
+  h,
+  label,
+  children
+}: {
+  side: boolean;
+  w: number;
+  h: number;
+  label: string;
+  children: ReactNode;
+}) {
+  const turned = side ? { width: h, height: w, transform: `translate(${h},0) rotate(90)` } : { width: w, height: h };
+  return (
+    <svg
+      width={turned.width}
+      height={turned.height}
+      role="img"
+      aria-label={side ? `${label}, side-on` : label}
+      style={{ background: PAPER, border: `2px solid ${INK}` }}
+    >
+      <g transform={turned.transform}>{children}</g>
+    </svg>
+  );
 }
 
 /** Where something was knocked out. */
@@ -462,7 +517,8 @@ const WAVE_LABEL: Record<WaveName, string> = {
   formation: 'The formation',
   searchlight: 'The searchlight saucers',
   carrier: 'The carrier',
-  core: 'The relay station’s core'
+  core: 'The relay station’s core',
+  mothership: 'The mothership'
 };
 
 export interface FlightPlanProps {
@@ -484,6 +540,8 @@ export interface FlightPlanProps {
   drops?: boolean;
   /** Hits already taken as it starts (just now): to watch the hull patch mend one. */
   hits?: number;
+  /** Seen side-on, as the game does the mothership (#243): up the field to the right. */
+  side?: boolean;
 }
 
 export function FlightPlan({
@@ -495,7 +553,8 @@ export function FlightPlan({
   crewFled = false,
   on = NONE,
   drops = false,
-  hits = 0
+  hits = 0,
+  side = false
 }: FlightPlanProps) {
   const plan = useMemo<Plan>(() => (quiet ? holdFire(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
   const index = waveAt(plan, wave, (stage ?? 0) - 1);
@@ -517,13 +576,7 @@ export function FlightPlan({
 
   return (
     <figure style={{ margin: 16, fontFamily: 'ui-monospace, monospace', color: INK }}>
-      <svg
-        width={width * SCALE}
-        height={(field.depth + 2) * SCALE}
-        role="img"
-        aria-label={`${WAVE_LABEL[wave]}, ${seconds} s in`}
-        style={{ background: PAPER, border: `2px solid ${INK}` }}
-      >
+      <Page side={side} w={width * SCALE} h={(field.depth + 2) * SCALE} label={`${WAVE_LABEL[wave]}, ${seconds} s in`}>
         <rect
           x={sx(-field.width / 2)}
           y={sy(field.depth)}
@@ -546,6 +599,7 @@ export function FlightPlan({
         <Drones plan={plan} flight={flight} sx={sx} sy={sy} />
         <Formation plan={plan} flight={flight} sx={sx} sy={sy} />
         <Searchlights plan={plan} flight={flight} sx={sx} sy={sy} />
+        <MothershipLayer plan={plan} flight={flight} sx={sx} sy={sy} scale={SCALE} />
         <PowerUps plan={plan} flight={flight} sx={sx} sy={sy} />
         {flight.shots.map(({ x, y }, i) => (
           <line key={i} x1={sx(x)} x2={sx(x)} y1={sy(y)} y2={sy(y) + 10} stroke="#d9a63a" strokeWidth={3} />
@@ -565,7 +619,7 @@ export function FlightPlan({
           fill="#5468a8"
           stroke={INK}
         />
-      </svg>
+      </Page>
       <figcaption style={{ marginTop: 8, fontSize: 12 }}>
         {flight.t.toFixed(1)} s · {flight.phase} · {whatsLeft(plan, flight)} · hit meter {Math.round(hurt * 100)}% (
         {flight.hurt.hits.toFixed(2)} hits) · shots {flight.shots.length} · {incomingCaption(flight)} · on:{' '}

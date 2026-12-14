@@ -13,10 +13,13 @@
 // and fires again after its lockout (#276), lets go one of each power-up
 // to save a JPEG of the four side by side (and a greyscale one: they must read apart by shape),
 // then flies the whole run (#280), all four stages and their waves (drone sweeps, formations,
-// searchlights, the carrier and its drones, the relay station's core), steering under the nearest
+// searchlights, the carrier and its drones, the relay station's core, the mothership: #243), steering under the nearest
 // enemy (or under a power-up drifting down near him), holding Space like a player minding the
 // heat (on keys), reading each stage's results card (it saves a JPEG of the first, and checks it
-// shows stats and no score) and flying on, until the story stop (Try again if downed). It saves a JPEG of the first saucer
+// shows stats and no score) and flying on, until the story stop (Try again if downed). In the
+// mothership's fight (#243) the camera swings side-on (cuts under reduced motion), the keys follow
+// the view, and it rides the lanes between the tractor beams, shooting the resting emitters until every
+// one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
 // pods drift by, a knocked-out pilot's bubble drifts off, both kinds of shot fly, and a
@@ -138,10 +141,38 @@ function dodgeChunk({ chunks, ship }) {
 const behindAChunk = ({ chunks, ship }, at) =>
   chunks.some(({ x, y, radius }) => y > ship.y && y < at.y && Math.abs(x - at.x) < radius + 0.4);
 
-/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer (not one behind a chunk): -1, 0 or 1. A chunk about to land on him, away from it first. */
+/** Where a beam crosses Danilo's row (#243). */
+const acrossAt = (row) => (beam) => {
+  const along = (beam.from.y - row) / (beam.from.y - beam.to.y);
+  return beam.from.x + (beam.to.x - beam.from.x) * along;
+};
+
+/**
+ * The mothership's beams (#243) near him, showing or on: which way to the
+ * middle of the lane he's in (a beam either side, or a beam and the band's
+ * edge), never across a beam; null if none is near.
+ */
+function dodgeBeams({ mothership, ship }) {
+  const crossing = (mothership?.beams ?? []).map(acrossAt(ship.y));
+  if (crossing.every((x) => Math.abs(x - ship.x) >= 1.5)) return null;
+  const below = crossing.filter((x) => x <= ship.x);
+  const above = crossing.filter((x) => x > ship.x);
+  const lane = [below.length ? Math.max(...below) : -7.8, above.length ? Math.min(...above) : 7.8];
+  return wayTo(Math.max(-7.2, Math.min(7.2, (lane[0] + lane[1]) / 2)), ship);
+}
+
+/** The mothership's lit emitters not beaming now (a beam comes down from it), and its small wave's ships (#243): what to shoot. */
+function mothershipTargets({ mothership }) {
+  if (!mothership || mothership.out !== null) return [];
+  const beaming = mothership.beams.map(({ emitter }) => emitter);
+  const resting = mothership.emitters.filter(({ dark }, i) => !dark && !beaming.includes(i));
+  return [...resting, ...mothership.launched];
+}
+
+/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer (not one behind a chunk): -1, 0 or 1. A chunk about to land on him, away from it first; a beam about to, into a lane. */
 function wayToNearest(state) {
   const { drones, saucers, searchlights, boss, ship } = state;
-  const chunk = dodgeChunk(state);
+  const chunk = dodgeChunk(state) ?? dodgeBeams(state);
   if (chunk !== null) return chunk;
   const drop = dropNear(state);
   if (drop) return wayTo(drop.x, ship);
@@ -149,7 +180,8 @@ function wayToNearest(state) {
     ...drones.filter((drone) => drone && drone.popped === null && Math.abs(drone.x) < 7.5),
     ...saucers.filter((saucer) => saucer.out === null),
     ...searchlights.filter((light) => light.out === null),
-    ...(boss && boss.out === null ? [boss, ...boss.launched] : [])
+    ...(boss && boss.out === null ? [boss, ...boss.launched] : []),
+    ...mothershipTargets(state)
   ];
   // Not one behind a wreck chunk (#275): it'd stop the shots.
   const clear = over.filter((at) => !behindAChunk(state, at));
@@ -159,17 +191,26 @@ function wayToNearest(state) {
   return wayTo(nearest.x, ship);
 }
 
-/** Hold the arrow key for `way` (none for 0), and Space while `fire`, then step the flight `seconds` (a tenth of one). */
-const keyStep = (page, way, fire = false, seconds = 0.1) =>
+/**
+ * Hold the arrow key for `way` across the field (none for 0), and Space while `fire`, then step the
+ * flight `seconds` (a tenth of one). Side-on (#243, `side` past half), the keys follow the view: across
+ * the field is up and down the screen, +x down.
+ */
+const keyStep = (page, way, fire = false, seconds = 0.1, side = 0) =>
   page.evaluate(
-    ({ way, fire, seconds }) => {
+    ({ way, fire, seconds, side }) => {
       const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
-      key(way > 0 ? 'keydown' : 'keyup', 'ArrowRight');
-      key(way < 0 ? 'keydown' : 'keyup', 'ArrowLeft');
+      const [plus, minus, idle] =
+        side > 0.5
+          ? ['ArrowDown', 'ArrowUp', ['ArrowRight', 'ArrowLeft']]
+          : ['ArrowRight', 'ArrowLeft', ['ArrowDown', 'ArrowUp']];
+      for (const code of idle) key('keyup', code);
+      key(way > 0 ? 'keydown' : 'keyup', plus);
+      key(way < 0 ? 'keydown' : 'keyup', minus);
       key(fire ? 'keydown' : 'keyup', 'Space');
       return window.__flightDebug.step(seconds);
     },
-    { way, fire, seconds }
+    { way, fire, seconds, side }
   );
 
 /**
@@ -185,19 +226,23 @@ function triggerFinger() {
   };
 }
 
-/** Drag a touch `way` (a little, sideways; none for 0) on the flight's host, then step a tenth of a second. */
-const dragStep = (page, way) =>
-  page.evaluate((way) => {
-    const host = document.querySelector('[data-testid="real-world"] canvas').parentElement;
-    const touch = (type, x) =>
-      host.dispatchEvent(
-        new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: 500, bubbles: true })
-      );
-    touch('pointerdown', 480);
-    touch('pointermove', 480 + way * 12);
-    touch('pointerup', 480 + way * 12);
-    return window.__flightDebug.step(0.1);
-  }, way);
+/** Drag a touch `way` (a little, across the field; none for 0) on the flight's host, then step a tenth of a second. Side-on (#243), across the field is down the screen. */
+const dragStep = (page, way, state) =>
+  page.evaluate(
+    ({ way, side }) => {
+      const host = document.querySelector('[data-testid="real-world"] canvas').parentElement;
+      const [dx, dy] = side > 0.5 ? [0, way * 12] : [way * 12, 0];
+      const touch = (type, x, y) =>
+        host.dispatchEvent(
+          new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })
+        );
+      touch('pointerdown', 480, 300);
+      touch('pointermove', 480 + dx, 300 + dy);
+      touch('pointerup', 480 + dx, 300 + dy);
+      return window.__flightDebug.step(0.1);
+    },
+    { way, side: state.side }
+  );
 
 /** In the open, below the formation (not still inside the saucer that fired it). */
 const inTheOpen = ({ y }) => y < 10;
@@ -334,7 +379,15 @@ function flownBy() {
     beams: 0,
     drops: 0,
     launched: 0,
-    bossesOut: []
+    bossesOut: [],
+    // The mothership (#243): how far round the camera got, whether it was ever caught mid-swing,
+    // the most beams on at once, the most of its small wave out, pods it scooped, and whether every emitter went dark.
+    side: 0,
+    swinging: false,
+    motherBeams: 0,
+    smallWave: 0,
+    podsScooped: 0,
+    emittersDark: false
   };
   const powerUps = powerUpsSeen();
   return {
@@ -359,6 +412,15 @@ function flownBy() {
       most.windUps = Math.max(most.windUps, state.windUps.length);
       most.meter = Math.max(most.meter, ...state.searchlights.map(({ alert }) => alert), 0);
       most.beams = Math.max(most.beams, state.searchlights.filter(({ beaming }) => beaming).length);
+      most.side = Math.max(most.side, state.side);
+      most.swinging ||= state.side > 0.01 && state.side < 0.99;
+      const { mothership } = state;
+      if (mothership) {
+        most.motherBeams = Math.max(most.motherBeams, mothership.beams.filter(({ on }) => on).length);
+        most.smallWave = Math.max(most.smallWave, mothership.launched.length);
+        most.podsScooped = Math.max(most.podsScooped, mothership.podsScooped);
+        most.emittersDark ||= mothership.lit === 0 && mothership.out !== null;
+      }
     },
     /** Soft fire and hard (spiky shots, or things thrown, #279) out in the open together. */
     bothKinds: (state) => state.bolts.some(inTheOpen) && [...state.spikes, ...state.thrown].some(inTheOpen)
@@ -370,6 +432,18 @@ function flownBy() {
  * (to its `out`) once the knock-out is `after` to `until` seconds old: one as
  * it goes, one as its pilot's bubble drifts off.
  */
+/**
+ * The mothership's fight (#243), side-on: each of `snaps` not yet taken is
+ * saved (to its `out`) the first time `when` says so of the state.
+ */
+async function snapMothership(world, state, snaps) {
+  if (!state.mothership || state.side < 1) return;
+  for (const snap of snaps.filter((each) => !each.taken && each.when(state))) {
+    snap.taken = true;
+    await world.shot(snap.out);
+  }
+}
+
 async function snapKnockOut(world, { saucers, t }, snaps) {
   const out = saucers.find((saucer) => saucer.out !== null);
   if (!out) return;
@@ -426,16 +500,22 @@ function watchWeapons(world, { touch, weapon }) {
 
 export async function flyHome(
   world,
-  { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp, weapon, results } = {}
+  { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp, weapon, results, fight = {} } = {}
 ) {
   const { page } = world;
+  const fightSnaps = [
+    { out: fight.showing, when: ({ mothership }) => mothership.phase === 'warn' && mothership.beams.length > 0 },
+    { out: fight.beams, when: ({ mothership }) => mothership.beams.some(({ on }) => on) && mothership.lit < 4 },
+    { out: fight.wave, when: ({ mothership }) => mothership.launched.length >= 2 },
+    { out: fight.away, when: ({ mothership, t }) => mothership.out !== null && t - mothership.out > 1 }
+  ].filter(({ out }) => out);
   const snaps = [
     { out: knockOut, after: 0, until: 0.12 },
     { out: bubble, after: 0.7, until: Infinity }
   ].filter(({ out }) => out);
   const finger = triggerFinger();
   // A touch screen auto-fires; on keys, Space is held the way a player would.
-  const steer = touch ? dragStep : (page, way, state) => keyStep(page, way, finger(state));
+  const steer = touch ? dragStep : (page, way, state) => keyStep(page, way, finger(state), 0.1, state.side);
   let downs = 0;
   const tally = flownBy();
   let greyed = !grey;
@@ -460,6 +540,7 @@ export async function flyHome(
     if (!meterShown) meterShown = await lookForMeter(world, state, meter);
     if (!windUpShown) windUpShown = await lookForWindUp(world, state, windUp);
     await snapKnockOut(world, state, snaps);
+    await snapMothership(world, state, fightSnaps);
     await arms.note(state);
     state = await steer(page, wayToNearest(state), state);
   }
@@ -516,7 +597,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const windUp = path.join(temp, 'flight-wind-up.jpg');
     const weapon = path.join(temp, 'flight-weapon.jpg');
     const results = path.join(temp, 'flight-results.jpg');
-    const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon, results });
+    const fight = Object.fromEntries(
+      ['showing', 'beams', 'wave', 'away'].map((name) => [name, path.join(temp, `flight-mothership-${name}.jpg`)])
+    );
+    const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon, results, fight });
     const { state, downs, waves, stages, cards, most, picked, dropped, greyed, meterShown, windUpShown, gentle } =
       flown;
     // The story beat, then the card.
@@ -533,6 +617,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       resultsCards: cards.length === 3,
       statsOnly: cards.every((card) => /knock-outs/i.test(card) && /hits taken/i.test(card) && !/score/i.test(card)),
       bossesOut: most.bossesOut.join() === 'carrier,core',
+      // The mothership (#243): its beams on, a small wave out, every emitter dark and it turned away;
+      // the camera side-on, swinging round normally, cutting under reduced motion.
+      motherBeams: most.motherBeams > 0,
+      smallWave: most.smallWave > 0,
+      emittersDark: most.emittersDark,
+      sideOn: most.side === 1,
+      swingOrCut: reduced ? !most.swinging : most.swinging,
+      podsScooped: most.podsScooped > 0,
       launched: most.launched > 0,
       searchlightsOut: state.searchlightsLeft === 0,
       meterFilled: most.meter > 0.3,
@@ -593,6 +685,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         weapons: { most: flown.weapons, switched: flown.switched, final: state.weapons },
         weapon: flown.weaponShown ? weapon : null,
         results: cards.length ? results : null,
+        mothership: fight,
         powerUps: [powerUpShot, powerUpGrey]
       })
     );

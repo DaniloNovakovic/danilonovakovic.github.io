@@ -94,7 +94,13 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   keys; on touch the blaster fires by itself), then flies the whole run, all four
   stages (#280), to the story stop, reading each results card (the first saved as
   `flight-results.jpg`; it checks they show stats and no score) and flying on,
-  checking both big ships are knocked out and the carrier launched drones, going for any
+  checking both big ships are knocked out and the carrier launched drones, then
+  fighting the mothership (#243): the camera swings side-on (cuts under reduced
+  motion: it checks either way), the keys follow the view, it rides the lanes
+  between the tractor beams shooting the emitters until every one is dark
+  ("emitters dark") and it turns away, checking its beams came on, a small wave
+  launched and the hangar scooped the fled crew's pods, and saving
+  `flight-mothership-showing.jpg`, `-beams.jpg`, `-wave.jpg` and `-away.jpg`; going for any
   power-up drifting down near him (stepping aside from a wreck chunk drifting onto him,
   and never shooting at a ship behind one, #275) and holding Space like a player minding the
   heat. It saves the first saucer knocked out and its pilot's bubble
@@ -239,11 +245,16 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 - `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
   (`flying`, `downed` behind the Try again card, `results` behind a stage's
   results card, #280, `cleared` past the last wave, the story stop), `wave`
-  (the kind: `droneSweep`, `formation`, `searchlight`, `carrier` or `core`),
+  (the kind: `droneSweep`, `formation`, `searchlight`, `carrier`, `core` or `mothership`),
   `stage` (0 the first) and `stageName`, `stats` (the stage so far:
   `{ knockOuts, hits, weaponsFound }`), `boss` (the wave's big ship:
   `{ name, x, y, hits, toughness, out, launched }`, `launched` its drones'
-  places; `null` outside its wave), `t` (seconds into the wave), `ship`, `hurt` (`{ hits, level, sinceHit }`,
+  places; `null` outside its wave), `mothership` (#243: `{ x, y, emitters, lit,
+  phase, beams, launched, podsScooped, out }`, each emitter `{ x, y, hits,
+  toughness, dark }`, `phase` where its beams are in their cycle, `coming`,
+  `warn`, `beams` or `rest`, each beam `{ from, to, on }`, `out` when every
+  emitter went dark; `null` outside its fight), `side` (the camera, 0 tilted
+  top-down to 1 side-on), `t` (seconds into the wave), `ship`, `hurt` (`{ hits, level, sinceHit }`,
   OB4's meter), each drone's `{ x, y, popped }` (`null` before it has come
   on) and `dronesLeft`, each saucer's `{ x, y, hits, diving, out }` (front
   row first; `out` is when it was knocked out) and `saucersLeft`, each
@@ -272,9 +283,12 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 - `letGo(gap?, kinds?)`: lets go one of each power-up (or of `kinds`) across
   the far end, `gap` metres apart, in place of any drifting down, to see them
   side by side; `letGo(0, [])` clears them away. Returns `state()`
+- `skipTo(kind)`: skips to the run's first wave of `kind` (`'mothership'`,
+  say), from its start, with the score and weapons he has. Returns `state()`
 
 As on the ship, pause first, then step. Held keys count during `step`
-(`ArrowLeft`/`ArrowRight`/`KeyW`… `keydown` before, `keyup` after), and so
+(`ArrowLeft`/`ArrowRight`/`KeyW`… `keydown` before, `keyup` after; side-on, #243, they
+follow the view: `ArrowUp`/`ArrowDown` steer across the field), and so
 does a drag: `pointerdown`, then `pointermove` on the canvas's parent moves
 the ship by as far as the pointer went on the next frame.
 

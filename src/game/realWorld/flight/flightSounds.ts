@@ -165,6 +165,26 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     launched: spaced(() => tone('square', vary(300), 600, WAVE_GAIN / 2, 0.15)),
     launchPopped: popped,
     rammed: () => crunch(vary(700), HIT_GAIN, 0.25),
+    // The mothership (#243): an emitter struck, a saucer's clank; shot dark, a crash and a falling whine;
+    // every one dark, the long low crash as it gives up. A shot on its hull, a dull tick: it does nothing.
+    emitterStruck: struck,
+    emitterDark: () => {
+      crunch(600, HIT_GAIN, 0.6);
+      tone('sawtooth', 520, 90, HIT_GAIN / 2, 0.7);
+    },
+    emittersDark: () => {
+      crunch(300, HIT_GAIN, 1.6);
+      tone('sawtooth', 180, 30, HIT_GAIN, 1.8);
+    },
+    deflected: spaced(() => tone('square', vary(1500), 1100, SHOT_DOWN_GAIN / 2, 0.04)),
+    // Its beams: a low hum rising as they show where they'll come, the searchlights' beam as they come on.
+    beamsWarn: () => tone('sine', 90, 180, BEAM_GAIN / 2, 1.2),
+    beamsOn: () => {
+      tone('sine', 180, 720, BEAM_GAIN, 0.9);
+      tone('triangle', 185, 740, BEAM_GAIN / 2, 0.9);
+    },
+    tractored: () => tone('sine', vary(240), 60, BEAM_GAIN, 0.8),
+    scooped: spaced(() => tone('sine', vary(500), 900, DROPPED_GAIN, 0.3)),
     // Wreck chunks (#275): a shot stopped by one is a dull tick; Danilo bumping one, a scrape.
     blocked: spaced(() => tone('square', vary(1500), 1100, SHOT_DOWN_GAIN / 2, 0.04)),
     bumped: () => crunch(vary(500), HIT_GAIN, 0.3),

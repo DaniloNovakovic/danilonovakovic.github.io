@@ -30,16 +30,17 @@ export interface SweepPlan {
 
 /**
  * What Danilo can knock out: the sweep's drones (and those a carrier
- * launches), the formation's saucers, the searchlight saucers, and the big
- * ships (#280): stage 2's carrier and stage 3's station core.
+ * launches), the formation's saucers, the searchlight saucers, the big
+ * ships (#280): stage 2's carrier and stage 3's station core, and the
+ * mothership's beam emitters (#243), each knocked out on its own.
  */
-export type Enemy = 'drone' | 'saucer' | 'searchlight' | BossName;
+export type Enemy = 'drone' | 'saucer' | 'searchlight' | BossName | 'mothership';
 
 /** The big ships (#280), one to a wave: the carrier (stage 2's mid-boss) and the relay station's core (stage 3's). */
 export type BossName = 'carrier' | 'core';
 
-/** The kinds of wave: one kind of enemy each. */
-export type WaveName = 'droneSweep' | 'formation' | 'searchlight' | BossName;
+/** The kinds of wave: one kind of enemy each. The mothership (#243) is stage 4's set-piece, the run's last fight. */
+export type WaveName = 'droneSweep' | 'formation' | 'searchlight' | BossName | 'mothership';
 
 /**
  * A big ship (#280): it comes in from the far end to hover at `y`, drifting
@@ -50,17 +51,66 @@ export type WaveName = 'droneSweep' | 'formation' | 'searchlight' | BossName;
  * from its hangar at where Danilo was, and is gone past his end. One that
  * reaches him is a hit; a shot pops it. Knocked out, its drones go with it.
  */
-export interface BossPlan {
-  y: number;
-  enter: number;
-  arrive: number;
-  drift: { reach: number; every: number };
+export interface BossPlan extends Hover {
   radius: number;
   toughness: number;
   sputter: number;
   crewed: boolean;
   attack: Attack;
   launch: { every: number; most: number; speed: number; radius: number } | null;
+}
+
+/** How a big ship hovers: it comes in from `enter` past `y` over `arrive` seconds, then drifts `drift.reach` either side once every `drift.every`. */
+export interface Hover {
+  y: number;
+  enter: number;
+  arrive: number;
+  drift: { reach: number; every: number };
+}
+
+/** A circle about a big ship's middle: `x` across, `y` up the field from it. */
+export interface Part extends Vec {
+  radius: number;
+}
+
+/**
+ * The mothership (#243): it comes to take Danilo back, not to kill him. It
+ * hovers across the far end (as the big ships do), its `hull` a few circles
+ * that shots do nothing to; under it, its beam `emitters`, each taking
+ * `emitter.toughness` to go dark, and between them the pod-shaped `hangar`.
+ * Once it's in, it goes round a cycle (`beams`): `warn` seconds of its
+ * tractor beams showing where they'll come, `sweep` seconds of them on,
+ * every other lit emitter's beam (taking turns, time round by time round)
+ * sweeping `reach` radians either side of straight down, all together,
+ * once every `every` seconds; then `rest` seconds off,
+ * when it launches a small wave (`launch`: `count` small crewed ships out
+ * of the hangar, `gap` seconds apart, each diving at where Danilo was,
+ * `spread` apart across). A beam `width` wide that touches Danilo is a hit,
+ * and pulls him `pull.metres` up the field over `pull.seconds`. The hangar
+ * scoops in (over `scoop.seconds`) the bubbles and the fled crew's pods
+ * (`pods`, drifting across while it's here, if they fled) that come within
+ * `scoop.reach` of it. Every emitter dark, it gives up and turns away, over
+ * `leaves` seconds. The camera swings side-on for it, over `swing` seconds.
+ */
+export interface MothershipPlan extends Hover {
+  swing: number;
+  hull: readonly Part[];
+  hangar: Vec;
+  emitters: readonly Vec[];
+  emitter: { radius: number; toughness: number };
+  beams: {
+    warn: number;
+    sweep: number;
+    rest: number;
+    reach: number;
+    every: number;
+    width: number;
+    pull: { metres: number; seconds: number };
+  };
+  launch: { count: number; gap: number; spread: number; speed: number; radius: number };
+  scoop: { reach: number; seconds: number };
+  pods: Omit<PodsPlan, 'wave' | 'count'>;
+  leaves: number;
 }
 
 /**
@@ -74,10 +124,16 @@ export interface WaveTune {
   searchlight?: Partial<SearchlightPlan>;
 }
 
-/** A wave of a stage: its kind, and how it differs from the plan's own (`tune`). */
+/**
+ * A wave of a stage: its kind, and how it differs from the plan's own
+ * (`tune`). A `fight` (#243, the mothership) is a fight of its own: its
+ * start is a checkpoint (downed, Try again starts the fight over), and the
+ * stage's hazard holds off while it's on.
+ */
 export interface WavePlan {
   kind: WaveName;
   tune?: WaveTune;
+  fight?: boolean;
 }
 
 /** The stages (#280), in the order they're flown. */
@@ -512,6 +568,7 @@ export interface FlightPlan {
   formation: FormationPlan;
   searchlight: SearchlightPlan;
   bosses: Record<BossName, BossPlan>;
+  mothership: MothershipPlan;
   pods: PodsPlan;
   powerUps: PowerUpPlan;
 }
@@ -584,7 +641,7 @@ export function hoverAt({ count, gap, y, enter, arrive, drift }: SearchlightPlan
 }
 
 /** Where a big ship hovers, `t` seconds into its wave (#280): coming in from the far end at first, then drifting side to side. */
-export function bossAt({ y, enter, arrive, drift }: BossPlan, t: number): Vec {
+export function bossAt({ y, enter, arrive, drift }: Hover, t: number): Vec {
   const coming = Math.max(0, 1 - t / arrive) ** 2;
   return { x: drift.reach * Math.sin((2 * Math.PI * t) / drift.every), y: y + coming * enter };
 }
@@ -608,7 +665,11 @@ export function diverAt(formation: FormationPlan, dive: Dive, t: number): Vec {
 }
 
 /** Where pod `i` is, `t` seconds into its wave; null before it comes on or once it's across. */
-export function podAt({ start, gap, seconds, from, to, stagger }: PodsPlan, i: number, t: number): Vec | null {
+export function podAt(
+  { start, gap, seconds, from, to, stagger }: Omit<PodsPlan, 'wave' | 'count'>,
+  i: number,
+  t: number
+): Vec | null {
   const along = (t - start - i * gap) / seconds;
   if (along < 0 || along > 1) return null;
   return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along + i * stagger };
@@ -747,8 +808,9 @@ export const FLIGHT_HOME: FlightPlan = {
     gone: 2
   },
   knockOut: {
-    points: { drone: 100, saucer: 250, searchlight: 500, carrier: 3000, core: 4000 },
-    hitStop: { drone: 0.035, saucer: 0.06, searchlight: 0.09, carrier: 0.25, core: 0.3 }
+    // The mothership's points come an emitter at a time (#243).
+    points: { drone: 100, saucer: 250, searchlight: 500, carrier: 3000, core: 4000, mothership: 1500 },
+    hitStop: { drone: 0.035, saucer: 0.06, searchlight: 0.09, carrier: 0.25, core: 0.3, mothership: 0.2 }
   },
   stages: [
     // Leaving the ship: what was the whole flight, tuned up. Its set-piece, the formation (the fled crew's pods drift by).
@@ -814,7 +876,7 @@ export const FLIGHT_HOME: FlightPlan = {
       // No hazard: the gun line is the challenge. The station below, the Moon passing.
       space: { landmarks: ['relayStation', 'moon'], earth: 2.6, hazard: null }
     },
-    // The mothership (#243): its escorts, all three kinds at once harder; #243's mothership comes on after them.
+    // The mothership (#243): its escorts, all three kinds harder; then the mothership itself, a fight of its own.
     {
       name: 'mothership',
       pace: { density: 1.4, speed: 1.2 },
@@ -825,9 +887,11 @@ export const FLIGHT_HOME: FlightPlan = {
           kind: 'formation',
           tune: { formation: { columns: 6, gap: { x: 2.2, y: 2 }, toughness: 4 } }
         },
-        { kind: 'searchlight', tune: { searchlight: { count: 4, gap: 4, toughness: 6 } } }
+        { kind: 'searchlight', tune: { searchlight: { count: 4, gap: 4, toughness: 6 } } },
+        { kind: 'mothership', fight: true }
       ],
       // A light nebula: he and the searchlights both see less far (low in the band, the cones can't reach him).
+      // The mothership parts it as it comes: nothing veils the fight.
       space: {
         landmarks: ['escorts'],
         earth: 4,
@@ -860,6 +924,34 @@ export const FLIGHT_HOME: FlightPlan = {
       attack: { every: 3.6, patterns: ['spikeWall', 'pinkRing', 'spiral', 'seeker'] },
       launch: null
     }
+  },
+  mothership: {
+    y: 18,
+    enter: 14,
+    arrive: 4,
+    drift: { reach: 1.2, every: 20 },
+    swing: 2.5,
+    // A wide saucer: a dome in the middle, a wing either side. Shots on it do nothing.
+    hull: [
+      { x: 0, y: 1.2, radius: 3 },
+      { x: -4.4, y: 0.6, radius: 2 },
+      { x: 4.4, y: 0.6, radius: 2 }
+    ],
+    // The pod-shaped hangar, under the dome, between the inner emitters.
+    hangar: { x: 0, y: -1.6 },
+    // Four emitters along its underside, 3.3 m apart: the gaps between their beams are lanes.
+    emitters: [
+      { x: -4.95, y: -1.3 },
+      { x: -1.65, y: -2 },
+      { x: 1.65, y: -2 },
+      { x: 4.95, y: -1.3 }
+    ],
+    emitter: { radius: 0.75, toughness: 30 },
+    beams: { warn: 1.4, sweep: 6, rest: 6, reach: 0.3, every: 6, width: 0.5, pull: { metres: 2.5, seconds: 1 } },
+    launch: { count: 3, gap: 0.5, spread: 2.5, speed: 5, radius: 0.55 },
+    scoop: { reach: 10, seconds: 1.2 },
+    pods: { start: 6, gap: 1.6, seconds: 10, from: { x: 10, y: 9 }, to: { x: -10, y: 12 }, stagger: 0.5 },
+    leaves: 3
   },
   sweep: {
     count: 12,
