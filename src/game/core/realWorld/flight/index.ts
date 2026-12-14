@@ -61,6 +61,7 @@ export {
   armsAt,
   firstWave,
   mostOf,
+  runOf,
   stagePlanOf,
   stageStart,
   waveIn,
