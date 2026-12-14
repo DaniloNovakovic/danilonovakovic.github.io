@@ -1251,7 +1251,8 @@ something that turns up at the end:
 - **It's the farthest layer**: drawn 180 m off along a fixed direction from
   the camera, past every landmark, so the stars stream past fast, the nebula
   drifts slowly, and Earth barely slides (a few percent of the screen over
-  the whole way).
+  the whole way). It draws over the nebula's haze (stage 4), so the haze never
+  dims the destination; nearer ships still pass in front of it.
 - **Always ahead**, in each camera's direction of travel: tilted top-down
   (stages 1–4), up-screen and a little right, behind the far end of the
   field; side-on for the mothership (#243), right of the field (up the field
@@ -1273,7 +1274,9 @@ opening; the "To be continued." card is gone:
 - **Earth comes on** (from 0.5 s to 6.5 s, eased): it swings to the middle
   of the view and grows to fill it, the only time it grows fast.
 - **The dive** (5.5 s to 10 s): the atmosphere's pale glow comes in from the
-  edges and banks of soft cloud rush out from the middle past Danilo.
+  edges and banks of soft cloud rush out from the middle past Danilo. Earth's
+  pen hatching fades out as it starts: its fills lighten to solid cream and
+  then the outline goes, so the dive reads soft and dreamy.
 - **Warm white** (8.5 s to 11 s): it fades to warm white (`#fbf3e4`). The
   ship is never shown landing.
 - **Then the story stop, `earthInView`**, at 11.5 s, holding on warm white

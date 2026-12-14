@@ -1,4 +1,12 @@
-import { Vector3, type PerspectiveCamera, type Quaternion } from 'three';
+import {
+  Color,
+  Mesh,
+  Vector3,
+  type MeshToonMaterial,
+  type Object3D,
+  type PerspectiveCamera,
+  type Quaternion
+} from 'three';
 import { earthSizeAt, endingAt, type Flight, type FlightPlan } from '@/game/core/realWorld/flight';
 import type { Toon } from '../toon';
 import { earthGlobe } from './spaceMeshes';
@@ -20,8 +28,35 @@ const EARTH_STYLE = {
   fill: { normal: 0.8, reduced: 0.32 },
   tilted: { at: [0.32, 0.8], grown: [0.24, 0.66] },
   side: { at: [0.64, 0.7], grown: [0.58, 0.6] },
-  spin: 0.02
+  spin: 0.02,
+  /**
+   * Drawn after the nebula's veil (#317: its `renderOrder` is 10 and 11), so
+   * the haze never dims the destination; nearer things still hide it by depth.
+   */
+  order: 12,
+  /** The dive: past this far down, the pen stops outlining it (the fills have gone soft already). */
+  unInk: 0.5
 } as const;
+
+const WHITE = new Color(0xffffff);
+
+/**
+ * Earth's own fills, each a copy of its pen tone (the toon's materials are
+ * shared with the Moon and the rest): drawn over the nebula, and lightened to
+ * solid cream as the dive comes, so its hatching fades out.
+ */
+function ownFills(root: Object3D) {
+  const fills: { material: MeshToonMaterial; base: Color }[] = [];
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const material = (object.material as MeshToonMaterial).clone();
+    material.transparent = true;
+    object.material = material;
+    object.renderOrder = EARTH_STYLE.order;
+    fills.push({ material, base: material.color.clone() });
+  });
+  return fills;
+}
 
 type Anchor = readonly [number, number];
 
@@ -62,7 +97,13 @@ function through(camera: PerspectiveCamera, at: Vector3, facing: Quaternion, [x,
 export function createFlightEarth(plan: FlightPlan, toon: Toon, reducedMotion: boolean) {
   const S = EARTH_STYLE;
   const { root, globe } = earthGlobe(toon);
+  const fills = ownFills(root);
   const fill = reducedMotion ? S.fill.reduced : S.fill.normal;
+  /** As the dive comes (`dive`, 0..1), the hatching fades: the fills lighten to solid, then the outline goes. */
+  const soften = (dive: number) => {
+    for (const { material, base } of fills) material.color.copy(base).lerp(WHITE, dive);
+    root.userData.noInk = dive > S.unInk;
+  };
   return {
     /** Add to the scene. */
     root,
@@ -75,7 +116,8 @@ export function createFlightEarth(plan: FlightPlan, toon: Toon, reducedMotion: b
       const size = earthSizeAt(plan, flight.homeward);
       root.visible = size > 0;
       if (!root.visible) return;
-      const approach = flight.phase === 'cleared' ? endingAt(plan, flight.homeT).approach : 0;
+      const { approach, dive } = flight.phase === 'cleared' ? endingAt(plan, flight.homeT) : { approach: 0, dive: 0 };
+      soften(dive);
       const anchor = earthOnScreen(size, view.side, approach);
       root.position.copy(through(view.camera, view.at, view.facing, anchor, S.distance));
       root.scale.setScalar(S.distance * Math.sin(earthRadius(size, approach, fill)));
