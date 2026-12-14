@@ -23,7 +23,7 @@ export const FEED_RENDER_PX = { w: FEED_PX.w * FEED_SUPERSAMPLE, h: FEED_PX.h * 
 export const FISHEYE_ABOVE = Math.PI / 4;
 /** Clear of the camera's own housing round its lens. */
 const FEED_NEAR = 0.4;
-export const FEED_FAR = 30;
+const FEED_FAR = 30;
 
 /** Which way a feed looks (yaw, pitch), how far either side it shows (`halfAngle`), and whether it's a fish-eye. */
 export interface FeedLens {
