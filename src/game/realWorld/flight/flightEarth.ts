@@ -34,7 +34,12 @@ const EARTH_STYLE = {
    * the haze never dims the destination; nearer things still hide it by depth.
    */
   order: 12,
-  /** The dive: past this far down, the pen stops outlining it (the fills have gone soft already). */
+  /**
+   * The dive: it glows to solid cream by `solid` of the way down (the pen
+   * draws anything that light solid, with no hatching), and past `unInk` the
+   * pen stops outlining it.
+   */
+  solid: 0.3,
   unInk: 0.5
 } as const;
 
@@ -51,6 +56,8 @@ function ownFills(root: Object3D) {
     if (!(object instanceof Mesh)) return;
     const material = (object.material as MeshToonMaterial).clone();
     material.transparent = true;
+    material.emissive.copy(WHITE);
+    material.emissiveIntensity = 0;
     object.material = material;
     object.renderOrder = EARTH_STYLE.order;
     fills.push({ material, base: material.color.clone() });
@@ -101,7 +108,11 @@ export function createFlightEarth(plan: FlightPlan, toon: Toon, reducedMotion: b
   const fill = reducedMotion ? S.fill.reduced : S.fill.normal;
   /** As the dive comes (`dive`, 0..1), the hatching fades: the fills lighten to solid, then the outline goes. */
   const soften = (dive: number) => {
-    for (const { material, base } of fills) material.color.copy(base).lerp(WHITE, dive);
+    const glow = Math.min(1, dive / S.solid);
+    for (const { material, base } of fills) {
+      material.color.copy(base).lerp(WHITE, glow);
+      material.emissiveIntensity = glow;
+    }
     root.userData.noInk = dive > S.unInk;
   };
   return {
