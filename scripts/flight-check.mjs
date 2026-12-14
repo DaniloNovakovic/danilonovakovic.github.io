@@ -224,8 +224,14 @@ function mothershipTargets({ mothership }) {
   return [...resting, ...mothership.launched];
 }
 
-/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer (not one behind a chunk): -1, 0 or 1. A chunk about to land on him, away from it first; a beam about to, into a lane. */
-function wayToNearest(state) {
+/**
+ * Downed, the next try leans a little off to one side of what it goes for, the way the scripted
+ * pilot in the tests does (`testPilot.ts`): flown the same way, a stage started over goes the same way.
+ */
+const LEANS = [0, 0.3, -0.3, 0.6, -0.6];
+
+/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer (not one behind a chunk), `lean` metres off it: -1, 0 or 1. A chunk about to land on him, away from it first; a beam about to, into a lane. */
+function wayToNearest(state, lean = 0) {
   const { drones, saucers, searchlights, boss, ship } = state;
   const chunk = dodgeChunk(state) ?? dodgeBeams(state);
   if (chunk !== null) return chunk;
@@ -243,7 +249,7 @@ function wayToNearest(state) {
   const open = clear.length ? clear : over;
   if (!open.length) return 0;
   const nearest = open.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
-  return wayTo(nearest.x, ship);
+  return wayTo(nearest.x + lean, ship);
 }
 
 /**
@@ -601,7 +607,7 @@ export async function flyHome(
     if (pausedSideOn === null && state.mothership && state.side === 1 && state.phase === 'flying')
       pausedSideOn = await pauseAndResume(world);
     await arms.note(state);
-    state = await steer(page, wayToNearest(state), state);
+    state = await steer(page, wayToNearest(state, LEANS[downs % LEANS.length]), state);
   }
   await keyStep(page, 0);
   return {

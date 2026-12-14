@@ -123,7 +123,9 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   checks `Esc` pauses and resumes cleanly (`pauseAndResume`): flying, side-on
   in the mothership's fight and in the ending, the pause card up, the game
   clock held on the real clock while paused, and running again after **Click
-  to keep going**. Add `--touch` (drags steer) or `--reduced` (a hit
+  to keep going**. Downed, the next try leans a little off what it goes for, as the
+  tests' scripted pilot does, so a stage started over never replays the same way
+  (it used to loop on one death under `--reduced`). Add `--touch` (drags steer) or `--reduced` (a hit
   doesn't roll the view; the camera cuts). Its `sitInThePilotSeat`, `takeAHit`, `lookAtPowerUps`
   and `flyHome` can be imported into a scratch script.
 - Stopping a background `pnpm dev` on Windows leaves `vite` holding port 5173;
