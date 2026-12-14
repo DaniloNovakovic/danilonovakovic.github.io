@@ -19,9 +19,11 @@
 // shows stats and no score) and flying on, until the story stop (Try again if downed). In the
 // mothership's fight (#243) the camera swings side-on (cuts under reduced motion), the keys follow
 // the view, and it rides the lanes between the tractor beams, shooting the resting emitters until every
-// one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). Then the
-// ending (#244): the camera pulls slowly back (cuts under reduced motion) and Earth rises, to the earthInView
-// story stop and its "To be continued." card; it saves a JPEG of Earth rising. Esc pauses and resumes cleanly
+// one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). Earth (#317)
+// isn't in view until the relay station, then only grows, never back, through Try again and results cards; it
+// saves JPEGs of Earth's first appearance, mid-flight and side-on behind the mothership. Then the dive home
+// (#317): Earth comes on to fill the view, the dive through the clouds (a crossfade under reduced motion), warm
+// white, the earthInView story stop holding on white with no card text; it saves a JPEG mid-dive. Esc pauses and resumes cleanly
 // as it flies, side-on in the mothership's fight and in the ending: the game clock holds while paused. It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
@@ -124,28 +126,58 @@ export async function pauseAndResume(world) {
 }
 
 /**
- * The ending (#244), past the last wave: Esc pauses it cleanly, then step it
- * through to the story stop, noting how the camera pulled back (the most it
- * was caught part way: none under reduced motion, it cuts) and saving Earth
- * half risen to `out`. Returns what it saw.
+ * The dive home (#317), past the last wave: Esc pauses it cleanly, then step
+ * it through to the story stop, noting that Earth came on, the dive went and
+ * the white came up in that order, and saving the dive part way to `out`.
+ * Returns what it saw.
  */
 async function watchTheEnding(world, out) {
   const { page } = world;
   const first = await page.evaluate(() => window.__flightDebug.state().ending);
   const paused = await pauseAndResume(world);
   let state = await page.evaluate(() => window.__flightDebug.state());
-  let partWay = false;
-  let shown = false;
-  for (let i = 0; i < 40 && !state.ending.storyStop; i++) {
-    state = await page.evaluate(() => window.__flightDebug.step(0.5));
-    partWay ||= state.ending.back > 0.05 && state.ending.back < 0.95;
-    if (!shown && state.ending.rise > 0.5) {
-      shown = true;
+  let inOrder = true;
+  let dived = false;
+  for (let i = 0; i < 60 && !state.ending.storyStop; i++) {
+    state = await page.evaluate(() => window.__flightDebug.step(0.25));
+    const { approach, dive, white } = state.ending;
+    inOrder &&= dive <= approach + 1e-9 && white <= dive + 1e-9;
+    if (!dived && dive > 0.35 && white < 0.1) {
+      dived = true;
       await page.evaluate(() => new Promise(requestAnimationFrame));
       await world.shot(out);
     }
   }
-  return { first, paused, partWay, back: state.ending.back, storyStop: state.ending.storyStop, risen: shown };
+  const { approach, dive, white, storyStop } = state.ending;
+  return { first, paused, inOrder, dived, approach, dive, white, storyStop };
+}
+
+/**
+ * Earth on the way (#317): JPEGs of it as it first shows, mid-flight
+ * (tilted, half grown) and side-on behind the mothership, each once. Also
+ * notes whether it ever showed before the relay station (stage 2) or shrank.
+ */
+function watchEarth(world, shots = {}) {
+  const snaps = [
+    { out: shots.first, when: ({ earth }) => earth.size > 0.02 },
+    { out: shots.mid, when: ({ earth, side }) => earth.size > 0.4 && side === 0 },
+    { out: shots.side, when: ({ earth, side, mothership }) => earth.size > 0.5 && side === 1 && !!mothership }
+  ].filter(({ out }) => out);
+  const seen = { early: false, shrank: false, most: 0 };
+  return {
+    seen,
+    taken: () => snaps.filter(({ taken }) => taken).length,
+    async note(state) {
+      if (state.phase !== 'flying') return;
+      seen.early ||= state.stage < 2 && state.earth.size > 0;
+      seen.shrank ||= state.earth.size < seen.most - 1e-9;
+      seen.most = Math.max(seen.most, state.earth.size);
+      for (const snap of snaps.filter((each) => !each.taken && each.when(state))) {
+        snap.taken = true;
+        await world.shot(snap.out);
+      }
+    }
+  };
 }
 
 /** Give up after this much game time. */
@@ -561,7 +593,19 @@ function watchWeapons(world, { touch, weapon }) {
 
 export async function flyHome(
   world,
-  { touch = false, max = MAX_SECONDS, grey, meter, knockOut, bubble, windUp, weapon, results, fight = {} } = {}
+  {
+    touch = false,
+    max = MAX_SECONDS,
+    grey,
+    meter,
+    knockOut,
+    bubble,
+    windUp,
+    weapon,
+    results,
+    fight = {},
+    earth = {}
+  } = {}
 ) {
   const { page } = world;
   const fightSnaps = [
@@ -583,6 +627,7 @@ export async function flyHome(
   let meterShown = false;
   let windUpShown = false;
   const arms = watchWeapons(world, { touch, weapon });
+  const home = watchEarth(world, earth);
   const cards = [];
   // Esc in the fight (#244), once the camera's side-on.
   let pausedSideOn = null;
@@ -607,6 +652,7 @@ export async function flyHome(
     if (pausedSideOn === null && state.mothership && state.side === 1 && state.phase === 'flying')
       pausedSideOn = await pauseAndResume(world);
     await arms.note(state);
+    await home.note(state);
     state = await steer(page, wayToNearest(state, LEANS[downs % LEANS.length]), state);
   }
   await keyStep(page, 0);
@@ -626,7 +672,8 @@ export async function flyHome(
     switched: arms.switched,
     weaponShown: arms.shown && !!weapon,
     gentle: state.gentle,
-    pausedSideOn
+    pausedSideOn,
+    earth: { ...home.seen, shots: home.taken() }
   };
 }
 
@@ -668,13 +715,35 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const fight = Object.fromEntries(
       ['showing', 'beams', 'wave', 'away'].map((name) => [name, path.join(temp, `flight-mothership-${name}.jpg`)])
     );
-    const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon, results, fight });
+    const earthShots = Object.fromEntries(
+      ['first', 'mid', 'side'].map((name) => [name, path.join(temp, `flight-earth-${name}.jpg`)])
+    );
+    const flown = await flyHome(world, {
+      touch,
+      grey,
+      meter,
+      knockOut,
+      bubble,
+      windUp,
+      weapon,
+      results,
+      fight,
+      earth: earthShots
+    });
     const { state, downs, waves, stages, cards, most, picked, dropped, greyed, meterShown, windUpShown, gentle } =
       flown;
-    // The ending (#244): the camera pulls back, Earth rises, then the story stop's card.
-    const earthShot = path.join(temp, 'flight-earth-rising.jpg');
-    const ending = state.phase === 'cleared' ? await watchTheEnding(world, earthShot) : null;
-    if (ending?.storyStop) await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
+    // The dive home (#317): Earth comes on, the dive, warm white, then the story stop holding on white.
+    const diveShot = path.join(temp, 'flight-earth-dive.jpg');
+    const ending = state.phase === 'cleared' ? await watchTheEnding(world, diveShot) : null;
+    const white = world.page.getByTestId('earth-in-view');
+    if (ending?.storyStop) await white.waitFor({ timeout: 10000 });
+    const onWhite = ending?.storyStop
+      ? await white.evaluate((el) => ({
+          background: getComputedStyle(el).backgroundColor,
+          text: el.textContent,
+          alert: !!document.querySelector('[role="alert"]')
+        }))
+      : null;
     const out = path.join(temp, 'flight-smoke.jpg');
     await world.shot(out);
     // Named, so a failed run says which part failed.
@@ -682,11 +751,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       flying: start.phase === 'flying',
       oneCanvas: canvases === 1,
       cleared: state.phase === 'cleared',
-      // Earth in view (#244): the camera pulled all the way back (part way at first, cutting under reduced
-      // motion), Earth risen, the story stop reached, and Esc paused it cleanly on the way.
+      // Earth on the way (#317): not before the relay station, never shrinking, full size by the end; three shots.
+      earthNotEarly: !flown.earth.early,
+      earthGrows: !flown.earth.shrank && flown.earth.most > 0.9,
+      earthShots: flown.earth.shots === 3,
+      // The dive home (#317): Earth came on, the dive, the white, in order, all the way; the story stop holding
+      // on warm white with no card text (only the way back); Esc paused it cleanly on the way.
       earthInView: ending?.storyStop === 'earthInView',
-      pulledBack: ending?.back === 1 && (reduced ? ending.first.back === 1 && !ending.partWay : ending.partWay),
-      earthRose: !!ending?.risen,
+      dived: !!ending?.dived && !!ending?.inOrder && ending.approach === 1 && ending.white === 1,
+      onWhite:
+        onWhite?.background === 'rgb(251, 243, 228)' && onWhite.text === 'Back to the portfolio' && !onWhite.alert,
       // Esc pauses and resumes cleanly (#244): flying, side-on in the mothership's fight, and in the ending.
       pausedFlying,
       pausedSideOn: flown.pausedSideOn === true,
@@ -766,7 +840,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         results: cards.length ? results : null,
         mothership: fight,
         ending,
-        earth: ending?.risen ? earthShot : null,
+        onWhite,
+        earth: { ...flown.earth, shots: earthShots, dive: ending?.dived ? diveShot : null },
         powerUps: [powerUpShot, powerUpGrey]
       })
     );

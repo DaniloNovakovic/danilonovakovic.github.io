@@ -21,6 +21,23 @@ export interface SpaceBackdropProps {
   end?: boolean;
 }
 
+/** The flight `seconds` into stage `stage` (1 to 4), Earth as near as it would be by then (#317). */
+function flightIn(stage: number, seconds: number): Flight {
+  const index = Math.max(0, Math.min(stage - 1, FLIGHT_HOME.stages.length - 1));
+  const wave = stageStart(FLIGHT_HOME, index);
+  const waves = FLIGHT_HOME.stages[index].waves.length;
+  const homeward = wave + Math.min(waves, seconds * FLIGHT_HOME.earth.pace);
+  return { ...startFlight(SHIP_SKIPPED, FLIGHT_HOME, wave), stageT: seconds, homeward };
+}
+
+/** The end (#317): the whole way home flown, Earth come on to fill the view as the dive begins. */
+const atTheEnd = (flight: Flight): Flight => ({
+  ...flight,
+  homeward: runOf(FLIGHT_HOME).length,
+  phase: 'cleared',
+  homeT: FLIGHT_HOME.ending.dive.from
+});
+
 /**
  * Space as a place (#275), stage by stage: the flight's own backdrop (Earth
  * from stage 3 on, #317, the stage's landmarks, its wreck chunks or nebula) drawn in WebGL through
@@ -43,22 +60,12 @@ export function SpaceBackdrop({ stage, seconds, reducedMotion = false, end = fal
     const space = createFlightSpace(FLIGHT_HOME, toon, reducedMotion);
     const earth = createFlightEarth(FLIGHT_HOME, toon, reducedMotion);
     scene.add(earth.root, space.backdrop, space.field, starField(), ship);
-    const index = Math.max(0, Math.min(stage - 1, FLIGHT_HOME.stages.length - 1));
-    const wave = stageStart(FLIGHT_HOME, index);
-    const waves = FLIGHT_HOME.stages[index].waves.length;
-    const flight: Flight = {
-      ...startFlight(SHIP_SKIPPED, FLIGHT_HOME, wave),
-      stageT: seconds,
-      // How far home `seconds` into the stage (#317), at Earth's pace; the end, the whole way.
-      homeward: end ? runOf(FLIGHT_HOME).length : wave + Math.min(waves, seconds * FLIGHT_HOME.earth.pace),
-      phase: end ? 'cleared' : 'flying',
-      // The end: Earth come on, as the dive begins.
-      homeT: end ? FLIGHT_HOME.ending.dive.from : 0
-    };
+    const during = flightIn(stage, seconds);
+    const flight = end ? atTheEnd(during) : during;
     space.show(flight);
     const ink = createInkPass(gl.renderer, camera, FLIGHT_INK.ink, FLIGHT_INK.pass);
     // The end as the flight sees it: side-on (#243).
-    const side = end ? 1 : 0;
+    const side = Number(end);
     const draw = () => {
       const { clientWidth: w, clientHeight: h } = element;
       if (!w || !h) return;

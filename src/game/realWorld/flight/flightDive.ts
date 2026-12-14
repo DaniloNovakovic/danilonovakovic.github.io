@@ -4,7 +4,7 @@ import { endingAt, type Flight, type FlightPlan } from '@/game/core/realWorld/fl
  * The warm white the dive fades to (#317), and the homecoming begins on: the
  * takeover holds the story stop on the same colour.
  */
-export const WARM_WHITE = '#fbf3e4';
+const WARM_WHITE = '#fbf3e4';
 
 /**
  * The dive home (#317), over the view: Earth fills it, then the atmosphere's
