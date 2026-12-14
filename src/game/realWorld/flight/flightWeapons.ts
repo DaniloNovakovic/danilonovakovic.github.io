@@ -60,6 +60,7 @@ function chips(overlay: HTMLElement, pick: (weapon: WeaponName) => void) {
   row.className =
     'absolute bottom-3 left-3 flex flex-col items-start gap-2 font-(family-name:--font-ui) text-sm font-bold';
   row.style.color = HUD_INK.text;
+  row.style.transition = 'opacity 1.2s';
   const each = {} as Record<WeaponName, { chip: HTMLButtonElement; pips: HTMLElement }>;
   WEAPONS.forEach((weapon, i) => {
     const chip = document.createElement('button');
@@ -110,6 +111,8 @@ export function createFlightWeapons(
     root,
     show(flight, clock) {
       const { arsenal } = flight;
+      // Past the last wave (#244), nothing to switch to: the chips fade out of Earth's way.
+      hud.row.style.opacity = flight.phase === 'cleared' ? '0' : '';
       slots.forEach((slot, i) => {
         const drop = arsenal.drops[i];
         slot.root.visible = !!drop;

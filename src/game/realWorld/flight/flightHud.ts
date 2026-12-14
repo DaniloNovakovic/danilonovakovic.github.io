@@ -45,6 +45,7 @@ function heatBar(overlay: HTMLElement) {
   root.className =
     'pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 font-(family-name:--font-ui) text-sm font-bold';
   root.style.color = HUD_INK.text;
+  root.style.transition = 'opacity 1.2s';
   const label = document.createElement('div');
   const bar = document.createElement('div');
   bar.className = `h-3 w-36 overflow-hidden ${HUD_INK.box}`;
@@ -111,6 +112,8 @@ export function createFlightHud(overlay: HTMLElement, reducedMotion: boolean): F
         heat.fill.style.background = heatFill(level, locked);
         heat.label.style.color = locked ? HUD_STYLE.heat.hot : '';
       }
+      // Past the last wave (#244), nothing to fire: the bar fades out of Earth's way. The score stays.
+      heat.root.style.opacity = flight.phase === 'cleared' ? '0' : '';
       if (flight.score !== shown.score) score.textContent = `Score ${flight.score}`;
       shown = { heat: level, locked, auto, score: flight.score };
     },

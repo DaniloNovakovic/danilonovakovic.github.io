@@ -19,6 +19,7 @@ function fakeFlight(flight: Flight = startFlight()) {
     paused: () => false,
     roll: () => 0,
     side: () => 0,
+    back: () => 0,
     setFrozen(frozen) {
       world.frozen = frozen;
     },

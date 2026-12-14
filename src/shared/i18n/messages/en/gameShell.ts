@@ -199,9 +199,9 @@ export const gameShellMessages = {
         'Too many hits. The ship shudders, the stars swim… You pull it back together, back where this stretch began.',
       /** The accessibility option (#279), offered once downed: fewer enemy shots, slower, from now on. */
       tryGentler: 'Try again, gentler fire',
-      /** The cliffhanger, for now: the mothership gives up and turns away (#243); Earth in view comes next (#244). */
+      /** OB5's cliffhanger, the `earthInView` story stop (#244): the mothership gave up (#243), the camera pulled back, Earth rose. For Danilo's sign-off. */
       toBeContinued:
-        'The last emitter gutters out. The mothership comes about, slow and heavy, and lets you go. Ahead, somewhere past the dark, home. To be continued.',
+        'The last emitter gutters out. The mothership comes about, slow and heavy, and lets you go. You ease back in the seat. Below, filling the window: Earth. Home. To be continued.',
       /** The run's stages (#280), by the plan's names. */
       stages: {
         leavingTheShip: 'Leaving the ship',

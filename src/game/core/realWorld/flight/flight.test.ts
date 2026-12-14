@@ -273,15 +273,15 @@ describe('the drone sweep', () => {
     expect(events).toContainEqual({ type: 'wave', wave: 1 });
   });
 
-  it('cleared after the last wave, it holds still', () => {
+  it('cleared after the last wave: the ending begins (#244, ending.test.ts)', () => {
     // The last wave, the mothership (#243), every emitter dark and turned away.
     const fight = startFlight(SHIP_SKIPPED, QUIET, runOf(QUIET).length - 1);
     const gone = { t: -QUIET.mothership.leaves, at: { x: 0, y: 18 } };
     const last: Flight = { ...fight, mothership: { ...fight.mothership!, out: gone } };
     const { flight, events } = stepFlight(QUIET, last, STILL, DT);
     expect(flight.phase).toBe('cleared');
+    expect(flight.homeT).toBe(0);
     expect(events).toContainEqual({ type: 'cleared' });
-    expect(stepFlight(QUIET, flight, held(1, 0), DT).flight).toBe(flight);
   });
 
   it('drones fire spiky shots down the field, at where Danilo is', () => {

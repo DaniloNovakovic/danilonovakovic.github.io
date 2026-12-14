@@ -14,6 +14,7 @@ import {
   type Vec
 } from './flightPlan';
 import { startBoss, stepBoss, type Boss, type BossEvent } from './boss';
+import { stepEnding, type FlightStoryStop } from './ending';
 import {
   mothershipPodAt,
   startMothership,
@@ -95,7 +96,11 @@ export interface Bubble {
   t: number;
 }
 
-/** `results`: a stage done, its card up until he flies on (`nextStage`). `cleared`: past the last wave, the story stop. */
+/**
+ * `results`: a stage done, its card up until he flies on (`nextStage`).
+ * `cleared`: past the last wave, the ending (#244, `ending.ts`): the camera
+ * pulls back, Earth rises, then the story stop.
+ */
 export type FlightPhase = 'flying' | 'downed' | 'results' | 'cleared';
 
 /** Where Try again starts (#280): the wave (a stage's first), with the score and weapons he had then. */
@@ -114,6 +119,8 @@ export interface Flight {
   t: number;
   /** Seconds into the stage (#275): its landmarks pass and its wreck chunks drift on this clock. */
   stageT: number;
+  /** Seconds into the ending (#244), once `cleared`: the camera pulls back and Earth rises on this clock. 0 before. */
+  homeT: number;
   ship: Vec;
   /** The gentler fire (#279, an accessibility option): fewer enemy shots, slower. Kept through Try again. */
   gentle: boolean;
@@ -202,7 +209,10 @@ export type FlightEvent =
   | { type: 'stageCleared'; stage: number; stats: StageStats }
   | { type: 'hit' }
   | { type: 'downed' }
-  | { type: 'cleared' };
+  /** Past the last wave: the ending begins (#244). */
+  | { type: 'cleared' }
+  /** The ending has played out: the story stop (#244). */
+  | { type: 'storyStop'; stop: FlightStoryStop };
 
 export interface FlightStep {
   flight: Flight;
@@ -258,6 +268,7 @@ export function startFlight(
     wave,
     t: 0,
     stageT: 0,
+    homeT: 0,
     ship: { ...plan.ship.start },
     gentle,
     shots: [],
@@ -501,11 +512,18 @@ function pullTrigger(plan: FlightPlan, flight: Flight, frame: TriggerFrame) {
  * fires on its trigger, heating; then the power-ups (`stepPowerUps`)
  * drop and are picked up, and say how the blaster fires, how much of a hit the
  * hull patch mends and which enemy shots the buddy swept up; shots that reach the ship hurt.
- * A wave done, the next starts; after the last, it's cleared. Downed or
- * cleared, it holds still (the same flight back).
+ * A wave done, the next starts; after the last, it's cleared, and the ending
+ * plays (#244, `ending.ts`). Downed or behind a results card, it holds still
+ * (the same flight back).
  */
 export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
+  if (flight.phase === 'cleared') return stepEnding(base, flight, dt);
   if (flight.phase !== 'flying') return { flight, events: [] };
+  return flyOn(base, flight, input, dt);
+}
+
+/** One frame of the flight while it's `flying` (`stepFlight`). */
+function flyOn(base: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
   // The wave's enemies as its tuning has them (#280).
   const plan = waveIn(base, flight.wave);
   const { field, sweep, formation, most } = plan;

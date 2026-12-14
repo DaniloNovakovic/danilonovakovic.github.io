@@ -75,7 +75,7 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   back `state`, `step`, `teleport`, `aimAt`, `renderStats`, `hold`, `click`, `waitFor` and
   `shot` (clipped JPEG). Pass `context: { hasTouch: true, isMobile: true }`
   or `{ reducedMotion: 'reduce' }` for the touch and reduced-motion runs.
-- **The flight home** (Act 5, #239, #240, #241, #242): `?mode=interactive&oob=flight` opens on the
+- **The flight home** (Act 5, #239–#244): `?mode=interactive&oob=flight` opens on the
   same black "Wake up" card, and waking boots straight into the flight,
   skipping the ship (the checkpoint leaves `rw=flight` in the URL for the
   takeover, parsed by `devStage`). The ship hands nothing over then: no stuns,
@@ -95,7 +95,7 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   on keys holds Space until the blaster overheats and fires again after its
   lockout (#276), sits still until a shot lands (nothing fires meanwhile on
   keys; on touch the blaster fires by itself), then flies the whole run, all four
-  stages (#280), to the story stop, reading each results card (the first saved as
+  stages (#280), reading each results card (the first saved as
   `flight-results.jpg`; it checks they show stats and no score) and flying on,
   checking both big ships are knocked out and the carrier launched drones, then
   fighting the mothership (#243): the camera swings side-on (cuts under reduced
@@ -116,8 +116,17 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   beam fires (never two at once; `flight-searchlight.jpg` in the temp folder
   shows the meter), and saves a greyscale JPEG (`flight-shots-grey.jpg` in the temp folder) the
   first time soft and spiky shots are out in the open together, to see they
-  read apart by shape. Add `--touch` (drags steer) or `--reduced` (a hit
-  doesn't roll the view). Its `sitInThePilotSeat`, `takeAHit`, `lookAtPowerUps`
+  read apart by shape. Then the ending (#244): it steps through to the
+  `earthInView` story stop and its "To be continued." card, checking the camera
+  pulled back part way at first (all at once under reduced motion: it cuts) and
+  Earth rose, saving `flight-earth-rising.jpg` half way up. On the way it
+  checks `Esc` pauses and resumes cleanly (`pauseAndResume`): flying, side-on
+  in the mothership's fight and in the ending, the pause card up, the game
+  clock held on the real clock while paused, and running again after **Click
+  to keep going**. Downed, the next try leans a little off what it goes for, as the
+  tests' scripted pilot does, so a stage started over never replays the same way
+  (it used to loop on one death under `--reduced`). Add `--touch` (drags steer) or `--reduced` (a hit
+  doesn't roll the view; the camera cuts). Its `sitInThePilotSeat`, `takeAHit`, `lookAtPowerUps`
   and `flyHome` can be imported into a scratch script.
 - Stopping a background `pnpm dev` on Windows leaves `vite` holding port 5173;
   free it with `Stop-Process` on the port's owner, or let the harness own vite.
@@ -246,7 +255,11 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
 
 - `state()`: a snapshot (types and field docs: `FlightDebugState`): `phase`
   (`flying`, `downed` behind the Try again card, `results` behind a stage's
-  results card, #280, `cleared` past the last wave, the story stop), `wave`
+  results card, #280, `cleared` past the last wave: the ending, then the story stop),
+  `ending` (#244: `{ t, back, rise, storyStop }`, seconds into the ending, how far
+  the camera has pulled back as drawn, 1 at once under reduced motion, how far
+  Earth has risen on the ending's clock, and `'earthInView'` once the story
+  stop is reached, `null` before), `wave`
   (the kind: `droneSweep`, `formation`, `searchlight`, `carrier`, `core` or `mothership`),
   `stage` (0 the first) and `stageName`, `stats` (the stage so far:
   `{ knockOuts, hits, weaponsFound }`), `boss` (the wave's big ship:
@@ -287,6 +300,8 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
   side by side; `letGo(0, [])` clears them away. Returns `state()`
 - `skipTo(kind)`: skips to the run's first wave of `kind` (`'mothership'`,
   say), from its start, with the score and weapons he has. Returns `state()`
+- `skipToEnd()`: stages the mothership's fight with every emitter dark and
+  it turned away, so the next frame begins the ending (#244). Returns `state()`
 
 As on the ship, pause first, then step. Held keys count during `step`
 (`ArrowLeft`/`ArrowRight`/`KeyW`… `keydown` before, `keyup` after; side-on, #243, they

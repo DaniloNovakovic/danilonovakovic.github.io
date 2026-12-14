@@ -7,7 +7,7 @@ import { mountWebGLCanvas } from '../webglCanvas';
 import { FLIGHT_INK } from './flightLook';
 import { danilosShip, disposeAll, starField } from './flightMeshes';
 import { createFlightSpace } from './flightSpace';
-import { fitFlightCamera, flightScene } from './flightView';
+import { aimFlightCamera, flightScene } from './flightView';
 
 export interface SpaceBackdropProps {
   /** Which stage (1 to 4). */
@@ -16,7 +16,7 @@ export interface SpaceBackdropProps {
   seconds: number;
   /** As under reduced motion: everything has passed slower. */
   reducedMotion?: boolean;
-  /** The end, the story stop: Earth fills the view. */
+  /** The end, the story stop (#244): the camera pulled back side-on, Earth risen into view. */
   end?: boolean;
 }
 
@@ -45,17 +45,19 @@ export function SpaceBackdrop({ stage, seconds, reducedMotion = false, end = fal
     const flight: Flight = {
       ...startFlight(SHIP_SKIPPED, FLIGHT_HOME, wave),
       stageT: seconds,
-      phase: end ? 'cleared' : 'flying'
+      phase: end ? 'cleared' : 'flying',
+      // The end's reveal, all the way.
+      homeT: end ? FLIGHT_HOME.ending.storyStop : 0
     };
     space.show(flight, 0);
-    // The end's reveal, all the way.
-    if (end) space.show(flight, 60);
     const ink = createInkPass(gl.renderer, camera, FLIGHT_INK.ink, FLIGHT_INK.pass);
+    // The end as the flight sees it: side-on (#243), pulled all the way back (#244).
+    const atTheEnd = Number(end);
     const draw = () => {
       const { clientWidth: w, clientHeight: h } = element;
       if (!w || !h) return;
       gl.renderer.setSize(w, h, false);
-      fitFlightCamera(FLIGHT_HOME, camera, new Vector3(), w, h);
+      aimFlightCamera(FLIGHT_HOME, camera, new Vector3(), w, h, atTheEnd, atTheEnd);
       ink.resize();
       ink.render(scene, camera, 0);
     };
