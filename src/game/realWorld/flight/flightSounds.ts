@@ -165,6 +165,9 @@ export function createFlightSounds(audio: RealWorldAudio): FlightSounds {
     launched: spaced(() => tone('square', vary(300), 600, WAVE_GAIN / 2, 0.15)),
     launchPopped: popped,
     rammed: () => crunch(vary(700), HIT_GAIN, 0.25),
+    // Wreck chunks (#275): a shot stopped by one is a dull tick; Danilo bumping one, a scrape.
+    blocked: spaced(() => tone('square', vary(1500), 1100, SHOT_DOWN_GAIN / 2, 0.04)),
+    bumped: () => crunch(vary(500), HIT_GAIN, 0.3),
     stageCleared: () => {
       for (const [k, ratio] of [1, 1.26, 1.5, 2].entries())
         tone('triangle', 330 * ratio, 330 * ratio, WAVE_GAIN, 0.18, k * 0.12);
