@@ -49,6 +49,9 @@ export {
   leaveScreen,
   isAlarmSwitch,
   isTerminalSwitch,
+  isReadSwitch,
+  isUpstairsScreen,
+  readSwitch,
   switchId,
   operate,
   LOGGER_SCREEN,
@@ -66,6 +69,8 @@ export {
   type Drone,
   type Escape,
   type EscapePlan,
+  type ReadablePlan,
+  type ReadSwitch,
   type StoryStopId,
   type TerminalSwitch
 } from './escape';

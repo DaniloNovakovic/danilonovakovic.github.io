@@ -152,11 +152,30 @@ export type AlarmSwitch = `alarm:${string}`;
 export type TerminalSwitch = `terminal:${string}`;
 
 /**
+ * Something to read upstairs (#262, #260), by its plan `id`: a click and
+ * Danilo leans in over the page, as he steps up to the logger's screen. Its
+ * switch is also its screen's id, while he's reading it.
+ */
+export type ReadSwitch = `read:${string}`;
+
+/**
+ * A page left open upstairs (#262, #260): a journal, a notebook. `face` is
+ * the page's middle, what he aims at; `top` the way its top edge points (the
+ * way whoever wrote in it sat facing), so leaning in reads it the right way up.
+ */
+export interface ReadablePlan {
+  id: string;
+  face: Point3;
+  top: 'north' | 'east' | 'south' | 'west';
+}
+
+/**
  * Something on the deck worked by hand: the armoury's release button, the
  * blaster in it, the PA panel, an alarm panel, a terminal; tipping a stunned
  * pilot out of the pilot seat, sitting in it (#189); upstairs, the landing's
  * call panel, to take the lift down (#232), the logger, to read it (#233),
- * and the corridor's breaker in the service chase, to pull it (#263).
+ * the corridor's breaker in the service chase, to pull it (#263), and a page
+ * left open, to read it (#262).
  */
 export type DeckSwitch =
   | 'release'
@@ -168,7 +187,8 @@ export type DeckSwitch =
   | 'logger'
   | 'breaker'
   | AlarmSwitch
-  | TerminalSwitch;
+  | TerminalSwitch
+  | ReadSwitch;
 
 /**
  * The research floor round the lab (#232), in its own coordinates: its room,
@@ -183,6 +203,8 @@ export interface UpstairsPlan {
    * and how long pulling it keeps the corridor's cameras and night lights off.
    */
   breaker: { handle: Point3; seconds: number };
+  /** What's left open to read up here (#262, #260): the night watch's shift journal, the lead's notebook. */
+  readables: readonly ReadablePlan[];
 }
 
 /**
@@ -212,6 +234,9 @@ export const isAlarmSwitch = (what: DeckSwitch | null): what is AlarmSwitch => !
 
 /** Whether `what` is a terminal. */
 export const isTerminalSwitch = (what: DeckSwitch | null): what is TerminalSwitch => !!what?.startsWith('terminal:');
+
+/** Whether `what` is a page to read. */
+export const isReadSwitch = (what: DeckSwitch | string | null): what is ReadSwitch => !!what?.startsWith('read:');
 
 /** The plan `id` of the alarm panel or terminal `what` names. */
 export const switchId = (what: AlarmSwitch | TerminalSwitch): string => what.slice(what.indexOf(':') + 1);
@@ -474,18 +499,31 @@ export function aimedSwitch(plan: EscapePlan, escape: Escape, view: View): DeckS
 
 /**
  * Upstairs: the landing's call panel (#232; going down, anyone can call the
- * lift), the corridor's breaker while pulling it does something (#263), or
- * the logger (#233) unless Danilo's at it, under the crosshair and within reach.
+ * lift), the corridor's breaker while pulling it does something (#263), the
+ * logger (#233) or a page left open (#262), unless Danilo's at it already,
+ * under the crosshair and within reach.
  */
-export function aimedUpstairs(plan: EscapePlan, escape: Escape, view: View): 'call' | 'logger' | 'breaker' | null {
+export function aimedUpstairs(
+  plan: EscapePlan,
+  escape: Escape,
+  view: View
+): 'call' | 'logger' | 'breaker' | ReadSwitch | null {
   const at = (point: Point3) => {
     const aim = aimMiss(view, point, SWITCH_REACH);
     return !!aim && aim.miss < SWITCH_SLACK;
   };
   if (at(plan.lift.panel)) return 'call';
   if (canPullBreaker(escape) && at(plan.upstairs.breaker.handle)) return 'breaker';
-  return escape.screen !== LOGGER_SCREEN && at(plan.logger.face) ? 'logger' : null;
+  if (escape.screen !== LOGGER_SCREEN && at(plan.logger.face)) return 'logger';
+  const page = plan.upstairs.readables.find(({ id, face }) => escape.screen !== readSwitch(id) && at(face));
+  return page ? readSwitch(page.id) : null;
 }
+
+/** The switch (and the screen, while he reads it) of the page `id` names (#262). */
+export const readSwitch = (id: string): ReadSwitch => `read:${id}`;
+
+/** Whether the screen `id` names is upstairs: the logger's, or a page's. */
+export const isUpstairsScreen = (id: string | null) => id === LOGGER_SCREEN || isReadSwitch(id);
 
 /** The pilot seat's back, what you aim at to sit in it or tip someone out of it. */
 const seatBack = ({ bridge: { seat } }: EscapePlan): Point3 => ({ x: seat.x, y: 1, z: seat.z });
@@ -498,10 +536,14 @@ export const PA_SCREEN = 'pa';
 /** The logger's screen id (#233): upstairs, nothing to pick, only the log to read. */
 export const LOGGER_SCREEN = 'logger';
 
-/** The screen `id` names: a terminal's, the PA panel's (`pa`) or the logger's; undefined for none. */
+/** The screen `id` names: a terminal's, the PA panel's (`pa`), the logger's or a page's; undefined for none. */
 export function screenOf(plan: EscapePlan, id: string | null): Terminal | undefined {
   if (id === PA_SCREEN) return { id, face: plan.breakTime.panel, choices: ['break'] };
   if (id === LOGGER_SCREEN) return { id, face: plan.logger.face, choices: [] };
+  if (isReadSwitch(id)) {
+    const page = plan.upstairs.readables.find((each) => readSwitch(each.id) === id);
+    return page && { id, face: page.face, choices: [] };
+  }
   return plan.hack.terminals.find((terminal) => terminal.id === id);
 }
 
@@ -645,6 +687,8 @@ export const deckRoom = (plan: EscapePlan, escape: Escape): RealWorldRoom => sta
  * free, Danilo sits in it, and the stretch ends.
  */
 export function operate(plan: EscapePlan, escape: Escape, what: DeckSwitch): Escape {
+  // A page to read (#262): he leans in over it, like stepping up to the logger.
+  if (isReadSwitch(what)) return screenOf(plan, what) ? { ...escape, screen: what } : escape;
   if (isTerminalSwitch(what)) {
     const screen = switchId(what);
     const revealed = escape.camerasRevealed || !!screenOf(plan, screen)?.choices.includes('cameras');
@@ -863,8 +907,8 @@ export function stepEscape(
   if (escape.caught || escape.storyStop) return escape;
   const lifted = stepLiftAndErrand(given, escape, player, upstairs, dt);
   const next = stepDeck(given, { ...escape, ...lifted }, { player, upstairs }, dt, noises);
-  // At the logger, upstairs (#233): he's there until he walks off from it.
-  return escape.screen === LOGGER_SCREEN ? { ...next, screen: stillAtScreen(given, escape, upstairs) } : next;
+  // At the logger or over a page, upstairs (#233, #262): he's there until he walks off from it.
+  return isUpstairsScreen(escape.screen) ? { ...next, screen: stillAtScreen(given, escape, upstairs) } : next;
 }
 
 /** The lift's doors in the walls (#232): solid unless the car is there with them open. */
