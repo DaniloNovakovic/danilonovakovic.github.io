@@ -512,12 +512,18 @@ function pullTrigger(plan: FlightPlan, flight: Flight, frame: TriggerFrame) {
  * fires on its trigger, heating; then the power-ups (`stepPowerUps`)
  * drop and are picked up, and say how the blaster fires, how much of a hit the
  * hull patch mends and which enemy shots the buddy swept up; shots that reach the ship hurt.
- * A wave done, the next starts; after the last, it's cleared. Downed or
- * cleared, it holds still (the same flight back).
+ * A wave done, the next starts; after the last, it's cleared, and the ending
+ * plays (#244, `ending.ts`). Downed or behind a results card, it holds still
+ * (the same flight back).
  */
 export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
   if (flight.phase === 'cleared') return stepEnding(base, flight, dt);
   if (flight.phase !== 'flying') return { flight, events: [] };
+  return flyOn(base, flight, input, dt);
+}
+
+/** One frame of the flight while it's `flying` (`stepFlight`). */
+function flyOn(base: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
   // The wave's enemies as its tuning has them (#280).
   const plan = waveIn(base, flight.wave);
   const { field, sweep, formation, most } = plan;

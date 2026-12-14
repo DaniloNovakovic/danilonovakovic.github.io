@@ -51,12 +51,13 @@ export function SpaceBackdrop({ stage, seconds, reducedMotion = false, end = fal
     };
     space.show(flight, 0);
     const ink = createInkPass(gl.renderer, camera, FLIGHT_INK.ink, FLIGHT_INK.pass);
+    // The end as the flight sees it: side-on (#243), pulled all the way back (#244).
+    const atTheEnd = Number(end);
     const draw = () => {
       const { clientWidth: w, clientHeight: h } = element;
       if (!w || !h) return;
       gl.renderer.setSize(w, h, false);
-      // The end as the flight sees it: side-on (#243), pulled all the way back (#244).
-      aimFlightCamera(FLIGHT_HOME, camera, new Vector3(), w, h, end ? 1 : 0, end ? 1 : 0);
+      aimFlightCamera(FLIGHT_HOME, camera, new Vector3(), w, h, atTheEnd, atTheEnd);
       ink.resize();
       ink.render(scene, camera, 0);
     };
