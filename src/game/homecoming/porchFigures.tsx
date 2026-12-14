@@ -83,18 +83,18 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
         paint={WOOD}
         shade={10}
       />
-      <Lit id="hc-guitar-neck" d="M652 654 L552 582 L558 574 L658 644 Z" paint={NECK_WOOD} shade={4} rim={2} />
-      <Lit id="hc-headstock" d="M558 574 L540 554 Q531 556 532 566 L552 582 Z" paint={NECK_WOOD} shade={4} rim={2} />
+      <Lit id="hc-guitar-neck" d="M652 654 L576 572 L583 565 L658 646 Z" paint={NECK_WOOD} shade={4} rim={2} />
+      <Lit id="hc-headstock" d="M583 565 L573 543 Q564 542 563 551 L576 572 Z" paint={NECK_WOOD} shade={4} rim={2} />
       {/* His left arm out along the neck, the hand on it. */}
       <Lit
         id="hc-his-left-arm"
-        d="M644 552 C624 566 610 590 598 616 L612 628 C622 608 636 594 652 584 Z"
+        d="M644 552 C628 562 616 580 606 600 L620 612 C628 598 638 590 652 584 Z"
         paint={SWEATER}
         shade={8}
       />
       <Lit
         id="hc-his-left-hand"
-        d="M594 612 C602 606 616 612 616 622 C614 632 602 634 596 628 C590 624 590 616 594 612 Z"
+        d="M601 596 C609 590 623 596 623 606 C621 616 609 618 603 612 C597 608 597 600 601 596 Z"
         paint={SKIN}
         shade={5}
         rim={2}
@@ -142,9 +142,9 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
 function StrumMarks() {
   return (
     <g fill="none" stroke="#fff1cf" strokeLinecap="round" strokeWidth={4} opacity={0.85} data-testid="strum-marks">
-      <path d="M588 646 q-14 -10 -10 -26" />
-      <path d="M612 606 q-6 -16 6 -30" />
-      <path d="M580 676 q-18 0 -26 -14" />
+      <path d="M600 650 q-14 -8 -12 -24" />
+      <path d="M592 676 q-16 -2 -22 -16" />
+      <path d="M604 700 q-16 4 -26 -6" />
     </g>
   );
 }

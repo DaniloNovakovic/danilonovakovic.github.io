@@ -226,7 +226,7 @@ function Fireflies() {
 }
 
 /** The couple sit this far right of where they are drawn, so the guitar stays inside a phone's crop. */
-const COUPLE_SHIFT = 30;
+const COUPLE_SHIFT = 40;
 
 /** Everything that never changes, drawn once. */
 const Backdrop = memo(function Backdrop() {
