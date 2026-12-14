@@ -55,6 +55,11 @@ function Filters() {
         <stop offset="0" stopColor="#cf9a7c" />
         <stop offset="1" stopColor="#845d78" />
       </linearGradient>
+      <linearGradient id="hc-field" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#9b7ca5" />
+        <stop offset="0.55" stopColor="#87678f" />
+        <stop offset="1" stopColor="#72557f" />
+      </linearGradient>
       <radialGradient id="hc-glow">
         <stop offset="0" stopColor="#ffe3a8" stopOpacity="0.9" />
         <stop offset="1" stopColor="#ffe3a8" stopOpacity="0" />
@@ -100,8 +105,9 @@ function Sky({ dim }: { dim: number }) {
         <path d="M1180 420 Q1290 404 1420 414 Q1360 428 1250 428 Z" fill="#f6c3a0" opacity="0.6" />
       </g>
       <circle cx={SUN.x} cy={sunY} r="40" fill="#fff4d6" />
-      <circle cx="1372" cy="222" r="60" fill="url(#hc-glow)" opacity={0.35 + dim * 0.4} />
-      <path d="M1370 196 a26 26 0 1 0 24 38 a21 21 0 1 1 -24 -38 Z" fill="#fff3da" opacity={0.8 + dim * 0.2} />
+      {/* The evening star, first out above where the sun goes down. */}
+      <circle cx="1060" cy="236" r="34" fill="url(#hc-glow)" opacity={0.5 + dim * 0.4} />
+      <circle cx="1060" cy="236" r="4.5" fill="#fffbe8" opacity={0.85 + dim * 0.15} />
       <g fill="#fff6e0">
         <circle cx="260" cy="120" r="2.2" opacity={0.2 + dim * 0.8} />
         <circle cx="1490" cy="230" r="2" opacity={dim} />
@@ -120,7 +126,19 @@ function Land() {
       />
       <path d="M0 574 Q260 556 520 566 Q780 548 1040 562 Q1300 552 1600 566 L1600 660 L0 660 Z" fill="#9a7aa6" />
       <path d="M700 562 Q930 552 1180 562 Q930 570 700 562 Z" fill="#f6c9a6" opacity="0.7" />
-      <path d="M0 610 Q300 590 640 604 Q980 588 1300 600 Q1460 594 1600 602 L1600 740 L0 740 Z" fill="#87688f" />
+      <path d="M0 610 Q300 590 640 604 Q980 588 1300 600 Q1460 594 1600 602 L1600 740 L0 740 Z" fill="url(#hc-field)" />
+      <g fill="none" stroke="#b892b4" strokeLinecap="round" opacity="0.18">
+        <path d="M300 622 Q800 608 1600 618" strokeWidth="2" />
+        <path d="M290 642 Q820 628 1600 640" strokeWidth="2.5" />
+        <path d="M280 668 Q840 654 1600 668" strokeWidth="3" />
+        <path d="M270 700 Q860 686 1600 702" strokeWidth="3.5" />
+      </g>
+      <g fill="#6a4d78" opacity="0.5">
+        <ellipse cx="1080" cy="704" rx="16" ry="5" />
+        <ellipse cx="1290" cy="690" rx="12" ry="4" />
+        <ellipse cx="1470" cy="712" rx="20" ry="6" />
+        <ellipse cx="470" cy="694" rx="14" ry="4" />
+      </g>
       <g fill="#5f4570">
         <path d="M1160 604 C1156 572 1176 556 1190 560 C1206 556 1222 576 1216 604 Z" />
         <path d="M1222 606 C1220 586 1232 576 1242 580 C1254 578 1260 592 1256 606 Z" />
@@ -164,10 +182,10 @@ function Porch() {
       <path d="M366 186 L394 186 L390 196 L370 196 Z" fill="#4a3452" />
       <path d="M370 196 L390 196 L398 234 L362 234 Z" fill="#ffe7ad" />
       <path d="M358 234 L402 234 L396 242 L364 242 Z" fill="#4a3452" />
-      {/* Two mugs on the boards, near the lamp. */}
-      <path d="M520 772 l0 -28 q15 -5 30 0 l0 28 q-15 6 -30 0 z" fill="#efdcc6" />
-      <path d="M550 752 q12 0 10 10 q-2 8 -10 8" fill="none" stroke="#c9b0c0" strokeWidth="4" />
-      <path d="M566 784 l0 -24 q13 -4 26 0 l0 24 q-13 5 -26 0 z" fill="#c25f5c" />
+      {/* Two mugs on the step by his side. */}
+      <path d="M603 725 l0 -17 q8 -3 16 0 l0 17 q-8 3 -16 0 z" fill="#efdcc6" />
+      <path d="M619 712 q6 0 5 5 q-1 4 -5 4" fill="none" stroke="#c9b0c0" strokeWidth="2.5" />
+      <path d="M626 727 l0 -13 q6 -2.5 12 0 l0 13 q-6 2.5 -12 0 z" fill="#c25f5c" />
     </g>
   );
 }
@@ -200,12 +218,41 @@ function castShadow(left: number, right: number, length = 1.3) {
   ].join(' ');
 }
 
+/**
+ * A seated person's long shadow: their silhouette (back, two rounded shoulders, a
+ * neck, a head `lean` across from it) drawn flat on the boards in a frame where
+ * `v` runs 0..100 from where they sit to where the shadow ends, stretched away
+ * from the sun toward us.
+ */
+function PersonShadow({
+  x,
+  half,
+  lean = 0,
+  length = 1.3
+}: {
+  x: number;
+  half: number;
+  lean?: number;
+  length?: number;
+}) {
+  const along = `matrix(1 0 ${((x - SUN.x) * length) / 100} ${((EDGE_Y - SUN.y) * length) / 100} ${x} ${EDGE_Y})`;
+  const w = half;
+  return (
+    <g transform={along}>
+      <path
+        d={`M${-w} 0 C${-w - 2} 24 ${-w} 44 ${-w + 10} 56 C${-w + 20} 63 -20 64 -11 66 L-9 76 L9 76 L11 66 C20 64 ${w - 20} 63 ${w - 10} 56 C${w} 44 ${w + 2} 24 ${w} 0 Z`}
+      />
+      <ellipse cx={lean} cy={84} rx={19} ry={12} />
+    </g>
+  );
+}
+
 /** Their long shadows (and Cicka's, once she sits), one flat plum shape so overlaps don't darken. */
-function Shadows({ cickaSettled }: { cickaSettled: boolean }) {
+function Shadows({ cickaSettled, leaning }: { cickaSettled: boolean; leaning: boolean }) {
   return (
     <g fill="#5a3d6e" opacity="0.38" filter="url(#hc-soft)">
-      <path d={castShadow(630 + COUPLE_SHIFT, 752 + COUPLE_SHIFT)} />
-      <path d={castShadow(742 + COUPLE_SHIFT, 862 + COUPLE_SHIFT)} />
+      <PersonShadow x={691 + COUPLE_SHIFT} half={58} />
+      <PersonShadow x={802 + COUPLE_SHIFT} half={52} lean={leaning ? -36 : 0} />
       {cickaSettled && <path d={castShadow(924, 976, 0.7)} />}
     </g>
   );
@@ -250,7 +297,7 @@ export function PorchScene({ wifeTurned, cicka, handUp, strummed, dim }: PorchMo
       <Sky dim={dim} />
       <Backdrop />
       <Lamplight opacity={1} />
-      <Shadows cickaSettled={cicka >= 1} />
+      <Shadows cickaSettled={cicka >= 1} leaning={wifeTurned} />
       <g filter="url(#hc-soft)">
         <g transform={`translate(${COUPLE_SHIFT} 0)`}>
           <Danilo handUp={handUp} strummed={strummed} />
