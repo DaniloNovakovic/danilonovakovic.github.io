@@ -36,3 +36,27 @@ export function hasTrueEnding(storage: StorageLike | null = browserStorage()): b
     return false;
   }
 }
+
+/**
+ * The console's `> hello?` (#319) is answered once per true-ending flag: this
+ * marker, kept beside the flag, says it already was.
+ */
+const HELLO_GREETED_KEY = 'out-of-bounds:hello-greeted';
+
+/** Whether the player already answered the console's `hello?`. */
+export function hasBeenGreeted(storage: StorageLike | null = browserStorage()): boolean {
+  try {
+    return storage?.getItem(HELLO_GREETED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Remember the `hello?` was answered. A full or blocked store asks again next time. */
+export function saveGreeted(storage: StorageLike | null = browserStorage()): void {
+  try {
+    storage?.setItem(HELLO_GREETED_KEY, '1');
+  } catch {
+    // Nothing to do: it was still answered this time.
+  }
+}
