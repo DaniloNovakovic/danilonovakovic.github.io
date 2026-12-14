@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { covers, COVERAGE_STEP, type CameraPlan } from './cameras';
-import { coverageAt, coverageGrid, SURFACE_REACH, surfaceCovered } from './coverage';
+import { coverageAt, coverageGrid, MOUNT_SLACK, SURFACE_REACH, surfaceCovered } from './coverage';
 import { operate, retry, startEscape } from './escape';
 import { footprintsOf, isSolidAt, REAL_WORLD_CELL, type RealWorldRoom } from './labRoom';
 import { DECK_ESCAPE, SHIP_DECK } from './shipDeck';
@@ -57,6 +57,10 @@ function wallFaces(room: RealWorldRoom): Face[] {
 const facesLens = ({ at, normal }: Face, { lens }: CameraPlan) =>
   normal.x * (lens.x - at.x) + normal.y * (lens.y - at.y) + normal.z * (lens.z - at.z) > 0;
 
+/** On the wall a camera hangs on (#298), or behind it: `mount` the way out of it, and the lens's distance out. */
+const onMount = ({ at }: Face, { lens }: CameraPlan, mount: { x: number; z: number; out: number }) =>
+  (at.x - lens.x) * mount.x + (at.z - lens.z) * mount.z <= MOUNT_SLACK - mount.out;
+
 describe('camera coverage on walls and props (#292)', () => {
   const plans = DECK_ESCAPE.hack.cameras;
   const grid = coverageGrid(SHIP_DECK, false, plans);
@@ -67,7 +71,11 @@ describe('camera coverage on walls and props (#292)', () => {
       let painted = 0;
       for (const face of faces) {
         const out = cellMiddle(face.at.x + face.normal.x * SURFACE_REACH, face.at.z + face.normal.z * SURFACE_REACH);
-        const sees = face.at.y <= plan.lens.y && facesLens(face, plan) && covers(SHIP_DECK, false, plan, out);
+        const sees =
+          face.at.y <= plan.lens.y &&
+          facesLens(face, plan) &&
+          !onMount(face, plan, grid.mounts[i]) &&
+          covers(SHIP_DECK, false, plan, out);
         expect(surfaceCovered(grid, i, plan, face.at, face.normal)).toBe(sees);
         if (sees) painted++;
       }

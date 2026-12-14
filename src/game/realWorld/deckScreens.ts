@@ -15,7 +15,6 @@ import {
   type WebGLRenderer
 } from 'three';
 import {
-  cameraEye,
   canPick,
   choiceStatus,
   isRaised,
@@ -24,8 +23,8 @@ import {
   NEIGHBOURS,
   PA_SCREEN,
   screenOf,
-  SIGHT,
   type Camera,
+  type CameraPlan,
   type CellCenter,
   type ChoiceStatus,
   type Escape,
@@ -34,6 +33,7 @@ import {
   type Terminal
 } from '@/game/core/realWorld';
 import type { BuiltRoom } from './buildRoom';
+import { aimFeed, FEED_RENDER_PX, feedLens, feedMaterial } from './cameraFeed';
 import { paPanel, terminal, type PaWords, type TerminalWords } from './deckProps';
 import type { LogWords } from './logWords';
 import {
@@ -71,18 +71,6 @@ const PANEL_DEPTH = 0.05;
 const ZOOM_SECONDS = 0.35;
 /** Stepped up, the glass fills the view but for this much round it: the console's edge shows. */
 const ZOOM_MARGIN = 1.1;
-/** A feed's picture, in pixels, and how it looks: the cameras' lenses tip down at the corridor like their housings. */
-const FEED_PX = { w: 284, h: 150 } as const;
-const FEED_TILT = -0.75;
-/**
- * Side to side, a feed sees exactly the camera's sight cone (`SIGHT.camera`,
- * the core's rule, 14): nothing it shows is out of the camera's sight. As the
- * vertical field of view `PerspectiveCamera` takes, in degrees.
- */
-const FEED_FOV = (2 * Math.atan(Math.tan(SIGHT.camera.halfAngle) / (FEED_PX.w / FEED_PX.h)) * 180) / Math.PI;
-/** Clear of the camera's own housing round its lens. */
-const FEED_NEAR = 0.4;
-const FEED_FAR = 30;
 /** A feed's picture sits this far inside its frame on the canvas. */
 const FEED_INSET = 4;
 
@@ -115,8 +103,8 @@ const onGlass = (glass: Mesh, px: number, py: number, out: Vector3) => {
   return out.set((px / SCREEN_W - 0.5) * width, (0.5 - py / SCREEN_H) * height, 0);
 };
 
-/** `glass`'s picture (a canvas) over a prop's screen, with a feed plane over each of `feeds`' rects. */
-function screenView(prop: Mesh, screen: Terminal, cameras: number): ScreenView {
+/** `glass`'s picture (a canvas) over a prop's screen, with a feed plane over each of `feeds`' rects: `cameras`' feeds. */
+function screenView(prop: Mesh, screen: Terminal, cameras: readonly CameraPlan[]): ScreenView {
   const { width, height } = (prop.geometry as PlaneGeometry).parameters;
   const canvas = document.createElement('canvas');
   canvas.width = SCREEN_W;
@@ -128,16 +116,16 @@ function screenView(prop: Mesh, screen: Terminal, cameras: number): ScreenView {
   glass.position.z = 0.001;
   glass.visible = false;
   prop.add(glass);
-  const layout = screenLayout(screen.choices.includes('cameras') ? cameras : 0, screen.choices.length);
-  const feeds = layout.feeds.map((rect: Rect) => {
-    const target = new WebGLRenderTarget(FEED_PX.w, FEED_PX.h);
+  const layout = screenLayout(screen.choices.includes('cameras') ? cameras.length : 0, screen.choices.length);
+  const feeds = layout.feeds.map((rect: Rect, i) => {
+    const target = new WebGLRenderTarget(FEED_RENDER_PX.w, FEED_RENDER_PX.h);
     target.texture.colorSpace = SRGBColorSpace;
     const mesh = new Mesh(
       new PlaneGeometry(
         ((rect.w - FEED_INSET * 2) / SCREEN_W) * width,
         ((rect.h - FEED_INSET * 2) / SCREEN_H) * height
       ),
-      new MeshBasicMaterial({ map: target.texture, color: 0xc8ffe4 })
+      feedMaterial(target.texture, feedLens(cameras[i]), 0xc8ffe4)
     );
     mesh.userData.noInk = true;
     onGlass(glass, rect.x + rect.w / 2, rect.y + rect.h / 2, mesh.position).setZ(0.0005);
@@ -199,7 +187,7 @@ export interface DeckScreens {
  * picked there, as many as Danilo likes; the corridor terminal shows each
  * camera's live feed from its lens. Walking off, `E`, the back button
  * in its title bar, a click off it or Esc steps back. Rendered from the core's `Escape` (rule 14: each choice as
- * `choiceStatus` has it, each feed from `cameraEye`); the rules are the
+ * `choiceStatus` has it, each feed its whole `cameraCone`); the rules are the
  * core's `hack`, called through `onChoose`.
  */
 export function createDeckScreens(
@@ -231,11 +219,12 @@ export function createDeckScreens(
   const views = new Map(
     [...plan.hack.terminals.map(({ id }) => id), PA_SCREEN, ...readoutOf.keys()].map((id, i) => [
       id,
-      screenView(props[i], screenOf(plan, id)!, plan.hack.cameras.length)
+      screenView(props[i], screenOf(plan, id)!, plan.hack.cameras)
     ])
   );
-  const feedCamera = new PerspectiveCamera(FEED_FOV, FEED_PX.w / FEED_PX.h, FEED_NEAR, FEED_FAR);
+  const feedCamera = new PerspectiveCamera();
   feedCamera.rotation.order = 'YXZ';
+  const feedLenses = plan.hack.cameras.map(feedLens);
 
   /** The screen Danilo is at, as of the last `show`; and the one the view is on (stepping back, the last one). */
   let open: ScreenView | null = null;
@@ -392,12 +381,12 @@ export function createDeckScreens(
   };
 
   // ---- the feeds ----
-  /** Camera `i`'s view from its lens into `target`, as the core has it looking. */
-  const renderFeed = (renderer: WebGLRenderer, scene: Scene, i: number, camera: Camera, target: WebGLRenderTarget) => {
+  /** Camera `i`'s view from its lens into `target`: all its cone, held on the cone's middle (#298). */
+  const renderFeed = (renderer: WebGLRenderer, scene: Scene, i: number, target: WebGLRenderTarget) => {
     const { lens } = plan.hack.cameras[i];
     feedCamera.position.set(lens.x, lens.y, lens.z);
     deck.root.localToWorld(feedCamera.position);
-    feedCamera.rotation.set(FEED_TILT, cameraEye(plan.hack.cameras[i], camera).yaw, 0);
+    aimFeed(feedCamera, feedLenses[i]);
     feedCamera.updateMatrixWorld();
     renderer.setRenderTarget(target);
     renderer.render(scene, feedCamera);
@@ -431,7 +420,7 @@ export function createDeckScreens(
       const was = renderer.getRenderTarget();
       view.feeds.forEach(({ mesh, target }, i) => {
         mesh.visible = isWatching(cameras[i]);
-        if (mesh.visible) renderFeed(renderer, scene, i, cameras[i], target);
+        if (mesh.visible) renderFeed(renderer, scene, i, target);
       });
       renderer.setRenderTarget(was);
       view.glass.visible = true;
