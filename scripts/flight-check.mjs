@@ -19,7 +19,10 @@
 // shows stats and no score) and flying on, until the story stop (Try again if downed). In the
 // mothership's fight (#243) the camera swings side-on (cuts under reduced motion), the keys follow
 // the view, and it rides the lanes between the tractor beams, shooting the resting emitters until every
-// one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). It saves a JPEG of the first saucer
+// one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). Then the
+// ending (#244): the camera pulls slowly back (cuts under reduced motion) and Earth rises, to the earthInView
+// story stop and its "To be continued." card; it saves a JPEG of Earth rising. Esc pauses and resumes cleanly
+// as it flies, side-on in the mothership's fight and in the ending: the game clock holds while paused. It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
 // pods drift by, a knocked-out pilot's bubble drifts off, both kinds of shot fly, and a
@@ -91,6 +94,58 @@ export async function overheat(world, max = 15) {
     return now;
   });
   return { locked, seconds: Math.round(t * 10) / 10, firedAgain, phase: s.phase };
+}
+
+/**
+ * Esc (#244's comfort pass): the pause card comes up and the game clock holds
+ * on the real clock; Keep going takes it away and the clock runs again. The
+ * debug clock is let run for it, and frozen again after. Whether all of that held.
+ */
+export async function pauseAndResume(world) {
+  const { page } = world;
+  const clock = () => page.evaluate(() => window.__flightDebug.state().t);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', code: 'Escape' }));
+    window.__flightDebug.resume();
+  });
+  const paused = await page.evaluate(() => window.__flightDebug.state().paused);
+  const card = page.getByRole('button', { name: /keep going/i });
+  const carded = await card.isVisible();
+  const before = await clock();
+  await page.waitForTimeout(400);
+  const held = (await clock()) === before;
+  if (carded) await card.click();
+  const resumed = !(await page.evaluate(() => window.__flightDebug.state().paused));
+  await page.waitForTimeout(300);
+  const runs = (await clock()) > before;
+  await page.evaluate(() => window.__flightDebug.pause());
+  return paused && carded && held && resumed && runs;
+}
+
+/**
+ * The ending (#244), past the last wave: Esc pauses it cleanly, then step it
+ * through to the story stop, noting how the camera pulled back (the most it
+ * was caught part way: none under reduced motion, it cuts) and saving Earth
+ * half risen to `out`. Returns what it saw.
+ */
+async function watchTheEnding(world, out) {
+  const { page } = world;
+  const first = await page.evaluate(() => window.__flightDebug.state().ending);
+  const paused = await pauseAndResume(world);
+  let state = await page.evaluate(() => window.__flightDebug.state());
+  let partWay = false;
+  let shown = false;
+  for (let i = 0; i < 40 && !state.ending.storyStop; i++) {
+    state = await page.evaluate(() => window.__flightDebug.step(0.5));
+    partWay ||= state.ending.back > 0.05 && state.ending.back < 0.95;
+    if (!shown && state.ending.rise > 0.5) {
+      shown = true;
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await world.shot(out);
+    }
+  }
+  return { first, paused, partWay, back: state.ending.back, storyStop: state.ending.storyStop, risen: shown };
 }
 
 /** Give up after this much game time. */
@@ -523,6 +578,8 @@ export async function flyHome(
   let windUpShown = false;
   const arms = watchWeapons(world, { touch, weapon });
   const cards = [];
+  // Esc in the fight (#244), once the camera's side-on.
+  let pausedSideOn = null;
   let state = await page.evaluate(() => window.__flightDebug.state());
   for (let t = 0; t < max && state.phase !== 'cleared'; t += 0.1) {
     downs += await tryAgainIfDowned(page, state);
@@ -541,6 +598,8 @@ export async function flyHome(
     if (!windUpShown) windUpShown = await lookForWindUp(world, state, windUp);
     await snapKnockOut(world, state, snaps);
     await snapMothership(world, state, fightSnaps);
+    if (pausedSideOn === null && state.mothership && state.side === 1 && state.phase === 'flying')
+      pausedSideOn = await pauseAndResume(world);
     await arms.note(state);
     state = await steer(page, wayToNearest(state), state);
   }
@@ -560,7 +619,8 @@ export async function flyHome(
     weapons: arms.most,
     switched: arms.switched,
     weaponShown: arms.shown && !!weapon,
-    gentle: state.gentle
+    gentle: state.gentle,
+    pausedSideOn
   };
 }
 
@@ -579,6 +639,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       }
     });
     await sitInThePilotSeat(world);
+    // Esc as it starts (#244): the pause card, the clock held, Keep going.
+    const pausedFlying = await pauseAndResume(world);
     const start = await world.page.evaluate(() => window.__flightDebug.state());
     const canvases = await world.page.getByTestId('real-world').locator('canvas').count();
     const temp = process.env.TEMP ?? process.env.TMPDIR ?? '/tmp';
@@ -603,8 +665,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const flown = await flyHome(world, { touch, grey, meter, knockOut, bubble, windUp, weapon, results, fight });
     const { state, downs, waves, stages, cards, most, picked, dropped, greyed, meterShown, windUpShown, gentle } =
       flown;
-    // The story beat, then the card.
-    if (state.phase === 'cleared') await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
+    // The ending (#244): the camera pulls back, Earth rises, then the story stop's card.
+    const earthShot = path.join(temp, 'flight-earth-rising.jpg');
+    const ending = state.phase === 'cleared' ? await watchTheEnding(world, earthShot) : null;
+    if (ending?.storyStop) await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
     const out = path.join(temp, 'flight-smoke.jpg');
     await world.shot(out);
     // Named, so a failed run says which part failed.
@@ -612,6 +676,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       flying: start.phase === 'flying',
       oneCanvas: canvases === 1,
       cleared: state.phase === 'cleared',
+      // Earth in view (#244): the camera pulled all the way back (part way at first, cutting under reduced
+      // motion), Earth risen, the story stop reached, and Esc paused it cleanly on the way.
+      earthInView: ending?.storyStop === 'earthInView',
+      pulledBack: ending?.back === 1 && (reduced ? ending.first.back === 1 && !ending.partWay : ending.partWay),
+      earthRose: !!ending?.risen,
+      // Esc pauses and resumes cleanly (#244): flying, side-on in the mothership's fight, and in the ending.
+      pausedFlying,
+      pausedSideOn: flown.pausedSideOn === true,
+      pausedEnding: !!ending?.paused,
       // Every stage in order, a results card after each but the last, stats only (#280).
       stages: stages.join() === '0,1,2,3',
       resultsCards: cards.length === 3,
@@ -686,6 +759,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         weapon: flown.weaponShown ? weapon : null,
         results: cards.length ? results : null,
         mothership: fight,
+        ending,
+        earth: ending?.risen ? earthShot : null,
         powerUps: [powerUpShot, powerUpGrey]
       })
     );
