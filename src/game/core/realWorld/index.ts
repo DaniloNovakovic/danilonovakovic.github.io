@@ -93,7 +93,6 @@ export { ARMOURY_CAMERA, BRIDGE_AREA, DECK_ESCAPE, SHIP_DECK, SHIP_DECK_DROP } f
 export {
   clarity,
   lightAt,
-  visibility,
   visibilityAt,
   SIGHT,
   sightFan,
