@@ -11,9 +11,10 @@ import {
   PANE_HALF,
   LAB_ROOM,
   REAL_WORLD_CELL,
-  REAL_WORLD_PLAYER_RADIUS
+  REAL_WORLD_PLAYER_RADIUS,
+  REAL_WORLD_WALK_SPEED
 } from './labRoom';
-import { stepWalker, type Walker, type WalkInput } from './walker';
+import { REAL_WORLD_CROUCH_SPEED, stepWalker, type Walker, type WalkInput } from './walker';
 
 function walk(from: Walker, input: WalkInput, seconds: number): Walker {
   let walker = from;
@@ -183,5 +184,15 @@ describe('stepWalker', () => {
     const straight = walk(start(), { forward: 1, strafe: 0, yaw: EAST }, 0.3);
     const diagonal = walk(start(), { forward: 1, strafe: 1, yaw: EAST }, 0.3);
     expect(Math.hypot(diagonal.vx, diagonal.vz)).toBeCloseTo(Math.hypot(straight.vx, straight.vz), 5);
+  });
+
+  it('walks slower crouched (#304), and stays crouched until told otherwise', () => {
+    const east = { forward: 1, strafe: 0, yaw: EAST };
+    const standing = walk(start(), east, 1);
+    const crouched = walk({ ...start(), crouched: true }, east, 1);
+    expect(crouched.crouched).toBe(true);
+    expect(Math.hypot(crouched.vx, crouched.vz)).toBeCloseTo(REAL_WORLD_CROUCH_SPEED, 1);
+    expect(Math.hypot(standing.vx, standing.vz)).toBeCloseTo(REAL_WORLD_WALK_SPEED, 1);
+    expect(crouched.x - start().x).toBeLessThan((standing.x - start().x) * 0.6);
   });
 });

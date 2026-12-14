@@ -90,7 +90,7 @@ import {
 } from './guardBehaviour';
 import { alarmOrders, type AlarmOrder } from './alarmResponse';
 import { liftTripOf, liftTripWalking, liftWants, startLiftTrip, stepLiftTrip, type FloorWalk } from './guardLift';
-import { noticeRate, underAlarm } from './stealth';
+import { noticeRate, underAlarm, type Seen } from './stealth';
 import type { Noise } from './throwables';
 
 /**
@@ -890,7 +890,8 @@ export function checkpointAt(plan: EscapePlan, current: number, player: CellCent
 
 /**
  * One frame on the deck: the drones roll (and open the doors), the lift runs
- * (#232), the aliens look for `player` (null: not on the deck) and listen for
+ * (#232), the aliens look for `player` (null: not on the deck; crouched, he's
+ * harder to make out, #304) and listen for
  * `noises` (things Danilo threw clattering down), checkpoints are passed, and
  * maybe one of them has caught you. Then it all holds still until `retry`; sat
  * in the pilot seat, it holds still for good. `upstairs`: where Danilo is on
@@ -899,10 +900,10 @@ export function checkpointAt(plan: EscapePlan, current: number, player: CellCent
 export function stepEscape(
   given: EscapePlan,
   escape: Escape,
-  player: CellCenter | null,
+  player: Seen | null,
   dt: number,
   noises: readonly Noise[] = [],
-  upstairs: CellCenter | null = null
+  upstairs: Seen | null = null
 ): Escape {
   if (escape.caught || escape.storyStop) return escape;
   const lifted = stepLiftAndErrand(given, escape, player, upstairs, dt);
@@ -985,8 +986,8 @@ const stepAnyBreak = (plan: EscapePlan, escape: Escape, guards: Guard[], doorOpe
 
 /** Where Danilo is this frame: on the deck, or upstairs on the research floor (each null if not there). */
 interface Whereabouts {
-  player: CellCenter | null;
-  upstairs: CellCenter | null;
+  player: Seen | null;
+  upstairs: Seen | null;
 }
 
 /** One frame of the deck itself, and the research floor's cameras: everything `stepEscape` does but the lift. */
@@ -1287,7 +1288,7 @@ function stepRide(
   plan: EscapePlan,
   escape: Escape,
   i: number,
-  player: CellCenter | null,
+  player: Seen | null,
   floors: Readonly<Record<Floor, FloorWalk>>,
   dt: number
 ): Guard {
@@ -1314,7 +1315,7 @@ function stepTask(
   plan: EscapePlan,
   escape: Escape,
   i: number,
-  player: CellCenter | null,
+  player: Seen | null,
   doorsOpen: boolean,
   dt: number
 ): { guard: Guard; raised: RaisedAt | null } {

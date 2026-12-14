@@ -1,7 +1,7 @@
 import type { CellCenter, RealWorldRoom } from './labRoom';
 import { yawTowards } from './patrol';
 import { startSearch, type Guard } from './guardBehaviour';
-import { hasLineOfFire, noticeRate, type GuardKind } from './stealth';
+import { hasLineOfFire, noticeRate, type GuardKind, type Seen } from './stealth';
 
 /**
  * Armed aliens shoot back (#186). Once Danilo has the blaster, a full "!"
@@ -57,7 +57,7 @@ export function stepFight(
   room: RealWorldRoom,
   kind: GuardKind,
   guard: Guard,
-  player: CellCenter | null,
+  player: Seen | null,
   doorsOpen: boolean,
   dt: number,
   sight = 1
