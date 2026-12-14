@@ -21,7 +21,7 @@
     "check": "pnpm lint && pnpm format:check && pnpm docs:check && pnpm typecheck && pnpm fallow:audit && pnpm test",
     "fallow": "fallow",
     "fallow:health": "fallow health --report-only",
-    "fallow:audit": "git fetch --quiet origin main || echo offline: auditing against the last fetched origin/main && fallow audit --changed-since origin/main --fail-on-issues",
+    "fallow:audit": "(git fetch --quiet origin main || echo offline: auditing against the last fetched origin/main) && fallow audit --changed-since origin/main --fail-on-issues",
     "fallow:ci": "fallow audit --changed-since origin/main --fail-on-issues",
     "fallow:baseline": "fallow dead-code --save-baseline fallow-baselines/dead-code.json --quiet; fallow health --save-baseline fallow-baselines/health.json --quiet; fallow dupes --save-baseline fallow-baselines/dupes.json --quiet",
     "test": "vitest run",
