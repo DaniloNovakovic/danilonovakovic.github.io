@@ -43,3 +43,9 @@ the sketchbook's ink comes back inverted. Full rationale in `out-of-bounds.md`
   shadow (the paper-cutout rule, inverted).
 - Extending it (landmarks, the mothership): model in greys from `INK_TONES`,
   let the pen do the shading; add colour only if it can hurt you.
+- The mothership (#243, `flight/mothershipMeshes.ts`, `MOTHERSHIP_STYLE`): a
+  hatched saucer (cross dome disc, strokes wings, bare rims), spines and a glass
+  gallery with the insect crew, the hangar a bare mouth with a cream rim; its
+  emitters the only colour, tractor pink with a halo, and its beams drawn exactly
+  as wide as what hits (no haze: a glow wider than the hit would lie). Seen
+  side-on for its fight.

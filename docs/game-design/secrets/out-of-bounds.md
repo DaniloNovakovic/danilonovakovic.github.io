@@ -1045,12 +1045,12 @@ power-ups and the boss are our own.
 laid out in four stages, each with its own set-piece at the end, harder fire
 than the last, and a new weapon on offer:
 
-| Stage | Name              | Waves (the last is the set-piece)                                                                                           | Weapon on offer   | Fire pace (often × fast) |
-| ----- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------ |
-| 1     | Leaving the ship  | the drone sweep; **the formation** (the fled crew's pods drift by here)                                                     | mop sweep         | 1 × 1                    |
-| 2     | The wreck field   | a longer, faster sweep (14 drones); the searchlights; **the carrier** (mid-boss)                                            | searchlight lance | 1.15 × 1.05              |
-| 3     | The relay station | its gun line (a 6 × 2 grid docked and still, throwing spiky walls with a gap, no dives); **the core**                       | coffee drip       | 1.25 × 1.1               |
-| 4     | The mothership    | its escorts: a sweep of 16, a wider and tougher formation, four searchlights; then **the mothership** (#243, not built yet) | none: level-ups   | 1.4 × 1.2                |
+| Stage | Name              | Waves (the last is the set-piece)                                                                            | Weapon on offer   | Fire pace (often × fast) |
+| ----- | ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------- | ------------------------ |
+| 1     | Leaving the ship  | the drone sweep; **the formation** (the fled crew's pods drift by here)                                      | mop sweep         | 1 × 1                    |
+| 2     | The wreck field   | a longer, faster sweep (14 drones); the searchlights; **the carrier** (mid-boss)                             | searchlight lance | 1.15 × 1.05              |
+| 3     | The relay station | its gun line (a 6 × 2 grid docked and still, throwing spiky walls with a gap, no dives); **the core**        | coffee drip       | 1.25 × 1.1               |
+| 4     | The mothership    | its escorts: a sweep of 16, a wider and tougher formation, four searchlights; then **the mothership** (#243) | none: level-ups   | 1.4 × 1.2                |
 
 - **The carrier** (stage 2's mid-boss): a long hatched hull across the far
   end, drifting side to side, with a dark hangar mouth facing Danilo. It
@@ -1063,12 +1063,16 @@ than the last, and a new weapon on offer:
 - **The core** (stage 3's set-piece): a turning hatched sphere in a ring,
   a red eye facing Danilo, 100 hits. Uncrewed (no bubble). It fires spiky
   walls with a gap, the pink ring, the spiral and the seeker.
+- **The mothership** (stage 4's set-piece, the run's last fight; #243, built
+  2026-12-14 in #274's pen; details under "The mothership" below).
 - **A results card between stages**: knock-outs, hits taken and weapons found
   (picked up, a level up included). Stats only: **no score** on it (the score
   stays at the top right, from #277's pop numbers). "Fly on: _next stage_"
   starts the next one.
 - **A checkpoint at each stage's start**: downed, Try again starts the stage
-  over, with the score and weapons Danilo had as it began.
+  over, with the score and weapons Danilo had as it began. The mothership's
+  fight is a checkpoint of its own (a wave marked `fight` in the plan):
+  downed in it, Try again starts the fight over, not the escorts.
 - **A weapon on offer each stage** (#278): every weapon drop in a stage is its
   weapon until Danilo has it (missed, it comes again), then level-ups of what
   he has, in turn.
@@ -1109,7 +1113,8 @@ than the last, and a new weapon on offer:
     that a pen haze of loose strokes dims the far end (by at most 45%, never
     hiding anything), and the searchlights' cones see only 0.65 times as far,
     so low in the band their cones can't reach him: the nebula is cover too.
-  - Gravity wells and minefields were cut. No hazard fights a set-piece.
+  - Gravity wells and minefields were cut. No hazard fights a set-piece: the
+    mothership parts the nebula as it comes (a `fight` wave has no hazard).
   - **Motion**: landmarks pass on the stage's own clock (`Flight.stageT`),
     slower the deeper they are; under reduced motion everything in the
     backdrop passes at 0.3 times the speed, the end cuts to Earth instead of
@@ -1149,11 +1154,63 @@ again start without any.
 pod-shaped hangar and sweeps **tractor beams** across the field. You shoot
 out its beam emitters, never the hull, while it launches small waves and
 scoops up the bubbles. When every emitter is dark it gives up and turns
-away. **Earth rises into view**, and the "To be continued." card comes up.
+away. **Earth rises into view** (#244, next), and the "To be continued." card comes up.
+
+As built (#243, 2026-12-14; rules in `core/realWorld/flight/mothership.ts`,
+numbers in `plan.mothership`, drawn by `flight/flightMothership.ts` and
+`flight/mothershipMeshes.ts`):
+
+- **It comes on after the escorts** as stage 4's last wave, a fight of its
+  own: the camera swings round to side-on as it flies in (4 s), and the
+  nebula parts. Downed, Try again starts the fight over.
+- **The look** (#274's pen): a wide hatched saucer, a dome with spines and a
+  glass gallery where three of the insect crew look out, a wing either side;
+  the pod-shaped hangar's dark mouth under the dome with a cream rim. Four
+  **beam emitters** hang under the hull, glowing the tractor pink (the
+  searchlights' and the deck cameras'), with a soft halo: the brightest
+  thing on it, so what to shoot reads at a glance. Colour only where it can
+  hurt: the emitters and their beams.
+- **Emitters, not hull.** Each emitter takes 30 hits; a ring of eight beads
+  round it goes dark a few at a time as it's worn (no health bar), and it
+  flashes white as it's struck. Shot out, it goes dark (1500 points, a
+  hit-stop, a crash) and its beam with it. A shot on the hull (the dome, the
+  wings, the hangar) is spent there and does nothing: a little cream tick
+  and a dull click say so.
+- **Its beams** go round a cycle: for 1.4 s they **show where they'll come**
+  (a thin pink line straight down from each lit emitter, a rising hum, no
+  harm), then they're **on** for 6 s, every lit beam sweeping together
+  either side and back (0.3 rad, the other way first every other time
+  round), a comb with lanes between its teeth (about 3.3 m apart); then
+  **off** for 6 s. A beam that touches Danilo is a hit, and pulls him 2.5 m
+  up the field over a second. A beam is drawn exactly as wide as what hits.
+  A test checks there's always a lane at least `fire.lane` wide at every row
+  of his band at every moment, and that the beams cross his band slower than
+  he flies, so a lane can be kept.
+- **Between beams**, a **small wave**: three small crewed saucers out of the
+  hangar, half a second apart, each diving at where Danilo was (spread
+  2.5 m across). A shot pops one and its pilot bubbles off; one that reaches
+  him is a hit.
+- **The hangar scoops** in (over about a second) the bubbles that drift
+  within 10 m of it, and the fled crew's pods, which drift across during the
+  fight if they fled in OB4: it wants them all back. A callback, never a threat.
+- **Every emitter dark**, it gives up: its small wave pops, it comes about
+  and climbs off up the field over 3 s, the crew slumped in the gallery; then
+  the story stop. The card: "The last emitter gutters out. The mothership
+  comes about, slow and heavy, and lets you go…"
+- **Fair and readable**: no bullet patterns of its own (the beams and the
+  small waves are the fight), nothing flashes, the halos don't breathe under
+  reduced motion.
+- **Dev**: `?mode=interactive&oob=flight&stage=4` starts at stage 4;
+  `__flightDebug.skipTo('mothership')` skips the escorts, and `state().mothership`
+  reads the fight (emitters, beams' cycle, the small wave, pods scooped).
+  Storybook: Real World/Flight's flat plan, side-on, with the beams drawn
+  (showing, on, and between beams with a small wave out and pods scooped).
+  The scripted pilot in the tests fights it out in about a minute.
 
 **Getting hit.** OB4's rules: about 3 hits, shown as the blue fuzz at the
 screen edges, refilling while unhit. Downed means the tractor beam takes
-you, then "Try again" from the start of the current stage, its checkpoint (#280).
+you, then "Try again" from the start of the current stage, its checkpoint (#280),
+or in the mothership's fight, from the fight's start (#243).
 As built (#279): after a hit, a second of grace (nothing else lands), and
 never more than one hit a frame, so a burst can't take all three at once.
 
@@ -1198,7 +1255,11 @@ with rounds, spin, a gap, homing). Who fires what:
 (NieR-inspired): **tilted top-down** (about 60° down, a little behind the
 ship) for the waves, **side-on** for the mothership, a slow **pull back** for
 Earth in view. Under reduced motion it cuts instead of swinging. It works in
-portrait and landscape.
+portrait and landscape. As built (#243): as the mothership flies in, the
+camera swings round over 2.5 s to the field's side, about 35° down, so up the
+field runs left to right (Danilo on the left, the mothership on the right);
+the keys and a drag follow the view (up and down the screen steer across
+the field), and a hit's jolt rolls about the view either way.
 
 **Controls and comfort.** Desktop: WASD or the arrow keys to move. Touch: drag
 anywhere to steer (relative, so the thumb never covers the ship). Reduced
@@ -1228,7 +1289,7 @@ few frames (a hit-stop: 35 ms a drone, 60 a saucer, 90 a searchlight, 250–300 
 into chunky inked debris with a shock ring and a white spark, shakes the view
 a little, plays a layered sound (a thump, a crunch, the sputter, the bubble's
 bloop) and pops its points where it went, toward a score at the top right
-(100, 250, 500; 3000 the carrier, 4000 the core). The core says what happened, as events (`debris`, `hitStop`,
+(100, 250, 500; 3000 the carrier, 4000 the core; 1500 each of the mothership's emitters). The core says what happened, as events (`debris`, `hitStop`,
 `scored`); the renderer only draws them. Under reduced motion: no flash, spark
 or shake, and the hit-stop is at most 30 ms. Try again goes back to the score
 at the checkpoint (the stage's start, #280). **Bubbles read as pilots, not ships:** half a saucer's
