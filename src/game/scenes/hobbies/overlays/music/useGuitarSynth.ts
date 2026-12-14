@@ -193,14 +193,15 @@ export function useGuitarSynth() {
     [bufferFor, cacheFor, dampVoice]
   );
 
+  /** `at` is a time on the audio clock to schedule the note for (a song, #318); now when absent. */
   const pluck = useCallback(
-    (spec: GuitarStringSpec, velocity = 1, expression?: StringExpression) => {
+    (spec: GuitarStringSpec, velocity = 1, expression?: StringExpression, at?: number) => {
       const context = getAudio();
       if (!context) return;
       pluckAt(
         context,
         spec,
-        context.currentTime,
+        Math.max(context.currentTime, at ?? 0),
         velocity,
         resolvePluckFret(expression?.fret),
         expression?.palm ?? false,
@@ -210,12 +211,12 @@ export function useGuitarSynth() {
     [getAudio, pluckAt]
   );
 
-  /** Rake the current shape on the audio clock. Down starts on the low E. */
+  /** Rake the current shape on the audio clock, now or `at` (a song, #318). Down starts on the low E. */
   const strumShape = useCallback(
-    (frets: readonly (number | null)[], direction: StrumDirection, palm: boolean, short = false) => {
+    (frets: readonly (number | null)[], direction: StrumDirection, palm: boolean, short = false, at?: number) => {
       const context = getAudio();
       if (!context) return;
-      const start = context.currentTime + 0.012;
+      const start = Math.max(context.currentTime, at ?? 0) + 0.012;
       const order = direction === 'down' ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
       order.forEach((index, step) => {
         const spec = GUITAR_STRINGS[index];
@@ -283,5 +284,15 @@ export function useGuitarSynth() {
     [dampVoice, getAudio, pluckAt]
   );
 
-  return { pluck, strumShape, holdChord, glide, pluckLowest };
+  /** Damp every string now, and any note scheduled ahead (Skip in a song, #318). */
+  const silence = useCallback(() => {
+    const context = getAudio();
+    if (!context) return;
+    for (const number of [...voicesRef.current.keys()]) dampVoice(number, context.currentTime);
+  }, [dampVoice, getAudio]);
+
+  /** The audio clock now, to schedule a song against (#318); null without Web Audio. */
+  const audioNow = useCallback(() => getAudio()?.currentTime ?? null, [getAudio]);
+
+  return { pluck, strumShape, holdChord, glide, pluckLowest, silence, audioNow };
 }

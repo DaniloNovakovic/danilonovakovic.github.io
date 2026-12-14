@@ -69,7 +69,7 @@ describe('RealWorldTakeover', () => {
 
   it('loads the real world into the page and frees it on unmount', async () => {
     withWebGL(true);
-    const { unmount } = render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+    const { unmount } = render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
     expect(screen.getByText(/opening your eyes/i)).toBeTruthy();
 
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalledTimes(1));
@@ -84,7 +84,7 @@ describe('RealWorldTakeover', () => {
 
   it('pauses behind a card, and the click keeps going', async () => {
     withWebGL(true);
-    render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+    render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
     act(() => realWorld.callbacks().onPausedChange(true));
@@ -100,7 +100,7 @@ describe('RealWorldTakeover', () => {
   // Every card that stops the game needs its own button: pause is off once it has stopped, and touch has no other way on.
   it('once caught, the card offers a way on', async () => {
     withWebGL(true);
-    render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+    render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
     await waitFor(() => expect(realWorld.boot).toHaveBeenCalled());
 
     act(() => realWorld.callbacks().onCaught());
@@ -110,7 +110,7 @@ describe('RealWorldTakeover', () => {
   describe('the pilot seat swaps the ship for the flight home', () => {
     it('disposes the ship before the flight boots, and hands the flight what the ship passed on', async () => {
       withWebGL(true);
-      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
       await sitInThePilotSeat();
 
       // One boot owns the GPU at a time: the ship's WebGL context is gone before the flight makes its own.
@@ -126,7 +126,7 @@ describe('RealWorldTakeover', () => {
 
     it('holds the loading card over the swap, not the ship’s hint over an empty view', async () => {
       withWebGL(true);
-      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
       await waitFor(() => expect(screen.getByText(/wasd to walk/i)).toBeTruthy());
 
       act(() => realWorld.callbacks().onStoryStop('pilotSeat', HANDED_OVER));
@@ -139,7 +139,7 @@ describe('RealWorldTakeover', () => {
 
     it('steers by drag or keys in the flight, with no crosshair, and frees it on unmount', async () => {
       withWebGL(true);
-      const { unmount } = render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      const { unmount } = render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
       await sitInThePilotSeat();
 
       expect(screen.getByText(/to steer/i)).toBeTruthy();
@@ -149,7 +149,7 @@ describe('RealWorldTakeover', () => {
 
     it('downed in the flight, Try again restarts the stage (its checkpoint, #280)', async () => {
       withWebGL(true);
-      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
       await sitInThePilotSeat();
 
       act(() => flight.callbacks().onDowned());
@@ -161,7 +161,7 @@ describe('RealWorldTakeover', () => {
 
     it('downed in the flight, the gentler fire is offered once, and stays on (#279)', async () => {
       withWebGL(true);
-      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
       await sitInThePilotSeat();
 
       act(() => flight.callbacks().onDowned());
@@ -173,7 +173,7 @@ describe('RealWorldTakeover', () => {
 
     it('a stage done, its results card shows stats only (no score), and flies on to the next (#280)', async () => {
       withWebGL(true);
-      render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+      render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
       await sitInThePilotSeat();
 
       act(() =>
@@ -193,23 +193,29 @@ describe('RealWorldTakeover', () => {
       expect(screen.queryByText(/clear\./i)).toBeNull();
     });
 
-    it('Earth in view is the story stop (#244): to be continued, and the way back', async () => {
+    it('Earth in view (#244) fades to warm white and hands over to the homecoming (#318)', async () => {
       withWebGL(true);
       const onGiveUp = vi.fn();
-      render(<RealWorldTakeover onGiveUp={onGiveUp} />);
+      const onHomecoming = vi.fn();
+      render(<RealWorldTakeover onGiveUp={onGiveUp} onHomecoming={onHomecoming} />);
       await sitInThePilotSeat();
 
       act(() => flight.callbacks().onStoryStop('earthInView'));
-      expect(screen.getByRole('alert').textContent).toMatch(/to be continued/i);
-      await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
-      expect(onGiveUp).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('fade-to-white')).toBeTruthy();
+      // No card and no way back: it's going home. A pause on the way doesn't stop it.
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => flight.callbacks().onPausedChange(true));
+      expect(screen.queryByText(/click to keep going/i)).toBeNull();
+      expect(onHomecoming).not.toHaveBeenCalled();
+      await waitFor(() => expect(onHomecoming).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(onGiveUp).not.toHaveBeenCalled();
     });
   });
 
   it('without WebGL, says so and offers the only way back', async () => {
     withWebGL(false);
     const onGiveUp = vi.fn();
-    render(<RealWorldTakeover onGiveUp={onGiveUp} />);
+    render(<RealWorldTakeover onGiveUp={onGiveUp} onHomecoming={vi.fn()} />);
 
     expect(screen.getByRole('alert').textContent).toMatch(/webgl/i);
     expect(realWorld.boot).not.toHaveBeenCalled();
@@ -222,7 +228,7 @@ describe('RealWorldTakeover', () => {
     const exitFullscreen = vi.fn(() => Promise.resolve());
     Object.defineProperty(document, 'fullscreenElement', { value: document.documentElement, configurable: true });
     Object.defineProperty(document, 'exitFullscreen', { value: exitFullscreen, configurable: true });
-    render(<RealWorldTakeover onGiveUp={vi.fn()} />);
+    render(<RealWorldTakeover onGiveUp={vi.fn()} onHomecoming={vi.fn()} />);
 
     await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
     expect(exitFullscreen).toHaveBeenCalledTimes(1);

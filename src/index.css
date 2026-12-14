@@ -170,3 +170,47 @@ html.screen-destroyer-active canvas {
     }
   }
 }
+
+/*
+ * The homecoming (OB6, #318): the porch sways, barely, like time not quite
+ * moving, and the fireflies glow and fade. Reduced motion: neither (the
+ * component also drops the sway class). Fades are opacity only.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .homecoming-sway {
+    animation: homecoming-sway 14s ease-in-out infinite alternate;
+  }
+  .homecoming-fireflies circle {
+    animation: homecoming-firefly 5s ease-in-out infinite alternate;
+  }
+  .homecoming-fireflies circle:nth-child(2n) {
+    animation-delay: -2.5s;
+  }
+}
+
+@keyframes homecoming-sway {
+  from {
+    transform: scale(1.04) translate(-0.5%, 0.2%) rotate(-0.25deg);
+  }
+  to {
+    transform: scale(1.04) translate(0.5%, -0.2%) rotate(0.25deg);
+  }
+}
+
+@keyframes homecoming-firefly {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes homecoming-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

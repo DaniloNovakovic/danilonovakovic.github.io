@@ -19,7 +19,7 @@ import { placeNextSceneStart } from '@/game/sharedSceneRuntime/sceneResumePolicy
  */
 const OUT_OF_BOUNDS_CHECKPOINT_PARAM = 'oob';
 
-export type OutOfBoundsCheckpointId = 'pickup' | 'street' | 'destroyer' | 'screen' | 'unplugged' | 'flight';
+export type OutOfBoundsCheckpointId = 'pickup' | 'street' | 'destroyer' | 'screen' | 'unplugged' | 'flight' | 'home';
 
 export interface OutOfBoundsCheckpoint {
   id: OutOfBoundsCheckpointId;
@@ -29,7 +29,7 @@ export interface OutOfBoundsCheckpoint {
   /** Smashes that moved it on: the chick (1), then every one on the page. */
   smashes: number;
   /** Past Wake up, which stage of the real world to wake into (`rw=`, read by the takeover); the ship when absent. */
-  realWorld?: 'flight';
+  realWorld?: 'flight' | 'home';
 }
 
 /** The chick, then this many smashes on the page. */
@@ -88,6 +88,15 @@ export const OUT_OF_BOUNDS_CHECKPOINTS: readonly OutOfBoundsCheckpoint[] = [
     ownsDebuggingTools: true,
     smashes: afterTheChick(SCREEN_DESTROYER_TOTAL_HITS),
     realWorld: 'flight'
+  },
+  {
+    // Black, and Wake up goes straight to the homecoming (OB6, #318): the porch at dusk.
+    id: 'home',
+    sceneId: OVERWORLD_SCENE_ID,
+    start: STREET_START,
+    ownsDebuggingTools: true,
+    smashes: afterTheChick(SCREEN_DESTROYER_TOTAL_HITS),
+    realWorld: 'home'
   }
 ];
 

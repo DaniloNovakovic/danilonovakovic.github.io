@@ -176,7 +176,7 @@ export const SONG_SECONDS = BARS.length * BAR + RING_OUT;
 
 export type SongEvent =
   | { at: number; kind: 'pluck'; string: number; fret: number; velocity: number }
-  | { at: number; kind: 'strum'; frets: Frets; velocity: number };
+  | { at: number; kind: 'strum'; frets: Frets };
 
 /** The melody sits on the high E string: one string, so each note stops the one before, legato. */
 const MELODY_STRING = 0;
@@ -233,7 +233,7 @@ export function songEvents(): SongEvent[] {
     const start = index * BAR;
     const isLast = index === BARS.length - 1;
     // The last bar is one slow, soft strum of the home chord, left to ring.
-    if (isLast) return [{ at: start, kind: 'strum', frets: CHORDS.G.frets, velocity: 0.7 } satisfies SongEvent];
+    if (isLast) return [{ at: start, kind: 'strum', frets: CHORDS.G.frets } satisfies SongEvent];
     return [...pickedBar(bar, start), ...melodyBar(MELODY[index - INTRO_BARS] ?? [], start)];
   });
   return events.sort((a, b) => a.at - b.at);

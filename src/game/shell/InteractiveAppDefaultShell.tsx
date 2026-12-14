@@ -15,8 +15,9 @@ import type { InteractiveAppShellState } from './useInteractiveAppShell';
 import { shellDamage } from './screenDestroyerShell';
 import { ScreenDestroyerCard } from './ScreenDestroyerCard';
 import { UnpluggedHandOff } from './UnpluggedHandOff';
+import { HomecomingHandOff } from './HomecomingHandOff';
 import { RealWorldTakeover } from './RealWorldTakeover';
-import { requestFullscreenQuietly } from './realWorldBrowser';
+import { devHome, requestFullscreenQuietly } from './realWorldBrowser';
 
 interface InteractiveAppDefaultShellProps {
   shell: InteractiveAppShellState;
@@ -207,7 +208,13 @@ function ShellFooter({ showSceneUiStatus, hint }: { showSceneUiStatus: boolean; 
   );
 }
 
-/** Out of Bounds (#164): the screen shattered into black, then (on Wake up) the real world. */
+/** Dev only: `?rw=home` (which `?oob=home` leaves behind) wakes straight into the homecoming. */
+const startsAtHome = () => import.meta.env.DEV && devHome(window.location.search);
+
+/**
+ * Out of Bounds (#164): the screen shattered into black, then (on Wake up) the
+ * real world, and from its last story stop the homecoming (#318).
+ */
 function PastThePage({
   blackout,
   awake,
@@ -221,6 +228,8 @@ function PastThePage({
   onGiveUp: () => void;
   cracks: readonly ScreenCrack[];
 }) {
-  if (awake) return <RealWorldTakeover onGiveUp={onGiveUp} />;
+  const [home, setHome] = useState(startsAtHome);
+  if (awake && home) return <HomecomingHandOff onHome={onGiveUp} />;
+  if (awake) return <RealWorldTakeover onGiveUp={onGiveUp} onHomecoming={() => setHome(true)} />;
   return blackout ? <UnpluggedHandOff onWakeUp={onWakeUp} cracks={cracks} /> : null;
 }
