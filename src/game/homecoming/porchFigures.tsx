@@ -83,6 +83,23 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
       {/* The guitar's body on his right, a curve of it past his hip. */}
       <Lit id="hc-guitar" d="M720 616 C752 612 772 636 770 668 C768 698 752 718 724 720 Z" paint={WOOD} shade={8} />
       <Lit id="hc-jeans" d="M648 708 L738 708 L748 726 L638 726 Z" paint={JEANS} shade={10} />
+      {/* Its long neck, out to his left and about 25° up, the headstock and its pegs out in the open. */}
+      <Lit id="hc-guitar-neck" d="M692 670 L561 608 L556 618 L688 679 Z" paint={NECK_WOOD} shade={3} rim={2} />
+      <Lit
+        id="hc-headstock"
+        d="M562 607 L549 600 Q543 601 544 607 L547 614 L557 619 Z"
+        paint={NECK_WOOD}
+        shade={4}
+        rim={2}
+      />
+      <g fill="#e9c896">
+        <circle cx={560} cy={603} r={2} />
+        <circle cx={554.5} cy={600} r={2} />
+        <circle cx={549} cy={597} r={2} />
+        <circle cx={557.5} cy={623.5} r={2} />
+        <circle cx={552} cy={620.5} r={2} />
+        <circle cx={546.5} cy={617.5} r={2} />
+      </g>
       {/* His back: broad shoulders, a narrower waist, rounded forward over the guitar. */}
       <Lit
         id="hc-sweater"
@@ -92,41 +109,26 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
         rim={4}
       />
       <Lit id="hc-his-right-arm" d={strumArm} paint={SWEATER} shade={7} />
-      {/* His left arm: out and down to an elbow held off his side, back up to the neck; sky shows between arm and body. */}
-      <Lit
-        id="hc-his-upper-arm"
-        d="M654 562 C638 560 624 566 619 576 L569 654 C561 668 569 684 585 682 C591 681 594 677 596 673 L648 592 Z"
-        paint={SWEATER}
-        shade={10}
-        rim={3}
-      />
+      {/* His left arm, back to front: the forearm and hand round the neck (out past the elbow), then the upper arm over them, down from the shoulder to the elbow. */}
       <Lit
         id="hc-his-forearm"
-        d="M571 662 L604 630 L622 646 L592 678 C584 686 564 676 571 662 Z"
+        d="M601 670 L579 629 L595 619 L621 658 C618 670 607 674 601 670 Z"
         paint={SWEATER}
         shade={6}
       />
-      {/* Its long neck, out to his left and about 25° up, the headstock and its pegs out in the open. Drawn over his sleeve and under his hand, so the hand grips it. */}
-      <Lit id="hc-guitar-neck" d="M649 650 L561 608 L556 618 L649 661 Z" paint={NECK_WOOD} shade={3} rim={2} />
-      <Lit
-        id="hc-headstock"
-        d="M562 607 L549 600 Q543 601 544 607 L547 614 L557 619 Z"
-        paint={NECK_WOOD}
-        shade={4}
-        rim={2}
-      />
-      <g fill="#e9c896">
-        <circle cx={557} cy={601} r={2.4} />
-        <circle cx={550} cy={597} r={2.4} />
-        <circle cx={555} cy={622} r={2.4} />
-        <circle cx={548} cy={618} r={2.4} />
-      </g>
       <Lit
         id="hc-his-left-hand"
-        d="M604 638 C604 628 612 624 620 626 C628 628 630 638 626 646 C622 652 608 650 604 638 Z"
+        d="M574 620 C574 610 582 606 590 608 C598 610 600 620 596 628 C592 634 578 632 574 620 Z"
         paint={SKIN}
         shade={4}
         rim={2}
+      />
+      <Lit
+        id="hc-his-upper-arm"
+        d="M633 562 C641 555 653 559 658 570 L624 664 C620 676 603 676 601 662 Z"
+        paint={SWEATER}
+        shade={10}
+        rim={3}
       />
       {/* A short, strong neck and a head tipped down toward the fretboard. */}
       <Lit id="hc-his-neck" d="M675 526 L705 526 L712 556 L668 556 Z" paint={SKIN} shade={7} rim={2} />
