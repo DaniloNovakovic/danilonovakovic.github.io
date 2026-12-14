@@ -2,8 +2,8 @@
  * The three on the porch step (#318, repainted in #323), seen from behind as
  * they watch the sun go down: a picture book's soft flat shapes, no outlines
  * and no faces. Each shape is a flat colour with a coloured shadow on the side
- * away from the sun and a thin warm rim on the side facing it (`Lit`). Small
- * heads, long necks and backs: grown-ups, not cartoons. Nobody is named.
+ * away from the sun and a thin warm rim on the side facing it (`Lit`). Adult
+ * proportions: grown-ups, not cartoons. Nobody is named.
  */
 
 interface Paint {
@@ -65,76 +65,92 @@ function Lit({
 }
 
 /**
- * Him, on the step with the guitar across his lap: from behind, its neck
- * reaches out past his left side, his left hand on it. His strumming elbow, on
- * the right, lifts on the beat (`handUp`); `strummed` lifts a few marks of light
- * off the strings when the player strums along.
+ * Him, on the step with the guitar across his lap, as a guitarist looks from
+ * behind: broad shoulders tapering to the waist, hunched a little over the
+ * strings, his head tipped down toward the fretboard. The guitar's body sits on
+ * his right, hidden but for a curve past his hip; its long neck reaches out to
+ * his left almost level, the headstock out in the open. His left arm makes the
+ * shape: the upper arm out and down to an elbow held off his side, the forearm
+ * back up to the hand round the neck. His right elbow, over the body, lifts on
+ * the beat (`handUp`); `strummed` lifts a few marks of light off the strings.
  */
 export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolean }) {
-  const elbow = handUp
-    ? 'M740 566 C760 580 774 604 776 632 L758 640 C754 614 746 596 732 584 Z'
-    : 'M740 566 C758 584 766 616 764 652 L746 656 C748 622 742 598 732 584 Z';
+  const strumArm = handUp
+    ? 'M738 574 C754 586 764 604 764 626 C764 640 756 648 746 646 C744 628 738 610 728 596 Z'
+    : 'M738 574 C756 590 766 610 764 634 C762 648 754 654 744 652 C742 632 736 612 728 598 Z';
   return (
     <g>
-      {/* The guitar: its body's curve past his left hip (upper bout, waist, lower bout), the neck out to the left. */}
+      {/* The guitar's body on his right, a curve of it past his hip. */}
+      <Lit id="hc-guitar" d="M720 616 C752 612 772 636 770 668 C768 698 752 718 724 720 Z" paint={WOOD} shade={8} />
+      <Lit id="hc-jeans" d="M648 708 L738 708 L748 726 L638 726 Z" paint={JEANS} shade={10} />
+      {/* Its long neck, out to his left and a little up, the headstock and its pegs out in the open. */}
+      <Lit id="hc-guitar-neck" d="M690 668 L580 638 L578 648 L690 678 Z" paint={NECK_WOOD} shade={3} rim={2} />
       <Lit
-        id="hc-guitar"
-        d="M664 628 C636 620 606 636 606 660 C606 676 622 682 620 692 C618 700 590 702 588 714 C588 720 592 723 598 723 L666 723 L666 628 Z"
-        paint={WOOD}
-        shade={10}
+        id="hc-headstock"
+        d="M581 635 L562 627 Q555 627 555 634 L557 644 L579 648 Z"
+        paint={NECK_WOOD}
+        shade={4}
+        rim={2}
       />
-      <Lit id="hc-jeans" d="M636 708 L744 708 L752 726 L628 726 Z" paint={JEANS} shade={10} />
-      {/* Everything above the hips leans a little toward her. */}
-      <g transform="rotate(3 690 722)">
-        <Lit id="hc-guitar-neck" d="M652 654 L576 572 L583 565 L658 646 Z" paint={NECK_WOOD} shade={4} rim={2} />
-        <Lit id="hc-headstock" d="M583 565 L573 543 Q564 542 563 551 L576 572 Z" paint={NECK_WOOD} shade={4} rim={2} />
-        {/* His left arm out along the neck, the hand on it. */}
+      <g fill="#e9c896">
+        <circle cx={575} cy={629} r={2.4} />
+        <circle cx={566} cy={626} r={2.4} />
+        <circle cx={573} cy={652} r={2.4} />
+        <circle cx={564} cy={649} r={2.4} />
+      </g>
+      {/* His back: broad shoulders, a narrower waist, rounded forward over the guitar. */}
+      <Lit
+        id="hc-sweater"
+        d="M652 720 C648 690 642 654 636 618 C632 596 632 580 642 572 C654 562 668 554 678 550 L706 550 C716 554 730 562 742 572 C752 580 754 596 750 618 C744 654 738 690 734 720 Z"
+        paint={SWEATER}
+        shade={20}
+        rim={4}
+      />
+      <Lit id="hc-his-right-arm" d={strumArm} paint={SWEATER} shade={7} />
+      {/* His left arm: out and down to the elbow, back up to the neck. */}
+      <Lit
+        id="hc-his-upper-arm"
+        d="M652 564 C632 568 618 584 610 604 C600 632 586 664 580 690 C578 706 598 712 610 702 C616 680 624 654 634 630 C640 616 646 608 654 600 Z"
+        paint={SWEATER}
+        shade={10}
+        rim={3}
+      />
+      <Lit
+        id="hc-his-forearm"
+        d="M588 698 C584 682 584 664 584 650 L600 647 C602 662 604 680 608 694 C602 704 592 706 588 698 Z"
+        paint={SWEATER}
+        shade={6}
+      />
+      <Lit
+        id="hc-his-left-hand"
+        d="M580 644 C580 634 588 630 596 632 C604 634 606 644 602 652 C598 658 584 656 580 644 Z"
+        paint={SKIN}
+        shade={4}
+        rim={2}
+      />
+      {/* A short, strong neck and a head tipped down toward the fretboard. */}
+      <Lit id="hc-his-neck" d="M675 526 L705 526 L712 556 L668 556 Z" paint={SKIN} shade={7} rim={2} />
+      <g transform="rotate(-9 690 540)">
         <Lit
-          id="hc-his-left-arm"
-          d="M646 566 C630 574 618 586 606 600 L620 612 C630 600 642 594 654 590 Z"
-          paint={SWEATER}
-          shade={8}
+          id="hc-his-ear-l"
+          d="M665 502 C668 499 671 502 671 509 C671 516 667 518 665 513 Z"
+          paint={SKIN}
+          shade={3}
+          rim={1}
         />
         <Lit
-          id="hc-his-left-hand"
-          d="M601 596 C609 590 623 596 623 606 C621 616 609 618 603 612 C597 608 597 600 601 596 Z"
+          id="hc-his-ear-r"
+          d="M715 502 C712 499 709 502 709 509 C709 516 713 518 715 513 Z"
           paint={SKIN}
-          shade={5}
+          shade={3}
           rim={2}
         />
-        {/* His back, in the sweater: sloped, rounded shoulders, a relaxed curve. */}
         <Lit
-          id="hc-sweater"
-          d="M640 720 C632 690 624 642 627 606 C628 584 636 570 650 562 C662 555 672 548 680 544 L700 544 C710 548 722 555 734 562 C750 570 757 588 755 610 C752 650 748 692 742 720 Z"
-          paint={SWEATER}
-          shade={22}
-          rim={4}
+          id="hc-his-hair"
+          d="M666 504 C665 480 677 474 690 474 C704 474 715 480 714 504 C714 520 707 530 698 534 L682 534 C673 530 666 520 666 504 Z"
+          paint={HIS_HAIR}
+          shade={8}
         />
-        <Lit id="hc-his-right-arm" d={elbow} paint={SWEATER} shade={8} />
-        {/* A small head on a strong neck, the hair cut short above it. */}
-        <Lit id="hc-his-neck" d="M676 512 L704 512 L710 550 L670 550 Z" paint={SKIN} shade={7} rim={2} />
-        <g transform="translate(0 12)">
-          <Lit
-            id="hc-his-ear-l"
-            d="M667 484 C670 481 673 484 673 490 C673 496 669 498 667 494 Z"
-            paint={SKIN}
-            shade={3}
-            rim={1}
-          />
-          <Lit
-            id="hc-his-ear-r"
-            d="M713 484 C710 481 707 484 707 490 C707 496 711 498 713 494 Z"
-            paint={SKIN}
-            shade={3}
-            rim={2}
-          />
-          <Lit
-            id="hc-his-hair"
-            d="M669 482 C668 462 678 456 690 456 C703 456 712 462 711 482 C711 498 705 506 697 510 L683 510 C675 506 669 498 669 482 Z"
-            paint={HIS_HAIR}
-            shade={8}
-          />
-        </g>
       </g>
       {strummed && <StrumMarks />}
     </g>
@@ -145,9 +161,9 @@ export function Danilo({ handUp, strummed }: { handUp: boolean; strummed: boolea
 function StrumMarks() {
   return (
     <g fill="none" stroke="#fff1cf" strokeLinecap="round" strokeWidth={4} opacity={0.85} data-testid="strum-marks">
-      <path d="M604 634 q-14 -8 -12 -24" />
-      <path d="M592 660 q-16 -2 -22 -16" />
-      <path d="M584 690 q-16 2 -24 -10" />
+      <path d="M592 624 q-8 -14 2 -26" />
+      <path d="M568 616 q-14 -6 -14 -22" />
+      <path d="M614 628 q2 -16 14 -22" />
     </g>
   );
 }
@@ -234,7 +250,7 @@ export function Wife({ turned }: { turned: boolean }) {
 function cickaPlace(come: number) {
   const steps = Math.round(come * 24);
   const s = steps / 24;
-  return { x: 1360 - s * 415, y: 868 - s * 146, scale: 1.25 - s * 0.3, stride: steps % 2 === 0 };
+  return { x: 1360 - s * 412, y: 868 - s * 146, scale: 1.25 - s * 0.3, stride: steps % 2 === 0 };
 }
 
 /**

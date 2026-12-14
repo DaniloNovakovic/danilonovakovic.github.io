@@ -228,12 +228,14 @@ function PersonShadow({
   x,
   half,
   lean = 0,
-  length = 1.3
+  length = 1.3,
+  guitar = false
 }: {
   x: number;
   half: number;
   lean?: number;
   length?: number;
+  guitar?: boolean;
 }) {
   const along = `matrix(1 0 ${((x - SUN.x) * length) / 100} ${((EDGE_Y - SUN.y) * length) / 100} ${x} ${EDGE_Y})`;
   const w = half;
@@ -243,6 +245,8 @@ function PersonShadow({
         d={`M${-w} 0 C${-w - 2} 24 ${-w} 44 ${-w + 10} 56 C${-w + 20} 63 -20 64 -11 66 L-9 76 L9 76 L11 66 C20 64 ${w - 20} 63 ${w - 10} 56 C${w} 44 ${w + 2} 24 ${w} 0 Z`}
       />
       <ellipse cx={lean} cy={84} rx={19} ry={12} />
+      {/* His fretting arm, and the guitar's neck reaching out past it. */}
+      {guitar && <path d="M-46 62 L-102 12 L-84 6 L-36 48 Z M0 25 L-118 33 L-142 37 L-142 30 L-118 28 L0 20 Z" />}
     </g>
   );
 }
@@ -251,7 +255,7 @@ function PersonShadow({
 function Shadows({ cickaSettled, leaning }: { cickaSettled: boolean; leaning: boolean }) {
   return (
     <g fill="#5a3d6e" opacity="0.38" filter="url(#hc-soft)">
-      <PersonShadow x={691 + COUPLE_SHIFT} half={58} />
+      <PersonShadow x={693 + COUPLE_SHIFT} half={52} guitar />
       <PersonShadow x={802 + COUPLE_SHIFT} half={52} lean={leaning ? -36 : 0} />
       {cickaSettled && <path d={castShadow(924, 976, 0.7)} />}
     </g>
@@ -273,7 +277,7 @@ function Fireflies() {
 }
 
 /** The couple sit this far right of where they are drawn, so the guitar stays inside a phone's crop. */
-const COUPLE_SHIFT = 40;
+const COUPLE_SHIFT = 50;
 
 /** Everything that never changes, drawn once. */
 const Backdrop = memo(function Backdrop() {
