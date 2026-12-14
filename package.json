@@ -31,6 +31,7 @@
     "ridge:console": "vite-node scripts/game-console.ts --scene ridge",
     "rw:check": "node scripts/real-world-check.mjs",
     "rw:flight": "node scripts/flight-check.mjs",
+    "rw:home": "node scripts/homecoming-check.mjs",
     "blockout:shot": "node scripts/blockout-shot.mjs",
     "prepare": "husky"
   },

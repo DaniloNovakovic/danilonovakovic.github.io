@@ -56,6 +56,9 @@ export function devStage(search: string): 'ship' | 'flight' {
   return new URLSearchParams(search).get('rw') === 'flight' ? 'flight' : 'ship';
 }
 
+/** Dev only: `?rw=home` (which `?oob=home` leaves behind) wakes straight into the homecoming (#318). */
+export const devHome = (search: string) => new URLSearchParams(search).get('rw') === 'home';
+
 /**
  * Dev only: `&fled=1` on a flight start (`?oob=flight&fled=1`) flies as if the
  * crew had fled the ship by pod, so their pods drift by in the formation;

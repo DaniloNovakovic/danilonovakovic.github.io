@@ -22,7 +22,8 @@ export const gameShellMessages = {
     destroyer: 'Endless horde (hit the buildings)',
     screen: 'Screen (street gone)',
     unplugged: 'Unplugged (black)',
-    flight: 'Flight home (Wake up flies)'
+    flight: 'Flight home (Wake up flies)',
+    home: 'Homecoming (Wake up goes home)'
   },
   devToolsSection: 'Dev tools',
   city: 'City',
@@ -199,9 +200,6 @@ export const gameShellMessages = {
         'Too many hits. The ship shudders, the stars swim… You pull it back together, back where this stretch began.',
       /** The accessibility option (#279), offered once downed: fewer enemy shots, slower, from now on. */
       tryGentler: 'Try again, gentler fire',
-      /** OB5's cliffhanger, the `earthInView` story stop (#244): the mothership gave up (#243), the camera pulled back, Earth rose. For Danilo's sign-off. */
-      toBeContinued:
-        'The last emitter gutters out. The mothership comes about, slow and heavy, and lets you go. You ease back in the seat. Below, filling the window: Earth. Home. To be continued.',
       /** The run's stages (#280), by the plan's names. */
       stages: {
         leavingTheShip: 'Leaving the ship',
@@ -216,5 +214,28 @@ export const gameShellMessages = {
       weaponsFound: (count: number) => `Weapons found: ${count}`,
       flyOn: (next: string) => `Fly on: ${next}`
     }
+  },
+  /**
+   * The homecoming (OB6, #318), the true ending: the porch at dusk. All of it
+   * is Danilo's to adjust at the playtest. No names on screen, but Cicka's in
+   * the dedication; never "dream", "afterlife" or "death".
+   */
+  homecoming: {
+    label: 'The porch at dusk',
+    /** Handwritten, no voice, as the scene settles. */
+    line: 'Welcome back... we missed you.',
+    hintKeys: 'Space to strum along · Esc to skip',
+    hintTouch: 'Tap to strum along',
+    skip: 'Skip',
+    thanks: 'Thank you for playing.',
+    /** The handwritten credits, before the dedication. Nameless on purpose. */
+    credits: [
+      'Drawn, written and built by hand, a little every evening.',
+      'The song: one guitar, on the porch, at dusk.',
+      'Ridge: drawn from places and people loved.',
+      'The ship: from a very long night.',
+      'Every bug: found, stepped on, and let go.'
+    ],
+    dedication: ['For Cicka, who will always be on the porch.', 'And for you, the reason I always come home.']
   }
 } as const;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RealWorldHandle, RealWorldOptions } from '@/game/realWorld';
 import type { FlightCallbacks, FlightHandle, ShipOutcome, StageResults } from '@/game/realWorld/flight';
 import { getMessages } from '@/shared/i18n';
+import { FadeToWarmWhite } from './HomecomingHandOff';
 import {
   devFlightOptions,
   devOptions,
@@ -13,7 +14,7 @@ import {
 
 /** Which stage of the real world is running (ADR-0007, Act 5): the ship, then the flight home. */
 type Stage = 'ship' | 'flight';
-type Status = 'loading' | 'running' | 'paused' | 'caught' | 'results' | 'toBeContinued' | 'noWebGL' | 'loadFailed';
+type Status = 'loading' | 'running' | 'paused' | 'caught' | 'results' | 'homecoming' | 'noWebGL' | 'loadFailed';
 
 const HINT_MS = 6000;
 
@@ -120,17 +121,13 @@ function Card({ message, lines, action, onAction, secondary, onSecondary, dim = 
   );
 }
 
-/** The cards whose only way on is back to the portfolio: the story stop (dimmed over the view), no WebGL, a failed load. */
+/** The cards whose only way on is back to the portfolio: no WebGL, a failed load. */
 function WayBackCard({ status, onGiveUp }: { status: Status; onGiveUp: () => void }) {
   const text = getMessages().gameShell.realWorld;
-  const messages: Partial<Record<Status, string>> = {
-    toBeContinued: text.flight.toBeContinued,
-    noWebGL: text.noWebGL,
-    loadFailed: text.loadFailed
-  };
+  const messages: Partial<Record<Status, string>> = { noWebGL: text.noWebGL, loadFailed: text.loadFailed };
   const message = messages[status];
   if (!message) return null;
-  return <Card alert message={message} action={text.back} onAction={onGiveUp} dim={status === 'toBeContinued'} />;
+  return <Card alert message={message} action={text.back} onAction={onGiveUp} />;
 }
 
 /** Back to fullscreen, and the flight on to its next stage (#280). */
@@ -139,7 +136,7 @@ function flyOnIn(flight: FlightHandle | null) {
   flight?.nextStage();
 }
 
-/** What the flight tells the takeover: paused, downed, a stage's results (#280), the story stop. */
+/** What the flight tells the takeover: paused, downed, a stage's results (#280), the story stop: home (#318). */
 function flightCallbacks(
   onPausedChange: (paused: boolean) => void,
   setStatus: (status: Status) => void,
@@ -148,7 +145,7 @@ function flightCallbacks(
   return {
     onPausedChange,
     onDowned: () => setStatus('caught'),
-    onStoryStop: () => setStatus('toBeContinued'),
+    onStoryStop: () => setStatus('homecoming'),
     onStageCleared(done) {
       setResults(done);
       setStatus('results');
@@ -176,12 +173,13 @@ function ResultsCard({ results, onFlyOn }: { results: StageResults | null; onFly
  * Out of Bounds Act 4 (ADR-0007): the real world takes the whole viewport. The
  * Three.js chunk loads here and only here. No exit UI while playing: `Esc`
  * pauses, a reload starts over. The way back is for when the real world can't
- * run at all, or once you've reached a story stop, the end for now.
+ * run at all. The flight's story stop, Earth in view, fades to warm white
+ * and hands over to the homecoming (#318), the true ending.
  *
  * Two stages (Act 5): sitting in the pilot seat disposes the ship and boots
  * the flight home, handing it the ship's outcome. One boot owns the GPU at a time.
  */
-export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
+export function RealWorldTakeover({ onGiveUp, onHomecoming }: { onGiveUp: () => void; onHomecoming: () => void }) {
   const text = getMessages().gameShell.realWorld;
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<RealWorldHandle | FlightHandle | null>(null);
@@ -197,7 +195,9 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
     const element = host.current;
     if (!element || !canRun) return;
     let cancelled = false;
-    const onPausedChange = (paused: boolean) => setStatus(paused ? 'paused' : 'running');
+    // Once it's fading home, nothing pauses it.
+    const onPausedChange = (paused: boolean) =>
+      setStatus((current) => (current === 'homecoming' ? current : paused ? 'paused' : 'running'));
     const boot = async () => {
       switch (stage) {
         case 'ship': {
@@ -293,6 +293,8 @@ export function RealWorldTakeover({ onGiveUp }: { onGiveUp: () => void }) {
       {/* A stage's results (#280): up from onStageCleared until it's read. */}
       <ResultsCard results={results} onFlyOn={flyOn} />
       <WayBackCard status={status} onGiveUp={giveUp} />
+      {/* Earth in view (#318): to warm white, and home. */}
+      {status === 'homecoming' && <FadeToWarmWhite onWhite={onHomecoming} />}
     </div>
   );
 }

@@ -74,3 +74,33 @@ With two stages loading it, Three.js gets a chunk of its own, `three`
 (`codeSplitting` in `vite.config.ts`), shared by the `realWorld` and
 `flight` chunks: check the build output for all three when changing the
 shell's imports.
+
+## Amendment: the homecoming is not a stage (2026-12-14, #318)
+
+Act 6 (the homecoming, the true ending) is **not** a third stage of the
+takeover. It is the shell's third full-viewport surface, after the takeover:
+a React and SVG scene in its own lazy chunk, `src/game/homecoming/`, loaded by
+a dynamic `import()` once the flight reaches `earthInView`. Its pure rules
+(the timeline and the song) live in `src/game/core/homecoming/`.
+
+- **Why not a stage.** A stage boots something that owns the GPU (point 5).
+  The porch owns none: no Three.js, no pointer lock, no pause card. It is the
+  deliberate style break back to paper and watercolour, so it shares nothing
+  with the real world's boot, input or HUD, and a branch that boots nothing
+  would sit oddly in the takeover's `switch`.
+- **The hand-over.** The takeover's `earthInView` handler fades its view to
+  warm white and calls `onHomecoming`. The shell then unmounts the takeover
+  (disposing the flight and its WebGL context) and mounts the homecoming,
+  which starts on the same warm white. The takeover keeps no state for it.
+- **The true-ending flag is a device record, not run progress.** Point 3
+  keeps run progress in the takeover or the store, and a reload resets it.
+  The flag is different: it must outlive a reload (a later console hook reads
+  it). It is one `localStorage` key, like Stampede's best run
+  (`homecoming/trueEnding.ts`), written exactly when the credits finish or are
+  skipped. The store has no persistence, and adding some for one flag would
+  touch a protected seam for nothing.
+- **Audio.** The song plays on the hobby room's guitar voice
+  (`useGuitarSynth`), which gained a start time on the audio clock for
+  scheduled notes and a `silence()` for Skip. No new synth.
+- **Check the build output** for a `homecoming` chunk beside `realWorld`,
+  `flight` and `three`; it must not pull in `three`.

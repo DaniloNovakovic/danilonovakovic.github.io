@@ -21,7 +21,7 @@
 // the view, and it rides the lanes between the tractor beams, shooting the resting emitters until every
 // one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). Then the
 // ending (#244): the camera pulls slowly back (cuts under reduced motion) and Earth rises, to the earthInView
-// story stop and its "To be continued." card; it saves a JPEG of Earth rising. Esc pauses and resumes cleanly
+// story stop, which fades to warm white into the homecoming (#318); it saves a JPEG of Earth rising. Esc pauses and resumes cleanly
 // as it flies, side-on in the mothership's fight and in the ending: the game clock holds while paused. It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
@@ -674,7 +674,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // The ending (#244): the camera pulls back, Earth rises, then the story stop's card.
     const earthShot = path.join(temp, 'flight-earth-rising.jpg');
     const ending = state.phase === 'cleared' ? await watchTheEnding(world, earthShot) : null;
-    if (ending?.storyStop) await world.page.getByText(/to be continued/i).waitFor({ timeout: 10000 });
+    // Earth in view fades to warm white and the homecoming takes over (#318).
+    if (ending?.storyStop) await world.page.getByTestId('homecoming').waitFor({ timeout: 15000 });
     const out = path.join(temp, 'flight-smoke.jpg');
     await world.shot(out);
     // Named, so a failed run says which part failed.
