@@ -433,6 +433,22 @@ describe('real-world debug hook', () => {
     expect(hook.state().danilo).toMatchObject({ room: 'deck', x: 20, z: 22 });
   });
 
+  it('teleports Danilo within the floor he is on when given that floor, not back to its wake-up spot (#311)', () => {
+    const world = fakeWorld({ ...startExplorer(SHIP_DECK), walker: { x: 20, z: 22, vx: 0, vz: 0 } });
+    const hook = createRealWorldDebugHook(world.target);
+    hook.crouch(true);
+
+    // The corridor terminal, on the deck already.
+    hook.teleport(4, 49.5, Math.PI / 2, -0.1, 'deck');
+    expect(world.explorer.room).toBe(SHIP_DECK);
+    expect(hook.state().danilo).toEqual({ room: 'deck', x: 4, z: 49.5, yaw: Math.PI / 2, pitch: -0.1, crouched: true });
+
+    hook.teleport(49.5, 15, 0, 0, 'upper');
+    hook.teleport(40, 15, undefined, undefined, 'upper');
+    expect(world.explorer.room).toBe(LAB_ROOM);
+    expect(hook.state().danilo).toMatchObject({ room: 'lab', x: 40, z: 15, yaw: 0, crouched: true });
+  });
+
   it('stages an alien upstairs: on the research floor where asked, searching round it', () => {
     const hook = createRealWorldDebugHook(fakeWorld().target);
 
