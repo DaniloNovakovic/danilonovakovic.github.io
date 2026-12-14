@@ -9,6 +9,14 @@ const FORWARD = ['KeyW', 'ArrowUp'];
 const BACK = ['KeyS', 'ArrowDown'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const LEFT = ['KeyA', 'ArrowLeft'];
+/** Crouch, or stand up again (#304): a toggle, so sneaking doesn't tie up a finger. */
+const CROUCH = 'KeyC';
+
+/** The touch crouch button's words, from the i18n messages: as it stands, and crouched. */
+export interface CrouchText {
+  crouch: string;
+  stand: string;
+}
 
 /** What the input asks of the game it drives. */
 export interface InputHooks {
@@ -36,6 +44,8 @@ export interface InputHooks {
   moveSelection(by: 1 | -1): void;
   /** At a screen: `Enter`/`Space` pick what's highlighted. */
   pickSelected(): void;
+  /** `C`, or the touch crouch button: crouch, or stand up again (#304). */
+  toggleCrouch(): void;
 }
 
 /** At a screen, these keys work its highlight instead of walking (WASD still walks, and steps back). */
@@ -63,18 +73,21 @@ export interface Input {
   unlockPointer(): void;
   /** Let go of every key, the stick, and the look thumb. */
   release(): void;
+  /** Touch: the crouch button, reading how Danilo stands; hidden (null) where crouching does nothing. */
+  showCrouch(crouched: boolean | null): void;
   dispose(): void;
 }
 
 /**
  * Keyboard, mouse and pointer lock on desktop; the left-thumb stick, the
- * right-thumb look and the action button on touch. It reads; `hooks` decide.
+ * right-thumb look, the action button and the crouch button on touch. It
+ * reads; `hooks` decide.
  */
 export function createInput(
   host: HTMLElement,
   canvas: HTMLCanvasElement,
   action: HTMLButtonElement,
-  { isTouch, automated }: { isTouch: boolean; automated: boolean },
+  { isTouch, automated, text }: { isTouch: boolean; automated: boolean; text: CrouchText },
   hooks: InputHooks
 ): Input {
   const stick = document.createElement('div');
@@ -83,7 +96,12 @@ export function createInput(
   const knob = document.createElement('div');
   knob.className = 'absolute left-[35px] top-[35px] h-10 w-10 rounded-full bg-white/70';
   stick.append(knob);
-  host.append(stick);
+  // Beside the action button, smaller: pressed now and then, not in a hurry.
+  const crouch = document.createElement('button');
+  crouch.type = 'button';
+  crouch.className =
+    'absolute bottom-[max(5.75rem,env(safe-area-inset-bottom))] right-[7.75rem] hidden h-14 w-14 rounded-full border-[3px] border-[#0b0e1c] bg-white/80 text-[0.65rem] font-bold uppercase text-[#0b0e1c] aria-pressed:bg-[#ffd36e]';
+  host.append(stick, crouch);
 
   const keys = new Set<string>();
   const look = { dx: 0, dy: 0 };
@@ -132,6 +150,7 @@ export function createInput(
     if (hooks.atScreen() && onScreenKey(event)) return;
     keys.add(event.code);
     if (event.code === 'KeyE' && !event.repeat) hooks.press(true);
+    if (event.code === CROUCH && !event.repeat) hooks.toggleCrouch();
     const number = NUMBER_KEY.exec(event.code);
     if (number && !event.repeat) hooks.choose(Number(number[1]));
   });
@@ -193,6 +212,11 @@ export function createInput(
     pressedAt = -1;
     hooks.letGo();
   };
+  on<PointerEvent>(crouch, 'pointerdown', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!blocked()) hooks.toggleCrouch();
+  });
   on(action, 'pointercancel', cancelPress);
   on(action, 'pointerleave', cancelPress);
 
@@ -264,10 +288,18 @@ export function createInput(
       releaseStick();
       lookId = -1;
     },
+    showCrouch(crouched) {
+      crouch.classList.toggle('hidden', !isTouch || crouched === null);
+      if (crouched === null) return;
+      const label = crouched ? text.stand : text.crouch;
+      if (crouch.textContent !== label) crouch.textContent = label;
+      crouch.setAttribute('aria-pressed', String(crouched));
+    },
     dispose() {
       listeners.removeAll();
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       stick.remove();
+      crouch.remove();
     }
   };
 }

@@ -20,6 +20,8 @@ import {
 /** Ink line weight in CSS pixels (Danilo, #144: a little under the prototype's 2.2). */
 const LINE_CSS_PX = 1.8;
 const WOBBLE = 0.9;
+/** Night vision (#305): how hard the dark is lifted (the colour's brightness, linear, times this). */
+const NIGHT_GAIN = 30;
 
 /**
  * How the fills come out under the ink. `colour`: as lit (the ship). `hatch`
@@ -46,6 +48,8 @@ export interface InkLook {
   spot?: number;
   /** `hatch`: paper grain on the card, 0..1. */
   grain?: number;
+  /** The ship (#305): drawn as night vision as far as `setNight` says. */
+  nightVision?: boolean;
 }
 
 /** A step painted on every surface after lighting, before the ink: `glsl` defines `vec3 overlay(vec3 colour, vec3 world, vec3 normal)`. */
@@ -72,6 +76,19 @@ const FRAGMENT = /* glsl */ `
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
   }
+  #ifdef NIGHT
+  uniform float night, nightSeed;
+  // Night vision (#305): the dark lifted into a low-colour green, fading off with distance and
+  // towards the edges, under a fine grain. Lines stay ink.
+  vec3 nightView(vec3 c, float depth) {
+    float lifted = 1.0 - exp(-dot(c, vec3(0.299, 0.587, 0.114)) * NIGHT_GAIN);
+    float reach = clamp(1.3 - depth / 12.0, 0.3, 1.0);
+    vec2 q = (vUv - 0.5) * vec2(res.x / res.y, 1.0);
+    float rim = mix(0.35, 1.0, smoothstep(0.85, 0.3, length(q)));
+    float grain = hash(floor(vUv * res / 2.0) + nightSeed * 7.31) - 0.5;
+    return vec3(0.42, 0.95, 0.5) * max(0.0, (0.05 + 0.85 * lifted * reach) * rim + grain * 0.09);
+  }
+  #endif
   float d0; vec3 n0;
   float edgeAt(vec2 uv, vec2 o) {
     float d = lin(texture2D(tDepth, uv + o).x);
@@ -120,6 +137,9 @@ const FRAGMENT = /* glsl */ `
     vec3 normal = normalize(mat3(camWorld) * (texture2D(tNormal, vUv).xyz * 2.0 - 1.0));
     c = overlay(c, world, normal);
   #endif
+  #ifdef NIGHT
+    if (night > 0.0) c = mix(c, nightView(c, d0), night);
+  #endif
   #if TONE == 1
     vec2 p = vUv * res;
     float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
@@ -141,6 +161,8 @@ export interface InkPass {
    * few times a second for hand-drawn line boil; hold it still for none.
    */
   render(scene: Scene, camera: PerspectiveCamera, boil?: number): void;
+  /** With `nightVision` (#305): how far the view is night vision, 0..1, and the grain's seed. */
+  setNight(amount: number, seed: number): void;
   dispose(): void;
 }
 
@@ -165,7 +187,11 @@ export function createInkPass(
   const line = look.line ?? LINE_CSS_PX;
   const spacing = look.spacing ?? 5;
   const material = new ShaderMaterial({
-    defines: { TONE: TONES[look.tone ?? 'colour'], ...(overlay ? { OVERLAY: 1 } : {}) },
+    defines: {
+      TONE: TONES[look.tone ?? 'colour'],
+      ...(overlay ? { OVERLAY: 1 } : {}),
+      ...(look.nightVision ? { NIGHT: 1, NIGHT_GAIN: NIGHT_GAIN.toFixed(1) } : {})
+    },
     uniforms: {
       ...overlay?.uniforms,
       projInv: { value: new Matrix4() },
@@ -184,7 +210,9 @@ export function createInkPass(
       spacing: { value: spacing },
       levels: { value: new Vector3(...(look.levels ?? [0.05, 0.2, 0.6])) },
       spot: { value: look.spot ?? 0.3 },
-      grain: { value: look.grain ?? 0 }
+      grain: { value: look.grain ?? 0 },
+      night: { value: 0 },
+      nightSeed: { value: 0 }
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: overlay ? FRAGMENT.replace('varying vec2 vUv;', `varying vec2 vUv;\n${overlay.glsl}`) : FRAGMENT
@@ -228,6 +256,10 @@ export function createInkPass(
 
       renderer.setRenderTarget(null);
       renderer.render(quadScene, quadCamera);
+    },
+    setNight(amount, seed) {
+      material.uniforms.night.value = amount;
+      material.uniforms.nightSeed.value = seed;
     },
     dispose() {
       colorTarget.depthTexture?.dispose();

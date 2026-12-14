@@ -13,6 +13,7 @@ import {
   meterOf,
   quietLeft,
   screenOf,
+  setCrouched,
   SHIP_DECK,
   startExplorer,
   startSearch,
@@ -123,7 +124,7 @@ export interface RealWorldDebugCamera {
 
 export interface RealWorldDebugState {
   /** Room-local metres (the same as `?at=`), yaw and pitch (up is +) in radians. */
-  danilo: { room: 'lab' | 'deck'; x: number; z: number; yaw: number; pitch: number };
+  danilo: { room: 'lab' | 'deck'; x: number; z: number; yaw: number; pitch: number; crouched: boolean };
   /** The latest checkpoint reached on the deck. */
   checkpoint: string | null;
   /** In the plan's order. */
@@ -253,6 +254,8 @@ export interface RealWorldDebugHook {
   renderStats(frames?: number): RenderStats;
   /** Show (or hide) every watcher's pink sight cone (#270), as `&cones=1` does from the start. In play there are none. */
   setCones(on: boolean): void;
+  /** Crouch (or stand up), as `C` does (#304). */
+  crouch(on: boolean): RealWorldDebugState;
 }
 
 /** A floor's cameras as the debug state reports them. */
@@ -386,6 +389,10 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
     screenPoint: (choice) => target.screenPoint(choice),
     renderStats: (frames = 30) => target.renderStats(frames),
     setCones: (on) => target.setCones(on),
+    crouch(on) {
+      target.place(setCrouched(target.explorer(), on));
+      return hook.state();
+    },
     step(seconds) {
       stepInFrames(seconds, target.advance);
       return hook.state();
@@ -399,7 +406,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
           x: walker.x,
           z: walker.z,
           yaw: target.yaw(),
-          pitch: target.pitch()
+          pitch: target.pitch(),
+          crouched: !!walker.crouched
         },
         checkpoint: plan.checkpoints[escape.checkpoint]?.id ?? null,
         guards: escape.guards.map((guard, i) => ({
@@ -472,7 +480,8 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
       const room = floor === 'upper' ? LAB_ROOM : floor === 'deck' ? SHIP_DECK : null;
       const now = target.explorer();
       const explorer = room && room !== now.room ? startExplorer(room) : now;
-      target.place({ ...explorer, walker: { x, z, vx: 0, vz: 0 }, fall: null }, yaw, pitch);
+      const { crouched } = now.walker;
+      target.place({ ...explorer, walker: { x, z, vx: 0, vz: 0, crouched }, fall: null }, yaw, pitch);
     }
   };
   return hook;

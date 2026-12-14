@@ -104,7 +104,8 @@ export {
   stripLight,
   BEACON,
   beaconsOf,
-  type GuardKind
+  type GuardKind,
+  type Seen
 } from './stealth';
 export {
   callFor,
