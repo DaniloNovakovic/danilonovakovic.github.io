@@ -148,7 +148,7 @@ function flightCallbacks(
   return {
     onPausedChange,
     onDowned: () => setStatus('caught'),
-    onCleared: () => setStatus('toBeContinued'),
+    onStoryStop: () => setStatus('toBeContinued'),
     onStageCleared(done) {
       setResults(done);
       setStatus('results');

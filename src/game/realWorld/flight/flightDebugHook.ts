@@ -8,7 +8,10 @@ import {
   bossSeenAt,
   chunksSeen,
   bubbleSeenAt,
+  endingAt,
   firstWave,
+  runOf,
+  storyStopOf,
   startFlight,
   buddySeenAt,
   coneSeenAt,
@@ -29,6 +32,7 @@ import {
   type Flight,
   type FlightPhase,
   type FlightPlan,
+  type FlightStoryStop,
   type PatternName,
   type PowerUpKind,
   type WeaponName,
@@ -59,6 +63,8 @@ export interface FlightDebugTarget {
   roll(): number;
   /** How far round to side-on the camera is (#243): 0 tilted top-down, 1 side-on. */
   side(): number;
+  /** How far the camera has pulled back for Earth in view (#244): 0 not at all, 1 all the way (it cuts under reduced motion). */
+  back(): number;
   /** Stop (or restart) the frame loop's game clock; the view keeps rendering. */
   setFrozen(frozen: boolean): void;
   /** Run one frame of the flight, `dt` seconds long, with whatever's held and dragged. */
@@ -68,8 +74,14 @@ export interface FlightDebugTarget {
 }
 
 export interface FlightDebugState {
-  /** `flying`, `downed` (behind the Try again card), `results` (a stage's card, #280) or `cleared` (past the last wave: the story stop). */
+  /** `flying`, `downed` (behind the Try again card), `results` (a stage's card, #280) or `cleared` (past the last wave: the ending, then the story stop). */
   phase: FlightPhase;
+  /**
+   * The ending (#244), past the last wave: seconds into it, how far the camera
+   * has pulled back (as drawn: it cuts under reduced motion) and Earth has risen
+   * (on the ending's clock), and the story stop once reached (null before).
+   */
+  ending: { t: number; back: number; rise: number; storyStop: FlightStoryStop | null };
   /** Which kind of wave is being flown: `droneSweep`, `formation`, `searchlight`, `carrier`, `core` or `mothership`. */
   wave: WaveName;
   /** Which stage (#280), 0 the first, and its name. */
@@ -224,6 +236,11 @@ export interface FlightDebugHook {
    * #243), from its start, with the score and weapons he has now. Returns `state()`.
    */
   skipTo(kind: WaveName): FlightDebugState;
+  /**
+   * Skip to the run's end (#244): the mothership's fight with every emitter
+   * dark and it turned away, so the next frame begins the ending. Returns `state()`.
+   */
+  skipToEnd(): FlightDebugState;
 }
 
 /** The mothership as the hook reads it (#243); null outside its fight. */
@@ -278,6 +295,18 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
       target.stage(startFlight(outcome, plan, wave, score, gentle, arsenal));
       return hook.state();
     },
+    skipToEnd() {
+      const { plan } = target;
+      const { outcome, score, gentle, arsenal } = target.flight();
+      const fight = startFlight(outcome, plan, runOf(plan).length - 1, score, gentle, arsenal);
+      const lit = fight.mothership!;
+      const gone = { t: -plan.mothership.leaves, at: mothershipAt(plan, 0) };
+      target.stage({
+        ...fight,
+        mothership: { ...lit, emitters: lit.emitters.map(() => plan.mothership.emitter.toughness), out: gone }
+      });
+      return hook.state();
+    },
     state() {
       const flight = target.flight();
       const { plan } = target;
@@ -285,6 +314,12 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
       const point = ({ x, y }: { x: number; y: number }) => ({ x, y });
       return {
         phase: flight.phase,
+        ending: {
+          t: flight.homeT,
+          back: target.back(),
+          rise: flight.phase === 'cleared' ? endingAt(plan, flight.homeT).rise : 0,
+          storyStop: storyStopOf(plan, flight)
+        },
         wave: waveOf(plan, flight.wave).kind,
         stage: waveOf(plan, flight.wave).stage,
         stageName: stagePlanOf(plan, flight.wave).name,

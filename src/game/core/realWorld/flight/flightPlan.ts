@@ -114,6 +114,18 @@ export interface MothershipPlan extends Hover {
 }
 
 /**
+ * Earth in view (#244), the run's end: once the mothership has turned away,
+ * the camera slowly **pulls back** (over `pullBack`, seconds after it's
+ * gone) and **Earth rises** into view (over `rise`), then the story stop,
+ * `storyStop` seconds after it's gone. Each a span of the ending's clock.
+ */
+export interface EndingPlan {
+  pullBack: { from: number; to: number };
+  rise: { from: number; to: number };
+  storyStop: number;
+}
+
+/**
  * A wave's own tuning (#280): the plan's enemies as they are, with these
  * over them for this wave alone (a later stage's harder sweep, the relay
  * station's gun line). Each given part replaces the plan's whole.
@@ -569,6 +581,8 @@ export interface FlightPlan {
   searchlight: SearchlightPlan;
   bosses: Record<BossName, BossPlan>;
   mothership: MothershipPlan;
+  /** The run's end (#244): the camera pulls back, Earth rises, the story stop. */
+  ending: EndingPlan;
   pods: PodsPlan;
   powerUps: PowerUpPlan;
 }
@@ -953,6 +967,8 @@ export const FLIGHT_HOME: FlightPlan = {
     pods: { start: 6, gap: 1.6, seconds: 10, from: { x: 10, y: 9 }, to: { x: -10, y: 12 }, stagger: 0.5 },
     leaves: 3
   },
+  // Slow and eased: the fight's over, a breath before the card.
+  ending: { pullBack: { from: 0.3, to: 6.3 }, rise: { from: 1.2, to: 7.2 }, storyStop: 8.4 },
   sweep: {
     count: 12,
     speed: 6,

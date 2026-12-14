@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { launchAt, startBoss } from './boss';
 import { nextStage, SHIP_SKIPPED, startFlight, stepFlight, tryAgain, type Flight, type FlightEvent } from './flight';
+import { storyStopOf } from './ending';
 import { bossAt, FLIGHT_HOME, type FlightPlan } from './flightPlan';
 import { holdFire } from './patterns';
 import {
@@ -95,8 +96,10 @@ describe('a scripted run of the whole flight (#280)', () => {
     }
   }
 
-  it('passes through every stage, every wave in order, to the story stop', () => {
+  it('passes through every stage, every wave in order, to the story stop: Earth in view (#244)', () => {
     expect(run.flight.phase).toBe('cleared');
+    expect(storyStopOf(FLIGHT_HOME, run.flight)).toBe('earthInView');
+    expect(run.events.filter(({ type }) => type === 'storyStop')).toEqual([{ type: 'storyStop', stop: 'earthInView' }]);
     expect(cardsOf(run.events).map(({ stage }) => stage)).toEqual([0, 1, 2]);
     // Each wave of the run came on, the last one last.
     expect(seen).toEqual(new Set(runOf(FLIGHT_HOME).map((_, wave) => wave)));

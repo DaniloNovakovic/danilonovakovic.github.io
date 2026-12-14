@@ -850,11 +850,11 @@ describe('InteractiveApp', () => {
         unknown,
         { onStoryStop: (stop: string, outcome: unknown) => void }
       ];
-      // The pilot seat hands over to the flight home; clearing its wave is the story stop for now.
+      // The pilot seat hands over to the flight home; Earth in view is its story stop (#244).
       act(() => events.onStoryStop('pilotSeat', { stuns: 0, crewFled: false, record: null }));
       await waitFor(() => expect(flight.boot).toHaveBeenCalledTimes(1));
-      const [, flown] = flight.boot.mock.calls[0] as unknown as [unknown, { onCleared: () => void }];
-      act(() => flown.onCleared());
+      const [, flown] = flight.boot.mock.calls[0] as unknown as [unknown, { onStoryStop: (stop: string) => void }];
+      act(() => flown.onStoryStop('earthInView'));
 
       await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
 

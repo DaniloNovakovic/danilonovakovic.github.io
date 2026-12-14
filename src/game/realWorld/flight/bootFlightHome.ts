@@ -2,6 +2,7 @@ import { Group, PerspectiveCamera, Quaternion, Vector3, type BufferAttribute, ty
 import {
   armsAt,
   droneSeenAt,
+  endingAt,
   FLIGHT_HOME,
   mostOf,
   nextStage,
@@ -11,11 +12,13 @@ import {
   stageStart,
   startFlight,
   stepFlight,
+  storyStopOf,
   tryAgain,
   waveIn,
   type Flight,
   type FlightEvent,
   type FlightInput,
+  type FlightStoryStop,
   type ShipOutcome,
   type StageName,
   type StageStats,
@@ -62,8 +65,8 @@ export interface FlightCallbacks {
   onPausedChange(paused: boolean): void;
   /** Bolts downed Danilo: everything holds still until `retry()`. */
   onDowned(): void;
-  /** The last wave is cleared: the end of this stretch for now, behind the story stop's card. */
-  onCleared(): void;
+  /** The ending has played out (#244): Earth in view, the end of this stretch for now, behind the story stop's card. */
+  onStoryStop(stop: FlightStoryStop): void;
   /** A stage is done (#280): everything holds still behind its results card until `nextStage()`. */
   onStageCleared(results: StageResults): void;
 }
@@ -99,7 +102,7 @@ export interface FlightOptions {
 
 /** The most of each enemy any wave flies at once (#280): the meshes kept ready. */
 const MOST = mostOf(FLIGHT_HOME);
-/** After the last wave or a stage's set-piece clears, a beat to see the last ship go before the card. */
+/** After a stage's set-piece clears, a beat to see the last ship go before the card. */
 const STORY_BEAT_MS = 1500;
 /** Drones fly a little above the ship's plane; their rotors spin this fast (radians a second). */
 const DRONE_HEIGHT = 0.4;
@@ -223,8 +226,9 @@ export function bootFlightHome(
     armsAt(FLIGHT_HOME, stage)
   );
   let paused = false;
-  /** Downed, a stage's results, or past the last wave: holding still behind a card until a click. */
-  const stopped = () => flight.phase !== 'flying';
+  /** Downed, a stage's results, or at the story stop: holding still behind a card until a click. */
+  const stopped = () =>
+    flight.phase === 'downed' || flight.phase === 'results' || storyStopOf(FLIGHT_HOME, flight) !== null;
   let storyBeat: ReturnType<typeof setTimeout> | undefined;
   /** Metres on the field per CSS pixel, where the ship flies: a drag moves it as far as the thumb went. */
   let metresPerPixel = 0.05;
@@ -242,6 +246,8 @@ export function bootFlightHome(
    */
   let side = 0;
   let turn = 0;
+  /** How far the camera has pulled back for Earth in view (#244): 0 not at all, 1 all the way. */
+  let back = 0;
   /** Which way the camera faces, before a fresh hit rolls it. */
   const facing = new Quaternion();
 
@@ -257,7 +263,7 @@ export function bootFlightHome(
   function aim() {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
-    ({ metresPerPixel, turn } = aimFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h, side));
+    ({ metresPerPixel, turn } = aimFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h, side, back));
     facing.copy(camera.quaternion);
   }
   /** The camera fixed during play, swinging only between phases: round to side-on as the mothership comes, `dt` seconds on. */
@@ -266,6 +272,13 @@ export function bootFlightHome(
     if (side === want) return;
     const step = dt / FLIGHT_HOME.mothership.swing;
     side = reducedMotion ? want : want > side ? Math.min(want, side + step) : Math.max(want, side - step);
+    aim();
+  };
+  /** Past the last wave (#244), the camera pulls slowly back on the ending's clock; under reduced motion it cuts there. */
+  const pullBack = () => {
+    const want = flight.phase !== 'cleared' ? 0 : reducedMotion ? 1 : endingAt(FLIGHT_HOME, flight.homeT).pullBack;
+    if (want === back) return;
+    back = want;
     aim();
   };
   const resizeObserver = new ResizeObserver(resize);
@@ -279,7 +292,8 @@ export function bootFlightHome(
     callbacks.onPausedChange(next);
   };
   const input = createFlightInput(host, {
-    isBlocked: () => paused || stopped(),
+    // No controls once past the last wave: the ending plays itself (and still pauses).
+    isBlocked: () => paused || flight.phase !== 'flying',
     pause: () => setPaused(true)
   });
 
@@ -302,7 +316,8 @@ export function bootFlightHome(
         callbacks.onDowned();
       } else if (event.type === 'cleared') {
         input.release();
-        storyBeat = setTimeout(() => callbacks.onCleared(), STORY_BEAT_MS);
+      } else if (event.type === 'storyStop') {
+        callbacks.onStoryStop(event.stop);
       } else if (event.type === 'stageCleared') {
         input.release();
         const results: StageResults = {
@@ -331,6 +346,7 @@ export function bootFlightHome(
     const step = stepFlight(FLIGHT_HOME, flight, controls, dt);
     swing(dt);
     flight = step.flight;
+    pullBack();
     // The effects' clock moves on first, so what this frame spawns is drawn as it starts.
     impacts.show(dt);
     onFlightEvents(step.events);
@@ -442,6 +458,7 @@ export function bootFlightHome(
         paused: () => paused,
         roll: () => haze.jolt,
         side: () => side,
+        back: () => back,
         setFrozen(next) {
           frozen = next;
         },

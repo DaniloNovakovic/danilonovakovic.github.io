@@ -193,13 +193,13 @@ describe('RealWorldTakeover', () => {
       expect(screen.queryByText(/clear\./i)).toBeNull();
     });
 
-    it('the wave cleared is the story stop for now: to be continued, and the way back', async () => {
+    it('Earth in view is the story stop (#244): to be continued, and the way back', async () => {
       withWebGL(true);
       const onGiveUp = vi.fn();
       render(<RealWorldTakeover onGiveUp={onGiveUp} />);
       await sitInThePilotSeat();
 
-      act(() => flight.callbacks().onCleared());
+      act(() => flight.callbacks().onStoryStop('earthInView'));
       expect(screen.getByRole('alert').textContent).toMatch(/to be continued/i);
       await userEvent.click(screen.getByRole('button', { name: /back to the portfolio/i }));
       expect(onGiveUp).toHaveBeenCalledTimes(1);

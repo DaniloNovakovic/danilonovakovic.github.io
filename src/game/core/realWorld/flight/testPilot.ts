@@ -1,4 +1,5 @@
 import { bossSeenAt, launchAt } from './boss';
+import { storyStopOf } from './ending';
 import {
   droneSeenAt,
   nextStage,
@@ -123,7 +124,7 @@ export interface Run {
 }
 
 /**
- * Fly the run from `start` (the first wave) until it's cleared or `most`
+ * Fly the run from `start` (the first wave) until its story stop (#244: cleared, and the ending played out) or `most`
  * seconds have gone: downed, Try again (the gentler fire, as a struggling
  * player would take it, and leaning a little differently); a results card, fly on. `watch` sees
  * each frame's flight and events.
@@ -136,7 +137,7 @@ export function flyRun(
   const events: FlightEvent[] = [];
   let seconds = 0;
   let downs = 0;
-  while (seconds < most && now.phase !== 'cleared') {
+  while (seconds < most && !storyStopOf(plan, now)) {
     if (now.phase === 'downed') {
       downs += 1;
       now = tryAgain(now, plan, true);
