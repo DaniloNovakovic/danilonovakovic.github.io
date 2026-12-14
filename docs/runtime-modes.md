@@ -95,7 +95,8 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   stages (#280), to the story stop, reading each results card (the first saved as
   `flight-results.jpg`; it checks they show stats and no score) and flying on,
   checking both big ships are knocked out and the carrier launched drones, going for any
-  power-up drifting down near him and holding Space like a player minding the
+  power-up drifting down near him (stepping aside from a wreck chunk drifting onto him,
+  and never shooting at a ship behind one, #275) and holding Space like a player minding the
   heat. It saves the first saucer knocked out and its pilot's bubble
   (`flight-knock-out.jpg`, `flight-bubble.jpg`, #277) and checks the score went
   up. It checks a weapon is picked up on the way and, on keys, that 1 and E
@@ -249,7 +250,7 @@ own metres: `x` across (0 the middle), `y` up the field from Danilo's end.
   searchlight's `{ x, y, hits, out, alert, look, beaming }` (`alert` its "?"
   meter, `look` its cone's angle off straight down the field, `null` once
   out) and `searchlightsLeft`, the
-  `bubbles` drifting off, the fled crew's `pods` (one per pod, `null` when it
+  `bubbles` drifting off, the wreck `chunks` on the field (#275: `{ x, y, radius }`, stage 2 only), `stageT` (seconds into the stage), the fled crew's `pods` (one per pod, `null` when it
   isn't on the field: always, unless the crew fled), `heat` (`{ level, locked }`:
   the blaster's heat 0..1 and the seconds left of an overheat's lockout, #276),
   `score` (#277), `weapons` (#278: `{ held, levels, drops }`, the weapon in

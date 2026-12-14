@@ -18,6 +18,7 @@ import { fireVolleys, type PatternEvent } from './patterns';
 import { startPowerUps, stepPowerUps, type PowerUpEvent, type PowerUps, type PowerUpStep } from './powerUps';
 import { addProjectiles, flyProjectiles, meets, type Projectile } from './projectiles';
 import { startSearchlights, stepSearchlights, type Searchlight, type SearchlightEvent } from './searchlight';
+import { stepHazard, type HazardEvent } from './space';
 import { firstWave, NO_STATS, runOf, stagePlanOf, tally, waveIn, waveOf, type StageStats } from './stages';
 import {
   arsenalForWave,
@@ -103,6 +104,8 @@ export interface Flight {
   wave: number;
   /** Seconds into the wave. */
   t: number;
+  /** Seconds into the stage (#275): its landmarks pass and its wreck chunks drift on this clock. */
+  stageT: number;
   ship: Vec;
   /** The gentler fire (#279, an accessibility option): fewer enemy shots, slower. Kept through Try again. */
   gentle: boolean;
@@ -182,6 +185,7 @@ export type FlightEvent =
   | { type: 'scored'; at: Vec; points: number; score: number }
   | PowerUpEvent
   | WeaponEvent
+  | HazardEvent
   | { type: 'wave'; wave: number }
   /** Stage `stage` is done (#280): its results, for the card. */
   | { type: 'stageCleared'; stage: number; stats: StageStats }
@@ -241,6 +245,7 @@ export function startFlight(
     phase: 'flying',
     wave,
     t: 0,
+    stageT: 0,
     ship: { ...plan.ship.start },
     gentle,
     shots: [],
@@ -487,8 +492,19 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
   const t = flight.t + dt;
   const ship = steer(plan, flight.ship, input, dt);
 
-  // Everything in the air flies on (a fresh shot leaves the nose once they've hit what they reached).
-  const shots = flyProjectiles(plan, flight.shots, ship, dt);
+  // Everything in the air flies on (a fresh shot leaves the nose once they've hit what they reached);
+  // a wreck chunk (#275) stops any that run into it, either side's.
+  const stageT = flight.stageT + dt;
+  const hazard = stepHazard(plan, {
+    wave: flight.wave,
+    stageT,
+    dt,
+    ship,
+    shots: flyProjectiles(plan, flight.shots, ship, dt),
+    incoming: flyProjectiles(plan, flight.incoming, ship, dt),
+    events
+  });
+  const { shots } = hazard;
   /** The first of Danilo's shots that reached `at` (`radius` big) this frame, spent: how hard it landed; 0 if none did. */
   const spendShotOn = (at: Vec, radius: number) => {
     const shot = shots.findIndex((each) => meets(each, at, radius + plan.projectiles[each.kind].radius, dt));
@@ -499,7 +515,7 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
   const stunnedOut = (p: Projectile) =>
     plan.projectiles[p.kind].stuns && spendShotOn(p, plan.projectiles[p.kind].radius) > 0;
   // A soft one a shot reaches is stunned out of the air (and the shot is spent); the rest it passes through.
-  const incoming = flyProjectiles(plan, flight.incoming, ship, dt).filter((p) => {
+  const incoming = hazard.incoming.filter((p) => {
     if (!stunnedOut(p)) return true;
     events.push({ type: 'shotDown', at: { x: p.x, y: p.y } });
     return false;
@@ -582,7 +598,9 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
   const graced = flight.hurt.sinceHit < plan.ship.grace;
   const reaches = (p: Projectile) => near(p, ship, plan.ship.radius + plan.projectiles[p.kind].radius);
   const missed = graced ? effects.incoming : effects.incoming.filter((p) => !reaches(p));
-  const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed + big.rams);
+  const bumped = hazard.touched ? 1 : 0;
+  if (hazard.touched && !graced) events.push({ type: 'bumped', at: hazard.touched });
+  const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed + big.rams + bumped);
   if (hits) events.push({ type: 'hit' });
   const hurt = stepHurt(flight.hurt, hits, dt, effects.healing);
   const arsenal = stepArsenal(plan, trigger.arsenal, {
@@ -597,6 +615,7 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
   const next: Flight = {
     ...flight,
     t,
+    stageT,
     ship: swept.ship,
     shots,
     reload,

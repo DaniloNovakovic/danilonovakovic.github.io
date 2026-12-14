@@ -95,6 +95,67 @@ export interface StagePlan {
   pace: Pace;
   weapon: WeaponName | null;
   waves: readonly WavePlan[];
+  /** Where it's flown (#275): what's out there to see, how big Earth is by now, and its hazard. */
+  space: SpacePlan;
+}
+
+/**
+ * The landmarks (#275), drawn far below and ahead of the field, passing as
+ * Danilo flies: the mothership's silhouette shrinking behind him, the wreck
+ * field drifting past, the alien relay station, the Moon passing, and the
+ * mothership's escorts against Earth.
+ */
+export type LandmarkName = 'mothership' | 'wrecks' | 'relayStation' | 'moon' | 'escorts';
+
+/**
+ * A wreck chunk (#275): it comes on `delay` seconds into the stage at the far
+ * end, `x` across, and drifts down the field, wandering `wander` either side,
+ * round and round. `radius`, its size.
+ */
+export interface ChunkPlan {
+  x: number;
+  radius: number;
+  delay: number;
+  wander: number;
+}
+
+/**
+ * Wreck chunks (#275, stage 2): drifting slowly down the field `speed` fast,
+ * from `enter` past the far end to `enter` past Danilo's, then round again.
+ * They can't be destroyed, they block shots both ways, and touching one is a
+ * hit. Never so many in Danilo's band at once that he has nowhere to be.
+ */
+export interface ChunksPlan {
+  kind: 'chunks';
+  speed: number;
+  enter: number;
+  chunks: readonly ChunkPlan[];
+}
+
+/**
+ * A light nebula (#275, stage 4): Danilo sees clearly only `clear` metres up
+ * the field, past it the view dims to at most `dim` (0..1: never hidden); the
+ * searchlights' cones see `searchlights` times as far.
+ */
+export interface NebulaPlan {
+  kind: 'nebula';
+  clear: number;
+  dim: number;
+  searchlights: number;
+}
+
+/** A stage's hazard (#275): at most one, never fighting its set-piece. */
+export type HazardPlan = ChunksPlan | NebulaPlan;
+
+/**
+ * Where a stage is flown (#275): its landmarks, Earth's size by then (it's
+ * there from the start, small, and grows stage by stage: progress toward
+ * home), and its hazard, if it has one.
+ */
+export interface SpacePlan {
+  landmarks: readonly LandmarkName[];
+  earth: number;
+  hazard: HazardPlan | null;
 }
 
 /**
@@ -695,7 +756,9 @@ export const FLIGHT_HOME: FlightPlan = {
       name: 'leavingTheShip',
       pace: { density: 1, speed: 1 },
       weapon: 'mop',
-      waves: [{ kind: 'droneSweep' }, { kind: 'formation' }]
+      waves: [{ kind: 'droneSweep' }, { kind: 'formation' }],
+      // No hazard: learning the controls. The mothership shrinks away behind; Earth a speck ahead.
+      space: { landmarks: ['mothership'], earth: 1, hazard: null }
     },
     // The wreck field: the searchlights hunting him, then the mid-boss, the carrier, launching drones.
     {
@@ -706,7 +769,24 @@ export const FLIGHT_HOME: FlightPlan = {
         { kind: 'droneSweep', tune: { sweep: { count: 14, rows: [20, 17, 14, 11], speed: 6.5 } } },
         { kind: 'searchlight' },
         { kind: 'carrier' }
-      ]
+      ],
+      // Wreck chunks drift down through it: dodge them, hide behind them.
+      space: {
+        landmarks: ['wrecks'],
+        earth: 1.6,
+        hazard: {
+          kind: 'chunks',
+          speed: 1.2,
+          enter: 4,
+          // Between the searchlights' columns (-5, 0, 5), not across them: cover, never an eclipse of what he's shooting at.
+          chunks: [
+            { x: -2.5, radius: 0.9, delay: 2, wander: 0.4 },
+            { x: 7, radius: 1, delay: 8.5, wander: 0.3 },
+            { x: 2.5, radius: 0.8, delay: 15, wander: 0.4 },
+            { x: -7, radius: 1, delay: 21, wander: 0.3 }
+          ]
+        }
+      }
     },
     // The relay station: its gun line, docked and still, throwing walls with gaps; then its core.
     {
@@ -730,7 +810,9 @@ export const FLIGHT_HOME: FlightPlan = {
           }
         },
         { kind: 'core' }
-      ]
+      ],
+      // No hazard: the gun line is the challenge. The station below, the Moon passing.
+      space: { landmarks: ['relayStation', 'moon'], earth: 2.6, hazard: null }
     },
     // The mothership (#243): its escorts, all three kinds at once harder; #243's mothership comes on after them.
     {
@@ -744,7 +826,13 @@ export const FLIGHT_HOME: FlightPlan = {
           tune: { formation: { columns: 6, gap: { x: 2.2, y: 2 }, toughness: 4 } }
         },
         { kind: 'searchlight', tune: { searchlight: { count: 4, gap: 4, toughness: 6 } } }
-      ]
+      ],
+      // A light nebula: he and the searchlights both see less far (low in the band, the cones can't reach him).
+      space: {
+        landmarks: ['escorts'],
+        earth: 4,
+        hazard: { kind: 'nebula', clear: 12, dim: 0.45, searchlights: 0.65 }
+      }
     }
   ],
   bosses: {

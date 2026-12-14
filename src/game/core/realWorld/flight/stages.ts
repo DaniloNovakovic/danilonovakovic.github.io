@@ -1,4 +1,4 @@
-import type { FlightPlan, StagePlan, WavePlan } from './flightPlan';
+import type { FlightPlan, HazardPlan, SearchlightPlan, StagePlan, WavePlan } from './flightPlan';
 import { startArsenal, type Arsenal } from './weapons';
 
 /**
@@ -49,23 +49,31 @@ export const firstWave = (plan: FlightPlan, kind: WavePlan['kind']) =>
 
 const TUNED = new WeakMap<FlightPlan, Map<number, FlightPlan>>();
 
+/** The searchlights as a stage's nebula (#275) has them: their cones see only so far. */
+function inTheNebula(searchlight: SearchlightPlan, hazard: HazardPlan | null): SearchlightPlan {
+  if (hazard?.kind !== 'nebula') return searchlight;
+  return { ...searchlight, cone: { ...searchlight.cone, range: searchlight.cone.range * hazard.searchlights } };
+}
+
 /**
  * The plan as wave `wave` flies it: its enemies with the wave's tuning over
- * them (the same object each time, for the same plan and wave). Everything
- * that steps or draws a wave reads its enemies from this.
+ * them, and its stage's nebula (#275) shortening the searchlights' sight (the
+ * same object each time, for the same plan and wave). Everything that steps
+ * or draws a wave reads its enemies from this.
  */
 export function waveIn(plan: FlightPlan, wave: number): FlightPlan {
-  const { tune } = waveOf(plan, wave);
-  if (!tune) return plan;
+  const { tune, stage } = waveOf(plan, wave);
+  const { hazard } = plan.stages[stage].space;
+  if (!tune && hazard?.kind !== 'nebula') return plan;
   let byWave = TUNED.get(plan);
   if (!byWave) TUNED.set(plan, (byWave = new Map()));
   let tuned = byWave.get(wave);
   if (!tuned) {
     tuned = {
       ...plan,
-      sweep: { ...plan.sweep, ...tune.sweep },
-      formation: { ...plan.formation, ...tune.formation },
-      searchlight: { ...plan.searchlight, ...tune.searchlight }
+      sweep: { ...plan.sweep, ...tune?.sweep },
+      formation: { ...plan.formation, ...tune?.formation },
+      searchlight: inTheNebula({ ...plan.searchlight, ...tune?.searchlight }, hazard)
     };
     byWave.set(wave, tuned);
   }

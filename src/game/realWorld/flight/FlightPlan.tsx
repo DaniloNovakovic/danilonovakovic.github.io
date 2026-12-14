@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import {
-  firstWave,
+  chunksSeen,
+  runOf,
+  sightOf,
   waveOf,
   beamSeenAt,
   bubbleSeenAt,
@@ -75,6 +77,46 @@ function flightAt(plan: Plan, wave: number, seconds: number, shipX: number, star
   for (let t = 0; t < seconds - 1e-9 && flight.phase === 'flying' && flight.wave === wave; t += STEP)
     flight = stepFlight(plan, flight, still, STEP).flight;
   return flight;
+}
+
+/** The run's first wave of `kind` in stage `stage` (0 the first); the run's first of it anywhere if that stage has none. */
+function waveAt(plan: Plan, kind: WaveName, stage: number) {
+  const run = runOf(plan);
+  const inStage = run.findIndex((wave) => wave.kind === kind && wave.stage === stage);
+  return inStage >= 0 ? inStage : run.findIndex((wave) => wave.kind === kind);
+}
+
+/**
+ * The stage's hazard (#275): each wreck chunk, hatched with its orange strap;
+ * or the nebula's line, past which Danilo sees less well.
+ */
+function Hazard({ plan, flight, sx, sy }: LayerProps) {
+  const sight = sightOf(plan, flight.wave);
+  return (
+    <>
+      {sight && (
+        <g>
+          <rect
+            x={sx(-plan.field.width / 2)}
+            y={sy(plan.field.depth)}
+            width={plan.field.width * SCALE}
+            height={(plan.field.depth - sight.clear) * SCALE}
+            fill="#8a93b8"
+            fillOpacity={sight.dim * 0.4}
+          />
+          <text x={sx(-plan.field.width / 2) + 6} y={sy(sight.clear) - 6} fontSize={11} fill={INK}>
+            nebula: sees clearly to here
+          </text>
+        </g>
+      )}
+      {chunksSeen(plan, flight).map(({ i, at, radius }) => (
+        <g key={i}>
+          <circle cx={sx(at.x)} cy={sy(at.y)} r={radius * SCALE} fill="#b4b4b4" stroke={INK} strokeDasharray="5 2" />
+          <circle cx={sx(at.x)} cy={sy(at.y)} r={radius * SCALE * 0.88} fill="none" stroke="#ff6a00" strokeWidth={3} />
+        </g>
+      ))}
+    </>
+  );
 }
 
 /** What's flying at Danilo, by kind, for the caption. */
@@ -426,6 +468,8 @@ const WAVE_LABEL: Record<WaveName, string> = {
 export interface FlightPlanProps {
   /** Which wave; the drone sweep when left out. */
   wave?: WaveName;
+  /** Which stage (1 to 4) to fly it in (#275: its hazard); its first stage with that wave when left out. */
+  stage?: number;
   /** How far into the wave. */
   seconds: number;
   /** Where the ship sits, across the field (metres from the middle). */
@@ -444,6 +488,7 @@ export interface FlightPlanProps {
 
 export function FlightPlan({
   wave = 'droneSweep',
+  stage,
   seconds,
   shipX,
   quiet = false,
@@ -453,7 +498,7 @@ export function FlightPlan({
   hits = 0
 }: FlightPlanProps) {
   const plan = useMemo<Plan>(() => (quiet ? holdFire(FLIGHT_HOME) : FLIGHT_HOME), [quiet]);
-  const index = firstWave(plan, wave);
+  const index = waveAt(plan, wave, (stage ?? 0) - 1);
   const flight = useMemo(
     () => flightAt(plan, index, seconds, shipX, { crewFled, on, drops, hits }),
     [plan, index, seconds, shipX, crewFled, on, drops, hits]
@@ -497,6 +542,7 @@ export function FlightPlan({
           strokeDasharray="4 3"
         />
         {inSweep && <polyline points={line} fill="none" stroke="#9a9a9a" strokeDasharray="6 4" />}
+        <Hazard plan={plan} flight={flight} sx={sx} sy={sy} />
         <Drones plan={plan} flight={flight} sx={sx} sy={sy} />
         <Formation plan={plan} flight={flight} sx={sx} sy={sy} />
         <Searchlights plan={plan} flight={flight} sx={sx} sy={sy} />

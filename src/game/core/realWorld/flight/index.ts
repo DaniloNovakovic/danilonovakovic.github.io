@@ -31,10 +31,12 @@ export {
   type Enemy,
   type EnemyShot,
   type FlightPlan,
+  type LandmarkName,
   type PatternName,
   type PowerUpKind,
   type ProjectileKind,
   type SearchlightPlan,
+  type SpacePlan,
   type StageName,
   type Vec,
   type WaveName,
@@ -59,6 +61,7 @@ export {
   armsAt,
   firstWave,
   mostOf,
+  runOf,
   stagePlanOf,
   stageStart,
   waveIn,
@@ -67,5 +70,6 @@ export {
   type StageStats
 } from './stages';
 export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
+export { chunksSeen, sightOf, spaceOf, type ChunkSeen, type HazardEvent } from './space';
 // Getting hit is OB4's meter.
 export { hurtLevel, type Hurt } from '../shootBack';

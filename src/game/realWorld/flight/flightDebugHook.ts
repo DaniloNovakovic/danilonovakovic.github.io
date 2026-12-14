@@ -1,6 +1,7 @@
 import {
   beamSeenAt,
   bossSeenAt,
+  chunksSeen,
   bubbleSeenAt,
   buddySeenAt,
   coneSeenAt,
@@ -114,6 +115,10 @@ export interface FlightDebugState {
   searchlightsLeft: number;
   /** Knocked-out pilots drifting off in their bubbles. */
   bubbles: Array<{ x: number; y: number }>;
+  /** The wreck chunks on the field (#275, stage 2): where each is, and how big. Empty elsewhere. */
+  chunks: Array<{ x: number; y: number; radius: number }>;
+  /** Seconds into the stage (#275): its landmarks and chunks move on this clock. */
+  stageT: number;
   /** The fled crew's pods, in order: where each is drifting by (null when it isn't on the field: always, unless the crew fled). */
   pods: Array<{ x: number; y: number } | null>;
   /** The blaster's heat, 0..1, and seconds left of an overheat's lockout (0: it fires) (#276). */
@@ -252,6 +257,8 @@ export function createFlightDebugHook(target: FlightDebugTarget): FlightDebugHoo
         })),
         searchlightsLeft: flight.searchlights.filter(({ out }) => out === null).length,
         bubbles: flight.bubbles.map((bubble) => point(bubbleSeenAt(plan, flight, bubble))),
+        chunks: chunksSeen(plan, flight).map(({ at, radius }) => ({ ...point(at), radius })),
+        stageT: flight.stageT,
         pods: Array.from({ length: plan.pods.count }, (_, i) => {
           const at = podSeenAt(plan, flight, i);
           return at && point(at);

@@ -13,6 +13,7 @@ const meta = {
   argTypes: {
     wave: { control: 'inline-radio', options: ['droneSweep', 'formation', 'searchlight'] },
     seconds: { control: { type: 'range', min: 0, max: 60, step: 0.25 } },
+    stage: { control: 'inline-radio', options: [1, 2, 3, 4] },
     shipX: { control: { type: 'range', min: -7.2, max: 7.2, step: 0.1 } },
     on: { control: 'inline-check', options: ['coffee', 'buddy', 'wide', 'patch'] }
   }
@@ -84,4 +85,14 @@ export const PowerUpWide: Story = {
 export const PowerUpPatch: Story = {
   name: 'Power-ups / The hull patch halfway through mending one of two hits',
   args: { wave: 'formation', seconds: 0.6, shipX: 0, quiet: true, on: ['patch'], hits: 2 }
+};
+
+export const WreckChunks: Story = {
+  name: 'Stage 2 / Wreck chunks drifting down: they stop shots both ways',
+  args: { stage: 2, seconds: 6.5, shipX: -2.5 }
+};
+
+export const NebulaCones: Story = {
+  name: 'Stage 4 / The nebula: the searchlights’ cones fall short, and Danilo sees less far',
+  args: { wave: 'searchlight', stage: 4, seconds: 3.6, shipX: -2 }
 };

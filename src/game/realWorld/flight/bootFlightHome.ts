@@ -1,15 +1,4 @@
-import {
-  Color,
-  DirectionalLight,
-  Group,
-  HemisphereLight,
-  PerspectiveCamera,
-  Scene,
-  Vector3,
-  type BufferAttribute,
-  type Object3D,
-  type Points
-} from 'three';
+import { Group, PerspectiveCamera, Vector3, type BufferAttribute, type Object3D, type Points } from 'three';
 import {
   armsAt,
   droneSeenAt,
@@ -39,6 +28,7 @@ import type { PropKit } from '../labProps';
 import { createRealWorldAudio } from '../realWorldAudio';
 import { makeToon } from '../toon';
 import { mountWebGLCanvas } from '../webglCanvas';
+import { fitFlightCamera, flightScene, TILT } from './flightView';
 import { installFlightDebugHook } from './flightDebugHook';
 import { createFlightInput } from './flightInput';
 import { BOSS_HEIGHT, createFlightBosses } from './flightBosses';
@@ -49,7 +39,6 @@ import {
   crewedSaucer,
   danilosShip,
   disposeAll,
-  FLIGHT_COLOURS,
   lostTo,
   saucerLightOn,
   saucerLightOut,
@@ -63,6 +52,7 @@ import { createFlightProjectiles } from './flightProjectiles';
 import { createFlightWeapons } from './flightWeapons';
 import { createFlightSearchlights } from './flightSearchlights';
 import { createFlightSounds } from './flightSounds';
+import { createFlightSpace } from './flightSpace';
 import { createFlightTelegraphs } from './flightTelegraphs';
 
 export interface FlightCallbacks {
@@ -105,15 +95,8 @@ export interface FlightOptions {
   stage?: number;
 }
 
-const { field } = FLIGHT_HOME;
 /** The most of each enemy any wave flies at once (#280): the meshes kept ready. */
 const MOST = mostOf(FLIGHT_HOME);
-/** Tilted top-down: about 60° down, from a little behind the ship. */
-const TILT = (60 * Math.PI) / 180;
-/** The camera looks at this far up the field. */
-const LOOK_AT_Y = field.depth * 0.42;
-/** Room left round the field on screen, in metres. */
-const MARGIN = 0.8;
 /** After the last wave or a stage's set-piece clears, a beat to see the last ship go before the card. */
 const STORY_BEAT_MS = 1500;
 /** Drones fly a little above the ship's plane; their rotors spin this fast (radians a second). */
@@ -177,14 +160,8 @@ export function bootFlightHome(
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gl = mountWebGLCanvas(host, 'block h-full w-full touch-none');
   const { renderer } = gl;
-  const scene = new Scene();
-  scene.background = new Color(FLIGHT_COLOURS.space);
+  const scene = flightScene();
   const camera = new PerspectiveCamera(50, 1, 0.5, 200);
-  // Neutral light (#274): a tinted one would turn the greys into colour, and the pen keeps colour for danger.
-  const sky = new HemisphereLight(0xffffff, 0x404040, 1.6);
-  const sun = new DirectionalLight(0xffffff, 1.4);
-  sun.position.set(-0.4, 1, 0.5);
-  scene.add(sky, sun);
 
   const toon = makeToon();
   const ship = danilosShip(toon);
@@ -206,8 +183,10 @@ export function bootFlightHome(
   const weapons = createFlightWeapons(FLIGHT_HOME, host, reducedMotion, (weapon) => input.pick(weapon));
   const impacts = createFlightImpacts(toon, ENEMY_HEIGHT, reducedMotion);
   const bosses = createFlightBosses(FLIGHT_HOME, toon, reducedMotion);
-  playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root, bosses.root);
-  scene.add(playfield);
+  // Space as a place (#275): the stage's landmarks and Earth below, its wreck chunks or nebula on the field.
+  const space = createFlightSpace(FLIGHT_HOME, toon, reducedMotion);
+  playfield.add(bubbles.root, searchlights.root, powerUps.root, weapons.root, impacts.root, bosses.root, space.field);
+  scene.add(space.backdrop, playfield);
   const hud = createFlightHud(host, reducedMotion);
 
   const ink = createInkPass(renderer, camera, FLIGHT_INK.ink, FLIGHT_INK.pass);
@@ -244,21 +223,7 @@ export function bootFlightHome(
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    const tanV = Math.tan((camera.fov * Math.PI) / 360);
-    const tanH = tanV * camera.aspect;
-    // The near edge is nearer the camera than where it looks, so it's the wider one on screen.
-    const nearer = LOOK_AT_Y * Math.cos(TILT);
-    const distance = Math.max(
-      (field.width / 2 + MARGIN) / tanH + nearer,
-      ((field.depth / 2) * Math.sin(TILT) + MARGIN) / tanV
-    );
-    cameraAt.set(0, distance * Math.sin(TILT), -LOOK_AT_Y + distance * Math.cos(TILT));
-    camera.position.copy(cameraAt);
-    camera.lookAt(0, 0, -LOOK_AT_Y);
-    camera.updateProjectionMatrix();
-    // At the ship's band: about `nearer` closer than where the camera looks.
-    metresPerPixel = (2 * (distance - nearer) * tanH) / w;
+    metresPerPixel = fitFlightCamera(FLIGHT_HOME, camera, cameraAt, w, h);
     ink.resize();
   };
   const resizeObserver = new ResizeObserver(resize);
@@ -391,6 +356,7 @@ export function bootFlightHome(
     impacts.show(0);
     searchlights.show(flight, dt, clock, impacts.flashOf);
     bosses.show(flight, clock, impacts.flashOf('boss'));
+    space.show(flight, dt);
     powerUps.show(flight, clock);
     weapons.show(flight, clock);
     hud.show(flight, autoFire, clock);
