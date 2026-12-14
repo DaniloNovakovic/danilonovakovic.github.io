@@ -36,7 +36,23 @@ export const miniGameMessages = {
         : `Spare parts: ${owned}/${total}. ${owned === total ? 'Go solder them at the workbench!' : 'Check the hobby house.'}`,
     duckResponse: "  __\n<(o )___\n ( ._> /\n  `---'   quack. (Explaining it out loud usually fixes it.)",
     sudoResponse: 'Nice try. This basement runs on curiosity, not root.',
-    instruction: 'Hack the mainframe!'
+    instruction: 'Hack the mainframe!',
+    /**
+     * After the true ending (#319): someone else types at the prompt. Kind and
+     * curious, never menacing; nothing about who they are (that's #316).
+     * Draft wording, for Danilo to sign off.
+     */
+    hello: {
+      /** Typed at the prompt, letter by letter, before the player types anything. */
+      knock: 'hello?',
+      /** The answer to the hidden reply (`hello`, `hi`, `who are you`...), one line at a time. */
+      answer: [
+        'oh. you answered.',
+        "i've been watching for a while. the street, the ship, the porch.",
+        'you keep finding the edges of things. i wonder why.',
+        "i'll be here."
+      ]
+    }
   },
   sparePart: {
     foundTitle: 'Spare part found!',
