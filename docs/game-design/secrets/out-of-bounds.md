@@ -841,12 +841,41 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      hammer built from it; no readable date, so #141 stays open), shelves with an aisle (a teddy beside a rifle, a wedding photo
      beside a war headline). The **lead's office**: the desk in the far
      corner facing the door, its family's photo, a desk lamp left on (the
-     room's one light), a visitor's chair, a bookshelf, a plant, the hammer
-     sketches pinned opposite, and the conclusion it keeps crossing out on a
-     whiteboard by the books ("Subject 3 is a pattern." / "…is a tool-user."
-     / "…behaves as", struck; "Subject 3", left standing). Past the draft:
-     the desks have chairs, and the conclusion is on a whiteboard (where the
-     draft's note put it) so it reads from across the room.
+     room's one light), a visitor's chair, a bookshelf, a plant. Past the
+     draft: the desks have chairs, and the conclusion is on a whiteboard
+     (where the draft's note put it) so it reads from across the room.
+     **The lead's story** (#260): it is coming round to subject 3 being a
+     person, not a specimen, and every wall piece is a trace of that. The
+     **corkboard** opposite the desk holds subject 3's own drawings from the
+     sim, pinned in order as evidence (the street, the hobbies room, Cicka
+     from the Ridge's own sheet, Cicka asleep), a red string from a photo of
+     pod 3 through every pin, the lead's notes under them ("stimulus
+     response?" / "its own rooms, from memory. why?" / "nothing in the sim
+     prompted this." / "it draws for itself."). The **whiteboard** strikes
+     through "Subject 3 is a specimen.", "…is a pattern.", "…is a
+     tool-user." and leaves standing a question: "Subject 3 is aware?". The
+     **reading corner** fills the side that was empty: an armchair (back to
+     the south wall, the door in view, not in line with it), a side table
+     (its lamp off, a cold mug, the printed sketches, the lead's notebook
+     open), the lead's lab coat on a stand by the door. Walking gaps stay
+     1.1 m or more (`walker.test.ts`). The **notebook** is #266's note on
+     human night sight ("in the dark, it sees us before we see it"). All of
+     it hints, never states (#141 stays open: nothing rules out a friendly
+     researcher). Wording in `officeProps`, `archiveProps` and the i18n
+     `pages`, for Danilo's sign-off.
+   - **Pages to read** (#262): one-off lore, no collection. A page left open
+     upstairs (`UpstairsPlan.readables`: an id, its face, which way its top
+     points) is aimed at like the logger, and a click or E leans Danilo in
+     over it: the view moves onto the paper (the logger's step-up, a
+     `Readout` drawn as paper by `readables.ts`), back by E, BACK or walking
+     off. The **night watch's shift journal** lies open on the analysis
+     room's far workstation, out of the corridor cameras' sight (tested with
+     every door open): a long shift, the drinks machine downstairs jammed,
+     "Subject 2 stopped responding on day 40. Subject 3 keeps building
+     things.", sim 3's anomaly left to the logger till the lead comes in
+     (why there's no alarm, and that the logger is automatic), and a last
+     entry that breaks off. The lead's notebook in the office is the second
+     page. A new page is a plan entry and its words.
    - **The research floor's corridor cameras** (#234, built to draft 3's
      marks, which now read them from `DECK_ESCAPE.upstairs`). Two basic
      cameras on the corridor's north wall, the existing camera rules

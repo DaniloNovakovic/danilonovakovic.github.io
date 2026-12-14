@@ -150,13 +150,17 @@ function screenView(prop: Mesh, screen: Terminal, cameras: number): ScreenView {
 
 /**
  * A screen with nothing on it to pick, only to read (the logger upstairs,
- * #233): stepped up to like a terminal. `screen` is the prop's own glass,
- * already in the world; `lines` what it reads, as the escape has it.
+ * #233; a page left open, #262): stepped up to like a terminal. `screen` is
+ * the prop's own glass (or page), already in the world; `lines` what it
+ * reads, as the escape has it. `paint`, if given, draws it in place of a
+ * screen's look (a page is paper): the picture still has the back button,
+ * the hint and the pointer, where a screen has them.
  */
 export interface Readout {
   id: string;
   screen: Mesh;
   lines(escape: Escape): readonly string[];
+  paint?(g: CanvasRenderingContext2D, picture: ScreenPicture): void;
 }
 
 export interface DeckScreens {
@@ -305,7 +309,9 @@ export function createDeckScreens(
     view.drawn = key;
     const g = view.canvas.getContext('2d');
     if (!g) return;
-    drawScreen(g, view.layout, picture);
+    const paint = readoutOf.get(view.screen.id)?.paint;
+    if (paint) paint(g, picture);
+    else drawScreen(g, view.layout, picture);
     view.texture.needsUpdate = true;
   };
 

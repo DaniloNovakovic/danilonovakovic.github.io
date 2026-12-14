@@ -454,7 +454,14 @@ export const DECK_ESCAPE: EscapePlan = {
     ],
     // The corridor's maintenance breaker in the service chase (#263): its handle, on the panel's face. Pulled,
     // the corridor's two cameras and its night lights go off for 40 s, then come back on.
-    breaker: { handle: { x: 37.65, y: 1.55, z: 15.25 }, seconds: 40 }
+    breaker: { handle: { x: 37.65, y: 1.55, z: 15.25 }, seconds: 40 },
+    // Pages left open (#262, #260), each read by leaning in over it. The night watch's shift journal on the
+    // analysis room's far workstation, the one furthest from the door: out of the corridor cameras' sight, as
+    // all of the room is. The lead's notebook on the side table by its reading chair, in the office.
+    readables: [
+      { id: 'shiftJournal', face: { x: 7.15, y: 0.8, z: 32.8 }, top: 'south' },
+      { id: 'leadNotebook', face: { x: 51.85, y: 0.64, z: 35.3 }, top: 'south' }
+    ]
   },
   drones: {
     // At the docks (the storeroom's `cleanerBot`s), facing out.

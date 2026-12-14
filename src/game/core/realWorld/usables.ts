@@ -14,7 +14,7 @@ export interface Usable {
 /**
  * Everything on both floors that Danilo walks up to and uses (#271): the
  * terminals, the PA panel, the alarm panels, the armoury's release and its
- * blaster, the pilot seat, the lobby's call panel; upstairs, the lift's call panel, the logger and the corridor's breaker (#263).
+ * blaster, the pilot seat, the lobby's call panel; upstairs, the lift's call panel, the logger, the corridor's breaker (#263) and the pages left open (#262).
  * What nothing may hide (a rib up the wall in front of it), and what has to
  * be in view on the way in.
  */
@@ -34,7 +34,8 @@ export function usablesOf(plan: EscapePlan): Usable[] {
       .map(({ x, z }) => deck('lobby call panel', { x, y: 1.3, z })),
     upstairs('lift call panel', plan.lift.panel),
     upstairs('logger', plan.logger.face),
-    upstairs('corridor breaker', plan.upstairs.breaker.handle)
+    upstairs('corridor breaker', plan.upstairs.breaker.handle),
+    ...plan.upstairs.readables.map(({ id, face }) => upstairs(`page ${id}`, face))
   ];
 }
 

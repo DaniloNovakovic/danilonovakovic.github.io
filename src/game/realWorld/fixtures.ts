@@ -1,6 +1,7 @@
 import {
   isAlarmSwitch,
   isPryable,
+  isReadSwitch,
   isTerminalSwitch,
   PRYABLES,
   stepPry,
@@ -11,6 +12,7 @@ import {
   type Opened,
   type Pry,
   type Pryable,
+  type ReadSwitch,
   type TerminalSwitch
 } from '@/game/core/realWorld';
 import type { LabVent } from './buildVent';
@@ -54,6 +56,8 @@ export interface PromptText {
   promptPullBreakerTouch: string;
   /** Upstairs, under the crosshair, on the logger (#233). */
   promptReadLog: string;
+  /** Upstairs, under the crosshair, on a page left open (#262): a journal, a notebook. */
+  promptReadPage: string;
   /** Under the crosshair, on the lab door / the bolted grate / the service door / the armoury's door. */
   promptLocked: string;
   promptBolted: string;
@@ -97,6 +101,7 @@ export type Prompt =
   | 'callLift'
   | 'pullBreaker'
   | 'readLog'
+  | 'readPage'
   | 'locked'
   | 'bolted'
   | 'dronesOnly'
@@ -155,7 +160,7 @@ const HOLD_SECONDS: Partial<Record<Hold, number>> = {
   breaker: 0.8
 };
 /** What each deck switch's prompt is. */
-const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch>, Prompt>> = {
+const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalSwitch | ReadSwitch>, Prompt>> = {
   release: 'release',
   pa: 'hack',
   blaster: 'take',
@@ -165,8 +170,11 @@ const SWITCH_PROMPT: Readonly<Record<Exclude<DeckSwitch, AlarmSwitch | TerminalS
   logger: 'readLog',
   breaker: 'pullBreaker'
 };
-const switchPrompt = (what: DeckSwitch): Prompt =>
-  isAlarmSwitch(what) ? 'hackAlarm' : isTerminalSwitch(what) ? 'terminal' : SWITCH_PROMPT[what];
+const switchPrompt = (what: DeckSwitch): Prompt => {
+  if (isAlarmSwitch(what)) return 'hackAlarm';
+  if (isTerminalSwitch(what)) return 'terminal';
+  return isReadSwitch(what) ? 'readPage' : SWITCH_PROMPT[what];
+};
 /** The hold that works `what`, if it's worked by holding (not the blaster, or the seat: those are a click). */
 const switchHold = (what: DeckSwitch | null): Hold | null => {
   if (isAlarmSwitch(what)) return 'alarm';
@@ -176,6 +184,12 @@ const switchHold = (what: DeckSwitch | null): Hold | null => {
 
 /** The switches worked with a click (the touch button's tap), by their prompt. */
 const CLICKS: Partial<Record<Exclude<Prompt, null>, DeckSwitch>> = { take: 'blaster', sit: 'seat', readLog: 'logger' };
+
+/** What a click works under prompt `shown`, if a click works it: a page (#262) is whichever is `aimed` at. */
+const clickFor = (shown: Prompt, aimed: DeckSwitch | null): DeckSwitch | null => {
+  if (shown === 'readPage') return isReadSwitch(aimed) ? aimed : null;
+  return (shown && CLICKS[shown]) ?? null;
+};
 
 /** What's under the crosshair this frame. */
 export interface Aim {
@@ -303,6 +317,7 @@ export function createFixtures(
       textOnTouch: true
     },
     readLog: { text: text.promptReadLog, button: text.read, textOnTouch: false },
+    readPage: { text: text.promptReadPage, button: text.read, textOnTouch: false },
     locked: { text: text.promptLocked, button: '', textOnTouch: true },
     bolted: { text: text.promptBolted, button: '', textOnTouch: true },
     dronesOnly: { text: text.promptDronesOnly, button: '', textOnTouch: true },
@@ -410,7 +425,7 @@ export function createFixtures(
       show(choose(next, pry), next.armed);
     },
     press() {
-      const click = shown && CLICKS[shown];
+      const click = clickFor(shown, aimedSwitch);
       if (click) {
         hooks.onSwitch(click);
         return true;
