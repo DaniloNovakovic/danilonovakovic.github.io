@@ -93,7 +93,7 @@ export function dimAt(plan: FlightPlan, wave: number, y: number): number {
 export type HazardEvent =
   /** A shot ran into a wreck chunk and is gone: Danilo's (`danilo`) or an enemy's. */
   | { type: 'blocked'; at: Vec; by: 'danilo' | 'enemy' }
-  /** Danilo touched a wreck chunk: a hit (unless he's in a hit's grace). */
+  /** Danilo ran into a wreck chunk, `at` it, and it was a hit (none while he's in a hit's grace). */
   | { type: 'bumped'; at: Vec };
 
 /** What a frame of the flight lends the hazard: the stage's clock, Danilo, both sides' shots, and where events go. */
@@ -107,15 +107,15 @@ export interface HazardFrame extends StageClock {
 
 /**
  * One frame of the stage's hazard: a shot that reaches a wreck chunk on its
- * way this frame is stopped there (either side's); Danilo touching one is
- * `touched` (the flight makes it a hit). A nebula changes no rule here.
+ * way this frame is stopped there (either side's); where Danilo
+ * touches one is `touched` (the flight makes it a hit, and says `bumped`). A nebula changes no rule here.
  */
 export function stepHazard(
   plan: FlightPlan,
   { dt, ship, shots, incoming, events, ...clock }: HazardFrame
-): { shots: Projectile[]; incoming: Projectile[]; touched: boolean } {
+): { shots: Projectile[]; incoming: Projectile[]; touched: Vec | null } {
   const seen = chunksSeen(plan, clock);
-  if (!seen.length) return { shots: [...shots], incoming: [...incoming], touched: false };
+  if (!seen.length) return { shots: [...shots], incoming: [...incoming], touched: null };
   const stopped = (by: 'danilo' | 'enemy') => (p: Projectile) => {
     const reach = plan.projectiles[p.kind].radius;
     const chunk = seen.find(({ at, radius }) => meets(p, at, radius + reach, dt));
@@ -124,6 +124,9 @@ export function stepHazard(
     return false;
   };
   const touching = seen.find(({ at, radius }) => Math.hypot(at.x - ship.x, at.y - ship.y) < radius + plan.ship.radius);
-  if (touching) events.push({ type: 'bumped', at: { ...touching.at } });
-  return { shots: shots.filter(stopped('danilo')), incoming: incoming.filter(stopped('enemy')), touched: !!touching };
+  return {
+    shots: shots.filter(stopped('danilo')),
+    incoming: incoming.filter(stopped('enemy')),
+    touched: touching ? { ...touching.at } : null
+  };
 }

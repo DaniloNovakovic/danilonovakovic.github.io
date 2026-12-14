@@ -124,9 +124,25 @@ function dropNear({ powerUps, ship }) {
   return near.length ? near.reduce((best, drop) => (drop.y < best.y ? drop : best)) : null;
 }
 
-/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer: -1, 0 or 1. */
+/** A wreck chunk (#275) drifting down onto him, about to touch: which way to sidestep it (-1 or 1); null if none is. */
+function dodgeChunk({ chunks, ship }) {
+  const chunk = chunks.find(
+    ({ x, y, radius }) => y > ship.y - radius && y - ship.y < radius + 3 && Math.abs(x - ship.x) < radius + 1.3
+  );
+  if (!chunk) return null;
+  const away = Math.sign(ship.x - chunk.x) || 1;
+  return Math.abs(ship.x + away * 2) > 7 ? -away : away;
+}
+
+/** Whether a wreck chunk (#275) is between Danilo's row and `at`, in its column: shots fired from under it would stop there. */
+const behindAChunk = ({ chunks, ship }, at) =>
+  chunks.some(({ x, y, radius }) => y > ship.y && y < at.y && Math.abs(x - at.x) < radius + 0.4);
+
+/** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer (not one behind a chunk): -1, 0 or 1. A chunk about to land on him, away from it first. */
 function wayToNearest(state) {
   const { drones, saucers, searchlights, boss, ship } = state;
+  const chunk = dodgeChunk(state);
+  if (chunk !== null) return chunk;
   const drop = dropNear(state);
   if (drop) return wayTo(drop.x, ship);
   const over = [
@@ -135,8 +151,11 @@ function wayToNearest(state) {
     ...searchlights.filter((light) => light.out === null),
     ...(boss && boss.out === null ? [boss, ...boss.launched] : [])
   ];
-  if (!over.length) return 0;
-  const nearest = over.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
+  // Not one behind a wreck chunk (#275): it'd stop the shots.
+  const clear = over.filter((at) => !behindAChunk(state, at));
+  const open = clear.length ? clear : over;
+  if (!open.length) return 0;
+  const nearest = open.reduce((best, drone) => (Math.abs(drone.x - ship.x) < Math.abs(best.x - ship.x) ? drone : best));
   return wayTo(nearest.x, ship);
 }
 

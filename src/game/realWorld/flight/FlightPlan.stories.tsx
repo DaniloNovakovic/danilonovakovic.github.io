@@ -89,7 +89,7 @@ export const PowerUpPatch: Story = {
 
 export const WreckChunks: Story = {
   name: 'Stage 2 / Wreck chunks drifting down: they stop shots both ways',
-  args: { stage: 2, seconds: 6.5, shipX: -4.2 }
+  args: { stage: 2, seconds: 6.5, shipX: -2.5 }
 };
 
 export const NebulaCones: Story = {

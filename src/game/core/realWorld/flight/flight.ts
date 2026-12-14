@@ -599,6 +599,7 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
   const reaches = (p: Projectile) => near(p, ship, plan.ship.radius + plan.projectiles[p.kind].radius);
   const missed = graced ? effects.incoming : effects.incoming.filter((p) => !reaches(p));
   const bumped = hazard.touched ? 1 : 0;
+  if (hazard.touched && !graced) events.push({ type: 'bumped', at: hazard.touched });
   const hits = graced ? 0 : Math.min(1, effects.incoming.length - missed.length + swept.beamed + big.rams + bumped);
   if (hits) events.push({ type: 'hit' });
   const hurt = stepHurt(flight.hurt, hits, dt, effects.healing);

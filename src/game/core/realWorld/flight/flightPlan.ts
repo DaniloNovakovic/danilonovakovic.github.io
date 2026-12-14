@@ -778,11 +778,12 @@ export const FLIGHT_HOME: FlightPlan = {
           kind: 'chunks',
           speed: 1.2,
           enter: 4,
+          // Between the searchlights' columns (-5, 0, 5), not across them: cover, never an eclipse of what he's shooting at.
           chunks: [
-            { x: -4.5, radius: 0.9, delay: 2, wander: 0.8 },
-            { x: 3.5, radius: 1.1, delay: 8.5, wander: 0.6 },
-            { x: -0.5, radius: 0.8, delay: 15, wander: 1 },
-            { x: 5.5, radius: 1, delay: 21, wander: 0.5 }
+            { x: -2.5, radius: 0.9, delay: 2, wander: 0.4 },
+            { x: 7, radius: 1, delay: 8.5, wander: 0.3 },
+            { x: 2.5, radius: 0.8, delay: 15, wander: 0.4 },
+            { x: -7, radius: 1, delay: 21, wander: 0.3 }
           ]
         }
       }
