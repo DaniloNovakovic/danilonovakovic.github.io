@@ -12,4 +12,4 @@ export * from './content/outOfBoundsBreakout';
 export * from './content/outOfBoundsStreetFight';
 export * from './content/outOfBoundsScreenDestroyer';
 export { isStreetInAlarm, observeScreenDestroyer, type StreetAlarmObservation } from './streetFightLogic';
-export { answerHelloHook, isHelloReply, openHelloHook, type HelloHookInputs, type HelloHookState } from './helloHook';
+export { answerHelloHook, openHelloHook, type HelloHookInputs, type HelloHookState } from './helloHook';
