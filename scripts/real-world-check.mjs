@@ -5,13 +5,28 @@
 //
 // Or import `openRealWorld` from a scratch script and write only the steps for your slice.
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** The dev server: `RW_ORIGIN` picks another port (a second checkout, say, while one already runs on 5173). */
-const ORIGIN = process.env.RW_ORIGIN ?? 'http://localhost:5173';
+/**
+ * The dev server. Unset, `ensureDevServer` starts this checkout's own on a free port, so parallel
+ * worktrees never test each other's code; `RW_ORIGIN` reuses a server already up (or starts one there).
+ */
+let devOrigin = process.env.RW_ORIGIN;
+
+/** A port nothing is listening on right now. */
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
 
 const reachable = async (url) => {
   try {
@@ -31,12 +46,14 @@ async function cameUp(origin) {
 }
 
 /**
- * The dev server, started here if none is up. Vite runs directly (no pnpm
- * wrapper), so `stop()` ends it; a wrapper's kill leaves vite holding the port on Windows.
+ * The dev server: `RW_ORIGIN`'s if it is up, else one started here (on a free port when
+ * `RW_ORIGIN` is unset). Vite runs directly (no pnpm wrapper), so `stop()` ends it;
+ * a wrapper's kill leaves vite holding the port on Windows.
  */
-export async function ensureDevServer(origin = ORIGIN) {
-  if (await reachable(origin)) return { origin, stop() {} };
-  const port = new URL(origin).port || '5173';
+export async function ensureDevServer() {
+  if (devOrigin && (await reachable(devOrigin))) return { origin: devOrigin, stop() {} };
+  devOrigin ??= `http://localhost:${await freePort()}`;
+  const port = new URL(devOrigin).port || '5173';
   const vite = spawn(
     process.execPath,
     [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--strictPort', '--port', port],
@@ -45,9 +62,9 @@ export async function ensureDevServer(origin = ORIGIN) {
       stdio: 'ignore'
     }
   );
-  if (await cameUp(origin)) return { origin, stop: () => vite.kill() };
+  if (await cameUp(devOrigin)) return { origin: devOrigin, stop: () => vite.kill() };
   vite.kill();
-  throw new Error(`dev server didn't come up at ${origin}`);
+  throw new Error(`dev server didn't come up at ${devOrigin}`);
 }
 
 /** Headless, never fullscreen: Playwright's own Chromium if installed, else Edge, else Chrome. */
@@ -67,7 +84,10 @@ export async function launch() {
  * click Wake up, and freeze the game clock: nothing moves until `step()`.
  * `context` takes Playwright context options: `{ hasTouch: true, isMobile: true }`, `{ reducedMotion: 'reduce' }`.
  */
-export async function openRealWorld(browser, { origin = ORIGIN, query = '?armed=1', context: options = {} } = {}) {
+export async function openRealWorld(
+  browser,
+  { origin = devOrigin ?? 'http://localhost:5173', query = '?armed=1', context: options = {} } = {}
+) {
   const context = await browser.newContext({ viewport: { width: 960, height: 600 }, ...options });
   // Under webdriver the game never pauses for the pointer lock, a click acts, and the wake skips its rise.
   await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => true }));

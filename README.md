@@ -20,7 +20,7 @@ pnpm dev
 ## Quality checks
 
 ```bash
-pnpm check              # includes fallow:audit on changed files since main
+pnpm check              # includes docs:check, and fallow:audit on files changed since origin/main
 pnpm lint               # oxlint
 pnpm format             # oxfmt (format:check in CI)
 pnpm test

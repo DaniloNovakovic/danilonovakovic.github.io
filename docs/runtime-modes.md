@@ -66,8 +66,11 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   ([Real World Debug Hook](#real-world-debug-hook)) rather than timed key holds.
 - **Headless checks:** `pnpm rw:check` is a smoke check (boots `?armed=1`,
   fires, saves a clipped JPEG). For a slice's own check, import
-  `openRealWorld` from `scripts/real-world-check.mjs` in a scratch script: it
-  starts vite if none is up (and stops it after), launches headless Chromium,
+  `ensureDevServer` and `openRealWorld` from `scripts/real-world-check.mjs` in a scratch
+  script. `ensureDevServer` starts this checkout's own vite on a free port (stop it
+  after with `stop()`), so parallel worktrees never share a server or test each
+  other's code; set `RW_ORIGIN` to reuse a server already running. `openRealWorld`
+  launches headless Chromium,
   Edge or Chrome, forces `webdriver`, clicks Wake up and pauses, and hands
   back `state`, `step`, `teleport`, `aimAt`, `renderStats`, `hold`, `click`, `waitFor` and
   `shot` (clipped JPEG). Pass `context: { hasTouch: true, isMobile: true }`
@@ -107,8 +110,7 @@ The Three.js real world has its own dev-only starts, parsed by `devOptions` in
   (`flight-knock-out.jpg`, `flight-bubble.jpg`, #277) and checks the score went
   up. It checks a weapon is picked up on the way and, on keys, that 1 and E
   switch weapons (#278), saving `flight-weapon.jpg` the first time another
-  weapon fires. `RW_ORIGIN=http://localhost:5199` runs it on another port when 5173 is
-  taken (another checkout's server). It checks at least one power-up dropped by
+  weapon fires. It checks at least one power-up dropped by
   a ship is picked up (`picked` in its output: each one, in order), the fled crew's pods drift by, a bubble drifts off,
   both kinds of shot fly, a searchlight's "?" shows on screen and its tractor
   beam fires (never two at once; `flight-searchlight.jpg` in the temp folder

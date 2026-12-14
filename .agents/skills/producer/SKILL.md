@@ -50,6 +50,8 @@ When planning agent work:
    AFK or HITL.
 3. Spawn subagents only when Danilo explicitly asks for helpers, agents,
    delegation, or parallel work.
+4. Point every agent prompt at [`docs/agents/delegation.md`](../../../docs/agents/delegation.md)
+   (checkpoints, merging main, screenshots).
 
 Completion: every recommended task is AFK/HITL-labeled with a verification note.
 

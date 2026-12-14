@@ -6,12 +6,12 @@ Fallow is the repo's codebase-intelligence gate: dead code, duplication, complex
 
 | Command              | When                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------- |
-| `pnpm fallow:audit`  | Before pushing a branch; scopes to files changed since `main`                          |
+| `pnpm fallow:audit`  | Before pushing a branch; fetches, then scopes to files changed since `origin/main`     |
 | `pnpm fallow:health` | Periodic review of complexity hotspots and duplication rate (advisory; always exits 0) |
 | `pnpm fallow`        | Full-repo snapshot when planning cleanup or refactors                                  |
 | `pnpm check`         | Local parity with CI (includes `fallow:audit`)                                         |
 
-CI runs `pnpm fallow:ci`, which is the same audit gate with baselines and `origin/main` as the diff base.
+CI runs `pnpm fallow:ci`, the same audit gate without the fetch. Both diff against `origin/main`, never the local `main`: a worktree's local `main` lags behind merges and flags code that is already on main.
 
 Both end on a verdict line (on stderr): `✓ No issues in N changed files`, or `⚠ dead code: 1 issue · complexity: 1 finding (warn)`. A warn verdict exits 0 but is still a finding your change introduced: fix it or say why in the PR. Read it with `pnpm fallow:ci 2>&1 | tail -3`.
 
