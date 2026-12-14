@@ -1418,7 +1418,22 @@ wife is not. It stays warm and tender, never morbid.
 - **Afterwards** the true-ending flag is saved on the device
   (`localStorage`, `homecoming/trueEnding.ts`) exactly when the credits
   finish or are skipped, and the player is back at the static portfolio.
-  The console's `> hello?` hook (its own issue) reads it.
+  The console's `> hello?` hook reads it (below).
+- **The `hello?` hook** (#319), the cliffhanger into "hello world" (#316).
+  With the flag set, the next time the player opens the basement console
+  (DaniloOS), someone else types `> hello?` at the prompt first, slowly,
+  letter by letter, and the player's input waits until they're done. One
+  hidden reply answers it, never listed in `help`: `hello`, `hi`, `hey`,
+  `who are you`, `who's there`, `is anyone there` and the like. The answer
+  types back a few short lines that make clear someone has been watching,
+  kind and curious, never menacing, then the console goes quiet and works as
+  normal. Anything else typed meanwhile runs as usual, and `hello?` waits.
+  Once answered, a marker beside the flag (`out-of-bounds:hello-greeted`)
+  keeps it from asking again; until then each open asks again. Nothing about
+  aliens, the language or who they are: that belongs to #316. The decision
+  lives in Game Console Core (`core/console/helloHook.ts`), the words in the
+  i18n messages (`miniGames.coding.hello`), the storage in
+  `homecoming/trueEnding.ts`. Reduced motion shows the lines at once.
 - **Skip and `Esc`** work throughout: the first jumps to "Thank you for
   playing." (the song stops, the light is down), the second past the credits
   and home. So nobody leaves without the thanks, and the flag is set only
