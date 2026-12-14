@@ -171,7 +171,8 @@ describe('between stages (#280)', () => {
       phase: 'downed'
     };
     const again = tryAgain(atCarrier, QUIET);
-    expect(again).toEqual(begun);
+    // All but how far home: Earth stays as near as it got (#317).
+    expect(again).toEqual({ ...begun, homeward: atCarrier.homeward });
     expect(again.wave).toBe(stageStart(QUIET, 1));
   });
 

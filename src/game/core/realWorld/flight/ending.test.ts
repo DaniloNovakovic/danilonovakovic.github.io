@@ -28,20 +28,25 @@ function fly(flight: Flight, seconds: number, input = STILL) {
   return { flight: now, events };
 }
 
-describe('Earth in view (#244)', () => {
-  it('the camera pulls back and Earth rises slowly, eased, both done before the story stop', () => {
-    expect(endingAt(PLAN, 0)).toEqual({ pullBack: 0, rise: 0 });
-    // Slow: each takes seconds, not a snap.
-    expect(ending.pullBack.to - ending.pullBack.from).toBeGreaterThanOrEqual(4);
-    expect(ending.rise.to - ending.rise.from).toBeGreaterThanOrEqual(4);
-    // The camera starts back first; Earth comes up as it does.
-    expect(ending.pullBack.from).toBeLessThan(ending.rise.from);
-    const mid = endingAt(PLAN, (ending.pullBack.from + ending.pullBack.to) / 2);
-    expect(mid.pullBack).toBeCloseTo(0.5);
+describe('the dive home (#317)', () => {
+  it('Earth comes on, then the dive, then warm white, each eased and seconds long, all done before the story stop', () => {
+    expect(endingAt(PLAN, 0)).toEqual({ approach: 0, dive: 0, white: 0 });
+    // Slow enough to read: each takes seconds, not a snap.
+    expect(ending.approach.to - ending.approach.from).toBeGreaterThanOrEqual(4);
+    expect(ending.dive.to - ending.dive.from).toBeGreaterThanOrEqual(3);
+    expect(ending.white.to - ending.white.from).toBeGreaterThanOrEqual(2);
+    // In order, each overlapping the next: Earth fills the view as the dive starts, the white comes up in the clouds.
+    expect(ending.approach.from).toBeLessThan(ending.dive.from);
+    expect(ending.dive.from).toBeLessThan(ending.approach.to);
+    expect(ending.white.from).toBeGreaterThan(ending.dive.from);
+    expect(ending.white.from).toBeLessThan(ending.dive.to);
+    const mid = endingAt(PLAN, (ending.approach.from + ending.approach.to) / 2);
+    expect(mid.approach).toBeCloseTo(0.5);
+    expect(mid.white).toBe(0);
     // Eased: it eases in, not off at full speed.
-    expect(endingAt(PLAN, ending.pullBack.from + 0.3).pullBack).toBeLessThan(0.3 / 6);
-    expect(endingAt(PLAN, ending.storyStop)).toEqual({ pullBack: 1, rise: 1 });
-    expect(Math.max(ending.pullBack.to, ending.rise.to)).toBeLessThan(ending.storyStop);
+    expect(endingAt(PLAN, ending.approach.from + 0.3).approach).toBeLessThan(0.3 / 6);
+    expect(endingAt(PLAN, ending.storyStop)).toEqual({ approach: 1, dive: 1, white: 1 });
+    expect(Math.max(ending.approach.to, ending.dive.to, ending.white.to)).toBeLessThan(ending.storyStop);
   });
 
   it('past the last wave the ending plays itself: no controls, then the story stop once, and everything holds still', () => {

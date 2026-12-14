@@ -390,7 +390,9 @@ describe('getting hit (OB4’s rules)', () => {
     expect(flight.phase).toBe('downed');
 
     const again = tryAgain(flight);
-    expect(again).toEqual(startFlight(outcome));
+    // Earth stays as near as it got (#317, home.test.ts).
+    expect(again).toEqual({ ...startFlight(outcome), homeward: flight.homeward });
+    expect(again.homeward).toBeGreaterThan(0);
     expect(again.outcome).toBe(outcome);
   });
 

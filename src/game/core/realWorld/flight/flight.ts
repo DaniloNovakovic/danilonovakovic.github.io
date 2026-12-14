@@ -15,6 +15,7 @@ import {
 } from './flightPlan';
 import { startBoss, stepBoss, type Boss, type BossEvent } from './boss';
 import { stepEnding, type FlightStoryStop } from './ending';
+import { towardHome } from './home';
 import {
   mothershipPodAt,
   startMothership,
@@ -98,8 +99,8 @@ export interface Bubble {
 
 /**
  * `results`: a stage done, its card up until he flies on (`nextStage`).
- * `cleared`: past the last wave, the ending (#244, `ending.ts`): the camera
- * pulls back, Earth rises, then the story stop.
+ * `cleared`: past the last wave, the ending (#317, `ending.ts`): Earth comes
+ * on, the dive through the clouds, warm white, then the story stop.
  */
 export type FlightPhase = 'flying' | 'downed' | 'results' | 'cleared';
 
@@ -119,8 +120,10 @@ export interface Flight {
   t: number;
   /** Seconds into the stage (#275): its landmarks pass and its wreck chunks drift on this clock. */
   stageT: number;
-  /** Seconds into the ending (#244), once `cleared`: the camera pulls back and Earth rises on this clock. 0 before. */
+  /** Seconds into the ending (#317), once `cleared`: Earth comes on and the dive goes on this clock. 0 before. */
   homeT: number;
+  /** How far home Danilo has come (#317), in waves: Earth's size goes by it (`home.ts`). Never goes back. */
+  homeward: number;
   ship: Vec;
   /** The gentler fire (#279, an accessibility option): fewer enemy shots, slower. Kept through Try again. */
   gentle: boolean;
@@ -269,6 +272,7 @@ export function startFlight(
     t: 0,
     stageT: 0,
     homeT: 0,
+    homeward: wave,
     ship: { ...plan.ship.start },
     gentle,
     shots: [],
@@ -348,7 +352,8 @@ export function podSeenAt(plan: FlightPlan, flight: Flight, i: number): Vec | nu
 export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME, gentle = flight.gentle): Flight {
   if (flight.phase !== 'downed') return flight;
   const { wave, score, arsenal } = flight.checkpoint;
-  return startFlight(flight.outcome, plan, wave, score, gentle, arsenal);
+  // Earth stays as near as it got (#317).
+  return { ...startFlight(flight.outcome, plan, wave, score, gentle, arsenal), homeward: flight.homeward };
 }
 
 /**
@@ -358,7 +363,8 @@ export function tryAgain(flight: Flight, plan: FlightPlan = FLIGHT_HOME, gentle 
  */
 export function nextStage(flight: Flight, plan: FlightPlan = FLIGHT_HOME): Flight {
   if (flight.phase !== 'results') return flight;
-  return startFlight(flight.outcome, plan, flight.wave + 1, flight.score, flight.gentle, flight.arsenal);
+  const next = startFlight(flight.outcome, plan, flight.wave + 1, flight.score, flight.gentle, flight.arsenal);
+  return { ...next, homeward: flight.homeward };
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -670,6 +676,7 @@ function flyOn(base: FlightPlan, flight: Flight, input: FlightInput, dt: number)
     ...flight,
     t,
     stageT,
+    homeward: towardHome(base, flight.homeward, flight.wave, dt),
     ship: pulled,
     shots,
     reload,

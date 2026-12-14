@@ -43,12 +43,6 @@ describe('each stage’s space (#275), as data', () => {
     ]);
   });
 
-  it('Earth is there from the start, small, and grows every stage', () => {
-    const earth = spaces.map(({ earth }) => earth);
-    expect(earth[0]).toBeGreaterThan(0);
-    earth.slice(1).forEach((size, i) => expect(size).toBeGreaterThan(earth[i]));
-  });
-
   it('a hazard only where decided: wreck chunks in stage 2, a light nebula in stage 4, none in 1 and 3', () => {
     expect(spaces.map(({ hazard }) => hazard?.kind ?? null)).toEqual([null, 'chunks', null, 'nebula']);
   });
