@@ -98,13 +98,13 @@ export const NebulaCones: Story = {
 };
 
 export const MothershipBeams: Story = {
-  name: 'Stage 4 / The mothership, side-on: its beams sweep the field as a comb, lanes between',
-  args: { wave: 'mothership', stage: 4, seconds: 7.6, shipX: -3.3, side: true }
+  name: 'Stage 4 / The mothership, side-on: every other emitter beams, a resting one over each lane',
+  args: { wave: 'mothership', stage: 4, seconds: 7.6, shipX: -1.65, side: true }
 };
 
 export const MothershipBeamsShowing: Story = {
   name: 'Stage 4 / The mothership, side-on: its beams show where they’ll come',
-  args: { wave: 'mothership', stage: 4, seconds: 4.8, shipX: -3.3, side: true }
+  args: { wave: 'mothership', stage: 4, seconds: 4.8, shipX: -1.65, side: true }
 };
 
 export const MothershipResting: Story = {

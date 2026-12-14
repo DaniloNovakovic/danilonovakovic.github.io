@@ -113,9 +113,9 @@ describe('its emitters take the shots; its hull doesn’t', () => {
     const { flight: after, events } = fly({ ...worn, shots: [shotUnder(emitterAt(PLAN, 0, t))] }, 0.2);
     expect(typesOf(events)).toContain('emitterDark');
     expect(after.score).toBe(PLAN.knockOut.points.mothership);
-    // Its beam: gone from the next showing.
-    const next = { ...after, t: RULES.arrive + PERIOD + 0.1 };
-    expect(beamsSeen(PLAN, next).map(({ emitter }) => emitter)).toEqual([1, 2, 3]);
+    // Its beam: gone from its next turn (the even emitters' rounds).
+    const next = { ...after, t: RULES.arrive + 2 * PERIOD + 0.1 };
+    expect(beamsSeen(PLAN, next).map(({ emitter }) => emitter)).toEqual([2]);
     expect(after.stats.knockOuts).toBe(1);
   });
 
@@ -148,9 +148,26 @@ describe('its tractor beams', () => {
     expect(beamsSeen(PLAN, fightAt(RULES.arrive / 2))).toEqual([]);
     // Showing, straight down and harmless; on, they hit.
     const showing = beamsSeen(PLAN, fightAt(RULES.arrive + 0.1));
-    expect(showing).toHaveLength(RULES.emitters.length);
+    expect(showing.map(({ emitter }) => emitter)).toEqual([0, 2]);
     expect(showing.every(({ on, from, to }) => !on && Math.abs(from.x - to.x) < 1e-9)).toBe(true);
     expect(beamsSeen(PLAN, fightAt(RULES.arrive + RULES.beams.warn + 0.1)).every(({ on }) => on)).toBe(true);
+  });
+
+  it('take turns, every other emitter’s a time round, so a resting emitter hangs over each lane to shoot', () => {
+    const round = (k: number, flight = fightAt(0)) =>
+      beamsSeen(PLAN, { ...flight, t: RULES.arrive + k * PERIOD + 0.1 }).map(({ emitter }) => emitter);
+    expect([round(0), round(1), round(2)]).toEqual([
+      [0, 2],
+      [1, 3],
+      [0, 2]
+    ]);
+    // Only the odd ones lit: they beam every time round.
+    const start = fightAt(0);
+    const odd = { ...start, mothership: { ...start.mothership!, emitters: [30, 0, 30, 0] } };
+    expect([round(0, odd), round(1, odd)]).toEqual([
+      [1, 3],
+      [1, 3]
+    ]);
   });
 
   it('a beam that touches Danilo is a hit, and pulls him up the field', () => {

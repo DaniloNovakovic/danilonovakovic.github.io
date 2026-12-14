@@ -18,7 +18,7 @@
 // heat (on keys), reading each stage's results card (it saves a JPEG of the first, and checks it
 // shows stats and no score) and flying on, until the story stop (Try again if downed). In the
 // mothership's fight (#243) the camera swings side-on (cuts under reduced motion), the keys follow
-// the view, and it rides the lanes between the tractor beams, shooting the emitters until every
+// the view, and it rides the lanes between the tractor beams, shooting the resting emitters until every
 // one is dark and it turns away; it saves JPEGs of the fight (beams showing, on, a small wave out). It saves a JPEG of the first saucer
 // knocked out and of its pilot's bubble drifting off (#277), and checks the score went up.
 // On the way it checks at least one power-up is picked up, the fled crew's
@@ -141,32 +141,33 @@ function dodgeChunk({ chunks, ship }) {
 const behindAChunk = ({ chunks, ship }, at) =>
   chunks.some(({ x, y, radius }) => y > ship.y && y < at.y && Math.abs(x - at.x) < radius + 0.4);
 
+/** Where a beam crosses Danilo's row (#243). */
+const acrossAt = (row) => (beam) => {
+  const along = (beam.from.y - row) / (beam.from.y - beam.to.y);
+  return beam.from.x + (beam.to.x - beam.from.x) * along;
+};
+
 /**
  * The mothership's beams (#243) near him, showing or on: which way to the
- * middle of the nearest lane between them (or a beam and the band's edge)
- * wide enough to sit in; null if none is near.
+ * middle of the lane he's in (a beam either side, or a beam and the band's
+ * edge), never across a beam; null if none is near.
  */
 function dodgeBeams({ mothership, ship }) {
-  if (!mothership) return null;
-  const xs = mothership.beams
-    .map(({ from, to }) => from.x + ((to.x - from.x) * (from.y - ship.y)) / (from.y - to.y))
-    .sort((a, b) => a - b);
-  if (!xs.some((x) => Math.abs(x - ship.x) < 1.5)) return null;
-  const edges = [-7.8, ...xs, 7.8];
-  let best = null;
-  for (let k = 0; k + 1 < edges.length; k++) {
-    if (edges[k + 1] - edges[k] < 2.4) continue;
-    const middle = Math.max(-7.2, Math.min(7.2, (edges[k] + edges[k + 1]) / 2));
-    if (best === null || Math.abs(middle - ship.x) < Math.abs(best - ship.x)) best = middle;
-  }
-  return best === null ? null : wayTo(best, ship);
+  const crossing = (mothership?.beams ?? []).map(acrossAt(ship.y));
+  if (crossing.every((x) => Math.abs(x - ship.x) >= 1.5)) return null;
+  const below = crossing.filter((x) => x <= ship.x);
+  const above = crossing.filter((x) => x > ship.x);
+  const lane = [below.length ? Math.max(...below) : -7.8, above.length ? Math.min(...above) : 7.8];
+  return wayTo(Math.max(-7.2, Math.min(7.2, (lane[0] + lane[1]) / 2)), ship);
 }
 
-/** The mothership's lit emitters and its small wave's ships (#243): what to shoot. */
-const mothershipTargets = ({ mothership }) =>
-  mothership && mothership.out === null
-    ? [...mothership.emitters.filter(({ dark }) => !dark), ...mothership.launched]
-    : [];
+/** The mothership's lit emitters not beaming now (a beam comes down from it), and its small wave's ships (#243): what to shoot. */
+function mothershipTargets({ mothership }) {
+  if (!mothership || mothership.out !== null) return [];
+  const beaming = mothership.beams.map(({ emitter }) => emitter);
+  const resting = mothership.emitters.filter(({ dark }, i) => !dark && !beaming.includes(i));
+  return [...resting, ...mothership.launched];
+}
 
 /** Which way to steer to get under the lowest power-up near him, else the nearest drone over the field, or saucer (not one behind a chunk): -1, 0 or 1. A chunk about to land on him, away from it first; a beam about to, into a lane. */
 function wayToNearest(state) {

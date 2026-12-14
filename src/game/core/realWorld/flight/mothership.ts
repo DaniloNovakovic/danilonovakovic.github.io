@@ -5,9 +5,10 @@ import { bossAt, podAt, type FlightPlan, type Vec } from './flightPlan';
  * The mothership (#243), stage 4's set-piece and the run's last fight. It
  * comes to take Danilo back, not to kill him: it hovers across the far end
  * (as the big ships do, `boss.ts`) and goes round its cycle (`cycleAt`): its
- * tractor beams show where they'll come, then sweep the field together, a
- * comb with lanes between its teeth (a beam that touches Danilo is a hit, and
- * pulls him up the field); then they're off while it launches a small wave
+ * tractor beams show where they'll come, then sweep the field together,
+ * every other emitter's at a time (the others' the next time round), lanes
+ * between them with a resting emitter over each (a beam that touches Danilo
+ * is a hit, and pulls him up the field); then they're off while it launches a small wave
  * of crewed ships out of its pod-shaped hangar. All the while the hangar
  * scoops in what drifts near it: the bubbles of the pilots he knocks out, and
  * the fled crew's pods. Shots on its hull do nothing; its beam emitters take
@@ -125,16 +126,26 @@ export function beamLook(plan: FlightPlan, t: number) {
   return way * beams.reach * Math.sin((2 * Math.PI * cycle.since) / beams.every);
 }
 
-/** Every lit emitter's beam at `t`, while they show or are on; none while it rests, comes in, or once it's turned away. */
+/**
+ * Which emitters beam the time round `round`: every other lit one, taking
+ * turns (the even ones, then the odd ones), so each lane has a resting
+ * emitter over it to shoot; if none of this turn's are lit, the rest.
+ */
+function beamingIn(plan: FlightPlan, mothership: Mothership, round: number) {
+  const lit = plan.mothership.emitters.map((_, i) => i).filter((i) => !isDark(plan, mothership, i));
+  const turn = lit.filter((i) => i % 2 === round % 2);
+  return turn.length ? turn : lit;
+}
+
+/** The beams at `t` (this time round's emitters', `beamingIn`), while they show or are on; none while it rests, comes in, or once it's turned away. */
 export function beamsSeen(plan: FlightPlan, { t, mothership }: Seen): BeamSeen[] {
   if (!mothership || mothership.out) return [];
-  const { phase } = cycleAt(plan, t);
+  const { phase, round } = cycleAt(plan, t);
   if (phase !== 'warn' && phase !== 'beams') return [];
   const look = beamLook(plan, t);
   // Down past Danilo's end.
   const end = plan.ship.band.y0 - 1;
-  return plan.mothership.emitters.flatMap((_, i) => {
-    if (isDark(plan, mothership, i)) return [];
+  return beamingIn(plan, mothership, round).flatMap((i) => {
     const from = emitterAt(plan, i, t);
     const length = (from.y - end) / Math.cos(look);
     const to = { x: from.x + Math.sin(look) * length, y: from.y - Math.cos(look) * length };

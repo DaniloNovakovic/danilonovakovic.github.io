@@ -147,7 +147,8 @@ describe('__flightDebug', () => {
     expect(state.side).toBe(1);
     expect(state.mothership).toMatchObject({ lit: emitters.length - 1, phase: 'beams', out: null, podsScooped: 0 });
     expect(state.mothership!.emitters[0].dark).toBe(true);
-    expect(state.mothership!.beams).toHaveLength(emitters.length - 1);
+    // Emitter 0 dark: this time round's beams (the even ones') are emitter 2's alone.
+    expect(state.mothership!.beams).toHaveLength(1);
     expect(state.mothership!.beams.every(({ on }) => on)).toBe(true);
     expect(createFlightDebugHook(fakeFlight().target).state().mothership).toBeNull();
     // Skipped to, from its start.

@@ -80,8 +80,9 @@ export interface Part extends Vec {
  * `emitter.toughness` to go dark, and between them the pod-shaped `hangar`.
  * Once it's in, it goes round a cycle (`beams`): `warn` seconds of its
  * tractor beams showing where they'll come, `sweep` seconds of them on,
- * every lit emitter's beam sweeping `reach` radians either side of straight
- * down, all together, once every `every` seconds; then `rest` seconds off,
+ * every other lit emitter's beam (taking turns, time round by time round)
+ * sweeping `reach` radians either side of straight down, all together,
+ * once every `every` seconds; then `rest` seconds off,
  * when it launches a small wave (`launch`: `count` small crewed ships out
  * of the hangar, `gap` seconds apart, each diving at where Danilo was,
  * `spread` apart across). A beam `width` wide that touches Danilo is a hit,

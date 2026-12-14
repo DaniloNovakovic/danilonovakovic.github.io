@@ -1176,11 +1176,14 @@ numbers in `plan.mothership`, drawn by `flight/flightMothership.ts` and
   hit-stop, a crash) and its beam with it. A shot on the hull (the dome, the
   wings, the hangar) is spent there and does nothing: a little cream tick
   and a dull click say so.
-- **Its beams** go round a cycle: for 1.4 s they **show where they'll come**
-  (a thin pink line straight down from each lit emitter, a rising hum, no
-  harm), then they're **on** for 6 s, every lit beam sweeping together
-  either side and back (0.3 rad, the other way first every other time
-  round), a comb with lanes between its teeth (about 3.3 m apart); then
+- **Its beams** go round a cycle, **every other emitter's at a time** (the
+  outer-left and inner-right pair, then the other pair, taking turns time
+  round by time round; with only one pair's emitters lit, those beam every
+  time): for 1.4 s they **show where they'll come** (a thin pink line
+  straight down from each, a rising hum, no harm), then they're **on** for
+  6 s, sweeping together either side and back (0.3 rad, the other way first
+  every other time round), wide lanes between them with a resting emitter
+  over each, so Danilo can ride a lane and shoot the emitter above it; then
   **off** for 6 s. A beam that touches Danilo is a hit, and pulls him 2.5 m
   up the field over a second. A beam is drawn exactly as wide as what hits.
   A test checks there's always a lane at least `fire.lane` wide at every row

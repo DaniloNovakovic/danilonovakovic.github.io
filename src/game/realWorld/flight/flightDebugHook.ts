@@ -90,7 +90,7 @@ export interface FlightDebugState {
   /**
    * The mothership (#243): where it is; each emitter (where, hits of its
    * toughness, dark or lit) and how many are lit; where its beams are in their
-   * cycle (`coming`, `warn`, `beams`, `rest`) and each beam (on, or only
+   * cycle (`coming`, `warn`, `beams`, `rest`) and each beam (whose, and on or only
    * showing); its small wave's ships; how many pods it has scooped in; when
    * every emitter went dark and it turned away (null until then). Null outside its fight.
    */
@@ -100,7 +100,7 @@ export interface FlightDebugState {
     emitters: Array<{ x: number; y: number; hits: number; toughness: number; dark: boolean }>;
     lit: number;
     phase: BeamPhase;
-    beams: Array<{ from: { x: number; y: number }; to: { x: number; y: number }; on: boolean }>;
+    beams: Array<{ emitter: number; from: { x: number; y: number }; to: { x: number; y: number }; on: boolean }>;
     launched: Array<{ x: number; y: number }>;
     podsScooped: number;
     out: number | null;
@@ -243,7 +243,12 @@ function mothershipState(plan: FlightPlan, flight: Flight): FlightDebugState['mo
     emitters,
     lit: emitters.filter(({ dark }) => !dark).length,
     phase: cycleAt(plan, t).phase,
-    beams: beamsSeen(plan, flight).map(({ from, to, on }) => ({ from: point(from), to: point(to), on })),
+    beams: beamsSeen(plan, flight).map(({ emitter, from, to, on }) => ({
+      emitter,
+      from: point(from),
+      to: point(to),
+      on
+    })),
     launched: mothership.launched.map((launch) => point(launchAt(plan, plan.mothership, launch, t) ?? launch.from)),
     podsScooped: mothership.pods.length,
     out: mothership.out?.t ?? null

@@ -45,38 +45,42 @@ function dodge(plan: FlightPlan, now: Flight): number | null {
 }
 
 /**
- * The mothership's beams (#243) about to reach him, showing or on: which way
- * to the middle of the nearest lane between them (or a beam and the field's
- * edge) wide enough to sit in; null if none is near him.
+ * The mothership's beams (#243) near him, showing or on: which way to the
+ * middle of the lane he's in (between two beams, or a beam and the band's
+ * edge), never across a beam; null if none is near him.
  */
 function dodgeBeams(plan: FlightPlan, now: Flight): number | null {
   const { ship } = now;
-  const xs = beamsSeen(plan, now)
-    .map(({ from, to }) => from.x + ((to.x - from.x) * (from.y - ship.y)) / (from.y - to.y))
-    .sort((a, b) => a - b);
+  const xs = beamsSeen(plan, now).map(
+    ({ from, to }) => from.x + ((to.x - from.x) * (from.y - ship.y)) / (from.y - to.y)
+  );
   if (!xs.some((x) => Math.abs(x - ship.x) < 1.5)) return null;
   const { x0, x1 } = plan.ship.band;
-  const edges = [x0 - 0.6, ...xs, x1 + 0.6];
-  let best: number | null = null;
-  for (let k = 0; k + 1 < edges.length; k++) {
-    if (edges[k + 1] - edges[k] < 2.4) continue;
-    const middle = Math.max(x0, Math.min(x1, (edges[k] + edges[k + 1]) / 2));
-    if (best === null || Math.abs(middle - ship.x) < Math.abs(best - ship.x)) best = middle;
-  }
-  return best === null || Math.abs(best - ship.x) < 0.2 ? 0 : Math.sign(best - ship.x);
+  const left = Math.max(x0 - 0.6, ...xs.filter((x) => x <= ship.x));
+  const right = Math.min(x1 + 0.6, ...xs.filter((x) => x > ship.x));
+  const middle = Math.max(x0, Math.min(x1, (left + right) / 2));
+  return Math.abs(middle - ship.x) < 0.2 ? 0 : Math.sign(middle - ship.x);
+}
+
+/** The mothership's (#243): its lit emitters not beaming now (one's beam comes down from it), and its small wave's ships. */
+function mothershipTargets(plan: FlightPlan, now: Flight): Array<Vec | null> {
+  const { mothership, t } = now;
+  if (!mothership || mothership.out) return [];
+  const beaming = new Set(beamsSeen(plan, now).map(({ emitter }) => emitter));
+  return [
+    ...mothership.emitters.flatMap((_, i) =>
+      isDark(plan, mothership, i) || beaming.has(i) ? [] : [emitterAt(plan, i, t)]
+    ),
+    ...mothership.launched.map((launch) => launchAt(plan, plan.mothership, launch, t))
+  ];
 }
 
 /** Everything still flying over the field, where it is. */
 function targets(plan: FlightPlan, now: Flight): Vec[] {
   const live = waveIn(plan, now.wave);
   const boss = now.boss && !now.boss.out ? now.boss : null;
-  const mothership = now.mothership && !now.mothership.out ? now.mothership : null;
   return [
-    // The mothership (#243): its lit emitters, and its small wave's ships.
-    ...(mothership?.emitters ?? []).flatMap((_, i) =>
-      isDark(plan, mothership!, i) ? [] : [emitterAt(plan, i, now.t)]
-    ),
-    ...(mothership?.launched ?? []).map((launch) => launchAt(plan, plan.mothership, launch, now.t)),
+    ...mothershipTargets(plan, now),
     ...now.drones.flatMap((p, i) => (p === null ? [droneSeenAt(plan, now, i)] : [])),
     ...now.saucers.flatMap(({ out }, s) => (out ? [] : [saucerSeenAt(plan, now, s)])),
     ...now.searchlights.flatMap(({ out }, i) => (out ? [] : [searchlightSeenAt(plan, now, i)])),
