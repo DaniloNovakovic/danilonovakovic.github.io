@@ -1,8 +1,8 @@
 import { aimMiss, type Point3, type View } from './aim';
 import { BLASTER } from './blaster';
-import { isSolidAt, type CellCenter, type RealWorldRoom } from './labRoom';
+import { isSolidAt, NEIGHBOURS, type CellCenter, type RealWorldRoom } from './labRoom';
 import { angleBetween, yawTowards } from './patrol';
-import { hasLineOfFire, noticeRate, sightRange, STEALTH, type Eye } from './stealth';
+import { hasLineOfFire, noticeRate, SIGHT, sightRange, STEALTH, type Eye } from './stealth';
 
 /**
  * Cameras (#188): high on a wall over a pool of light, sweeping slowly from
@@ -44,6 +44,54 @@ export type Camera =
   | { state: 'dead'; phase: number };
 
 export const startCamera = (plan: CameraPlan): Camera => ({ state: 'sweeping', phase: plan.start });
+
+/**
+ * How far a camera's lens tips down from level (#298): at the middle of the
+ * floor its cone reaches, between the floor just out from under its lens and
+ * the far end of its sight (10 m, in full light), so its feed, narrowest up
+ * and down, still has both. Its model's housing and its feed look this way.
+ */
+export const CAMERA_TILT = 0.65;
+
+/**
+ * A camera's whole cone (#298), all its sweep, the one truth of what it can
+ * spot: its middle (the way it faces mid-sweep, tipped down `CAMERA_TILT`)
+ * and how far either side of it the look reaches as it sweeps (its sweep,
+ * and its sight cone's half-angle past that). Its model faces its middle and
+ * its terminal feed shows all of it; the hatching paints what it covers.
+ */
+export const cameraCone = (plan: CameraPlan) => ({
+  yaw: plan.look,
+  pitch: -CAMERA_TILT,
+  halfAngle: plan.sweep + SIGHT.camera.halfAngle
+});
+
+/** How far behind a lens its wall is looked for: it hangs just out from it. */
+const MOUNT_REACH = 1;
+const MOUNT_STEP = 0.05;
+
+/**
+ * The wall camera `plan` hangs on (#298): the way out of it, a unit step
+ * along x or z, and how far the lens stands out from its face. The nearest
+ * wall behind the lens, looking each of the four ways; straight behind its
+ * look if none is in reach.
+ */
+export function cameraMount(room: RealWorldRoom, plan: CameraPlan): { x: number; z: number; out: number } {
+  const { x, z } = plan.lens;
+  let best: { x: number; z: number; out: number } | null = null;
+  for (const [dx, dz] of NEIGHBOURS) {
+    for (let along = MOUNT_STEP; along <= MOUNT_REACH && (!best || along < best.out); along += MOUNT_STEP) {
+      if (!isSolidAt(room.walls, x - dx * along, z - dz * along)) continue;
+      // Back to the face itself, to the nearest step.
+      best = { x: dx, z: dz, out: along - MOUNT_STEP / 2 };
+      break;
+    }
+  }
+  if (best) return best;
+  const sx = -Math.sin(plan.look);
+  const sz = -Math.cos(plan.look);
+  return Math.abs(sx) > Math.abs(sz) ? { x: Math.sign(sx), z: 0, out: 0 } : { x: 0, z: Math.sign(sz), out: 0 };
+}
 
 /** Which way it faces now. */
 export const cameraYaw = (plan: CameraPlan, { phase }: Camera) =>

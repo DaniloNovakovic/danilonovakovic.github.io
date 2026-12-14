@@ -9,7 +9,13 @@ import {
   Vector4,
   type IUniform
 } from 'three';
-import { COVERAGE_MAX_CAMERAS, SURFACE_REACH, type CameraPlan, type CoverageGrid } from '@/game/core/realWorld';
+import {
+  COVERAGE_MAX_CAMERAS,
+  MOUNT_SLACK,
+  SURFACE_REACH,
+  type CameraPlan,
+  type CoverageGrid
+} from '@/game/core/realWorld';
 import type { ScreenOverlay } from './inkPass';
 
 /**
@@ -53,6 +59,7 @@ const GLSL = /* glsl */ `
   uniform vec4 coverGrid; // x0, z0, cols, rows
   uniform float coverStep, coverOn;
   uniform vec3 coverLens[COVER_MAX];
+  uniform vec3 coverMount[COVER_MAX]; // the way out of its wall (x, z), and the lens's distance out from it
   uniform float coverStrength[COVER_MAX];
   uniform vec3 coverColour;
   vec3 overlay(vec3 c, vec3 world, vec3 n) {
@@ -75,8 +82,10 @@ const GLSL = /* glsl */ `
     for (int i = 0; i < COVER_MAX; i++) {
       float bit = mod(floor(bits / exp2(float(i))), 2.0);
       vec3 lens = coverLens[i];
-      // Seen by camera i: in its cell, not above its lens, facing it.
-      if (bit > 0.5 && p.y <= lens.y && dot(rn, lens - p) > 0.0) s = max(s, coverStrength[i]);
+      vec3 mount = coverMount[i];
+      bool wall = dot(p.xz - lens.xz, mount.xy) <= ${MOUNT_SLACK.toFixed(3)} - mount.z;
+      // Seen by camera i: in its cell, not above its lens, facing it, not its own wall.
+      if (bit > 0.5 && p.y <= lens.y && dot(rn, lens - p) > 0.0 && !wall) s = max(s, coverStrength[i]);
     }
     return mix(c, coverColour, stripe * s);
   }
@@ -87,6 +96,7 @@ export function createCoverageOverlay(): CoverageOverlay {
   let texture: DataTexture | null = null;
   let uploaded: CoverageGrid | null = null;
   const lenses = Array.from({ length: COVERAGE_MAX_CAMERAS }, () => new Vector3());
+  const mounts = Array.from({ length: COVERAGE_MAX_CAMERAS }, () => new Vector3());
   const strengths = new Array<number>(COVERAGE_MAX_CAMERAS).fill(0);
   const uniforms: Record<string, IUniform> = {
     tCover: { value: null },
@@ -95,6 +105,7 @@ export function createCoverageOverlay(): CoverageOverlay {
     coverStep: { value: 1 },
     coverOn: { value: 0 },
     coverLens: { value: lenses },
+    coverMount: { value: mounts },
     coverStrength: { value: strengths },
     coverColour: { value: new Color(HATCH_GREEN) }
   };
@@ -124,6 +135,8 @@ export function createCoverageOverlay(): CoverageOverlay {
       strengths.fill(0);
       layer.plans.forEach(({ lens }, i) => {
         lenses[i].set(lens.x, lens.y, lens.z);
+        const mount = layer.grid.mounts[i];
+        mounts[i].set(mount.x, mount.z, mount.out);
         strengths[i] = layer.strengths[i] ?? 0;
       });
     },

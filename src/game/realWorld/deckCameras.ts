@@ -14,6 +14,7 @@ import {
 } from 'three';
 import {
   cameraEye,
+  cameraMount,
   cameraPlansOn,
   camerasOn,
   coverageGrid,
@@ -167,8 +168,11 @@ export function createDeckCameras(
   const sparkMaterial = new LineBasicMaterial({ color: NIGHT_LAB.strip });
   const sparks = sparkBurst(sparkMaterial, kit.reducedMotion);
   deck.root.add(sparks.lines);
-  const views: CameraView[] = plans.map(({ lens, look }) => {
-    const body = securityCamera(kit, look + Math.PI);
+  const views: CameraView[] = plans.map((camera) => {
+    const { lens } = camera;
+    // Its bracket back into the wall it hangs on (#298), whichever way it looks.
+    const mount = cameraMount(floor === 'deck' ? plan.room : plan.upstairs.room, camera);
+    const body = securityCamera(kit, Math.atan2(mount.x, mount.z));
     body.root.position.set(lens.x, lens.y, lens.z);
     const cone = sightCone();
     cone.cone.position.set(lens.x, 0, lens.z);

@@ -13,6 +13,7 @@ import {
   TorusGeometry,
   Vector3
 } from 'three';
+import { CAMERA_TILT } from '@/game/core/realWorld';
 import { glass, mesh, noInk, type PropKit } from './labProps';
 import { NIGHT_LAB, seededRandom } from './toon';
 
@@ -700,11 +701,15 @@ export function terminal(kit: PropKit, words: TerminalWords) {
 /** How far a camera's head droops, switched off or shot. */
 const CAMERA_DROOP = 0.55;
 
+/** Where the lens sits in its housing. */
+const CAMERA_LENS_AT = -0.31;
+
 /**
- * A security camera (#188) at its lens, high on a wall `back` radians round
- * from its front: a bracket to the wall, a pan joint, the housing with a red
- * lens that glows while it's watching. Its head turns with `aim(yaw)` (0
- * faces -z); off or dead, it droops and the lens goes dark.
+ * A security camera (#188) at its lens, high on a wall: `back` is the way
+ * into the wall (a yaw, 0 for -z), its bracket reaching back to it. A pan
+ * joint, then the housing with a red lens that glows while it's watching,
+ * tipped down `CAMERA_TILT` like its feed (#298). Its head turns with
+ * `aim(yaw)` (0 faces -z); off or dead, it droops and the lens goes dark.
  */
 export function securityCamera(kit: PropKit, back: number) {
   const root = new Group();
@@ -715,14 +720,14 @@ export function securityCamera(kit: PropKit, back: number) {
   root.add(bracket);
   root.add(mesh(new CylinderGeometry(0.05, 0.05, 0.14, 8), kit.toon(NIGHT_LAB.steel), 0, 0.07, 0));
   const head = new Group();
-  // Turned about its own pan, tilted down at the corridor floor.
+  // Turned about its own pan, tilted down at the middle of the floor it watches.
   head.rotation.order = 'YXZ';
   const housing = new Group();
-  housing.rotation.x = -0.35;
+  housing.rotation.x = -CAMERA_TILT;
   housing.add(mesh(new BoxGeometry(0.2, 0.18, 0.42), kit.toon(NIGHT_LAB.paper), 0, 0, -0.08));
   housing.add(mesh(new BoxGeometry(0.24, 0.03, 0.46), kit.toon(NIGHT_LAB.cable), 0, 0.105, -0.08));
   const lens = new MeshBasicMaterial({ color: NIGHT_LAB.alert });
-  const glassy = mesh(new CylinderGeometry(0.06, 0.07, 0.06, 12), lens, 0, 0, -0.31);
+  const glassy = mesh(new CylinderGeometry(0.06, 0.07, 0.06, 12), lens, 0, 0, CAMERA_LENS_AT);
   glassy.rotation.x = Math.PI / 2;
   housing.add(glassy);
   head.add(housing);
@@ -732,7 +737,9 @@ export function securityCamera(kit: PropKit, back: number) {
   return {
     root,
     /** The lens, in the camera's frame: where sparks fly from. */
-    lens: new Vector3(0, -0.11, -0.3),
+    lens: new Vector3(0, 0, CAMERA_LENS_AT).applyAxisAngle(new Vector3(1, 0, 0), -CAMERA_TILT),
+    /** The housing, its lens looking down its -z. */
+    housing,
     head,
     /** Face `yaw`, watching (lens lit) or not (drooped, dark). */
     aim(yaw: number, watching: boolean) {
