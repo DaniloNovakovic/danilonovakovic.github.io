@@ -228,8 +228,9 @@ function PastThePage({
   onGiveUp: () => void;
   cracks: readonly ScreenCrack[];
 }) {
-  const [home, setHome] = useState(startsAtHome);
-  if (awake && home) return <HomecomingHandOff onHome={onGiveUp} />;
+  const [home, setHome] = useState(false);
+  // Read on waking, once `?oob=home` has left `rw=home` behind.
+  if (awake && (home || startsAtHome())) return <HomecomingHandOff onHome={onGiveUp} />;
   if (awake) return <RealWorldTakeover onGiveUp={onGiveUp} onHomecoming={() => setHome(true)} />;
   return blackout ? <UnpluggedHandOff onWakeUp={onWakeUp} cracks={cracks} /> : null;
 }

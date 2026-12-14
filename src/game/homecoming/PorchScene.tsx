@@ -166,6 +166,8 @@ export function PorchScene({ wifeTurned, cicka, handUp, strummed, dim }: PorchMo
       aria-hidden="true"
     >
       <Backdrop />
+      {/* The lamp and the window's light, pooled warm on the boards round the bench. */}
+      <ellipse cx="720" cy="760" rx="420" ry="70" fill="url(#hc-glow)" opacity="0.55" />
       <Wife turned={wifeTurned} />
       <Danilo handUp={handUp} strummed={strummed} />
       <Cicka come={cicka} />
