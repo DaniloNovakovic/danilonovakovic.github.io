@@ -48,7 +48,12 @@ const PAST = 2;
 export type Launcher = { launch: { speed: number; radius: number } | null };
 
 /** Where launched drone `launch` is at `t`: diving in a straight line from the hangar; null once it's past Danilo's end. */
-export function launchAt({ ship }: Pick<FlightPlan, 'ship'>, { launch }: Launcher, { t: from, from: at, x }: Launch, t: number) {
+export function launchAt(
+  { ship }: Pick<FlightPlan, 'ship'>,
+  { launch }: Launcher,
+  { t: from, from: at, x }: Launch,
+  t: number
+) {
   if (!launch) return null;
   const to = { x, y: ship.band.y0 - PAST };
   const length = Math.hypot(to.x - at.x, to.y - at.y);
