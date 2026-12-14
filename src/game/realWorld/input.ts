@@ -144,15 +144,19 @@ export function createInput(
     } else if (does !== 'none') hooks.moveSelection(does);
     return true;
   };
+  /** A key just pressed (not held): `E` acts gently, `C` crouches, a number picks. */
+  const onKeyPressed = (code: string) => {
+    if (code === 'KeyE') hooks.press(true);
+    if (code === CROUCH) hooks.toggleCrouch();
+    const number = NUMBER_KEY.exec(code);
+    if (number) hooks.choose(Number(number[1]));
+  };
   on<KeyboardEvent>(window, 'keydown', (event) => {
     if (event.key === 'Escape') return onEscape();
     if (blocked()) return;
     if (hooks.atScreen() && onScreenKey(event)) return;
     keys.add(event.code);
-    if (event.code === 'KeyE' && !event.repeat) hooks.press(true);
-    if (event.code === CROUCH && !event.repeat) hooks.toggleCrouch();
-    const number = NUMBER_KEY.exec(event.code);
-    if (number && !event.repeat) hooks.choose(Number(number[1]));
+    if (!event.repeat) onKeyPressed(event.code);
   });
   on<KeyboardEvent>(window, 'keyup', (event) => {
     keys.delete(event.code);

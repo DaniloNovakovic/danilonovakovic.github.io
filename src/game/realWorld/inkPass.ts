@@ -21,7 +21,7 @@ import {
 const LINE_CSS_PX = 1.8;
 const WOBBLE = 0.9;
 /** Night vision (#305): how hard the dark is lifted (the colour's brightness, linear, times this). */
-const NIGHT_GAIN = 30;
+const NIGHT_GAIN = 14;
 
 /**
  * How the fills come out under the ink. `colour`: as lit (the ship). `hatch`
@@ -82,11 +82,11 @@ const FRAGMENT = /* glsl */ `
   // towards the edges, under a fine grain. Lines stay ink.
   vec3 nightView(vec3 c, float depth) {
     float lifted = 1.0 - exp(-dot(c, vec3(0.299, 0.587, 0.114)) * NIGHT_GAIN);
-    float reach = clamp(1.3 - depth / 12.0, 0.3, 1.0);
+    float reach = clamp(1.2 - depth / 9.0, 0.2, 1.0);
     vec2 q = (vUv - 0.5) * vec2(res.x / res.y, 1.0);
     float rim = mix(0.35, 1.0, smoothstep(0.85, 0.3, length(q)));
     float grain = hash(floor(vUv * res / 2.0) + nightSeed * 7.31) - 0.5;
-    return vec3(0.42, 0.95, 0.5) * max(0.0, (0.05 + 0.85 * lifted * reach) * rim + grain * 0.09);
+    return vec3(0.34, 1.0, 0.44) * max(0.0, (0.05 + 0.85 * lifted * reach) * rim + grain * 0.09);
   }
   #endif
   float d0; vec3 n0;
@@ -172,6 +172,7 @@ export interface InkPass {
  * turns the fills into pen hatching on a black card (#274);
  * left out, it's the ship's look. `overlay`: a step painted on every
  * surface after lighting, before the ink (the cameras' coverage, #292).
+ * `look.nightVision`: the ship's night vision in full dark (#305), as far as `setNight` says.
  */
 export function createInkPass(
   renderer: WebGLRenderer,

@@ -415,7 +415,7 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      touch **Pry** button for about a second. It bends out and rattles, and
      springs back if you let go too soon. Then it tips flat onto the floor.
    - **Crawl**: walking into the open vent ducks you down on your own (no
-     crouch button). Inside you crawl, slower, hands busy (no throwing);
+     crouching needed). Inside you crawl, slower, hands busy (no throwing);
      backing out stands you up again. The duct is dark sheet metal, and the
      dark closes in (the fog comes near).
    - **Where it leads**: a short duct through the wall, a bend north in the
@@ -586,6 +586,28 @@ builds on this (the Coop, `disconnect --all`) is parked in #173.
      are where you stand (`visibilityAt`, the same value the aliens and cameras read): shut and dark in the shadows, where
      every alien makes you out only within its dark sight, wide open and
      glowing yellow in a pool of light.
+   - **Crouching** (#304). `C` on desktop, a round **Crouch** / **Stand**
+     button beside the action button on touch; a toggle. Crouched, the eye
+     drops from 1.6 m to 1.05 m (eased over 0.2 s), walking slows from 4 to
+     2 m/s, and how visible Danilo is drops by one factor on the same value
+     everyone reads: `visibilityOf` = `visibilityAt` x `STEALTH.crouched`
+     (0.5), in `core/realWorld/stealth.ts`. Aliens, cameras (and their
+     cones) and the eye all read it, so a dim spot at a pool's edge hides
+     him crouched where standing would not, while full light still shows
+     him across a room, and right up close in the dark he's still made out.
+     A camera's painted coverage stays as it is for someone standing. The
+     duct is a crawl either way; a fall, Try again and a floor change
+     through the hatch stand him up; the lift keeps him as he is.
+   - **Night vision** (#305). Where the rules' light leaves the spot he
+     stands on and the spot 2 m ahead both at the dark floor (`darkAround`
+     in `realWorld/nightVision.ts`, from `visibilityAt` on the floor as it
+     stands: alarm beacons, a pulled breaker), the view fades over about
+     0.6 s into a grainy, low-colour green: one tint on the ink pass
+     (`inkPass.ts`, `nightVision`), the dark lifted, falling off with
+     distance and towards the edges, the lines still ink. Not in the lab or
+     the duct, which keep their own dark. Reduced motion keeps the grain
+     still. It changes nothing in the rules: the aliens still make him out
+     only within their dark sight, and he sees them as ever.
    - **One visibility rule** (#266, decision (c)). `clarity` in
      `core/realWorld/stealth.ts` decides how clearly anyone makes out someone
      at a distance, from how visible the one being seen is where they stand (`visibilityAt`): an alien looking
