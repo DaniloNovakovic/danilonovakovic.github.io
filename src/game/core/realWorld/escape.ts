@@ -660,12 +660,7 @@ function standingAs(plan: EscapePlan, doors: string, alarm: boolean, dark: boole
  * with the corridor's breaker pulled (#263), its night lights off.
  */
 function standing(plan: EscapePlan, escape: Escape): EscapePlan {
-  const doors =
-    (escape.lockedDoorOpen ? 'L' : '') +
-    (escape.cageOpen ? ARMOURY_DOOR : '') +
-    (liftOpenAt(escape.lift) === 'deck' ? LIFT_DOORS : '');
-  const alarm = escape.shipAlert.level === 'alarm';
-  const dark = corridorPowerOut(escape);
+  const { doors, alarm, dark } = changesFromPlan(escape);
   if (!doors && !alarm && !dark) return plan;
   const key = `${doors}${alarm ? '!' : ''}${dark ? '~' : ''}`;
   let byDoors = standingPlans.get(plan);
@@ -673,6 +668,15 @@ function standing(plan: EscapePlan, escape: Escape): EscapePlan {
   let open = byDoors.get(key);
   if (!open) byDoors.set(key, (open = standingAs(plan, doors, alarm, dark)));
   return open;
+}
+
+/** What has changed from the plan: the doors standing open, the alarm, the corridor's power. */
+function changesFromPlan(escape: Escape): { doors: string; alarm: boolean; dark: boolean } {
+  const doors =
+    (escape.lockedDoorOpen ? 'L' : '') +
+    (escape.cageOpen ? ARMOURY_DOOR : '') +
+    (liftOpenAt(escape.lift) === 'deck' ? LIFT_DOORS : '');
+  return { doors, alarm: escape.shipAlert.level === 'alarm', dark: corridorPowerOut(escape) };
 }
 
 /** The deck as it stands, for walking, looking and hearing: its locked doors open once they've been opened. */
