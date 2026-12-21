@@ -1,8 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
 
-  // Ridge generated artifacts and build output should not skew duplication/health.
-  "ignorePatterns": ["**/*.generated.ts", "dist/**", "storybook-static/**", "coverage/**", ".claude/**"],
+  // Older fallow binaries reject the top-level "baselines" key; this makes them say so plainly.
+  "minimumVersion": "3.59.1",
+
+  // Build output (dist, storybook-static, coverage) is gitignored, which fallow already skips.
+  // .claude/ is only partly gitignored (skills and hooks are tracked), so exclude it here.
+  "ignorePatterns": [".claude/**"],
 
   // The "-" override in pnpm-workspace.yaml keeps Storybook's optional docgen-typescript peer
   // out of the tree (see the comment there), so its target is absent by design.
@@ -25,20 +29,16 @@
     "scripts/**/*.ts"
   ],
 
-  "health": {
-    "ignore": ["**/*.generated.ts", "dist/**", "storybook-static/**"]
-  },
-
-  "duplicates": {
-    "ignore": ["**/*.generated.ts"]
+  // Committed debt snapshots (see fallow-baselines/README.md), read by every command.
+  "baselines": {
+    "deadCode": "fallow-baselines/dead-code.json",
+    "health": "fallow-baselines/health.json",
+    "dupes": "fallow-baselines/dupes.json"
   },
 
   // PR gate: only new findings in changed files fail CI (see docs/agents/fallow.md).
   "audit": {
-    "gate": "new-only",
-    "deadCodeBaseline": "fallow-baselines/dead-code.json",
-    "healthBaseline": "fallow-baselines/health.json",
-    "dupesBaseline": "fallow-baselines/dupes.json"
+    "gate": "new-only"
   },
 
   // Incremental adoption: enforce architecture, warn on cleanup debt.
