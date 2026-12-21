@@ -8,7 +8,8 @@ import {
   readStampedeSessionSnapshot,
   recoverStampedeContact,
   resolveStampedeContact,
-  stampedeContactLimit
+  stampedeContactLimit,
+  stampedeElapsedAfter
 } from './session';
 
 describe('stampede session', () => {
@@ -26,6 +27,15 @@ describe('stampede session', () => {
       phase: 'cleared',
       elapsedMs: 1_000
     });
+  });
+
+  it("looks ahead on the run clock, capped at a timed run's end but not an endless one", () => {
+    const timed = { ...createStampedeSession({ durationMs: 1_000 }), elapsedMs: 900 };
+
+    expect(stampedeElapsedAfter(timed, 50)).toBe(950);
+    expect(stampedeElapsedAfter(timed, 500)).toBe(1_000);
+    expect(stampedeElapsedAfter(timed, -50)).toBe(900);
+    expect(stampedeElapsedAfter({ ...timed, endless: true }, 500)).toBe(1_400);
   });
 
   it('keeps a cleared run going without a time cap once continued endlessly', () => {

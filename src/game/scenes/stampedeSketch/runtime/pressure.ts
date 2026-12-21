@@ -69,6 +69,18 @@ export function resolveStampedePressure({
   };
 }
 
+/** How near the swarm may come, past touching, before the player's contact ring warns. */
+const CONTACT_WARNING_DISTANCE = 24;
+
+/** The player's contact ring turns red: touching, just bumped, or the swarm a step away. */
+export function isStampedeContactDanger(
+  pressure: StampedePressureSnapshot | undefined,
+  recentContact: boolean
+): boolean {
+  const nearestDistance = pressure?.nearestContactDistance ?? Number.POSITIVE_INFINITY;
+  return pressure?.withinContactRadius === true || recentContact || nearestDistance < CONTACT_WARNING_DISTANCE;
+}
+
 export function canApplyStampedeContact(
   nowMs: number,
   lastContactAtMs: number | null | undefined,

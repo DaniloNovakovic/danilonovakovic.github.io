@@ -73,7 +73,7 @@ import {
 } from './mapEvents';
 import { clampStampedePosition, STAMPEDE_WORLD, type StampedeVelocity } from './movement';
 import { createStampedePickupRuntime, type StampedePickupRuntime } from './pickupPresentation';
-import type { StampedePressureSnapshot } from './pressure';
+import { isStampedeContactDanger, type StampedePressureSnapshot } from './pressure';
 import {
   applyStampedeUpgradeChoice,
   attractStampedePickups,
@@ -99,6 +99,7 @@ import {
   readStampedeSessionSnapshot,
   recoverStampedeContact,
   stampedeContactLimit,
+  stampedeElapsedAfter,
   STAMPEDE_SHELL_RECHARGE_MS,
   type StampedeSession,
   type StampedeSessionPhase
@@ -278,10 +279,7 @@ export class StampedeSketchScene extends Phaser.Scene {
       ? 0
       : getStampedeWeaponRank(this.progression.appliedUpgradeIds, this.progression.upgradedWeaponIds, 'badSelfie');
     const previousElapsedMs = this.session.elapsedMs;
-    const weaponElapsedMs = Math.min(
-      this.session.elapsedMs + Math.max(0, delta),
-      this.session.endless ? Number.POSITIVE_INFINITY : this.session.durationMs
-    );
+    const weaponElapsedMs = stampedeElapsedAfter(this.session, delta);
     const velocity = this.addShove(
       this.readRiderVelocity(inputRuntime, swarmRuntime, player, disarmed, weaponElapsedMs, delta),
       delta
@@ -317,12 +315,7 @@ export class StampedeSketchScene extends Phaser.Scene {
         this.closeToStreet();
         return;
       case 'terminal':
-        this.spellVfx?.aim({
-          spellId: resolveEquippedSpell(this.progression.appliedUpgradeIds) ?? 'badBreath',
-          origin: { x: player.x, y: player.y },
-          direction: this.lastFacing,
-          ready: false
-        });
+        this.aimEquippedSpell(false);
         this.showTerminalFrame(frame, delta);
         return;
       case 'playing':
@@ -469,14 +462,15 @@ export class StampedeSketchScene extends Phaser.Scene {
     this.fireOwnedSpells(time);
   }
 
-  private aimEquippedSpell(): void {
+  /** `canFire` is false once the run is over: the spell keeps its pose but never shows ready. */
+  private aimEquippedSpell(canFire = true): void {
     if (!this.player) return;
     const aimedSpell = resolveEquippedSpell(this.progression.appliedUpgradeIds);
     this.spellVfx?.aim({
       spellId: aimedSpell ?? 'badBreath',
       origin: { x: this.player.x, y: this.player.y },
       direction: this.lastFacing,
-      ready: aimedSpell === 'fakeGlasses' && this.time.now >= this.disarmedUntilMs
+      ready: canFire && aimedSpell === 'fakeGlasses' && this.time.now >= this.disarmedUntilMs
     });
   }
 
@@ -849,8 +843,7 @@ export class StampedeSketchScene extends Phaser.Scene {
   private updatePlayerContactRing(pressure?: StampedePressureSnapshot): void {
     if (!this.player || !this.playerContactRing) return;
 
-    const nearestDistance = pressure?.nearestContactDistance ?? Number.POSITIVE_INFINITY;
-    const danger = pressure?.withinContactRadius === true || this.session.recentContact || nearestDistance < 24;
+    const danger = isStampedeContactDanger(pressure, this.session.recentContact);
 
     this.syncPlayerDepth();
     this.playerContactRing
