@@ -15,6 +15,25 @@ const HOLD_MS = 2900;
 const FADE_MS = 260;
 const MIN_GAP_MS = 3200;
 const MAX_GAP_MS = 6400;
+/** A resident must stand this far inside the frame edge to start a bark. */
+const BARK_EDGE_INSET = 40;
+/** Residents this close to the focus card stay quiet so bubbles never stack on it. */
+const BARK_FOCUS_CLEARANCE = 150;
+
+/**
+ * Whether a resident standing at world `x` may start a bark: inside the
+ * camera `frame` (a line from someone off-frame is a bubble with nobody under
+ * it; an unmeasured frame, width 0, lets everyone through) and clear of the
+ * focus card at `focusX` (NaN when nothing is focused).
+ */
+export function isBarkSpotClear(
+  x: number,
+  frame: { left: number; right: number; width: number },
+  focusX: number
+): boolean {
+  if (frame.width > 0 && (x < frame.left + BARK_EDGE_INSET || x > frame.right - BARK_EDGE_INSET)) return false;
+  return Number.isNaN(focusX) || Math.abs(x - focusX) >= BARK_FOCUS_CLEARANCE;
+}
 
 /**
  * Picks one nearby resident at a time to mutter something.
