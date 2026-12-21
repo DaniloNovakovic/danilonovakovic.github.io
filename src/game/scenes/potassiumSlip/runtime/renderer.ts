@@ -96,36 +96,34 @@ export class PotassiumSlipRenderer {
   }
 
   ensureTextures(): void {
-    if (!this.scene.textures.exists('potassium_enemy_intern')) this.createInternTexture();
-    if (!this.scene.textures.exists('potassium_enemy_scope')) this.createScopeTexture();
-    if (!this.scene.textures.exists('potassium_enemy_deadline')) this.createDeadlineTexture();
-    if (!this.scene.textures.exists('potassium_enemy_wall')) this.createWallTexture();
-    if (!this.scene.textures.exists('potassium_enemy_hard_wall')) this.createHardWallTexture();
-    if (!this.scene.textures.exists('potassium_enemy_splitter')) this.createSplitterTexture();
-    if (!this.scene.textures.exists('potassium_enemy_shield')) this.createShieldTexture();
-    if (
-      !this.scene.textures.exists('potassium_damage_cracked') ||
-      !this.scene.textures.exists('potassium_damage_critical')
-    ) {
-      if (this.scene.textures.exists('potassium_damage_cracked'))
-        this.scene.textures.remove('potassium_damage_cracked');
-      if (this.scene.textures.exists('potassium_damage_critical'))
-        this.scene.textures.remove('potassium_damage_critical');
-      this.createDamageOverlayTextures();
-    }
-    if (
-      !this.scene.textures.exists('potassium_wall_damage_cracked') ||
-      !this.scene.textures.exists('potassium_wall_damage_critical')
-    ) {
-      if (this.scene.textures.exists('potassium_wall_damage_cracked'))
-        this.scene.textures.remove('potassium_wall_damage_cracked');
-      if (this.scene.textures.exists('potassium_wall_damage_critical'))
-        this.scene.textures.remove('potassium_wall_damage_critical');
-      this.createWallDamageOverlayTextures();
-    }
-    if (!this.scene.textures.exists('potassium_enemy_boss')) this.createBossTexture();
-    if (!this.scene.textures.exists('potassium_boss_can')) this.createBossCanTexture();
-    if (!this.scene.textures.exists('potassium_suds')) this.createSudsTexture();
+    const textures: Array<[keys: readonly string[], create: () => void]> = [
+      [['potassium_enemy_intern'], () => this.createInternTexture()],
+      [['potassium_enemy_scope'], () => this.createScopeTexture()],
+      [['potassium_enemy_deadline'], () => this.createDeadlineTexture()],
+      [['potassium_enemy_wall'], () => this.createWallTexture()],
+      [['potassium_enemy_hard_wall'], () => this.createHardWallTexture()],
+      [['potassium_enemy_splitter'], () => this.createSplitterTexture()],
+      [['potassium_enemy_shield'], () => this.createShieldTexture()],
+      [['potassium_damage_cracked', 'potassium_damage_critical'], () => this.createDamageOverlayTextures()],
+      [
+        ['potassium_wall_damage_cracked', 'potassium_wall_damage_critical'],
+        () => this.createWallDamageOverlayTextures()
+      ],
+      [['potassium_enemy_boss'], () => this.createBossTexture()],
+      [['potassium_boss_can'], () => this.createBossCanTexture()],
+      [['potassium_suds'], () => this.createSudsTexture()]
+    ];
+    textures.forEach(([keys, create]) => this.ensureTextureSet(keys, create));
+  }
+
+  /** Draws `keys` unless all exist; a set drawn together is redrawn whole, so a stray half goes first. */
+  private ensureTextureSet(keys: readonly string[], create: () => void): void {
+    const { textures } = this.scene;
+    if (keys.every((key) => textures.exists(key))) return;
+    keys.forEach((key) => {
+      if (textures.exists(key)) textures.remove(key);
+    });
+    create();
   }
 
   drawField(): void {

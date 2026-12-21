@@ -120,26 +120,11 @@ export class PlayerController {
 
     const nowMs = input.nowMs ?? Date.now();
     const grounded = this.sprite.body.touching.down || this.sprite.body.blocked?.down === true;
-    if (grounded) {
-      this.lastGroundedAtMs = nowMs;
-    }
-
-    const jumpBufferMs = this.config.jumpBufferMs ?? 0;
-    if (input.jump) {
-      this.bufferedJumpUntilMs = nowMs + jumpBufferMs;
-    } else if (this.bufferedJumpUntilMs !== null && this.bufferedJumpUntilMs < nowMs) {
-      this.bufferedJumpUntilMs = null;
-    }
-
-    const coyoteTimeMs = this.config.coyoteTimeMs ?? 0;
-    const hasCoyoteGround =
-      !grounded && coyoteTimeMs > 0 && this.lastGroundedAtMs !== null && nowMs - this.lastGroundedAtMs <= coyoteTimeMs;
-    const hasBufferedJump =
-      input.jump || (jumpBufferMs > 0 && this.bufferedJumpUntilMs !== null && this.bufferedJumpUntilMs >= nowMs);
+    const hasBufferedJump = this.bufferJump(input.jump, nowMs);
 
     this.world.setComponent(this.stores.jump, this.entityId, {
       enabled: true,
-      grounded: grounded || hasCoyoteGround
+      grounded: this.groundedOrCoyote(grounded, nowMs)
     });
     this.world.setComponent(this.stores.input, this.entityId, {
       left: input.left,
@@ -170,6 +155,29 @@ export class PlayerController {
       moving: result.moving,
       interactRequested: result.interactRequested
     };
+  }
+
+  /** Grounded, or just off a ledge within coyote time (and remembers when it last was). */
+  private groundedOrCoyote(grounded: boolean, nowMs: number): boolean {
+    if (grounded) {
+      this.lastGroundedAtMs = nowMs;
+      return true;
+    }
+    const coyoteTimeMs = this.config.coyoteTimeMs ?? 0;
+    return coyoteTimeMs > 0 && this.lastGroundedAtMs !== null && nowMs - this.lastGroundedAtMs <= coyoteTimeMs;
+  }
+
+  /** Whether a jump is wanted now: pressed this step, or pressed within the jump buffer. */
+  private bufferJump(jump: boolean, nowMs: number): boolean {
+    const jumpBufferMs = this.config.jumpBufferMs ?? 0;
+    if (jump) {
+      this.bufferedJumpUntilMs = nowMs + jumpBufferMs;
+      return true;
+    }
+    if (this.bufferedJumpUntilMs !== null && this.bufferedJumpUntilMs < nowMs) {
+      this.bufferedJumpUntilMs = null;
+    }
+    return jumpBufferMs > 0 && this.bufferedJumpUntilMs !== null;
   }
 
   /** Zero velocity immediately (used when paused but physics world is still running). */
