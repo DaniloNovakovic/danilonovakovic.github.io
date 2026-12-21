@@ -4,7 +4,7 @@ import { getMessages } from '@/shared/i18n';
 /** Handwriting: whichever hand the device has, the UI's comic hand last. */
 export const HAND = '"Segoe Print", "Bradley Hand", "Snell Roundhand", "Noteworthy", "Comic Sans MS", cursive';
 
-type Text = ReturnType<typeof getMessages>['gameShell']['homecoming'];
+type Text = ReturnType<typeof getMessages>['homecoming'];
 
 /** "Welcome back... we missed you.", in handwriting over the dusk sky; no voice. */
 export function WelcomeLine({ opacity, text }: { opacity: number; text: string }) {

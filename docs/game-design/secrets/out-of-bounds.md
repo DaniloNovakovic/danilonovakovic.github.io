@@ -1474,7 +1474,7 @@ wife is not. It stays warm and tender, never morbid.
   and home. So nobody leaves without the thanks, and the flag is set only
   then. **Reduced motion**: no sway, and the credits fade in one line at a
   time instead of rolling.
-- **All its words** are in the i18n messages (`gameShell.homecoming`).
+- **All its words** are in the i18n messages (`homecoming`, in `src/shared/i18n/messages/en/homecoming.ts`).
 - **Dev**: `?oob=home` wakes straight onto the porch;
   `window.__homecomingDebug` reads and jumps its clock; `pnpm rw:home`
   (with `--reduced`) is its smoke check, from `earthInView` to the portfolio.
