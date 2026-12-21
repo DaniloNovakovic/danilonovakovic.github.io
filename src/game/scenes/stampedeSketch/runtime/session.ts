@@ -47,7 +47,7 @@ export function continueStampedeSessionEndless(session: StampedeSession): Stampe
 export function advanceStampedeSession(session: StampedeSession, deltaMs: number): StampedeSession {
   if (session.phase !== 'playing') return session;
 
-  const elapsedMs = clampElapsed(session, session.elapsedMs + Math.max(0, deltaMs));
+  const elapsedMs = stampedeElapsedAfter(session, deltaMs);
   const phase: StampedeSessionPhase = !session.endless && elapsedMs >= session.durationMs ? 'cleared' : 'playing';
 
   return {
@@ -56,6 +56,11 @@ export function advanceStampedeSession(session: StampedeSession, deltaMs: number
     elapsedMs,
     recentContact: isRecentContact(session.lastContactAtMs, elapsedMs)
   };
+}
+
+/** Where the run clock lands `deltaMs` from now, capped at the end of a timed run. */
+export function stampedeElapsedAfter(session: StampedeSession, deltaMs: number): number {
+  return clampElapsed(session, session.elapsedMs + Math.max(0, deltaMs));
 }
 
 export function stampedeContactLimit(bonusHearts = 0): number {

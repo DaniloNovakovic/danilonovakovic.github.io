@@ -59,6 +59,31 @@ function seenInSweep(room: RealWorldRoom, doorsOpen: boolean, plan: CameraPlan, 
   return false;
 }
 
+/** The test rooms' floor, a coverage step apart. */
+function* sweptGrid() {
+  for (let x = 3.25; x < 18; x += COVERAGE_STEP) for (let z = 3.25; z < 18; z += COVERAGE_STEP) yield { x, z };
+}
+
+/**
+ * At `at`: out of reach or in a wall, never covered; otherwise covered just where some yaw of the
+ * sweep sees it, and, past touching distance, seen with some clarity wherever it is covered.
+ */
+function expectCoverageAgreesAt(
+  room: RealWorldRoom,
+  covered: readonly { x: number; z: number }[],
+  at: { x: number; z: number }
+) {
+  const distance = Math.hypot(at.x - CAM.lens.x, at.z - CAM.lens.z);
+  const isCovered = has(covered, at);
+  if (distance >= sightRange('camera', 1) || isSolidAt(room.walls, at.x, at.z)) {
+    expect(isCovered).toBe(false);
+    return;
+  }
+  expect(isCovered).toBe(seenInSweep(room, false, CAM, at));
+  if (isCovered && distance >= STEALTH.touch)
+    expect(clarity('camera', visibilityAt(room, at.x, at.z), distance)).toBeGreaterThan(0);
+}
+
 describe('a camera’s coverage (#270)', () => {
   it('covers a lit spot down its look, as the look would see someone there', () => {
     const point = pointOf(BEYOND);
@@ -106,20 +131,7 @@ describe('a camera’s coverage (#270)', () => {
   it('every point agrees with the look, swept across the camera’s turn, and with clarity', () => {
     for (const room of [OPEN, GLASS, GLASS_DARK, WALL, BLOCKED]) {
       const covered = cameraCoverage(room, false, CAM);
-      const reach = sightRange('camera', 1);
-      for (let x = 3.25; x < 18; x += COVERAGE_STEP) {
-        for (let z = 3.25; z < 18; z += COVERAGE_STEP) {
-          const at = { x, z };
-          const distance = Math.hypot(x - CAM.lens.x, z - CAM.lens.z);
-          if (distance >= reach || isSolidAt(room.walls, x, z)) {
-            expect(has(covered, at)).toBe(false);
-            continue;
-          }
-          expect(has(covered, at)).toBe(seenInSweep(room, false, CAM, at));
-          if (has(covered, at) && distance >= STEALTH.touch)
-            expect(clarity('camera', visibilityAt(room, x, z), distance)).toBeGreaterThan(0);
-        }
-      }
+      for (const at of sweptGrid()) expectCoverageAgreesAt(room, covered, at);
     }
   });
 

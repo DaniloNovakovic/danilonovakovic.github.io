@@ -149,19 +149,25 @@ describe('Last-Stop Plaza copy', () => {
         session.exec('advance');
       }
     };
-    const explore = (setup: string[], spot: string, path: string[]) => {
-      const session = openConversation(setup, spot);
-      if (!session) return;
+    /** Takes the choices in `path`, reading each conversation through; false if it ended on the way. */
+    const followPath = (session: RidgeConsoleSession, path: string[]) => {
       for (const step of path) {
         readToChoice(session);
-        if (session.observe().mode !== 'conversation') return;
+        if (session.observe().mode !== 'conversation') return false;
         session.exec(`choose ${step}`);
       }
       readToChoice(session);
-      // Every choice offered here, not yet tried, is its own branch.
+      return true;
+    };
+    const offeredChoices = (session: RidgeConsoleSession) => {
       const { conversation } = session.observe();
-      const choices = conversation?.awaitingChoice ? (conversation.choices ?? []) : [];
-      for (const choice of choices) {
+      return conversation?.awaitingChoice ? (conversation.choices ?? []) : [];
+    };
+    const explore = (setup: string[], spot: string, path: string[]) => {
+      const session = openConversation(setup, spot);
+      if (!session || !followPath(session, path)) return;
+      // Every choice offered here, not yet tried, is its own branch.
+      for (const choice of offeredChoices(session)) {
         const next = [...path, choice.id];
         const key = `${setup.length}|${spot}|${next.join('>')}`;
         if (seen.has(key) || next.length > 6) continue;

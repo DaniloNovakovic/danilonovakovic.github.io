@@ -478,25 +478,29 @@ export function bootRealWorld(
       // The ship's alert, on whichever floor he's on: seen, and heard unless he's been caught.
       shipAlert.show(escape, alarmHacking(), seconds, listener());
     }
-    // Upstairs, the logger's screen (#233) and the pages left open (#262).
-    if (upstairs()) {
-      screens.show(escape, null, explorer.walker);
-      upstairsCameras.show(escape, explorer.walker, dt);
-      // An officer come up by the lift to answer an alarm (#269), drawn up here.
-      actors.show(escape, explorer.walker, seconds, dt, 'upper');
-      // The corridor's breaker pulled (#263): its night lights off, the handle down, until the power's back.
-      const powerOut = corridorPowerOut(escape);
-      lab.setStripsOn(CORRIDOR_CIRCUIT, !powerOut);
-      if (breakerHandle) breakerHandle.rotation.x = powerOut ? BREAKER_PULLED : 0;
-      if (breakerLamp) breakerLamp.visible = !powerOut;
-    }
-    if (!onDeck()) {
+    if (upstairs()) showUpstairs(dt, seconds);
+    if (onDeck()) showDeckFloor(dt, seconds);
+    else {
       held.show(escape.charge, dt, seconds);
       haze.show(null, seconds);
       coffee.hush();
       snores.hush();
-      return;
     }
+  };
+  /** Upstairs, the logger's screen (#233) and the pages left open (#262). */
+  const showUpstairs = (dt: number, seconds: number) => {
+    screens.show(escape, null, explorer.walker);
+    upstairsCameras.show(escape, explorer.walker, dt);
+    // An officer come up by the lift to answer an alarm (#269), drawn up here.
+    actors.show(escape, explorer.walker, seconds, dt, 'upper');
+    // The corridor's breaker pulled (#263): its night lights off, the handle down, until the power's back.
+    const powerOut = corridorPowerOut(escape);
+    lab.setStripsOn(CORRIDOR_CIRCUIT, !powerOut);
+    if (breakerHandle) breakerHandle.rotation.x = powerOut ? BREAKER_PULLED : 0;
+    if (breakerLamp) breakerLamp.visible = !powerOut;
+  };
+  /** Down on the deck, with Danilo there: its aliens, cameras, screens, armoury, pods and the crew's sounds. */
+  const showDeckFloor = (dt: number, seconds: number) => {
     actors.show(escape, explorer.walker, seconds, dt);
     cameras.show(escape, explorer.walker, dt);
     screens.show(escape, screenLogin(), explorer.walker);

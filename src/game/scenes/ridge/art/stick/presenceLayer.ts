@@ -1,5 +1,6 @@
 import type * as Phaser from 'phaser';
 import { createUiText } from '@/game/sharedSceneRuntime/text/createUiText';
+import { focusCardLabels } from './focusCardLabels';
 import { DEPTH, INK, INK_CSS, PAPER, PAPER_CSS, PAPER_WARM } from './palette';
 
 export interface FocusPrompt {
@@ -130,10 +131,7 @@ class FocusCard {
     if (contentKey === this.contentKey) return;
     this.contentKey = contentKey;
 
-    // "Talk to Draftsperson" already says who; the tab only earns its place
-    // when the action doesn't ("Practice Riff", "Clear Gate").
-    const name = rawName && !mentions(action, rawName) ? rawName : undefined;
-    const shownRole = name && role && !sameWords(name, role) ? role : '';
+    const { name, role: shownRole } = focusCardLabels(action, rawName, role);
 
     this.actionText.setText(action);
     this.nameText.setText(name ?? '').setVisible(Boolean(name));
@@ -190,24 +188,6 @@ class FocusCard {
   destroy(): void {
     this.container.destroy();
   }
-}
-
-/** "Bridge Draftsperson" over "bridge draftsperson" says the same thing twice. */
-function sameWords(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
-/** True when the action text already names the target by any word of its name. */
-function mentions(action: string, name: string): boolean {
-  const actionWords = new Set(words(action));
-  return words(name).some((word) => word.length > 2 && actionWords.has(word));
-}
-
-function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
 }
 
 /** Small overheard line — the passing chatter of the street. */

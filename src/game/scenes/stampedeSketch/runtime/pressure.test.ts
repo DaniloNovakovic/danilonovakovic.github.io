@@ -7,6 +7,7 @@ import {
   STAMPEDE_RECOVER_MS,
   STAMPEDE_SURGE_MS,
   canApplyStampedeContact,
+  isStampedeContactDanger,
   resolveStampedePressure
 } from './pressure';
 
@@ -138,5 +139,23 @@ describe('stampede pressure', () => {
         elapsedMs: STAMPEDE_CONTACT_COOLDOWN_MS
       }).canContact
     ).toBe(true);
+  });
+
+  it('warns on the contact ring when touching, just bumped, or the swarm is a step away', () => {
+    const near = (x: number) =>
+      resolveStampedePressure({
+        elapsedMs: 1_000,
+        durationMs: 75_000,
+        player: { x: 0, y: 0, radius: 16 },
+        candidates: [{ x, y: 0, radius: 10 }]
+      });
+
+    // 16 + 10 = touching at 26 px apart; the warning reaches 24 px past that.
+    expect(isStampedeContactDanger(near(20), false)).toBe(true);
+    expect(isStampedeContactDanger(near(49), false)).toBe(true);
+    expect(isStampedeContactDanger(near(50), false)).toBe(false);
+    expect(isStampedeContactDanger(near(200), true)).toBe(true);
+    expect(isStampedeContactDanger(undefined, false)).toBe(false);
+    expect(isStampedeContactDanger(undefined, true)).toBe(true);
   });
 });

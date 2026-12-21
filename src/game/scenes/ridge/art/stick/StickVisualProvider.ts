@@ -18,7 +18,7 @@ import { drawRidgeAreaLayer, type SceneryLayer } from './areaSets';
 import { drawCrtAtmosphere } from './atmosphere';
 import { prefersReducedMotion, sketchTick } from '@/game/sharedSceneRuntime/motion/sketchMotion';
 import { getCoverVisibleRegion } from '@/game/sharedSceneRuntime/camera/sideViewCameraMath';
-import { BarkDirector, type BarkLines } from './barkDirector';
+import { BarkDirector, isBarkSpotClear, type BarkLines } from './barkDirector';
 import { builtBridgeShape, deckTopAt, type BuiltBridgeShape } from './bridgeInk';
 import { EmoteMark, emoteGlyphFor } from './emoteMark';
 import { PresenceLayer, type ActiveBark } from './presenceLayer';
@@ -65,10 +65,6 @@ const AWARENESS_RANGE = 0.13;
  * the taller head means a cat's prompt never lands on the player's face.
  */
 const CHROME_CLEARANCE = 12;
-/** Residents this close to the focus card stay quiet so bubbles never stack on it. */
-const BARK_FOCUS_CLEARANCE = 150;
-/** A resident must stand this far inside the frame edge to start a bark. */
-const BARK_EDGE_INSET = 40;
 
 /**
  * Conversation framing. The camera eases in toward the people talking, lifts
@@ -500,14 +496,7 @@ export class StickVisualProvider implements RidgeVisualProvider {
       if (!actor.visible || !showsPresenceChrome(actor.id)) continue;
       if (Math.abs(actor.progress - playerProgress) > PRESENCE_RANGE) continue;
       if (actor.id === focus?.actorId) continue;
-      // A line from someone off-frame is a bubble with nobody under it.
-      const x = this.worldXForProgress(actor.progress);
-      if (frame.width > 0 && (x < frame.left + BARK_EDGE_INSET || x > frame.right - BARK_EDGE_INSET)) {
-        continue;
-      }
-      if (Math.abs(this.worldXForProgress(actor.progress) - focusX) < BARK_FOCUS_CLEARANCE) {
-        continue;
-      }
+      if (!isBarkSpotClear(this.worldXForProgress(actor.progress), frame, focusX)) continue;
       candidates.push(actor.id);
     }
   }
@@ -578,14 +567,11 @@ export class StickVisualProvider implements RidgeVisualProvider {
   private advanceConversationBlend(view: RidgeVisualViewModel, now: number, motion: boolean): void {
     const dt = Number.isNaN(this.lastSyncAt) ? 0 : Math.min(100, now - this.lastSyncAt);
     this.lastSyncAt = now;
-    this.conversationBlend = approach(
-      this.conversationBlend,
-      view.mode === 'conversation' || view.mode === 'cickaDuel' ? 1 : 0,
-      motion ? dt / CONVERSATION_EASE_MS : 1
-    );
-    this.buildBlend = approach(this.buildBlend, view.mode === 'bridgeBuild' ? 1 : 0, motion ? dt / BUILD_EASE_MS : 1);
-    this.gigBlend = approach(this.gigBlend, view.mode === 'concertGig' ? 1 : 0, motion ? dt / GIG_EASE_MS : 1);
-    this.lessonBlend = approach(this.lessonBlend, view.mode === 'bachataLesson' ? 1 : 0, motion ? dt / GIG_EASE_MS : 1);
+    const talking = view.mode === 'conversation' || view.mode === 'cickaDuel';
+    this.conversationBlend = easeBlend(this.conversationBlend, talking, dt, CONVERSATION_EASE_MS, motion);
+    this.buildBlend = easeBlend(this.buildBlend, view.mode === 'bridgeBuild', dt, BUILD_EASE_MS, motion);
+    this.gigBlend = easeBlend(this.gigBlend, view.mode === 'concertGig', dt, GIG_EASE_MS, motion);
+    this.lessonBlend = easeBlend(this.lessonBlend, view.mode === 'bachataLesson', dt, GIG_EASE_MS, motion);
   }
 
   private designKey(design: BridgeDesign | null): number {
@@ -878,6 +864,11 @@ function chromeAnchorY(id: RidgeActorId): number {
 
 function approach(value: number, target: number, step: number): number {
   return target > value ? Math.min(target, value + step) : Math.max(target, value - step);
+}
+
+/** Ease a 0..1 blend toward 1 while `active`, else toward 0, over `easeMs`; reduced motion snaps. */
+function easeBlend(value: number, active: boolean, dt: number, easeMs: number, motion: boolean): number {
+  return approach(value, active ? 1 : 0, motion ? dt / easeMs : 1);
 }
 
 function lerp(from: number, to: number, t: number): number {

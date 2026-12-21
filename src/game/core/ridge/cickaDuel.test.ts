@@ -6,7 +6,8 @@ import {
   CICKA_DUEL_LOST_FLAG,
   CICKA_RESPECT_FLAG,
   CickaDuel,
-  cickaStandoffFlags
+  cickaStandoffFlags,
+  rememberedCickaStandoff
 } from './cickaDuel';
 
 /** Dodge `lead` frames before every real landing; wait out feints. */
@@ -130,5 +131,13 @@ describe("Cicka's Standoff", () => {
     expect(cickaStandoffFlags('lost')).toEqual([CICKA_DUEL_LOST_FLAG]);
     expect(cickaStandoffFlags(null)).toEqual([]);
     expect(cickaStandoffFlags(undefined)).toEqual([]);
+  });
+
+  it('remembers a win for good, and a loss only until the next win', () => {
+    expect(rememberedCickaStandoff(true, null)).toBe('won');
+    expect(rememberedCickaStandoff(false, undefined)).toBe('lost');
+    expect(rememberedCickaStandoff(false, 'lost')).toBe('lost');
+    expect(rememberedCickaStandoff(false, 'won')).toBe('won');
+    expect(rememberedCickaStandoff(true, 'lost')).toBe('won');
   });
 });

@@ -54,6 +54,29 @@ function walkRoute(route: ReadonlyArray<readonly [number, number]>, ways = OPEN,
   return walker;
 }
 
+/** Every cell, as "x,z", walkable from `start` through `WALKS_THROUGH`. */
+function walkableFrom(walls: readonly string[], start: { x: number; z: number }): Set<string> {
+  const seen = new Set([`${start.x},${start.z}`]);
+  const queue = [start];
+  while (queue.length) {
+    const { x, z } = queue.shift()!;
+    for (const [dx, dz] of NEIGHBOURS) {
+      const next = { x: x + dx, z: z + dz };
+      const key = `${next.x},${next.z}`;
+      if (!WALKS_THROUGH.has(walls[next.z]?.[next.x]) || seen.has(key)) continue;
+      seen.add(key);
+      queue.push(next);
+    }
+  }
+  return seen;
+}
+
+const floorCells = (walls: readonly string[]) =>
+  walls.flatMap((row, z) => [...row].flatMap((char, x) => (char === '.' ? [{ x, z }] : [])));
+
+/** Floor, the service door, the sliding doors that open for anyone, the armoury's once released, the lift's (#232). */
+const WALKS_THROUGH = new Set(['.', 'S', 'P', ARMOURY_DOOR, 'F']);
+
 const landing = (): Walker => ({ x: SHIP_DECK.wake.x, z: SHIP_DECK.wake.z, vx: 0, vz: 0 });
 const [serviceDoor] = findCells(SHIP_DECK.walls, 'S');
 const toWorld = (x: number, z: number) => ({ x: offset.x + x, z: offset.z + z });
@@ -116,30 +139,15 @@ describe('the ship deck under the vent', () => {
     expect(out.x).toBeCloseTo(serviceDoor.x - 3, 1);
   });
 
-  /** Floor, the service door, the sliding doors that open for anyone, the armoury's once released, the lift's (#232). */
-  const WALKS_THROUGH = new Set(['.', 'S', 'P', ARMOURY_DOOR, 'F']);
-
   it('is laid out with every floor cell reachable and nothing drawn next to the gaps between rooms', () => {
     const { walls } = SHIP_DECK;
-    const key = (x: number, z: number) => `${x},${z}`;
-    const floor = new Set<string>();
-    walls.forEach((row, z) => [...row].forEach((char, x) => char === '.' && floor.add(key(x, z))));
-    const start = [Math.floor(hatch.x / REAL_WORLD_CELL), Math.floor(hatch.z / REAL_WORLD_CELL)] as const;
-    const seen = new Set([key(...start)]);
-    const queue = [start];
-    while (queue.length) {
-      const [x, z] = queue.shift()!;
-      for (const [dx, dz] of NEIGHBOURS) {
-        const char = walls[z + dz]?.[x + dx];
-        if (WALKS_THROUGH.has(char) && !seen.has(key(x + dx, z + dz))) {
-          seen.add(key(x + dx, z + dz));
-          queue.push([x + dx, z + dz]);
-        }
-        if (char === '.' || char === undefined) continue;
-        expect(walls[z][x] === '.' && char === ' ', `floor ${x},${z} opens onto nothing`).toBe(false);
-      }
+    const start = { x: Math.floor(hatch.x / REAL_WORLD_CELL), z: Math.floor(hatch.z / REAL_WORLD_CELL) };
+    const reached = walkableFrom(walls, start);
+    for (const cell of floorCells(walls)) {
+      expect(reached.has(`${cell.x},${cell.z}`), `cell ${cell.x},${cell.z} cut off`).toBe(true);
+      const opensOntoNothing = NEIGHBOURS.some(([dx, dz]) => walls[cell.z + dz]?.[cell.x + dx] === ' ');
+      expect(opensOntoNothing, `floor ${cell.x},${cell.z} opens onto nothing`).toBe(false);
     }
-    for (const cell of floor) expect(seen.has(cell), `cell ${cell} cut off`).toBe(true);
   });
 
   it('keeps furniture out of the walls', () => {

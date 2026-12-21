@@ -194,6 +194,15 @@ const SIT = { thigh: -1.45, shin: 1.35 };
 /** Slumped in the seat: the upper body and the head fallen forward. */
 const SLUMP = { torso: 0.55, head: 0.5 };
 
+/** The head: fallen forward when slumped; panicking, it whips about; otherwise a slow look round. */
+function poseHead(face: Object3D, restTilt: number, how: AlienPose, seconds: number): void {
+  face.rotation.x = restTilt + (how === 'slumped' ? SLUMP.head : 0);
+  face.rotation.y =
+    how === 'slumped' ? 0.3 : how === 'panic' ? Math.sin(seconds * 9) * 0.6 : Math.sin(seconds * 0.7) * 0.2;
+  // A small jerk of the head now and then: insect, not human.
+  face.rotation.z = how === 'standing' && Math.sin(seconds * 0.9) > 0.97 ? 0.15 : 0;
+}
+
 /** Walking (or sitting, or slumped, or panicking), the head's slow look around and sudden jerks, the antennae. */
 function poser({ body, torso, face, legs, arms }: InsectBody): Alien['pose'] {
   const antennae = face.children.filter((child) => child.name === 'antenna');
@@ -219,11 +228,7 @@ function poser({ body, torso, face, legs, arms }: InsectBody): Alien['pose'] {
     });
     torso.rotation.x = rest.torso + (how === 'slumped' ? SLUMP.torso : 0);
     body.position.y = sitting ? 0 : Math.abs(Math.cos(stride)) * (panic ? 0.08 : 0.03);
-    face.rotation.x = rest.face + (how === 'slumped' ? SLUMP.head : 0);
-    // Panicking, the head whips about; otherwise a slow look round.
-    face.rotation.y = how === 'slumped' ? 0.3 : panic ? Math.sin(seconds * 9) * 0.6 : Math.sin(seconds * 0.7) * 0.2;
-    // A small jerk of the head now and then: insect, not human.
-    face.rotation.z = how === 'standing' && Math.sin(seconds * 0.9) > 0.97 ? 0.15 : 0;
+    poseHead(face, rest.face, how, seconds);
     for (const antenna of antennae) {
       const side = antenna.userData.side as number;
       const tip = antenna.userData.tip as Object3D;

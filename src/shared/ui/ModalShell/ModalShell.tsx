@@ -15,6 +15,25 @@ const OPENING_CLICK_GRACE_MS = 500;
  * finger slides onto the dialog. Compare the release point with the dialog box.
  * An empty box has no layout, so the backdrop target check decides instead.
  */
+/** Keeps Tab and Shift+Tab cycling inside the dialog. */
+function trapTabFocus(event: KeyboardEvent, dialog: HTMLElement): void {
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+  if (focusable.length === 0) {
+    event.preventDefault();
+    dialog.focus();
+    return;
+  }
+  const first = focusable[0]!;
+  const last = focusable[focusable.length - 1]!;
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 function releasePointIsInsideDialog(dialog: HTMLElement | null, clientX: number, clientY: number): boolean {
   if (!dialog) return false;
   const bounds = dialog.getBoundingClientRect();
@@ -135,24 +154,7 @@ export function ModalShell({
           return;
         }
 
-        if (event.key !== 'Tab') return;
-        const dialog = dialogRef.current;
-        if (!dialog) return;
-        const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
-        if (focusable.length === 0) {
-          event.preventDefault();
-          dialog.focus();
-          return;
-        }
-        const first = focusable[0]!;
-        const last = focusable[focusable.length - 1]!;
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
+        if (event.key === 'Tab' && dialogRef.current) trapTabFocus(event, dialogRef.current);
       };
 
       window.addEventListener('keydown', handleKeyDown, { capture: true });

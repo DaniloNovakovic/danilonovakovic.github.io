@@ -92,6 +92,10 @@ import {
 type EnemySprite = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
 type ProjectileSprite = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody;
 type PotassiumInputPointer = Pick<Phaser.Input.Pointer, 'id' | 'x' | 'y'>;
+type PotassiumBananaBodyCommand = Exclude<
+  PotassiumProjectileControlCommand,
+  { type: 'clearAim' | 'clearTether' | 'drawAim' | 'drawRecallTether' | 'setRecallVisual' }
+>;
 
 const ARENA = {
   left: 275,
@@ -628,31 +632,38 @@ export class PotassiumSlipScene extends Phaser.Scene {
         this.potassiumRenderer.drawRecallTether(this.banana);
       } else if (command.type === 'setRecallVisual') {
         this.setBananaRecallVisual(command.active);
-      } else if (command.type === 'resetBananaForAim') {
-        this.banana.setPosition(LAUNCH_PAD.x, LAUNCH_PAD.y);
-        this.banana.setVelocity(0, 0);
-        this.banana.setAngularVelocity(0);
-        setPotassiumProjectileDefaults(this.banana, {
-          nextTrailDropAt: 0,
-          effectMultiplier: 1,
-          canApplyHitProcs: true
-        });
-      } else if (command.type === 'setBananaPosition') {
-        this.banana.setPosition(command.x, command.y);
-      } else if (command.type === 'setBananaVelocity') {
-        this.banana.setVelocity(command.x, command.y);
-      } else if (command.type === 'setBananaAngularVelocity') {
-        this.banana.setAngularVelocity(command.value);
-      } else if (command.type === 'setBananaAngularVelocityFromX') {
-        this.banana.setAngularVelocity(
-          Phaser.Math.Clamp(this.banana.body.velocity.x * command.multiplier, command.min, command.max)
-        );
-      } else if (command.type === 'setBananaAngularVelocityRandom') {
-        this.banana.setAngularVelocity(Phaser.Math.Between(command.min, command.max));
-      } else if (command.type === 'moveBananaToLaunchPad') {
-        this.physics.moveTo(this.banana, LAUNCH_PAD.x, LAUNCH_PAD.y, command.speed);
+      } else {
+        this.applyBananaBodyCommand(command);
       }
     });
+  }
+
+  /** The control commands that move the banana itself, rather than draw the aim around it. */
+  private applyBananaBodyCommand(command: PotassiumBananaBodyCommand): void {
+    if (command.type === 'resetBananaForAim') {
+      this.banana.setPosition(LAUNCH_PAD.x, LAUNCH_PAD.y);
+      this.banana.setVelocity(0, 0);
+      this.banana.setAngularVelocity(0);
+      setPotassiumProjectileDefaults(this.banana, {
+        nextTrailDropAt: 0,
+        effectMultiplier: 1,
+        canApplyHitProcs: true
+      });
+    } else if (command.type === 'setBananaPosition') {
+      this.banana.setPosition(command.x, command.y);
+    } else if (command.type === 'setBananaVelocity') {
+      this.banana.setVelocity(command.x, command.y);
+    } else if (command.type === 'setBananaAngularVelocity') {
+      this.banana.setAngularVelocity(command.value);
+    } else if (command.type === 'setBananaAngularVelocityFromX') {
+      this.banana.setAngularVelocity(
+        Phaser.Math.Clamp(this.banana.body.velocity.x * command.multiplier, command.min, command.max)
+      );
+    } else if (command.type === 'setBananaAngularVelocityRandom') {
+      this.banana.setAngularVelocity(Phaser.Math.Between(command.min, command.max));
+    } else if (command.type === 'moveBananaToLaunchPad') {
+      this.physics.moveTo(this.banana, LAUNCH_PAD.x, LAUNCH_PAD.y, command.speed);
+    }
   }
 
   /** Aim hint: where the sponge would first bounce if released at `pointer`, and which way it goes. */

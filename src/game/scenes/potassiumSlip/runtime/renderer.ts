@@ -461,38 +461,49 @@ export class PotassiumSlipRenderer {
 
   positionEnemyAttachments(enemy: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody): void {
     const overlay = getPotassiumData<Phaser.GameObjects.Sprite>(enemy, POTASSIUM_DATA_KEYS.damageOverlay);
-    if (overlay) {
-      const state = getPotassiumData<PotassiumEnemyHealthState>(enemy, POTASSIUM_DATA_KEYS.damageState);
-      const kind = getPotassiumEnemyKind(enemy);
-      const isWall = kind === 'wall';
-      overlay
-        .setPosition(enemy.x, enemy.y)
-        .setScale(enemy.displayWidth / (isWall ? 80 : 76), enemy.displayHeight / 62)
-        .setRotation(enemy.rotation)
-        .setVisible(state === 'cracked' || state === 'critical');
-      overlay.setTexture(
-        isWall
-          ? state === 'critical'
-            ? 'potassium_wall_damage_critical'
-            : 'potassium_wall_damage_cracked'
-          : state === 'critical'
-            ? 'potassium_damage_critical'
-            : 'potassium_damage_cracked'
-      );
-    }
+    if (overlay) this.positionDamageOverlay(enemy, overlay);
     const shieldPlate = getPotassiumData<Phaser.GameObjects.Rectangle>(enemy, POTASSIUM_DATA_KEYS.shieldPlate);
     const shieldSide = getPotassiumShieldSide(enemy);
     if (shieldPlate && shieldSide) {
       this.positionShieldPlate(enemy, shieldPlate, shieldSide);
     }
     const label = getPotassiumData<Phaser.GameObjects.Text>(enemy, POTASSIUM_DATA_KEYS.labelText);
-    if (label) {
-      const messages = getMessages();
-      const hp = Math.ceil(getPotassiumEnemyHp(enemy));
-      const maxHp = getPotassiumEnemyMaxHp(enemy);
-      label.setText(messages.potassiumSlip.enemies.health(hp, maxHp));
-      this.positionFloatingLabel(label, enemy.x, enemy.y - 34 * enemy.scale);
-    }
+    if (label) this.positionHealthLabel(enemy, label);
+  }
+
+  /** The cracks drawn over a hurt enemy: hidden while healthy, worse when critical. */
+  private positionDamageOverlay(
+    enemy: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody,
+    overlay: Phaser.GameObjects.Sprite
+  ): void {
+    const state = getPotassiumData<PotassiumEnemyHealthState>(enemy, POTASSIUM_DATA_KEYS.damageState);
+    const kind = getPotassiumEnemyKind(enemy);
+    const isWall = kind === 'wall';
+    overlay
+      .setPosition(enemy.x, enemy.y)
+      .setScale(enemy.displayWidth / (isWall ? 80 : 76), enemy.displayHeight / 62)
+      .setRotation(enemy.rotation)
+      .setVisible(state === 'cracked' || state === 'critical');
+    overlay.setTexture(
+      isWall
+        ? state === 'critical'
+          ? 'potassium_wall_damage_critical'
+          : 'potassium_wall_damage_cracked'
+        : state === 'critical'
+          ? 'potassium_damage_critical'
+          : 'potassium_damage_cracked'
+    );
+  }
+
+  private positionHealthLabel(
+    enemy: Phaser.Types.Physics.Arcade.SpriteWithDynamicBody,
+    label: Phaser.GameObjects.Text
+  ): void {
+    const messages = getMessages();
+    const hp = Math.ceil(getPotassiumEnemyHp(enemy));
+    const maxHp = getPotassiumEnemyMaxHp(enemy);
+    label.setText(messages.potassiumSlip.enemies.health(hp, maxHp));
+    this.positionFloatingLabel(label, enemy.x, enemy.y - 34 * enemy.scale);
   }
 
   showDamageCue(

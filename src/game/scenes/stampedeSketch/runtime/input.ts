@@ -38,6 +38,16 @@ export interface StampedeInputRuntime {
   updateStickVisuals(): void;
 }
 
+/** Arrow key or WASD twin: either one held counts. */
+function isEitherKeyDown(arrow?: Phaser.Input.Keyboard.Key, letter?: Phaser.Input.Keyboard.Key): boolean {
+  return arrow?.isDown === true || letter?.isDown === true;
+}
+
+/** -1, 0 or 1 along one axis; holding both directions cancels out. */
+function heldAxis(negative: boolean, positive: boolean): number {
+  return (positive ? 1 : 0) - (negative ? 1 : 0);
+}
+
 export function createStampedeInputRuntime(options: StampedeInputRuntimeOptions): StampedeInputRuntime {
   return new PhaserStampedeInputRuntime(options);
 }
@@ -209,14 +219,9 @@ class PhaserStampedeInputRuntime implements StampedeInputRuntime {
   }
 
   private readKeyboardAxis(): { x: number; y: number } {
-    const left = Boolean(this.cursors?.left.isDown || this.keyA?.isDown);
-    const right = Boolean(this.cursors?.right.isDown || this.keyD?.isDown);
-    const up = Boolean(this.cursors?.up.isDown || this.keyW?.isDown);
-    const down = Boolean(this.cursors?.down.isDown || this.keyS?.isDown);
-
     return {
-      x: (right ? 1 : 0) - (left ? 1 : 0),
-      y: (down ? 1 : 0) - (up ? 1 : 0)
+      x: heldAxis(isEitherKeyDown(this.cursors?.left, this.keyA), isEitherKeyDown(this.cursors?.right, this.keyD)),
+      y: heldAxis(isEitherKeyDown(this.cursors?.up, this.keyW), isEitherKeyDown(this.cursors?.down, this.keyS))
     };
   }
 

@@ -93,7 +93,7 @@ function normalizePotassiumRecords(records: PotassiumRunRecord[]): PotassiumRunR
     .slice(0, POTASSIUM_LEADERBOARD_LIMIT);
 }
 
-function isPotassiumRunRecord(record: unknown): record is PotassiumRunRecord {
+export function isPotassiumRunRecord(record: unknown): record is PotassiumRunRecord {
   if (typeof record !== 'object' || record === null) return false;
   const candidate = record as Partial<PotassiumRunRecord>;
   return (

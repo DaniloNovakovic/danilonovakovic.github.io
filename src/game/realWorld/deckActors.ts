@@ -702,6 +702,18 @@ export function createDeckActors(
     if (!kit.reducedMotion) root.rotation.z = Math.sin(seconds * KNEEL.rockRate) * KNEEL.rock;
   };
 
+  /** Up and about: standing, seated at the controls, or fleeing in a panic; kneeling by a body; jolted by a hit. */
+  const poseUpright = (view: GuardView, guard: Guard, seated: boolean, seconds: number) => {
+    view.down = -1;
+    const { x, z, yaw } = guard.patrol;
+    const fleeing = guard.state === 'fleeing';
+    const how = fleeing ? 'panic' : seated ? 'seated' : 'standing';
+    place(view, x, z, yaw, fleeing ? 1 : twitchFor(guard), seconds, how);
+    if (kneeling(guard)) kneel(view, seconds);
+    // Buzzing from a hit that didn't stun it: a jolt.
+    if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;
+  };
+
   /** Stunned: seize up, spin, flop over on its back, and lie there. */
   const flop = (view: GuardView, guard: Guard, seconds: number, dt: number) => {
     view.down = view.down < 0 ? 0 : view.down + dt;
@@ -773,13 +785,7 @@ export function createDeckActors(
         shadeAsSeen(view, guard, room, player);
         if (guard.state === 'stunned')
           return sitter === i ? slump(view, guard, seconds) : flop(view, guard, seconds, dt);
-        view.down = -1;
-        const { x, z, yaw } = guard.patrol;
-        const how = guard.state === 'fleeing' ? 'panic' : sitter === i ? 'seated' : 'standing';
-        place(view, x, z, yaw, guard.state === 'fleeing' ? 1 : twitchFor(guard), seconds, how);
-        if (kneeling(guard)) kneel(view, seconds);
-        // Buzzing from a hit that didn't stun it: a jolt.
-        if (view.buzzing > 0 && !kit.reducedMotion) view.alien.root.rotation.z = Math.sin(seconds * 70) * 0.06;
+        poseUpright(view, guard, sitter === i, seconds);
         // Dozing: it sees nothing, so it shows no cone.
         if (isDozing(guard)) {
           view.cone.visible = false;
