@@ -35,10 +35,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ensureDevServer, launch, openRealWorld } from './real-world-check.mjs';
 
-/** The bridge crew, in the deck's `guards` order (the pilot among them), who flee by pod on a hull breach. */
-const CREW = [2, 3, 4, 5];
-/** Beside the pilot seat, facing it (east), looking down at it. */
-const BY_THE_SEAT = { x: 62.3, z: 49.5, yaw: -Math.PI / 2, pitch: -0.35 };
+/** How far behind the pilot seat to stand, and how far to look down at it. */
+const BEHIND_THE_SEAT = 1.1;
+const DOWN_AT_THE_SEAT = -0.35;
 /**
  * Sit still until a bolt lands (aimed bolts find a parked ship), and how far
  * the view rolled meanwhile: 0 under reduced motion.
@@ -186,8 +185,17 @@ const MAX_SECONDS = 900;
 /** Sit in the pilot seat: the crew fled by pod (the seat's empty), step up, press E, and let the ship hand over. */
 export async function sitInThePilotSeat(world) {
   const { page } = world;
-  await page.evaluate((crew) => window.__realWorldDebug.stage({ breakTime: null, fled: crew }), CREW);
-  await world.teleport(BY_THE_SEAT.x, BY_THE_SEAT.z, BY_THE_SEAT.yaw, BY_THE_SEAT.pitch);
+  // The bridge crew (the pilot among them) fled by pod, as a hull breach leaves them; then stand by the seat,
+  // facing the way it does: both read from the deck, so moving the seat or the crew doesn't break this check.
+  const { seat } = await page.evaluate(() => {
+    const debug = window.__realWorldDebug;
+    const bridge = debug.bridge();
+    debug.stage({ breakTime: null, fled: bridge.crew });
+    return bridge;
+  });
+  // The way the seat faces, as the view's forward (see aim.ts), scaled to the step back from it.
+  const ahead = { x: -Math.sin(seat.look) * BEHIND_THE_SEAT, z: -Math.cos(seat.look) * BEHIND_THE_SEAT };
+  await world.teleport(seat.x - ahead.x, seat.z - ahead.z, seat.look, DOWN_AT_THE_SEAT);
   await world.step(0.1);
   const seated = await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));

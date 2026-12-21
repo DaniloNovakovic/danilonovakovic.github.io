@@ -256,6 +256,12 @@ export interface RealWorldDebugHook {
   setCones(on: boolean): void;
   /** Crouch (or stand up), as `C` does (#304). */
   crouch(on: boolean): RealWorldDebugState;
+  /**
+   * The bridge as the deck lays it out (#189, #213): where the pilot seat is
+   * and which way it faces, and who flees on a hull breach (guard indices, for
+   * `stage({ fled })`). A check stands by the seat from this, not from copied numbers.
+   */
+  bridge(): { seat: { x: number; z: number; look: number }; crew: readonly number[] };
 }
 
 /** A floor's cameras as the debug state reports them. */
@@ -392,6 +398,10 @@ export function createRealWorldDebugHook(target: RealWorldDebugTarget): RealWorl
     crouch(on) {
       target.place(setCrouched(target.explorer(), on));
       return hook.state();
+    },
+    bridge() {
+      const { seat, crew } = plan.bridge;
+      return { seat: { x: seat.x, z: seat.z, look: seat.look ?? 0 }, crew };
     },
     step(seconds) {
       stepInFrames(seconds, target.advance);

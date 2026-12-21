@@ -357,6 +357,18 @@ describe('real-world debug hook', () => {
     expect(hook.crouch(false).danilo.crouched).toBe(false);
   });
 
+  it('says where the pilot seat is and who flees on a breach, so a check stages the bridge from the deck (#189)', () => {
+    const hook = createRealWorldDebugHook(fakeWorld().target);
+    const { seat, crew } = hook.bridge();
+    expect(seat).toEqual({
+      x: DECK_ESCAPE.bridge.seat.x,
+      z: DECK_ESCAPE.bridge.seat.z,
+      look: DECK_ESCAPE.bridge.seat.look
+    });
+    const { guards } = hook.stage({ fled: crew });
+    expect(crew.every((i) => guards[i].state === 'gone')).toBe(true);
+  });
+
   it('freezes the game clock, and steps it in frame-sized steps', () => {
     const world = fakeWorld();
     const hook = createRealWorldDebugHook(world.target);
