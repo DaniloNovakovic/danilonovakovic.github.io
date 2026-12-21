@@ -161,6 +161,12 @@ export class StreetComingApart {
       // Behind the drawing there was only ever blank paper.
       this.scene.cameras.main.setBackgroundColor(PAPER_CSS);
     }
+    this.breakLayers(progress, anim);
+    if (screenLayer(progress, 'card').gone) this.scene.cameras.main.setBackgroundColor(PAGE_CSS);
+  }
+
+  /** Labels, then buildings, then the street itself: each as far as the progress says. */
+  private breakLayers(progress: ScreenDestroyerProgress, anim: boolean): void {
     const labels = screenLayer(progress, 'labels');
     const buildings = screenLayer(progress, 'buildings');
     const street = screenLayer(progress, 'street');
@@ -174,8 +180,6 @@ export class StreetComingApart {
     else if (street.hitsTaken > 0) this.once('street:hit', () => this.propsWobble(anim));
     // The rest of the street comes loose in thirds: with the buildings, at the first pole, with the last.
     this.backdropFalls(((buildings.gone ? 1 : 0) + street.hitsTaken) / (1 + street.hits), anim);
-
-    if (screenLayer(progress, 'card').gone) this.scene.cameras.main.setBackgroundColor(PAGE_CSS);
   }
 
   private once(step: string, run: () => void): void {

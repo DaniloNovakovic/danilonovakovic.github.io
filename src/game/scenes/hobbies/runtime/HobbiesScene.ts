@@ -57,6 +57,7 @@ import {
 import {
   createInteriorInteractionRuntime,
   type InteriorInteractionRuntime,
+  type InteriorInteractionRuntimeUpdate,
   type InteriorInteractionTarget
 } from '@/game/sharedSceneRuntime/interactions/InteriorInteractionRuntime';
 
@@ -104,6 +105,7 @@ type HobbiesInteractionEffect =
   | { kind: 'askPointOfNoReturn' };
 
 type HobbiesInteractionId = 'exit' | 'toolbox' | HobbiesOverlayId;
+type HobbiesInteractionUpdate = InteriorInteractionRuntimeUpdate<HobbiesInteractionId, HobbiesInteractionEffect>;
 
 /** Out of Bounds, Act 2: the Debugging Tools on the floor at the end of the void. */
 function toolboxTarget(
@@ -325,7 +327,11 @@ export class HobbiesScene extends Phaser.Scene {
     this.updateOutOfBounds(time);
     if (this.sequence === 'warning') this.updateWarning(time);
     this.updateOpening();
+    this.answerInteraction(interaction);
+  }
 
+  /** Leave, or show the prompt over whatever is in reach and act on a press. */
+  private answerInteraction(interaction: HobbiesInteractionUpdate | undefined): void {
     if (interaction?.effect?.kind === 'close') {
       this.onClose?.();
       return;
