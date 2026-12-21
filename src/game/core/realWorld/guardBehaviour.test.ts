@@ -180,6 +180,16 @@ describe('hiding spots', () => {
 describe('a noise: turn, then investigate', () => {
   const clang = { x: 13.5, z: 31, reach: 11 };
 
+  /** The officer, step by step, until it's back on its round. */
+  function trailBack(start: Guard): Guard[] {
+    const trail: Guard[] = [];
+    for (let t = 0, guard = start; t < 40 && guard.state !== 'patrol'; t += DT) {
+      guard = stepGuard(SHIP_DECK, officer, guard, null, false, DT);
+      trail.push(guard);
+    }
+    return trail;
+  }
+
   it('turns the officer to it first, then draws it off the desk to look, then back to the desk', () => {
     let guard = startGuard(officer);
     const desk = { x: guard.patrol.x, z: guard.patrol.z, yaw: guard.patrol.yaw };
@@ -194,21 +204,19 @@ describe('a noise: turn, then investigate', () => {
     expect(away(turned.patrol, desk)).toBeLessThan(0.2);
     expect(turned.since).toBeLessThan(DT * 2);
     // Then over to it, a look round, and back.
-    guard = turned;
-    const order: GuardState[] = [];
-    let closest = Infinity;
-    let walkedThroughFurniture = false;
-    for (let t = 0; t < 40 && guard.state !== 'patrol'; t += DT) {
-      guard = stepGuard(SHIP_DECK, officer, guard, null, false, DT);
-      if (order[order.length - 1] !== guard.state) order.push(guard.state);
-      closest = Math.min(closest, away(guard.patrol, clang));
-      expect(isSolidAt(SHIP_DECK.walls, guard.patrol.x, guard.patrol.z)).toBe(false);
-      const offRound = guard.state !== 'patrol' && away(guard.patrol, desk) > 1;
-      walkedThroughFurniture ||=
-        offRound && footprintsOf(SHIP_DECK).some((f) => distanceTo(f, guard.patrol.x, guard.patrol.z) === 0);
-      // A noise is looked round, not searched: nobody was seen, so no hiding spots.
-      if (guard.state === 'searching' && guard.search?.spots) expect(guard.search.spots).toEqual([]);
-    }
+    const trail = trailBack(turned);
+    guard = trail[trail.length - 1]!;
+    const order = trail.map((g) => g.state).filter((state, i, states) => state !== states[i - 1]);
+    const closest = Math.min(...trail.map((g) => away(g.patrol, clang)));
+    for (const g of trail) expect(isSolidAt(SHIP_DECK.walls, g.patrol.x, g.patrol.z)).toBe(false);
+    const walkedThroughFurniture = trail.some(
+      (g) =>
+        g.state !== 'patrol' &&
+        away(g.patrol, desk) > 1 &&
+        footprintsOf(SHIP_DECK).some((f) => distanceTo(f, g.patrol.x, g.patrol.z) === 0)
+    );
+    // A noise is looked round, not searched: nobody was seen, so no hiding spots.
+    for (const g of trail) if (g.state === 'searching' && g.search?.spots) expect(g.search.spots).toEqual([]);
     expect(order).toEqual(['investigating', 'searching', 'returning', 'patrol']);
     expect(closest).toBeLessThan(1.3);
     expect(walkedThroughFurniture).toBe(false);

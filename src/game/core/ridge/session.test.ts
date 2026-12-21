@@ -138,13 +138,8 @@ describe("Cicka's Standoff from keeping the car", () => {
     talk(session, 'leaf', 'roll', 'keep');
   }
 
-  it('earns the car and her respect by outlasting her', () => {
-    const session = createBridgeOnlySession();
-    reachKeep(session);
-    expect(session.observe().mode).toBe('cickaDuel');
-    expect(session.exec('go right').ok).toBe(false);
-    expect(session.exec('duel done').ok).toBe(false);
-
+  /** Dodges every real swing (not the feints), then waits out the rest of the duel. */
+  function outlastCicka(session: RidgeConsoleSession) {
     for (let i = 0; i < 40 && session.observe().cickaDuel?.phase === 'fighting'; i += 1) {
       session.exec('duel wait');
       const telegraph = session.observe().cickaDuel?.telegraph;
@@ -152,6 +147,16 @@ describe("Cicka's Standoff from keeping the car", () => {
       session.exec('duel wait 3');
     }
     while (session.observe().cickaDuel?.phase === 'fighting') session.exec('duel wait 10');
+  }
+
+  it('earns the car and her respect by outlasting her', () => {
+    const session = createBridgeOnlySession();
+    reachKeep(session);
+    expect(session.observe().mode).toBe('cickaDuel');
+    expect(session.exec('go right').ok).toBe(false);
+    expect(session.exec('duel done').ok).toBe(false);
+
+    outlastCicka(session);
     expect(session.observe().cickaDuel?.phase).toBe('won');
 
     const done = session.exec('duel done');

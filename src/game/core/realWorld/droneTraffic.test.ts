@@ -203,9 +203,13 @@ function simulate(firstDock: number, delays: readonly number[], seconds: number,
 /** An errand finished, and either drone starting to give way. */
 function countHandOffs(run: Run, before: Escape, escape: Escape) {
   if (before.errand && !escape.errand) run.errands++;
-  if (before.drone?.givingWay === null && escape.drone?.givingWay === 0) run.gaveWay.first++;
-  if (escape.errand && before.errand?.givingWay === null && escape.errand.givingWay === 0) run.gaveWay.second++;
+  if (startedGivingWay(before.drone, escape.drone)) run.gaveWay.first++;
+  if (startedGivingWay(before.errand, escape.errand)) run.gaveWay.second++;
 }
+
+/** A drone that wasn't giving way, now starting to. */
+const startedGivingWay = (before?: { givingWay: number | null } | null, after?: { givingWay: number | null } | null) =>
+  before?.givingWay === null && after?.givingWay === 0;
 
 /** How close the two came, where the first went, and how long it has sat still in the break room (returned). */
 function notePlaces(run: Run, escape: Escape, still: number, dt: number): number {
