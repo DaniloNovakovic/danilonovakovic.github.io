@@ -35,7 +35,7 @@ const loadFlight = () => import('@/game/realWorld/flight');
 
 const isTouchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-type RealWorldText = ReturnType<typeof getMessages>['gameShell']['realWorld'];
+type RealWorldText = ReturnType<typeof getMessages>['realWorld'];
 
 /** How to move, for the stage and the screen: walk and look on the ship, steer in the flight. */
 function hintFor(stage: Stage, text: RealWorldText) {
@@ -123,7 +123,7 @@ function Card({ message, lines, action, onAction, secondary, onSecondary, dim = 
 
 /** The cards whose only way on is back to the portfolio: no WebGL, a failed load. */
 function WayBackCard({ status, onGiveUp }: { status: Status; onGiveUp: () => void }) {
-  const text = getMessages().gameShell.realWorld;
+  const text = getMessages().realWorld;
   const messages: Partial<Record<Status, string>> = { noWebGL: text.noWebGL, loadFailed: text.loadFailed };
   const message = messages[status];
   if (!message) return null;
@@ -155,7 +155,7 @@ function flightCallbacks(
 
 /** A stage's results card in the flight (#280): its stats, no score, and the way on to the next stage. None without results. */
 function ResultsCard({ results, onFlyOn }: { results: StageResults | null; onFlyOn: () => void }) {
-  const text = getMessages().gameShell.realWorld.flight;
+  const text = getMessages().realWorld.flight;
   if (!results) return null;
   const { stats } = results;
   return (
@@ -180,7 +180,7 @@ function ResultsCard({ results, onFlyOn }: { results: StageResults | null; onFly
  * the flight home, handing it the ship's outcome. One boot owns the GPU at a time.
  */
 export function RealWorldTakeover({ onGiveUp, onHomecoming }: { onGiveUp: () => void; onHomecoming: () => void }) {
-  const text = getMessages().gameShell.realWorld;
+  const text = getMessages().realWorld;
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<RealWorldHandle | FlightHandle | null>(null);
   const [status, setStatus] = useState<Status>(() => (hasWebGL() ? 'loading' : 'noWebGL'));
@@ -215,7 +215,7 @@ export function RealWorldTakeover({ onGiveUp, onHomecoming }: { onGiveUp: () => 
                 setStage('flight');
               }
             },
-            getMessages().gameShell.realWorld,
+            getMessages().realWorld,
             devStart()
           );
           break;

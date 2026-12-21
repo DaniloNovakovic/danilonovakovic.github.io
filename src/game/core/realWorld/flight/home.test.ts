@@ -20,7 +20,8 @@ function fly(flight: Flight, seconds: number, plan = QUIET) {
 }
 
 describe('Earth on the way home (#317)', () => {
-  it('comes into view at the relay station: not in view before, however long he flies', () => {
+  // A long simulated flight: under 2 s alone, past the 5 s default when the whole suite runs in parallel.
+  it('comes into view at the relay station: not in view before, however long he flies', { timeout: 20_000 }, () => {
     expect(earthAppearsAt(PLAN)).toBe(RELAY);
     for (let wave = 0; wave < RELAY; wave++) {
       const flown = fly(startFlight(SHIP_SKIPPED, QUIET, wave), 120);

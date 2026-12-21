@@ -106,7 +106,7 @@ const handUpAt = (moment: HomecomingMoment, t: number) =>
 
 /** The how-to-strum hint, for a few seconds as the song starts. */
 function StrumHint({ t }: { t: number }) {
-  const text = getMessages().gameShell.homecoming;
+  const text = getMessages().homecoming;
   const since = songTimeAt(t);
   if (since < 0 || since > HINT_SECONDS) return null;
   return (
@@ -124,7 +124,7 @@ function StrumHint({ t }: { t: number }) {
  * the thanks, and from there to the end.
  */
 export function Homecoming({ onDone }: { onDone: () => void }) {
-  const text = getMessages().gameShell.homecoming;
+  const text = getMessages().homecoming;
   const { t, seek } = useHomecomingClock();
   const moment = homecomingAt(t);
   const song = useHomecomingSong();

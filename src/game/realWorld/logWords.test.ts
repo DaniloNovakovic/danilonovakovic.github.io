@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { gameShellMessages } from '@/shared/i18n/messages/en/gameShell';
+import { realWorldMessages } from '@/shared/i18n/messages/en/realWorld';
 import { wordLog } from './logWords';
 
-const WORDS = gameShellMessages.realWorld.log;
+const WORDS = realWorldMessages.log;
 
 describe('the logger’s words (#233)', () => {
   it('fills in counts, aliens by kind and number, and cameras', () => {

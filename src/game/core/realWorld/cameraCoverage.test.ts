@@ -128,7 +128,8 @@ describe('a camera’s coverage (#270)', () => {
     expect(has(cameraCoverage(GLASS_DARK, false, CAM), point)).toBe(false);
   });
 
-  it('every point agrees with the look, swept across the camera’s turn, and with clarity', () => {
+  // A full sweep of five rooms: about 2 s alone, past the 5 s default when the whole suite runs in parallel.
+  it('every point agrees with the look, swept across the camera’s turn, and with clarity', { timeout: 20_000 }, () => {
     for (const room of [OPEN, GLASS, GLASS_DARK, WALL, BLOCKED]) {
       const covered = cameraCoverage(room, false, CAM);
       for (const at of sweptGrid()) expectCoverageAgreesAt(room, covered, at);

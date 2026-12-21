@@ -17,7 +17,7 @@ vi.mock('@/game/scenes/hobbies/overlays/music/useGuitarSynth', async (importOrig
   useGuitarSynth: () => synth
 }));
 
-const text = getMessages().gameShell.homecoming;
+const text = getMessages().homecoming;
 const T = HOMECOMING_TIMES;
 
 /** Let the homecoming's clock run `seconds` on. */
