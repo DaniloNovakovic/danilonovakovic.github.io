@@ -39,6 +39,17 @@ export interface PotassiumScheduledWaveRow {
 }
 
 type RowTemplate = 'single' | 'pair' | 'spread' | 'wallGate' | 'deadlineLane' | 'mixedPressure';
+type RowTemplateFiller = (row: PotassiumWaveCell[], wave: number, rowIndex: number) => void;
+
+/** How each row template places its enemies; the fillers sit beside buildTemplateRow. */
+const ROW_TEMPLATE_FILLERS: Record<RowTemplate, RowTemplateFiller> = {
+  single: fillSingleRow,
+  pair: fillPairRow,
+  spread: fillSpreadRow,
+  wallGate: fillWallGateRow,
+  deadlineLane: fillDeadlineLaneRow,
+  mixedPressure: fillMixedPressureRow
+};
 
 export const POTASSIUM_COLUMN_COUNT = 5;
 export const POTASSIUM_NON_BOSS_WAVE_COUNT = 10;
@@ -326,39 +337,50 @@ function getTemplateCycle(wave: number): RowTemplate[] {
 
 function buildTemplateRow(template: RowTemplate, wave: number, rowIndex: number): PotassiumWaveCell[] {
   const row = emptyRow();
-  if (template === 'single') {
-    placeEnemyInRow(row, pickLane(wave, rowIndex, 0), pickBasicEnemy(wave, rowIndex));
-  } else if (template === 'pair') {
-    const first = pickLane(wave, rowIndex, 1);
-    const second = (first + 2 + ((wave + rowIndex) % 2)) % POTASSIUM_COLUMN_COUNT;
-    placeEnemyInRow(row, first, pickBasicEnemy(wave, rowIndex));
-    placeEnemyInRow(row, second, pickBasicEnemy(wave, rowIndex + 1));
-  } else if (template === 'spread') {
-    const lanes = (wave + rowIndex) % 2 === 0 ? [0, 2, 4] : [1, 3, 4];
-    lanes.forEach((lane, index) => {
-      placeEnemyInRow(row, lane, pickBasicEnemy(wave, rowIndex + index));
-    });
-  } else if (template === 'wallGate') {
-    const wallLane = pickLane(wave, rowIndex, 2);
-    placeEnemyInRow(row, wallLane, 'wall');
-    if (wave >= 5 && (wave + rowIndex) % 3 === 0) {
-      placeEnemyInRow(row, (wallLane + 2) % POTASSIUM_COLUMN_COUNT, 'wall');
-    }
-    placeEnemyInRow(row, (wallLane + 1) % POTASSIUM_COLUMN_COUNT, pickBasicEnemy(wave, rowIndex));
-  } else if (template === 'deadlineLane') {
-    const deadlineLane = pickLane(wave, rowIndex, 3);
-    placeEnemyInRow(row, deadlineLane, 'deadline');
-    placeEnemyInRow(row, (deadlineLane + 2) % POTASSIUM_COLUMN_COUNT, pickBasicEnemy(wave, rowIndex));
-    if ((wave + rowIndex) % 2 === 0) {
-      placeEnemyInRow(row, (deadlineLane + 4) % POTASSIUM_COLUMN_COUNT, 'deadline');
-    }
-  } else {
-    const lanes = getPressureLanes(wave, rowIndex);
-    lanes.forEach((lane, index) => {
-      placeEnemyInRow(row, lane, pickPressureEnemy(wave, rowIndex + index));
-    });
-  }
+  ROW_TEMPLATE_FILLERS[template](row, wave, rowIndex);
   return enforceRowSafety(row);
+}
+
+function fillSingleRow(row: PotassiumWaveCell[], wave: number, rowIndex: number): void {
+  placeEnemyInRow(row, pickLane(wave, rowIndex, 0), pickBasicEnemy(wave, rowIndex));
+}
+
+function fillPairRow(row: PotassiumWaveCell[], wave: number, rowIndex: number): void {
+  const first = pickLane(wave, rowIndex, 1);
+  const second = (first + 2 + ((wave + rowIndex) % 2)) % POTASSIUM_COLUMN_COUNT;
+  placeEnemyInRow(row, first, pickBasicEnemy(wave, rowIndex));
+  placeEnemyInRow(row, second, pickBasicEnemy(wave, rowIndex + 1));
+}
+
+function fillSpreadRow(row: PotassiumWaveCell[], wave: number, rowIndex: number): void {
+  const lanes = (wave + rowIndex) % 2 === 0 ? [0, 2, 4] : [1, 3, 4];
+  lanes.forEach((lane, index) => {
+    placeEnemyInRow(row, lane, pickBasicEnemy(wave, rowIndex + index));
+  });
+}
+
+function fillWallGateRow(row: PotassiumWaveCell[], wave: number, rowIndex: number): void {
+  const wallLane = pickLane(wave, rowIndex, 2);
+  placeEnemyInRow(row, wallLane, 'wall');
+  if (wave >= 5 && (wave + rowIndex) % 3 === 0) {
+    placeEnemyInRow(row, (wallLane + 2) % POTASSIUM_COLUMN_COUNT, 'wall');
+  }
+  placeEnemyInRow(row, (wallLane + 1) % POTASSIUM_COLUMN_COUNT, pickBasicEnemy(wave, rowIndex));
+}
+
+function fillDeadlineLaneRow(row: PotassiumWaveCell[], wave: number, rowIndex: number): void {
+  const deadlineLane = pickLane(wave, rowIndex, 3);
+  placeEnemyInRow(row, deadlineLane, 'deadline');
+  placeEnemyInRow(row, (deadlineLane + 2) % POTASSIUM_COLUMN_COUNT, pickBasicEnemy(wave, rowIndex));
+  if ((wave + rowIndex) % 2 === 0) {
+    placeEnemyInRow(row, (deadlineLane + 4) % POTASSIUM_COLUMN_COUNT, 'deadline');
+  }
+}
+
+function fillMixedPressureRow(row: PotassiumWaveCell[], wave: number, rowIndex: number): void {
+  getPressureLanes(wave, rowIndex).forEach((lane, index) => {
+    placeEnemyInRow(row, lane, pickPressureEnemy(wave, rowIndex + index));
+  });
 }
 
 function placeEnemyInRow(row: PotassiumWaveCell[], lane: number, kind: PotassiumEnemyKind): boolean {

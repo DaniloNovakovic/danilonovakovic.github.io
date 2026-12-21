@@ -308,25 +308,27 @@ export function resolvePotassiumGhostBeam(input: PotassiumGhostBeamInput): Potas
   return commands;
 }
 
+/** What a clean hit sets off beyond its damage: the banana's hit procs, then the ghost beams. */
 function resolveUnlockedHitEffects(input: PotassiumProjectileHitInput): PotassiumCombatCommand[] {
-  const { enemy, projectile } = input;
-  const commands: PotassiumCombatCommand[] = [];
-  if (projectile.canApplyHitProcs) {
-    commands.push(
-      ...resolveStatusEffects({
-        enemy,
-        x: enemy.x,
-        y: enemy.y,
-        effectMultiplier: projectile.effectMultiplier,
-        allowExplosionStatus: false,
-        now: input.now,
-        skillRanks: input.skillRanks,
-        genericRanks: input.genericRanks
-      })
-    );
-  }
+  const commands = input.projectile.canApplyHitProcs ? resolveHitProcs(input) : [];
+  if (!input.projectile.isRecall) commands.push(...resolveHitGhostBeams(input));
+  return commands;
+}
 
-  if (projectile.canApplyHitProcs && getSkillRank(input.skillRanks, 'fire') >= 2) {
+/** Status effects, a fire patch from upgraded fire, and an explosion (never on a recall). */
+function resolveHitProcs(input: PotassiumProjectileHitInput): PotassiumCombatCommand[] {
+  const { enemy, projectile } = input;
+  const commands = resolveStatusEffects({
+    enemy,
+    x: enemy.x,
+    y: enemy.y,
+    effectMultiplier: projectile.effectMultiplier,
+    allowExplosionStatus: false,
+    now: input.now,
+    skillRanks: input.skillRanks,
+    genericRanks: input.genericRanks
+  });
+  if (getSkillRank(input.skillRanks, 'fire') >= 2) {
     commands.push({
       type: 'spawnFirePatch',
       x: enemy.x,
@@ -336,7 +338,7 @@ function resolveUnlockedHitEffects(input: PotassiumProjectileHitInput): Potassiu
       scale: projectile.isMain ? 0.7 : 0.5
     });
   }
-  if (projectile.canApplyHitProcs && !projectile.isRecall && getSkillRank(input.skillRanks, 'explosion') > 0) {
+  if (!projectile.isRecall && getSkillRank(input.skillRanks, 'explosion') > 0) {
     commands.push({
       type: 'explodeAt',
       x: enemy.x,
@@ -345,7 +347,13 @@ function resolveUnlockedHitEffects(input: PotassiumProjectileHitInput): Potassiu
       radiusMultiplier: projectile.explosionRadiusMultiplier
     });
   }
-  if (!projectile.isRecall && getSkillRank(input.skillRanks, 'ghostHorizontal') > 0) {
+  return commands;
+}
+
+function resolveHitGhostBeams(input: PotassiumProjectileHitInput): PotassiumCombatCommand[] {
+  const { enemy, projectile } = input;
+  const commands: PotassiumCombatCommand[] = [];
+  if (getSkillRank(input.skillRanks, 'ghostHorizontal') > 0) {
     commands.push({
       type: 'spawnGhostBeam',
       x: enemy.x,
@@ -354,7 +362,7 @@ function resolveUnlockedHitEffects(input: PotassiumProjectileHitInput): Potassiu
       effectMultiplier: projectile.effectMultiplier
     });
   }
-  if (!projectile.isRecall && getSkillRank(input.skillRanks, 'ghostVertical') > 0) {
+  if (getSkillRank(input.skillRanks, 'ghostVertical') > 0) {
     commands.push({
       type: 'spawnGhostBeam',
       x: enemy.x,

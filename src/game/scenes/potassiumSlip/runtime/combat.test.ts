@@ -52,6 +52,23 @@ describe('potassium slip combat', () => {
     ]);
   });
 
+  it('skips hit procs for a proc-less banana but still fires its ghost beams', () => {
+    expect(
+      resolvePotassiumProjectileHit({
+        now: 1000,
+        enemy: enemy({ id: 'enemy-1', x: 300, y: 160 }),
+        projectile: projectile({ id: 'clone', isMain: false, canApplyHitProcs: false, effectMultiplier: 0.5 }),
+        skillRanks: { poison: 2, fire: 2, explosion: 1, ghostHorizontal: 1, ghostVertical: 1 },
+        genericRanks: {}
+      })
+    ).toEqual([
+      { type: 'damageEnemy', enemyId: 'enemy-1', amount: 0.5, source: 'banana' },
+      { type: 'ricochetProjectile', projectileId: 'clone', enemyId: 'enemy-1' },
+      { type: 'spawnGhostBeam', x: 300, y: 160, direction: 'horizontal', effectMultiplier: 0.5 },
+      { type: 'spawnGhostBeam', x: 300, y: 160, direction: 'vertical', effectMultiplier: 0.5 }
+    ]);
+  });
+
   it('blocks protected hits with cue and deflection commands', () => {
     expect(
       resolvePotassiumProjectileHit({
