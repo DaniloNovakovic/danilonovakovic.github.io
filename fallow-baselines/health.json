@@ -1,44 +1,57 @@
 {
+  "kind": "health",
   "finding_counts": {
-    "scripts/check-docs.mjs": {
-      "crap_high": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 2
-      }
-    },
-    "src/App.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src/dev/ridgeStageDebugger/RidgeRuntimePreview.tsx": {
-      "complexity_high": {
-        "count": 1
-      }
-    },
-    "src/dev/ridgeStageDebugger/RidgeStageDebugger.tsx": {
-      "crap_high": {
-        "count": 1
-      }
-    },
-    "src/dev/ridgeStageDebugger/hooks/useStageAuthoring.ts": {
-      "crap_high": {
-        "count": 1
-      }
-    },
     "src/game/bridge/store.ts": {
       "crap_moderate": {
         "count": 2
       }
     },
-    "src/game/core/player/PlayerController.ts": {
-      "crap_high": {
+    "src/game/core/realWorld/cameraCoverage.test.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/core/realWorld/droneTraffic.test.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/core/realWorld/escape.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/core/realWorld/guardBehaviour.test.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/core/realWorld/shipDeck.test.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/core/ridge/session.test.ts": {
+      "crap_moderate": {
         "count": 1
       }
     },
     "src/game/overlays/trailCard/TrailCardOverlay.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/realWorld/bootRealWorld.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/realWorld/deckActors.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/realWorld/insectAlien.ts": {
       "crap_moderate": {
         "count": 1
       }
@@ -48,16 +61,18 @@
         "count": 1
       }
     },
-    "src/game/scenes/potassiumSlip/runtime/PotassiumSlipScene.ts": {
-      "complexity_moderate": {
-        "count": 1
-      },
+    "src/game/scenes/overworld/runtime/street/StreetComingApart.ts": {
       "crap_moderate": {
-        "count": 2
+        "count": 1
+      }
+    },
+    "src/game/scenes/potassiumSlip/runtime/PotassiumSlipScene.ts": {
+      "crap_moderate": {
+        "count": 1
       }
     },
     "src/game/scenes/potassiumSlip/runtime/combat.ts": {
-      "crap_high": {
+      "crap_moderate": {
         "count": 1
       }
     },
@@ -67,22 +82,8 @@
       }
     },
     "src/game/scenes/potassiumSlip/runtime/renderer.ts": {
-      "complexity_high": {
-        "count": 2
-      },
-      "crap_high": {
-        "count": 2
-      },
       "crap_moderate": {
         "count": 1
-      }
-    },
-    "src/game/scenes/potassiumSlip/runtime/session.ts": {
-      "complexity_moderate": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 2
       }
     },
     "src/game/scenes/potassiumSlip/runtime/waves.ts": {
@@ -90,36 +91,27 @@
         "count": 1
       }
     },
-    "src/game/scenes/ridge/bridge/BridgeTracerStageRuntime.ts": {
+    "src/game/scenes/ridge/art/stick/StickVisualProvider.ts": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/game/scenes/ridge/art/stick/presenceLayer.ts": {
       "crap_moderate": {
         "count": 1
       }
     },
-    "src/game/scenes/ridge/bridge/bridgeStageDebugOverlay.ts": {
-      "complexity_moderate": {
-        "count": 1
-      }
-    },
-    "src/game/scenes/ridge/bridge/stageAuthoring.ts": {
-      "complexity_high": {
-        "count": 1
-      },
-      "crap_high": {
+    "src/game/scenes/ridge/content/danceCopy.test.ts": {
+      "crap_moderate": {
         "count": 1
       }
     },
     "src/game/scenes/ridge/runtime/RidgeScene.ts": {
-      "crap_high": {
-        "count": 2
-      },
       "crap_moderate": {
-        "count": 3
+        "count": 5
       }
     },
     "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts": {
-      "crap_high": {
-        "count": 1
-      },
       "crap_moderate": {
         "count": 2
       }
@@ -129,13 +121,18 @@
         "count": 1
       }
     },
-    "src/game/sharedSceneRuntime/input/readSceneInputCommands.ts": {
+    "src/game/shell/NotebookRuntimeShell.tsx": {
       "complexity_moderate": {
         "count": 1
       }
     },
     "src/game/shell/usePhaserGameBoot.ts": {
       "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/game/shell/useSceneControlMatPointerBridge.ts": {
+      "complexity_moderate": {
         "count": 1
       }
     },
@@ -147,6 +144,54 @@
   },
   "runtime_coverage_findings": [],
   "target_keys": [
-    "src/game/sceneLifecycle/SceneManager.ts:high impact"
+    "src/game/core/realWorld/flight/testPilot.ts:high impact",
+    "src/game/core/console/observe.ts:complexity",
+    "src/game/core/realWorld/escape.ts:hidden coupling",
+    "src/game/shell/realWorldBrowser.ts:high impact",
+    "src/game/realWorld/buildRoom.ts:hidden coupling",
+    "src/game/core/console/commands.ts:high impact",
+    "src/game/realWorld/bootRealWorld.ts:hidden coupling",
+    "src/game/core/realWorld/flight/flight.ts:hidden coupling",
+    "src/game/shell/useBackpack.ts:high impact",
+    "src/game/sceneLifecycle/SceneManager.ts:high impact",
+    "src/game/scenes/ridge/art/conversationStaging.ts:high impact",
+    "src/game/core/console/nearby.ts:high impact",
+    "src/game/core/ridge/commands.ts:high impact",
+    "src/game/core/ridge/observe.ts:complexity",
+    "src/game/scenes/hobbies/overlays/dancing/danceRound.ts:high impact",
+    "src/game/core/realWorld/alarm.test.ts:hidden coupling",
+    "src/game/core/realWorld/alarm.ts:hidden coupling",
+    "src/game/core/console/hobbiesLogic.ts:hidden coupling",
+    "src/game/core/realWorld/loudMachines.ts:high impact",
+    "src/game/core/realWorld/flight/flight.test.ts:hidden coupling",
+    "scripts/real-world-check.mjs:high impact",
+    "src/game/scenes/potassiumSlip/runtime/waves.ts:high impact",
+    "src/game/realWorld/debugHook.ts:hidden coupling",
+    "src/game/realWorld/deckProps.ts:hidden coupling",
+    "src/game/scenes/ridge/runtime/RidgeScene.ts:untested risk",
+    "src/game/realWorld/flight/flightMeshes.ts:hidden coupling",
+    "src/game/scenes/hobbies/overlays/music/caged.ts:high impact",
+    "src/game/shell/RealWorldTakeover.test.tsx:hidden coupling",
+    "src/game/core/ridge/bridgeBuilder/design.ts:high impact",
+    "src/game/realWorld/flight/flightSounds.ts:hidden coupling",
+    "src/game/realWorld/flight/bootFlightHome.ts:hidden coupling",
+    "src/game/core/realWorld/escape.test.ts:hidden coupling",
+    "src/game/realWorld/deckActors.ts:hidden coupling",
+    "src/game/realWorld/fakeAudio.ts:high impact",
+    "src/game/scenes/hobbies/overlays/shared/useHobbyAudio.ts:high impact",
+    "scripts/flight-check.mjs:hidden coupling",
+    "src/game/realWorld/fixtures.ts:hidden coupling",
+    "src/game/core/realWorld/shipDeck.test.ts:hidden coupling",
+    "src/game/scenes/hobbies/runtime/HobbiesScene.ts:hidden coupling",
+    "src/game/core/console/session.test.ts:hidden coupling",
+    "src/game/realWorld/armoury.ts:hidden coupling",
+    "src/game/realWorld/flight/flightDebugHook.ts:hidden coupling",
+    "src/game/core/ridge/content/danceStage.ts:complexity",
+    "src/game/core/realWorld/flight/flightPlan.ts:hidden coupling",
+    "src/game/core/ridge/content/concertStage.ts:complexity",
+    "src/game/realWorld/flight/flightDebugHook.test.ts:hidden coupling",
+    "src/game/realWorld/flight/FlightPlan.tsx:hidden coupling",
+    "src/game/realWorld/debugHook.test.ts:hidden coupling",
+    "src/shared/i18n/messages/en/gameShell.ts:hidden coupling"
   ]
 }
