@@ -8,7 +8,7 @@ Committed snapshots for incremental adoption. CI compares PR changes against the
 | `health.json` | `fallow health --save-baseline` |
 | `dupes.json` | `fallow dupes --save-baseline` |
 
-Paths are referenced from [`.fallowrc.jsonc`](../.fallowrc.jsonc) under `audit.*Baseline`.
+Paths are referenced from [`.fallowrc.jsonc`](../.fallowrc.jsonc) under the top-level `baselines` key.
 
 Regenerate all three after intentional cleanup:
 
