@@ -20,6 +20,8 @@ export interface ShipMapViewProps {
   focused?: boolean;
 }
 
+const zoomLabel = (level: number) => (level === 1 ? 'fit' : `${level}×`);
+
 const buttonStyle = (on: boolean) => ({
   padding: '4px 10px',
   border: '1.5px solid #1a1a1a',
@@ -36,6 +38,26 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
       <span style={{ fontSize: 12, color: '#555' }}>{label}</span>
       {children}
     </div>
+  );
+}
+
+/** A button that stays pressed while `on`. */
+function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" style={buttonStyle(on)} aria-pressed={on} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function Notes({ notes }: { notes?: readonly string[] }) {
+  if (!notes) return null;
+  return (
+    <ul style={{ fontSize: 13, maxWidth: 820, paddingLeft: 18, listStyle: 'disc' }}>
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -56,72 +78,39 @@ export function ShipMapView({ title, map, notes, floor: firstFloor = 0, focused 
   return (
     <div style={{ padding: 16, display: 'grid', gap: 12, color: '#1a1a1a' }}>
       <h2 style={{ fontSize: 18, fontWeight: 700 }}>{title}</h2>
-      {notes && (
-        <ul style={{ fontSize: 13, maxWidth: 820, paddingLeft: 18, listStyle: 'disc' }}>
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      )}
+      <Notes notes={notes} />
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
         <Group label="Floor">
           {map.floors.map(({ name }, index) => (
-            <button
-              key={name}
-              type="button"
-              style={buttonStyle(index === floor)}
-              aria-pressed={index === floor}
-              onClick={() => setFloor(index)}
-            >
+            <Toggle key={name} on={index === floor} onClick={() => setFloor(index)}>
               {name}
-            </button>
+            </Toggle>
           ))}
         </Group>
         <Group label="Zoom">
           {ZOOMS.map((level) => (
-            <button
-              key={level}
-              type="button"
-              style={buttonStyle(level === zoom)}
-              aria-pressed={level === zoom}
-              onClick={() => setZoom(level)}
-            >
-              {level === 1 ? 'fit' : `${level}×`}
-            </button>
+            <Toggle key={level} on={level === zoom} onClick={() => setZoom(level)}>
+              {zoomLabel(level)}
+            </Toggle>
           ))}
         </Group>
         <Group label="Show">
           {focusArea && (
-            <button type="button" style={buttonStyle(focus)} aria-pressed={focus} onClick={() => setFocus(!focus)}>
+            <Toggle on={focus} onClick={() => setFocus(!focus)}>
               focus on the draft
-            </button>
+            </Toggle>
           )}
           {map.floors.length > 1 && (
-            <button
-              type="button"
-              style={buttonStyle(showOthers)}
-              aria-pressed={showOthers}
-              onClick={() => setShowOthers(!showOthers)}
-            >
+            <Toggle on={showOthers} onClick={() => setShowOthers(!showOthers)}>
               other floors
-            </button>
+            </Toggle>
           )}
-          <button
-            type="button"
-            style={buttonStyle(showLight)}
-            aria-pressed={showLight}
-            onClick={() => setShowLight(!showLight)}
-          >
+          <Toggle on={showLight} onClick={() => setShowLight(!showLight)}>
             light
-          </button>
-          <button
-            type="button"
-            style={buttonStyle(showRounds)}
-            aria-pressed={showRounds}
-            onClick={() => setShowRounds(!showRounds)}
-          >
+          </Toggle>
+          <Toggle on={showRounds} onClick={() => setShowRounds(!showRounds)}>
             rounds
-          </button>
+          </Toggle>
         </Group>
       </div>
       <div style={{ overflow: 'auto', maxWidth: '100%', border: '1px solid #ddd' }}>

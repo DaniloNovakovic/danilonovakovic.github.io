@@ -14,15 +14,20 @@ const failures = [];
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (ignoredDirs.has(entry.name)) continue;
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      const relativePath = path.relative(repoRoot, fullPath).split(path.sep).join('/');
-      if (ignoredRelativeDirs.has(relativePath)) continue;
-      walk(fullPath);
-    } else if (entry.isFile() && entry.name.endsWith('.md')) {
-      markdownFiles.push(fullPath);
-    }
+    visit(path.join(dir, entry.name), entry);
   }
+}
+
+const isIgnoredDir = (fullPath) => ignoredRelativeDirs.has(path.relative(repoRoot, fullPath).split(path.sep).join('/'));
+const isMarkdown = (entry) => entry.isFile() && entry.name.endsWith('.md');
+
+/** A folder is walked (unless ignored); a markdown file is collected. */
+function visit(fullPath, entry) {
+  if (entry.isDirectory()) {
+    if (!isIgnoredDir(fullPath)) walk(fullPath);
+    return;
+  }
+  if (isMarkdown(entry)) markdownFiles.push(fullPath);
 }
 
 function stripFragment(target) {
@@ -62,23 +67,31 @@ function report(filePath, line, message) {
   failures.push(`${path.relative(repoRoot, filePath)}:${line} ${message}`);
 }
 
+const trimTrailingPunctuation = (target) => target.replace(/[.,;:!?]+$/, '');
+
+/** A link pointing at a local path that isn't there (anchors, URLs and generated spans don't count). */
+function isBrokenLink(filePath, rawTarget) {
+  if (shouldSkipTarget(rawTarget)) return false;
+  const targetPath = normalizeRelativeTarget(filePath, rawTarget);
+  return Boolean(targetPath) && !pathExists(targetPath);
+}
+
 function validateMarkdownLinks(filePath, content) {
   for (const match of content.matchAll(markdownLinkPattern)) {
-    const rawTarget = (match[1] ?? match[2]).replace(/[.,;:!?]+$/, '');
-    if (shouldSkipTarget(rawTarget)) continue;
-    const targetPath = normalizeRelativeTarget(filePath, rawTarget);
-    if (!targetPath || pathExists(targetPath)) continue;
-    report(filePath, locationFor(content, match.index ?? 0), `broken markdown link target "${rawTarget}"`);
+    const rawTarget = trimTrailingPunctuation(match[1] ?? match[2]);
+    if (!isBrokenLink(filePath, rawTarget)) continue;
+    report(filePath, locationFor(content, match.index), `broken markdown link target "${rawTarget}"`);
   }
 }
 
+/** An inline repo path that isn't there; globs are left alone. */
+const isMissingInlinePath = (rawTarget) => !rawTarget.includes('*') && !pathExists(path.resolve(repoRoot, rawTarget));
+
 function validateInlinePaths(filePath, content) {
   for (const match of content.matchAll(inlinePathPattern)) {
-    const rawTarget = match[0].replace(/[.,;:!?]+$/, '');
-    if (rawTarget.includes('*')) continue;
-    const targetPath = path.resolve(repoRoot, rawTarget);
-    if (pathExists(targetPath)) continue;
-    report(filePath, locationFor(content, match.index ?? 0), `missing inline path "${rawTarget}"`);
+    const rawTarget = trimTrailingPunctuation(match[0]);
+    if (!isMissingInlinePath(rawTarget)) continue;
+    report(filePath, locationFor(content, match.index), `missing inline path "${rawTarget}"`);
   }
 }
 
