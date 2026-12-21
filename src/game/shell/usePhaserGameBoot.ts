@@ -13,7 +13,7 @@ import { getGameConfig } from '@/game/sharedSceneRuntime/config';
 import { getSceneStartResume, prepareSceneStart } from '@/game/sharedSceneRuntime/sceneResumePolicy';
 import type { RidgeDevControls } from '@/game/scenes/ridge/runtime/ridgeDevControls';
 import { installDevDebugHook } from './devDebugHook';
-import { getDevRidgeProgressSeed } from './devRidgeProgressParams';
+import { readDevBootParams } from './devBootParams';
 import { setPauseOnPausableScenes } from './phaserGamePauseSync';
 import { refreshPhaserScale } from './refreshPhaserScale';
 
@@ -49,22 +49,7 @@ export function usePhaserGameBoot({
       const game = new Phaser.Game(config);
       gameRef.current = game;
 
-      const el = containerRef.current;
-      const refresh = () => {
-        // During fast remount/HMR teardown, Phaser can lose its canvas parent briefly.
-        if (gameRef.current !== game) return;
-        if (!game.canvas || !game.canvas.parentElement) return;
-        refreshPhaserScale(game);
-      };
-      const ro = el ? new ResizeObserver(() => refresh()) : null;
-      if (el && ro) {
-        ro.observe(el);
-        refresh();
-        requestAnimationFrame(() => {
-          refresh();
-          requestAnimationFrame(refresh);
-        });
-      }
+      const resizeObserver = observeContainerResize(containerRef.current, () => gameRef.current === game, game);
 
       // Initial pause comes from ref so this effect does not remount Phaser when pause toggles.
       game.scene.add(PHASER_SCENE_KEYS.overworld, OverworldScene, false);
@@ -95,39 +80,11 @@ export function usePhaserGameBoot({
       sceneLifecycle.start();
 
       // Dev-only helpers: seed progress and/or start scenes without walking to triggers.
-      let uninstallDevDebugHook: (() => void) | undefined;
-      if (import.meta.env.DEV) {
-        uninstallDevDebugHook = installDevDebugHook(
-          window as unknown as Record<string, unknown>,
-          () => gameRef.current
-        );
-        const url = new URL(window.location.href);
-        let shouldReplaceUrl = false;
-
-        const ridgeProgressSeed = getDevRidgeProgressSeed(url.searchParams);
-        ridgeProgressSeed.stampIds.forEach((stampId) => {
-          bridgeActions.awardRidgeStamp(stampId);
-        });
-        ridgeProgressSeed.consumedParams.forEach((param) => {
-          url.searchParams.delete(param);
-          shouldReplaceUrl = true;
-        });
-
-        const startScene = url.searchParams.get('startScene');
-        if (startScene && isSceneId(startScene)) {
-          bridgeActions.enterScene(startScene);
-          url.searchParams.delete('startScene');
-          shouldReplaceUrl = true;
-        }
-
-        if (shouldReplaceUrl) {
-          window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-        }
-      }
+      const uninstallDevDebugHook = import.meta.env.DEV ? installDevBootHelpers(() => gameRef.current) : undefined;
 
       return () => {
         uninstallDevDebugHook?.();
-        ro?.disconnect();
+        resizeObserver.disconnect();
         sceneLifecycle.stop();
         game.destroy(true);
         gameRef.current = null;
@@ -135,4 +92,35 @@ export function usePhaserGameBoot({
     },
     [bridgeRef, containerRef, gameRef, stableOnEnterScene, stableOnOpenOverlay, stableOnReturnToOverworld]
   );
+}
+
+/** Keeps the Phaser scale in step with its container, including the first two layout frames. */
+function observeContainerResize(
+  container: HTMLElement,
+  isCurrentGame: () => boolean,
+  game: Phaser.Game
+): ResizeObserver {
+  const refresh = () => {
+    // During fast remount/HMR teardown, Phaser can lose its canvas parent briefly.
+    if (!isCurrentGame()) return;
+    if (!game.canvas || !game.canvas.parentElement) return;
+    refreshPhaserScale(game);
+  };
+  const observer = new ResizeObserver(() => refresh());
+  observer.observe(container);
+  refresh();
+  requestAnimationFrame(() => {
+    refresh();
+    requestAnimationFrame(refresh);
+  });
+  return observer;
+}
+
+function installDevBootHelpers(getGame: () => Phaser.Game | null): () => void {
+  const uninstall = installDevDebugHook(window as unknown as Record<string, unknown>, getGame);
+  const params = readDevBootParams(window.location.href);
+  params.stampIds.forEach((stampId) => bridgeActions.awardRidgeStamp(stampId));
+  if (params.startScene) bridgeActions.enterScene(params.startScene);
+  if (params.cleanedUrl) window.history.replaceState(window.history.state, '', params.cleanedUrl);
+  return uninstall;
 }
