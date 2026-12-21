@@ -1,23 +1,8 @@
 import { Button } from '@/shared/ui';
 import { getMessages } from '@/shared/i18n';
-import { isSceneId } from '@/game/scenes/sceneIds';
 import { OverlayDialogFrame } from '@/game/overlays/OverlayDialogFrame';
 import type { OverlayControllerProps } from '@/game/overlays/types';
-import type { TrailCardOverlayParams } from './types';
-
-function isTrailCardOverlayParams(params: unknown): params is TrailCardOverlayParams {
-  if (!params || typeof params !== 'object') return false;
-  const candidate = params as Partial<Record<keyof TrailCardOverlayParams, unknown>>;
-  return (
-    typeof candidate.title === 'string' &&
-    typeof candidate.mood === 'string' &&
-    typeof candidate.timeEstimate === 'string' &&
-    typeof candidate.rewardPreview === 'string' &&
-    (candidate.unavailableReason === undefined || typeof candidate.unavailableReason === 'string') &&
-    (candidate.enterSceneId === undefined ||
-      (typeof candidate.enterSceneId === 'string' && isSceneId(candidate.enterSceneId)))
-  );
-}
+import { isTrailCardOverlayParams } from './params';
 
 export default function TrailCardOverlay({
   params,

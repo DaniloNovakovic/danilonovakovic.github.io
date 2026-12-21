@@ -231,27 +231,40 @@ function sceneUiActionsEqual(a: readonly SceneUiActionRequest[], b: readonly Sce
   return a.length === b.length && a.every((action, index) => action.sequence === b[index]!.sequence);
 }
 
+const SCENE_CONTROL_POINTER_EVENT_FIELDS = [
+  'ownerSceneId',
+  'kind',
+  'pointerId',
+  'x',
+  'y',
+  'sequence',
+  'timestamp'
+] as const satisfies readonly (keyof SceneControlPointerEvent)[];
+
 function sceneControlPointerEventsEqual(
   a: readonly SceneControlPointerEvent[],
   b: readonly SceneControlPointerEvent[]
 ): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i];
-    const right = b[i];
-    if (
-      left.ownerSceneId !== right.ownerSceneId ||
-      left.kind !== right.kind ||
-      left.pointerId !== right.pointerId ||
-      left.x !== right.x ||
-      left.y !== right.y ||
-      left.sequence !== right.sequence ||
-      left.timestamp !== right.timestamp
-    ) {
-      return false;
-    }
-  }
-  return true;
+  return (
+    a.length === b.length &&
+    a.every((left, index) => SCENE_CONTROL_POINTER_EVENT_FIELDS.every((field) => left[field] === b[index]![field]))
+  );
+}
+
+/** Drops one scene's status, panel and queued actions; returns the same object when it owned none of them. */
+function clearSceneUiForOwner(sceneUi: SceneUiState, ownerSceneId: SceneId): SceneUiState {
+  const keepStatus = sceneUi.status?.ownerSceneId !== ownerSceneId;
+  const keepPanel = sceneUi.panel?.ownerSceneId !== ownerSceneId;
+  const keptActions = sceneUi.actions.filter((action) => action.ownerSceneId !== ownerSceneId);
+  const keepActions = keptActions.length === sceneUi.actions.length;
+
+  if (keepStatus && keepPanel && keepActions) return sceneUi;
+
+  return {
+    status: keepStatus ? sceneUi.status : null,
+    panel: keepPanel ? sceneUi.panel : null,
+    actions: keepActions ? sceneUi.actions : keptActions
+  };
 }
 
 function clearSceneUiState(): SceneUiState {
@@ -774,21 +787,8 @@ export const bridgeActions = {
         };
       }
 
-      const keepStatus = current.sceneUi.status?.ownerSceneId !== ownerSceneId;
-      const keepPanel = current.sceneUi.panel?.ownerSceneId !== ownerSceneId;
-      const keptActions = current.sceneUi.actions.filter((action) => action.ownerSceneId !== ownerSceneId);
-      const keepActions = keptActions.length === current.sceneUi.actions.length;
-
-      if (keepStatus && keepPanel && keepActions) return current;
-
-      return {
-        ...current,
-        sceneUi: {
-          status: keepStatus ? current.sceneUi.status : null,
-          panel: keepPanel ? current.sceneUi.panel : null,
-          actions: keepActions ? current.sceneUi.actions : keptActions
-        }
-      };
+      const sceneUi = clearSceneUiForOwner(current.sceneUi, ownerSceneId);
+      return sceneUi === current.sceneUi ? current : { ...current, sceneUi };
     });
   },
   dispatchSceneUiAction(ownerSceneId: SceneId, action: SceneUiActionId, params?: unknown): void {
