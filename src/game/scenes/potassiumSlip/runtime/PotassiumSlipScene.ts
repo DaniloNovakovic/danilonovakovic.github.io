@@ -486,29 +486,8 @@ export class PotassiumSlipScene extends Phaser.Scene {
   }
 
   private registerInput(): void {
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      // Upgrade and terminal choices are React scene-UI panels; they arrive via consumeSceneUiAction.
-      if (this.session.gameState === 'START') {
-        this.startGame();
-        return;
-      }
-      if (this.session.gameState !== 'PLAYING') return;
-      if (this.isBananaInLaunchZone()) {
-        this.beginAiming(pointer);
-      } else {
-        this.beginRecall(pointer);
-      }
-    });
-
-    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
-      if (this.projectileControl.getSnapshot().pointerId !== pointer.id) return;
-      if (this.projectileControl.isAiming()) {
-        this.releaseBanana(pointer);
-      } else if (this.projectileControl.isRecalling()) {
-        this.cancelControl();
-        this.setBananaRecallVisual(false);
-      }
-    });
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.pressBoard(pointer));
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => this.releaseBoard(pointer));
 
     this.input.keyboard?.on('keydown-E', () => {
       if (this.session.gameState === 'WON' || this.session.gameState === 'GAME_OVER') {
@@ -568,16 +547,21 @@ export class PotassiumSlipScene extends Phaser.Scene {
     });
   }
 
-  private resetBoardObjects(): void {
+  /** Every enemy, clone, trail and boss blocker off the board, and nothing more queued. */
+  private clearBoardActors(): void {
     this.clearScheduledWaveRows();
-    this.destroyProjectileVisuals(this.banana);
     this.destroyAllCloneVisuals();
     this.enemies?.clear(true, true);
     this.clones?.clear(true, true);
     this.trailZones?.clear(true, true);
     this.bossBlockers?.clear(true, true);
-    this.activeBoss = undefined;
     this.bossState = undefined;
+  }
+
+  private resetBoardObjects(): void {
+    this.clearBoardActors();
+    this.destroyProjectileVisuals(this.banana);
+    this.activeBoss = undefined;
     this.fireCells.clear();
     this.banana.setPosition(LAUNCH_PAD.x, LAUNCH_PAD.y);
     this.banana.setVelocity(0, 0);
@@ -598,13 +582,7 @@ export class PotassiumSlipScene extends Phaser.Scene {
 
   private clearBoardForOutcome(): void {
     this.setBananaRecallVisual(false);
-    this.clearScheduledWaveRows();
-    this.destroyAllCloneVisuals();
-    this.enemies.clear(true, true);
-    this.clones.clear(true, true);
-    this.trailZones.clear(true, true);
-    this.bossBlockers.clear(true, true);
-    this.bossState = undefined;
+    this.clearBoardActors();
     this.banana.setVelocity(0, 0);
   }
 
@@ -1296,22 +1274,40 @@ export class PotassiumSlipScene extends Phaser.Scene {
     events.forEach((event) => this.handleSceneControlPointerEvent(event));
   }
 
+  /**
+   * A press on the board (or its control mat): starts the run, or aims from the pad, or
+   * recalls the banana. Upgrade and terminal choices are React scene-UI panels, not presses.
+   */
+  private pressBoard(pointer: PotassiumInputPointer): void {
+    if (this.session.gameState === 'START') {
+      this.startGame();
+      return;
+    }
+    if (this.session.gameState !== 'PLAYING') return;
+    if (this.isBananaInLaunchZone()) {
+      this.beginAiming(pointer);
+    } else {
+      this.beginRecall(pointer);
+    }
+  }
+
+  /** The press let go: an aimed banana flies; a recall stops. */
+  private releaseBoard(pointer: PotassiumInputPointer): void {
+    if (this.projectileControl.getSnapshot().pointerId !== pointer.id) return;
+    if (this.projectileControl.isAiming()) {
+      this.releaseBanana(pointer);
+    } else if (this.projectileControl.isRecalling()) {
+      this.cancelControl();
+      this.setBananaRecallVisual(false);
+    }
+  }
+
   private handleSceneControlPointerEvent(event: SceneControlPointerEvent): void {
     const pointer = { id: event.pointerId, x: event.x, y: event.y };
 
     if (event.kind === 'down') {
       this.externalControlPointer = pointer;
-      if (this.session.gameState === 'START') {
-        this.startGame();
-        return;
-      }
-      if (this.session.gameState !== 'PLAYING') return;
-
-      if (this.isBananaInLaunchZone()) {
-        this.beginAiming(pointer);
-      } else {
-        this.beginRecall(pointer);
-      }
+      this.pressBoard(pointer);
       return;
     }
 
@@ -1323,14 +1319,7 @@ export class PotassiumSlipScene extends Phaser.Scene {
     }
 
     if (event.kind === 'up') {
-      if (this.projectileControl.getSnapshot().pointerId === event.pointerId) {
-        if (this.projectileControl.isAiming()) {
-          this.releaseBanana(pointer);
-        } else if (this.projectileControl.isRecalling()) {
-          this.cancelControl();
-          this.setBananaRecallVisual(false);
-        }
-      }
+      this.releaseBoard(pointer);
       this.externalControlPointer = null;
       return;
     }

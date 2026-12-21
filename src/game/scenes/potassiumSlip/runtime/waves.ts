@@ -121,7 +121,7 @@ export function getPotassiumUpgradeChoices(
   if (completedWave >= 2) {
     return getStructuredPotassiumUpgradeChoices(skillRanks, random);
   }
-  return shufflePotassiumDraftOptions(getPotassiumDraftPool(skillRanks), random).slice(0, 2);
+  return shuffleDraftOptions(getPotassiumDraftPool(skillRanks), random).slice(0, 2);
 }
 
 export function getPotassiumDraftChoices(
@@ -132,7 +132,7 @@ export function getPotassiumDraftChoices(
 ): PotassiumDraftOption[] {
   const skillChoices = getPotassiumUpgradeChoices(skillRanks, completedWave, random);
   if (skillChoices.length > 0) return skillChoices;
-  return shufflePotassiumGenericOptions(
+  return shuffleDraftOptions(
     POTASSIUM_GENERIC_UPGRADES.map((kind) => ({ type: 'generic' as const, kind })),
     random
   )
@@ -185,11 +185,11 @@ function getStructuredPotassiumUpgradeChoices(
   skillRanks: PotassiumSkillRanks,
   random: () => number
 ): PotassiumSkillDraftOption[] {
-  const upgradeOptions = shufflePotassiumDraftOptions(
+  const upgradeOptions = shuffleDraftOptions(
     getPotassiumDraftPool(skillRanks).filter((option) => option.action === 'upgrade'),
     random
   );
-  const unlockOptions = shufflePotassiumDraftOptions(
+  const unlockOptions = shuffleDraftOptions(
     getPotassiumDraftPool(skillRanks).filter((option) => option.action === 'unlock'),
     random
   );
@@ -200,7 +200,7 @@ function getStructuredPotassiumUpgradeChoices(
   if (choices.length >= 2) return choices;
 
   const selectedKeys = new Set(choices.map((option) => `${option.kind}:${option.action}`));
-  const fallbackOptions = shufflePotassiumDraftOptions(getPotassiumDraftPool(skillRanks), random).filter(
+  const fallbackOptions = shuffleDraftOptions(getPotassiumDraftPool(skillRanks), random).filter(
     (option) => !selectedKeys.has(`${option.kind}:${option.action}`)
   );
   return [...choices, ...fallbackOptions].slice(0, 2);
@@ -455,22 +455,7 @@ function unique<T>(values: readonly T[]): T[] {
   return [...new Set(values)];
 }
 
-function shufflePotassiumDraftOptions(
-  options: readonly PotassiumSkillDraftOption[],
-  random: () => number
-): PotassiumSkillDraftOption[] {
-  const shuffled = [...options];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const randomIndex = Math.floor(clampRandomUnit(random) * (index + 1));
-    [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
-  }
-  return shuffled;
-}
-
-function shufflePotassiumGenericOptions(
-  options: readonly PotassiumGenericDraftOption[],
-  random: () => number
-): PotassiumGenericDraftOption[] {
+function shuffleDraftOptions<T>(options: readonly T[], random: () => number): T[] {
   const shuffled = [...options];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
     const randomIndex = Math.floor(clampRandomUnit(random) * (index + 1));

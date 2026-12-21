@@ -2,11 +2,17 @@ import type Phaser from 'phaser';
 
 type Graphics = Phaser.GameObjects.Graphics;
 
+const BUILDING_PAPER = 0xfbfbf9;
+const BUILDING_INK = 0x1a1a1a;
+
+/** Paper fill and a thick ink line: how every building starts. */
+function inkBuilding(bg: Graphics) {
+  bg.fillStyle(BUILDING_PAPER, 1);
+  bg.lineStyle(5, BUILDING_INK, 1);
+}
+
 function drawProfileHouse(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
+  inkBuilding(bg);
   bg.beginPath();
   bg.moveTo(20, 150);
   bg.lineTo(125, 50);
@@ -22,10 +28,7 @@ function drawProfileHouse(bg: Graphics) {
 }
 
 function drawExperiencesOffice(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
+  inkBuilding(bg);
   bg.fillRect(50, 20, 150, 280);
   bg.strokeRect(50, 20, 150, 280);
   for (let y = 40; y < 250; y += 40) {
@@ -36,13 +39,15 @@ function drawExperiencesOffice(bg: Graphics) {
   bg.strokeRect(100, 260, 50, 40);
 }
 
-function drawProjectsLab(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
+/** The plain inked box the lab and the generic building share: 190 wide, from y 100 to the ground. */
+function drawBuildingBody(bg: Graphics) {
+  inkBuilding(bg);
   bg.fillRect(30, 100, 190, 200);
   bg.strokeRect(30, 100, 190, 200);
+}
+
+function drawProjectsLab(bg: Graphics) {
+  drawBuildingBody(bg);
   bg.beginPath();
   bg.moveTo(30, 100);
   bg.lineTo(60, 50);
@@ -51,7 +56,7 @@ function drawProjectsLab(bg: Graphics) {
   bg.strokePath();
   bg.strokeCircle(125, 150, 30);
   bg.strokeRect(100, 220, 50, 80);
-  bg.lineStyle(2, bLine, 0.5);
+  bg.lineStyle(2, BUILDING_INK, 0.5);
   bg.beginPath();
   bg.moveTo(40, 120);
   bg.lineTo(80, 120);
@@ -61,10 +66,7 @@ function drawProjectsLab(bg: Graphics) {
 }
 
 function drawAbilitiesDojo(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
+  inkBuilding(bg);
   bg.fillRect(40, 120, 170, 180);
   bg.strokeRect(40, 120, 170, 180);
   bg.beginPath();
@@ -81,12 +83,9 @@ function drawAbilitiesDojo(bg: Graphics) {
 }
 
 function drawHobbiesPark(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
+  inkBuilding(bg);
   bg.fillRect(40, 200, 170, 100);
-  bg.lineStyle(4, bLine, 1);
+  bg.lineStyle(4, BUILDING_INK, 1);
   bg.strokeRect(40, 200, 170, 100);
   bg.beginPath();
   bg.moveTo(60, 200);
@@ -106,10 +105,7 @@ function drawHobbiesPark(bg: Graphics) {
 }
 
 function drawContactTower(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
+  inkBuilding(bg);
   bg.fillRect(60, 150, 130, 150);
   bg.strokeRect(60, 150, 130, 150);
   bg.beginPath();
@@ -122,12 +118,7 @@ function drawContactTower(bg: Graphics) {
 }
 
 function drawGenericBuilding(bg: Graphics) {
-  const bFill = 0xfbfbf9;
-  const bLine = 0x1a1a1a;
-  bg.fillStyle(bFill, 1);
-  bg.lineStyle(5, bLine, 1);
-  bg.fillRect(30, 100, 190, 200);
-  bg.strokeRect(30, 100, 190, 200);
+  drawBuildingBody(bg);
   bg.strokeRect(100, 200, 50, 100);
 }
 

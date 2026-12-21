@@ -34,6 +34,12 @@ export function applyCombatCommands(
   commands.forEach((command) => applyCombatCommand(internals, command, context));
 }
 
+/** The run's skill and generic upgrade ranks, as every combat resolver takes them. */
+function sessionRanks(internals: PotassiumCommandAdapterInternals) {
+  const { skillRanks, genericRanks } = internals.ports.getSession();
+  return { skillRanks, genericRanks };
+}
+
 export function damageEnemy(
   internals: PotassiumCommandAdapterInternals,
   enemy: PotassiumCommandObject,
@@ -47,8 +53,7 @@ export function damageEnemy(
       enemy: internals.getEnemyCombatFacts(enemy),
       amount,
       source,
-      skillRanks: internals.ports.getSession().skillRanks,
-      genericRanks: internals.ports.getSession().genericRanks
+      ...sessionRanks(internals)
     }),
     internals.createCombatContext()
   );
@@ -324,8 +329,7 @@ function explodeAt(
         enemy: internals.getEnemyCombatFacts(hit.enemy),
         distance: hit.distance
       })),
-      skillRanks: internals.ports.getSession().skillRanks,
-      genericRanks: internals.ports.getSession().genericRanks
+      ...sessionRanks(internals)
     }),
     internals.createCombatContext(hits.map((hit) => hit.enemy))
   );
@@ -353,8 +357,7 @@ function spawnGhostBeam(
         enemy: internals.getEnemyCombatFacts(hit.enemy),
         inBeam: hit.inBeam
       })),
-      skillRanks: internals.ports.getSession().skillRanks,
-      genericRanks: internals.ports.getSession().genericRanks
+      ...sessionRanks(internals)
     }),
     internals.createCombatContext(hits.map((hit) => hit.enemy))
   );

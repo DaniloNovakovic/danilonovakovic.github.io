@@ -1,49 +1,23 @@
-import type { OpenOverlayOptions } from '@/game/bridge/store';
-import type { OverlayId } from '@/game/overlays/overlayIds';
-import type { PhaserScenePresentationMode } from '@/game/sharedSceneRuntime/phaserScenePresentation';
-import type { SceneId } from '@/game/scenes/sceneIds';
 import { SceneHintSlip } from '@/shared/ui';
 import { useMessages } from '@/shared/i18n';
-import type { NotebookRuntimeShellProfile } from './notebookShellProfile';
-import { NotebookRuntimeShell } from './NotebookRuntimeShell';
+import { NotebookRuntimeShell, type NotebookSceneShellProps } from './NotebookRuntimeShell';
 import { NOTEBOOK_CONTROL_MAT_TOP_OFFSET_PX, useNotebookFocusPageFrameLayout } from './notebookFocusLayout';
 
 const POTASSIUM_BOARD_WIDTH = 450;
 const POTASSIUM_BOARD_HEIGHT = 600;
 const POTASSIUM_BOARD_ASPECT = POTASSIUM_BOARD_WIDTH / POTASSIUM_BOARD_HEIGHT;
-interface PotassiumNotebookShellProps {
-  activeSceneId: SceneId;
-  isGameInputBlocked: boolean;
-  isScenePanelOpen: boolean;
-  loadingSceneId: SceneId | null;
-  onEnterScene: (sceneId: SceneId) => void;
-  onOpenOverlay: (overlayId: OverlayId, options?: OpenOverlayOptions) => void;
-  onReturnToOverworld: () => void;
-  onSwitchToStatic: () => void;
-  presentationMode: PhaserScenePresentationMode;
-  profile: NotebookRuntimeShellProfile;
+
+interface PotassiumNotebookShellProps extends NotebookSceneShellProps {
   sceneHintText: string;
 }
 
-export function PotassiumNotebookShell({
-  activeSceneId,
-  isGameInputBlocked,
-  isScenePanelOpen,
-  loadingSceneId,
-  onEnterScene,
-  onOpenOverlay,
-  onReturnToOverworld,
-  onSwitchToStatic,
-  presentationMode,
-  profile,
-  sceneHintText
-}: PotassiumNotebookShellProps) {
+export function PotassiumNotebookShell({ sceneHintText, ...shell }: PotassiumNotebookShellProps) {
   const messages = useMessages();
   const frameLayout = usePotassiumBoardFrameLayout();
 
   return (
     <NotebookRuntimeShell
-      activeSceneId={activeSceneId}
+      {...shell}
       backAriaLabel={messages.gameShell.backToCity}
       controlMat={{
         ariaLabel: 'Potassium input mat',
@@ -52,14 +26,7 @@ export function PotassiumNotebookShell({
         testId: 'potassium-control-mat'
       }}
       footer={<SceneHintSlip label={sceneHintText} />}
-      isGameInputBlocked={isGameInputBlocked}
-      isScenePanelOpen={isScenePanelOpen}
-      loadingSceneId={loadingSceneId}
-      onBack={onReturnToOverworld}
-      onEnterScene={onEnterScene}
-      onOpenOverlay={onOpenOverlay}
-      onReturnToOverworld={onReturnToOverworld}
-      onSwitchToStatic={onSwitchToStatic}
+      onBack={shell.onReturnToOverworld}
       pageFrame={{
         attributes: {
           'data-board-aspect': POTASSIUM_BOARD_ASPECT,
@@ -74,8 +41,6 @@ export function PotassiumNotebookShell({
         style: frameLayout.style,
         testId: 'potassium-notebook-page-frame'
       }}
-      presentationMode={presentationMode}
-      profile={profile}
     />
   );
 }
