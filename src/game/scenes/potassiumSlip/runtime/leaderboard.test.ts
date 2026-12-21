@@ -3,6 +3,7 @@ import {
   formatPotassiumLeaderboardRecords,
   getPotassiumLeaderboardOverlayText,
   getPotassiumLeaderboardTop,
+  isPotassiumRunRecord,
   loadPotassiumLeaderboard,
   savePotassiumRunRecord,
   type PotassiumRunRecord
@@ -77,3 +78,26 @@ function makeRecord(score: number, index: number, overrides: Partial<PotassiumRu
     ...overrides
   };
 }
+
+describe('isPotassiumRunRecord', () => {
+  const valid = { score: 10, wave: 2, mode: 'campaign', outcome: 'won', completedAt: '2026-01-01T00:00:00.000Z' };
+
+  it('accepts a well-formed record', () => {
+    expect(isPotassiumRunRecord(valid)).toBe(true);
+    expect(isPotassiumRunRecord({ ...valid, mode: 'endless', outcome: 'game_over' })).toBe(true);
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'record'],
+    ['a non-finite score', { ...valid, score: Number.POSITIVE_INFINITY }],
+    ['a missing wave', { ...valid, wave: undefined }],
+    ['a NaN wave', { ...valid, wave: Number.NaN }],
+    ['an unknown mode', { ...valid, mode: 'practice' }],
+    ['an unknown outcome', { ...valid, outcome: 'quit' }],
+    ['an unparseable date', { ...valid, completedAt: 'yesterday' }],
+    ['a non-string date', { ...valid, completedAt: 5 }]
+  ])('rejects %s', (_label, record) => {
+    expect(isPotassiumRunRecord(record)).toBe(false);
+  });
+});
