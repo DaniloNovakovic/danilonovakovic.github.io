@@ -11,6 +11,7 @@ import {
   RIDGE_GUITAR_ITEM,
   RIDGE_INITIAL_BEAT,
   ridgePrevArea,
+  rememberedCickaStandoff,
   type BridgeBuildAction,
   type ConcertGig,
   type GigLane,
@@ -206,15 +207,7 @@ export class RidgeScene extends Phaser.Scene {
 
     const { mode } = this.session.observe();
     if (mode !== 'explore') {
-      if (mode === 'cickaDuel') this.updateCickaDuel(delta);
-      if (mode === 'bridgeBuild') this.updateBridgeBuild(delta);
-      if (mode === 'concertGig') this.updateConcertGig(delta);
-      if (mode === 'bachataLesson') this.updateBachataLesson(delta);
-      // Drain edge-triggered input so a press made while talking or playing
-      // does not fire the moment it closes (e.g. E re-opening a conversation).
-      Phaser.Input.Keyboard.JustDown(this.keys.interactKey);
-      bridgeActions.consumeTouchOneShots();
-      this.syncPresentation();
+      this.updateOutsideExplore(mode, delta, this.keys);
       return;
     }
 
@@ -240,6 +233,19 @@ export class RidgeScene extends Phaser.Scene {
       this.applyResult(this.session.exec('interact'));
     }
 
+    this.syncPresentation();
+  }
+
+  /** Talking or playing: step the running mini-game, if any, and keep walking input quiet. */
+  private updateOutsideExplore(mode: RidgeObservation['mode'], delta: number, keys: SceneInputKeys): void {
+    if (mode === 'cickaDuel') this.updateCickaDuel(delta);
+    if (mode === 'bridgeBuild') this.updateBridgeBuild(delta);
+    if (mode === 'concertGig') this.updateConcertGig(delta);
+    if (mode === 'bachataLesson') this.updateBachataLesson(delta);
+    // Drain edge-triggered input so a press made while talking or playing
+    // does not fire the moment it closes (e.g. E re-opening a conversation).
+    Phaser.Input.Keyboard.JustDown(keys.interactKey);
+    bridgeActions.consumeTouchOneShots();
     this.syncPresentation();
   }
 
@@ -272,18 +278,7 @@ export class RidgeScene extends Phaser.Scene {
     const bench = session?.bridgeWorkbench;
     if (!session || !bench || !this.visuals) return;
     const builder = this.ensureBuilder();
-
-    if (bench.phase === 'editing') {
-      this.simAccumulator = 0;
-    } else {
-      this.simAccumulator += Math.min(delta, 100) / 1000;
-      for (let i = 0; i < MAX_SIM_STEPS_PER_FRAME && this.simAccumulator >= BRIDGE_SIM_DT; i += 1) {
-        this.simAccumulator -= BRIDGE_SIM_DT;
-        session.stepBridgeTest();
-        if (bench.sim) builder.afterSimStep(bench.sim);
-      }
-    }
-
+    this.stepBridgeTest(session, bench, builder, delta);
     builder.sync(bench);
 
     if (bench.phase !== 'passed') {
@@ -294,6 +289,25 @@ export class RidgeScene extends Phaser.Scene {
     if (this.celebrateMs >= BRIDGE_CELEBRATE_MS) {
       this.celebrateMs = 0;
       this.applyResult(session.run({ type: 'build', action: { kind: 'done' } }));
+    }
+  }
+
+  /** Run the toy car in fixed steps while it drives; hold still while the player draws. */
+  private stepBridgeTest(
+    session: RidgeConsoleSession,
+    bench: NonNullable<RidgeConsoleSession['bridgeWorkbench']>,
+    builder: BridgeBuilderView,
+    delta: number
+  ): void {
+    if (bench.phase === 'editing') {
+      this.simAccumulator = 0;
+      return;
+    }
+    this.simAccumulator += Math.min(delta, 100) / 1000;
+    for (let i = 0; i < MAX_SIM_STEPS_PER_FRAME && this.simAccumulator >= BRIDGE_SIM_DT; i += 1) {
+      this.simAccumulator -= BRIDGE_SIM_DT;
+      session.stepBridgeTest();
+      if (bench.sim) builder.afterSimStep(bench.sim);
     }
   }
 
@@ -449,28 +463,18 @@ export class RidgeScene extends Phaser.Scene {
     return this.builder;
   }
 
-  private handleBridgeUiAction(action: string, params: unknown): boolean {
-    if (!this.session) return false;
-    if (action === 'ridgeBridgeTool') {
-      const tool = readStringParam(params, 'tool') as RidgeBridgeTool | undefined;
-      if (tool === 'road' || tool === 'wood' || tool === 'eraser') {
-        this.bridgeTool = tool;
-        this.builder?.setTool(tool);
-        this.lastPanelKey = null;
-      }
-      return true;
-    }
-    if (action === 'ridgeDuelDodge') {
-      this.dodge();
-      return true;
-    }
-    if (action === 'ridgeBridgeCommand') {
-      const command = readStringParam(params, 'command') as RidgeBridgeCommand | undefined;
-      const buildAction = command ? BRIDGE_COMMAND_ACTIONS[command] : undefined;
-      if (buildAction) this.applyResult(this.session.run({ type: 'build', action: buildAction }));
-      return true;
-    }
-    return false;
+  private pickBridgeTool(params: unknown): void {
+    const tool = readStringParam(params, 'tool') as RidgeBridgeTool | undefined;
+    if (tool !== 'road' && tool !== 'wood' && tool !== 'eraser') return;
+    this.bridgeTool = tool;
+    this.builder?.setTool(tool);
+    this.lastPanelKey = null;
+  }
+
+  private runBridgeCommand(params: unknown): void {
+    const command = readStringParam(params, 'command') as RidgeBridgeCommand | undefined;
+    const buildAction = command ? BRIDGE_COMMAND_ACTIONS[command] : undefined;
+    if (buildAction) this.applyResult(this.session!.run({ type: 'build', action: buildAction }));
   }
 
   /** Drain every pending action: a two-lane chord on touch arrives as two taps in one frame. */
@@ -481,8 +485,11 @@ export class RidgeScene extends Phaser.Scene {
     }
   }
 
-  /** Panel actions that are not the Blueprint Bridge's. */
+  /** Every panel's actions, by id; the session is checked before any runs. */
   private readonly sceneUiHandlers: Partial<Record<SceneUiActionRequest['action'], (params: unknown) => void>> = {
+    ridgeBridgeTool: (params) => this.pickBridgeTool(params),
+    ridgeBridgeCommand: (params) => this.runBridgeCommand(params),
+    ridgeDuelDodge: () => this.dodge(),
     ridgeGigStrum: (params) => this.handleGigStrumAction(params),
     ridgeGigSkip: () => this.applyResult(this.session!.run({ type: 'gig', action: { kind: 'skip' } })),
     ridgeDanceStep: (params) => {
@@ -500,7 +507,6 @@ export class RidgeScene extends Phaser.Scene {
 
   private handleSceneUiAction(action: SceneUiActionRequest): void {
     if (!this.session) return;
-    if (this.handleBridgeUiAction(action.action, action.params)) return;
     this.sceneUiHandlers[action.action]?.(action.params);
   }
 
@@ -521,9 +527,8 @@ export class RidgeScene extends Phaser.Scene {
       return;
     }
     if (event.type === 'cicka_duel_closed') {
-      // A win sticks: a later loss never demotes Cicka's respect.
       const previous = bridgeStore.getState().progress.ridge.firstPlayableRoute.cickaStandoff;
-      bridgeActions.setRidgeCickaStandoff(event.won || previous === 'won' ? 'won' : 'lost');
+      bridgeActions.setRidgeCickaStandoff(rememberedCickaStandoff(event.won, previous));
       return;
     }
     if (event.type === 'concert_gig_closed' || event.type === 'bachata_lesson_closed') {
@@ -583,8 +588,7 @@ export class RidgeScene extends Phaser.Scene {
       this.duelView = undefined;
       return;
     }
-    const xOf = (id: RidgeActorId) =>
-      this.visuals!.worldXForProgress(observation.actors.find((actor) => actor.id === id)?.progress ?? 0);
+    const xOf = (id: RidgeActorId) => this.visuals!.worldXForProgress(actorProgress(observation.actors, id, 0));
     const frame = stageCickaDuel(duel, xOf('player') >= xOf('cicka') ? 1 : -1);
     view.actorNudges = frame.actors;
     this.duelView ??= new CickaDuelView(this);
@@ -610,9 +614,7 @@ export class RidgeScene extends Phaser.Scene {
       this.gigView = undefined;
       return;
     }
-    const { actors } = observation;
-    const xOf = (id: RidgeActorId) =>
-      this.visuals!.worldXForProgress(actors.find((actor) => actor.id === id)?.progress ?? 0);
+    const xOf = (id: RidgeActorId) => this.visuals!.worldXForProgress(actorProgress(observation.actors, id, 0));
     this.gigView ??= new ConcertGigView(this);
     this.gigView.sync(gig, frame, {
       performerX: xOf('player'),
@@ -650,9 +652,9 @@ export class RidgeScene extends Phaser.Scene {
       this.lessonView = undefined;
       return;
     }
-    const player = observation.actors.find((actor) => actor.id === 'player');
     const playerX =
-      this.visuals.worldXForProgress(player?.progress ?? observation.progress) + (frame.actors.player?.dx ?? 0);
+      this.visuals.worldXForProgress(actorProgress(observation.actors, 'player', observation.progress)) +
+      (frame.actors.player?.dx ?? 0);
     this.lessonView ??= new BachataLessonView(this);
     this.lessonView.sync(lesson, frame, { playerX });
   }
@@ -807,6 +809,11 @@ export class RidgeScene extends Phaser.Scene {
     this.prevKey = undefined;
     this.lastPanelKey = null;
   }
+}
+
+/** Where an actor stands on the route, or `fallback` when they are not in the scene. */
+function actorProgress(actors: RidgeObservation['actors'], id: RidgeActorId, fallback: number): number {
+  return actors.find((actor) => actor.id === id)?.progress ?? fallback;
 }
 
 function readNumberParam(params: unknown, key: string): number | undefined {

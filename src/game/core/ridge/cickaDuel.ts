@@ -32,6 +32,11 @@ export function cickaStandoffFlags(outcome: 'won' | 'lost' | null | undefined): 
   return [];
 }
 
+/** The outcome to remember after another standoff: a win sticks, so a later loss never demotes Cicka's respect. */
+export function rememberedCickaStandoff(won: boolean, previous: 'won' | 'lost' | null | undefined): 'won' | 'lost' {
+  return won || previous === 'won' ? 'won' : 'lost';
+}
+
 /**
  * `swipe` a quick paw, `pounce` a long butt-wiggle then a leap, `feint` a
  * wind-up that stops short. Dodging a feint spends your dodge, and the real
