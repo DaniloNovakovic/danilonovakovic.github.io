@@ -24,22 +24,26 @@ interface ReadSceneInputOptions extends SceneInputKeys {
   allowSprint: boolean;
 }
 
+/** -1 for the negative key, else 1 for the positive one, else 0 (negative wins when both are held). */
+const keyAxis = (negative: boolean, positive: boolean) => (negative ? -1 : positive ? 1 : 0);
+
+/** The touch pad's axis when it's pushed, otherwise the keyboard's. */
+const touchOrKeys = (touchAxis: number, keyboardAxis: number) => (touchAxis !== 0 ? touchAxis : keyboardAxis);
+
+const justDown = (key: Phaser.Input.Keyboard.Key | undefined) => (key ? Phaser.Input.Keyboard.JustDown(key) : false);
+
 export function readSceneInputCommands(options: ReadSceneInputOptions): InputCommandFrame {
   const { frame, cursors, wasd, interactKey, hKey, escapeKey, touch, oneShots } = options;
   resetInputCommandFrame(frame);
 
-  const digitalAxis = cursors.left.isDown || wasd.a.isDown ? -1 : cursors.right.isDown || wasd.d.isDown ? 1 : 0;
-  const touchAxis = touch.right - touch.left;
-  const digitalVerticalAxis = cursors.up.isDown || wasd.w.isDown ? -1 : cursors.down.isDown || wasd.s.isDown ? 1 : 0;
-  const touchVerticalAxis = touch.down - touch.up;
-  frame.moveAxis = touchAxis !== 0 ? touchAxis : digitalAxis;
-  frame.verticalAxis = touchVerticalAxis !== 0 ? touchVerticalAxis : digitalVerticalAxis;
+  const digitalAxis = keyAxis(cursors.left.isDown || wasd.a.isDown, cursors.right.isDown || wasd.d.isDown);
+  const digitalVerticalAxis = keyAxis(cursors.up.isDown || wasd.w.isDown, cursors.down.isDown || wasd.s.isDown);
+  frame.moveAxis = touchOrKeys(touch.right - touch.left, digitalAxis);
+  frame.verticalAxis = touchOrKeys(touch.down - touch.up, digitalVerticalAxis);
   frame.sprint = options.allowSprint && cursors.shift.isDown;
   frame.jump = options.allowJump && (cursors.space.isDown || oneShots.jumpQueued);
   frame.interact = Phaser.Input.Keyboard.JustDown(interactKey) || oneShots.interactTap;
-  frame.exitContext =
-    (hKey ? Phaser.Input.Keyboard.JustDown(hKey) : false) ||
-    (escapeKey ? Phaser.Input.Keyboard.JustDown(escapeKey) : false);
+  frame.exitContext = justDown(hKey) || justDown(escapeKey);
 
   return frame;
 }
