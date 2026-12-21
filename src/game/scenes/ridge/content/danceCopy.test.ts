@@ -125,7 +125,8 @@ describe('Last-Stop Plaza copy', () => {
       }
     };
 
-    const explore = (setup: string[], spot: string, path: string[]) => {
+    /** A fresh festival after `setup`, talking to `spot`; null if it can't be talked to then. */
+    const openConversation = (setup: string[], spot: string) => {
       const session = new RidgeConsoleSession({ stages, areaId: 'danceFestival', inventory: ['guitar'] });
       session.exec('warp dance');
       for (const command of setup) {
@@ -136,29 +137,36 @@ describe('Last-Stop Plaza copy', () => {
       drain(session);
       session.exec('leave');
       walk(session, progressOf[spot]!);
-      if (!session.exec(`interact ${spot}`).ok) return;
-      for (const step of [...path, null]) {
-        for (let i = 0; i < 40; i += 1) {
-          const observation = session.observe();
-          if (observation.conversation) conversations.add(observation.conversation.id);
-          for (const text of texts(observation)) if (RAW_KEY.test(text)) unwritten.add(text);
-          if (observation.mode !== 'conversation' || observation.conversation?.awaitingChoice) break;
-          session.exec('advance');
-        }
+      return session.exec(`interact ${spot}`).ok ? session : null;
+    };
+    /** Reads on to the next choice (or the end), noting each conversation and any unwritten key shown. */
+    const readToChoice = (session: RidgeConsoleSession) => {
+      for (let i = 0; i < 40; i += 1) {
         const observation = session.observe();
-        if (step === null) {
-          const choices = observation.conversation?.awaitingChoice ? (observation.conversation.choices ?? []) : [];
-          for (const choice of choices) {
-            const next = [...path, choice.id];
-            const key = `${setup.length}|${spot}|${next.join('>')}`;
-            if (seen.has(key) || next.length > 6) continue;
-            seen.add(key);
-            explore(setup, spot, next);
-          }
-          return;
-        }
-        if (observation.mode !== 'conversation') return;
+        if (observation.conversation) conversations.add(observation.conversation.id);
+        for (const text of texts(observation)) if (RAW_KEY.test(text)) unwritten.add(text);
+        if (observation.mode !== 'conversation' || observation.conversation?.awaitingChoice) break;
+        session.exec('advance');
+      }
+    };
+    const explore = (setup: string[], spot: string, path: string[]) => {
+      const session = openConversation(setup, spot);
+      if (!session) return;
+      for (const step of path) {
+        readToChoice(session);
+        if (session.observe().mode !== 'conversation') return;
         session.exec(`choose ${step}`);
+      }
+      readToChoice(session);
+      // Every choice offered here, not yet tried, is its own branch.
+      const { conversation } = session.observe();
+      const choices = conversation?.awaitingChoice ? (conversation.choices ?? []) : [];
+      for (const choice of choices) {
+        const next = [...path, choice.id];
+        const key = `${setup.length}|${spot}|${next.join('>')}`;
+        if (seen.has(key) || next.length > 6) continue;
+        seen.add(key);
+        explore(setup, spot, next);
       }
     };
 
