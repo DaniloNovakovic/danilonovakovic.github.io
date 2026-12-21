@@ -29,7 +29,7 @@ import {
   visibilityAt,
   visibilityOf,
   SUSPICIOUS,
-  volley,
+  shotsFired,
   type Guard,
   type GuardState,
   type Seen,
@@ -648,7 +648,7 @@ export function createDeckActors(
    * `volley` (the rule that fires them) counts another shot.
    */
   const fireBolts = (view: GuardView, guard: Guard, player: { x: number; z: number }, dt: number) => {
-    const shots = volley(guard.fight);
+    const shots = shotsFired(guard.fight);
     if (shots > view.shots) {
       view.boltLeft = BOLT_SECONDS;
       const position = view.bolt.geometry.getAttribute('position') as BufferAttribute;

@@ -461,34 +461,8 @@ function getDraftChoiceView(option: PotassiumDraftOption): PotassiumDraftChoiceV
 
 function getDraftOptionDescription(option: PotassiumDraftOption): string {
   if (isGenericDraftOption(option)) return GENERIC_UPGRADE_CONFIGS[option.kind].description;
-  if (option.kind === 'fire') {
-    return option.action === 'unlock'
-      ? messages.potassiumSlip.upgrades.skills.fire.unlockDescription
-      : messages.potassiumSlip.upgrades.skills.fire.upgradeDescription;
-  }
-  if (option.kind === 'poison') {
-    return option.action === 'unlock'
-      ? messages.potassiumSlip.upgrades.skills.poison.unlockDescription
-      : messages.potassiumSlip.upgrades.skills.poison.upgradeDescription;
-  }
-  if (option.kind === 'explosion') {
-    return option.action === 'unlock'
-      ? messages.potassiumSlip.upgrades.skills.explosion.unlockDescription
-      : messages.potassiumSlip.upgrades.skills.explosion.upgradeDescription;
-  }
-  if (option.kind === 'duplicate') {
-    return option.action === 'unlock'
-      ? messages.potassiumSlip.upgrades.skills.duplicate.unlockDescription
-      : messages.potassiumSlip.upgrades.skills.duplicate.upgradeDescription;
-  }
-  if (option.kind === 'ghostHorizontal') {
-    return option.action === 'unlock'
-      ? messages.potassiumSlip.upgrades.skills.ghostHorizontal.unlockDescription
-      : messages.potassiumSlip.upgrades.skills.ghostHorizontal.upgradeDescription;
-  }
-  return option.action === 'unlock'
-    ? messages.potassiumSlip.upgrades.skills.ghostVertical.unlockDescription
-    : messages.potassiumSlip.upgrades.skills.ghostVertical.upgradeDescription;
+  const skill = messages.potassiumSlip.upgrades.skills[option.kind];
+  return option.action === 'unlock' ? skill.unlockDescription : skill.upgradeDescription;
 }
 
 function getDraftOptionTitle(option: PotassiumDraftOption): string {
@@ -497,15 +471,23 @@ function getDraftOptionTitle(option: PotassiumDraftOption): string {
   return option.action === 'upgrade' ? messages.potassiumSlip.upgrades.upgradedTitle(label) : label;
 }
 
+/** Each early wave's hint, from wave 1; then the boss, then endless escalation past wave 11. */
+const WAVE_HINTS = [
+  'launchAndBounce',
+  'multiHitBlobs',
+  'wallsBlockAngles',
+  'wallsBlockAngles',
+  'trashBags',
+  'stackChoices',
+  'shieldPlates',
+  'hardWalls',
+  'hardWalls',
+  'hardWalls',
+  'bossTime'
+] as const satisfies readonly (keyof typeof messages.potassiumSlip.waveHints)[];
+
 function getWaveHint(wave: number): string {
-  if (wave > 11) return messages.potassiumSlip.waveHints.endlessEscalation;
-  if (wave === 1) return messages.potassiumSlip.waveHints.launchAndBounce;
-  if (wave === 2) return messages.potassiumSlip.waveHints.multiHitBlobs;
-  if (wave === 3) return messages.potassiumSlip.waveHints.wallsBlockAngles;
-  if (wave === 4) return messages.potassiumSlip.waveHints.wallsBlockAngles;
-  if (wave === 5) return messages.potassiumSlip.waveHints.trashBags;
-  if (wave === 6) return messages.potassiumSlip.waveHints.stackChoices;
-  if (wave === 7) return messages.potassiumSlip.waveHints.shieldPlates;
-  if (wave >= 8 && wave <= 10) return messages.potassiumSlip.waveHints.hardWalls;
-  return messages.potassiumSlip.waveHints.bossTime;
+  const hints = messages.potassiumSlip.waveHints;
+  if (wave > WAVE_HINTS.length) return hints.endlessEscalation;
+  return hints[WAVE_HINTS[wave - 1] ?? 'bossTime'];
 }

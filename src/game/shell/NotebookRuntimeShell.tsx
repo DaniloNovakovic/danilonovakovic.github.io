@@ -28,22 +28,26 @@ interface NotebookRuntimeControlMatConfig {
   testId: string;
 }
 
-interface NotebookRuntimeShellProps {
+/** What InteractiveApp hands any focused notebook scene shell; the shell adds its own frame and mat. */
+export interface NotebookSceneShellProps {
   activeSceneId: SceneId;
-  backAriaLabel: string;
-  controlMat: NotebookRuntimeControlMatConfig;
-  footer?: ReactNode;
   isGameInputBlocked: boolean;
   isScenePanelOpen: boolean;
   loadingSceneId: SceneId | null;
-  onBack: () => void;
   onEnterScene: (sceneId: SceneId) => void;
   onOpenOverlay: (overlayId: OverlayId, options?: OpenOverlayOptions) => void;
   onReturnToOverworld: () => void;
   onSwitchToStatic: () => void;
-  pageFrame: NotebookRuntimePageFrameConfig;
   presentationMode: PhaserScenePresentationMode;
   profile: NotebookRuntimeShellProfile;
+}
+
+interface NotebookRuntimeShellProps extends NotebookSceneShellProps {
+  backAriaLabel: string;
+  controlMat: NotebookRuntimeControlMatConfig;
+  footer?: ReactNode;
+  onBack: () => void;
+  pageFrame: NotebookRuntimePageFrameConfig;
   shortHeaderCenter?: ReactNode;
 }
 

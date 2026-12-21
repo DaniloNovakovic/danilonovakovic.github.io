@@ -4,7 +4,6 @@ import { POTASSIUM_PROJECTILE_CONTROL_DEFAULTS } from './projectileControl';
 import { createUiText, snapUiTextCoordinate } from '@/game/sharedSceneRuntime/text/createUiText';
 import { getMessages } from '@/shared/i18n';
 import type {
-  PotassiumDraftOption,
   PotassiumEnemyHealthState,
   PotassiumEnemyKind,
   PotassiumShieldSide,
@@ -24,8 +23,6 @@ import {
 } from './phaserData';
 import type { PotassiumWallSide } from './wallBounce';
 import type { PotassiumBouncePreview } from './bouncePreview';
-
-export type PotassiumTerminalAction = 'retry' | 'return' | 'endless';
 
 export interface PotassiumRendererRect {
   left: number;
@@ -56,29 +53,9 @@ export interface PotassiumRendererLayout {
   launchPad: PotassiumRendererLaunchPad;
 }
 
-export interface PotassiumUpgradeChoiceView {
-  option: PotassiumDraftOption;
-  title: string;
-  description: string;
-  color: string;
-}
-
 export interface PotassiumRendererPoint {
   x: number;
   y: number;
-}
-
-interface UpgradeChoiceButton {
-  option: PotassiumDraftOption;
-  panel: Phaser.GameObjects.Rectangle;
-  label: Phaser.GameObjects.Text;
-  description: Phaser.GameObjects.Text;
-}
-
-interface TerminalButton {
-  action: PotassiumTerminalAction;
-  panel: Phaser.GameObjects.Rectangle;
-  label: Phaser.GameObjects.Text;
 }
 
 interface BananaVisuals {
@@ -110,11 +87,6 @@ export class PotassiumSlipRenderer {
   private livesText?: Phaser.GameObjects.Text;
   private overlayText?: Phaser.GameObjects.Text;
   private subOverlayText?: Phaser.GameObjects.Text;
-  private upgradeChoiceButtons: UpgradeChoiceButton[] = [];
-  private upgradeChoiceBackdrop?: Phaser.GameObjects.Rectangle;
-  private upgradeChoiceTitle?: Phaser.GameObjects.Text;
-  private terminalButtons: TerminalButton[] = [];
-  private recordsText?: Phaser.GameObjects.Text;
   private aimLine?: Phaser.GameObjects.Graphics;
   private tetherLine?: Phaser.GameObjects.Graphics;
 
@@ -124,36 +96,34 @@ export class PotassiumSlipRenderer {
   }
 
   ensureTextures(): void {
-    if (!this.scene.textures.exists('potassium_enemy_intern')) this.createInternTexture();
-    if (!this.scene.textures.exists('potassium_enemy_scope')) this.createScopeTexture();
-    if (!this.scene.textures.exists('potassium_enemy_deadline')) this.createDeadlineTexture();
-    if (!this.scene.textures.exists('potassium_enemy_wall')) this.createWallTexture();
-    if (!this.scene.textures.exists('potassium_enemy_hard_wall')) this.createHardWallTexture();
-    if (!this.scene.textures.exists('potassium_enemy_splitter')) this.createSplitterTexture();
-    if (!this.scene.textures.exists('potassium_enemy_shield')) this.createShieldTexture();
-    if (
-      !this.scene.textures.exists('potassium_damage_cracked') ||
-      !this.scene.textures.exists('potassium_damage_critical')
-    ) {
-      if (this.scene.textures.exists('potassium_damage_cracked'))
-        this.scene.textures.remove('potassium_damage_cracked');
-      if (this.scene.textures.exists('potassium_damage_critical'))
-        this.scene.textures.remove('potassium_damage_critical');
-      this.createDamageOverlayTextures();
-    }
-    if (
-      !this.scene.textures.exists('potassium_wall_damage_cracked') ||
-      !this.scene.textures.exists('potassium_wall_damage_critical')
-    ) {
-      if (this.scene.textures.exists('potassium_wall_damage_cracked'))
-        this.scene.textures.remove('potassium_wall_damage_cracked');
-      if (this.scene.textures.exists('potassium_wall_damage_critical'))
-        this.scene.textures.remove('potassium_wall_damage_critical');
-      this.createWallDamageOverlayTextures();
-    }
-    if (!this.scene.textures.exists('potassium_enemy_boss')) this.createBossTexture();
-    if (!this.scene.textures.exists('potassium_boss_can')) this.createBossCanTexture();
-    if (!this.scene.textures.exists('potassium_suds')) this.createSudsTexture();
+    const textures: Array<[keys: readonly string[], create: () => void]> = [
+      [['potassium_enemy_intern'], () => this.createInternTexture()],
+      [['potassium_enemy_scope'], () => this.createScopeTexture()],
+      [['potassium_enemy_deadline'], () => this.createDeadlineTexture()],
+      [['potassium_enemy_wall'], () => this.createWallTexture()],
+      [['potassium_enemy_hard_wall'], () => this.createHardWallTexture()],
+      [['potassium_enemy_splitter'], () => this.createSplitterTexture()],
+      [['potassium_enemy_shield'], () => this.createShieldTexture()],
+      [['potassium_damage_cracked', 'potassium_damage_critical'], () => this.createDamageOverlayTextures()],
+      [
+        ['potassium_wall_damage_cracked', 'potassium_wall_damage_critical'],
+        () => this.createWallDamageOverlayTextures()
+      ],
+      [['potassium_enemy_boss'], () => this.createBossTexture()],
+      [['potassium_boss_can'], () => this.createBossCanTexture()],
+      [['potassium_suds'], () => this.createSudsTexture()]
+    ];
+    textures.forEach(([keys, create]) => this.ensureTextureSet(keys, create));
+  }
+
+  /** Draws `keys` unless all exist; a set drawn together is redrawn whole, so a stray half goes first. */
+  private ensureTextureSet(keys: readonly string[], create: () => void): void {
+    const { textures } = this.scene;
+    if (keys.every((key) => textures.exists(key))) return;
+    keys.forEach((key) => {
+      if (textures.exists(key)) textures.remove(key);
+    });
+    create();
   }
 
   drawField(): void {
@@ -470,147 +440,6 @@ export class PotassiumSlipRenderer {
   hideMainOverlay(): void {
     this.overlayText?.setVisible(false);
     this.subOverlayText?.setVisible(false);
-  }
-
-  showOutcomeOverlay(input: { title: string; score: number; titleFontSize: number }): void {
-    const messages = getMessages();
-    this.overlayText
-      ?.setFontSize(input.titleFontSize)
-      .setText(input.title)
-      .setPosition(GAME_DESIGN_WIDTH / 2, 255)
-      .setVisible(true);
-    this.subOverlayText
-      ?.setFontSize(15)
-      .setText(messages.potassiumSlip.finalScore(input.score))
-      .setPosition(GAME_DESIGN_WIDTH / 2, 308)
-      .setVisible(true);
-  }
-
-  showUpgradeChoices(choices: PotassiumUpgradeChoiceView[]): void {
-    const messages = getMessages();
-    const { arena } = this.layout;
-    this.clearUpgradeChoices();
-    this.upgradeChoiceBackdrop = this.scene.add
-      .rectangle(GAME_DESIGN_WIDTH / 2, 305, arena.width - 76, 176, 0xfbfbf9, 0.96)
-      .setStrokeStyle(5, 0x1a1a1a, 0.9)
-      .setDepth(1200);
-    this.upgradeChoiceTitle = createUiText(
-      this.scene,
-      GAME_DESIGN_WIDTH / 2,
-      238,
-      messages.potassiumSlip.chooseUpgrade,
-      {
-        fontSize: '15px',
-        color: '#1a1a1a',
-        fontStyle: 'bold',
-        align: 'center'
-      }
-    )
-      .setOrigin(0.5)
-      .setDepth(1201);
-
-    const buttonWidth = 164;
-    const buttonHeight = 82;
-    const startX = choices.length === 1 ? GAME_DESIGN_WIDTH / 2 : GAME_DESIGN_WIDTH / 2 - 88;
-    this.upgradeChoiceButtons = choices.map((choice, index) => {
-      const x = startX + index * 176;
-      const panel = this.scene.add
-        .rectangle(x, 312, buttonWidth, buttonHeight, 0xffffff, 0.92)
-        .setStrokeStyle(3, 0x1a1a1a, 0.75)
-        .setDepth(1201);
-      const label = createUiText(this.scene, x, 286, choice.title, {
-        fontSize: '11px',
-        color: choice.color,
-        fontStyle: 'bold',
-        align: 'center',
-        wordWrap: { width: buttonWidth - 16, useAdvancedWrap: true }
-      })
-        .setOrigin(0.5)
-        .setDepth(1202);
-      const description = createUiText(this.scene, x, 326, choice.description, {
-        fontSize: '8px',
-        color: '#1a1a1a',
-        fontStyle: 'bold',
-        align: 'center',
-        wordWrap: { width: buttonWidth - 18, useAdvancedWrap: true }
-      })
-        .setOrigin(0.5)
-        .setDepth(1202);
-      return { option: choice.option, panel, label, description };
-    });
-  }
-
-  getUpgradeChoiceAt(x: number, y: number): PotassiumDraftOption | undefined {
-    return this.upgradeChoiceButtons.find((button) => button.panel.getBounds().contains(x, y))?.option;
-  }
-
-  clearUpgradeChoices(): void {
-    this.upgradeChoiceBackdrop?.destroy();
-    this.upgradeChoiceTitle?.destroy();
-    this.upgradeChoiceBackdrop = undefined;
-    this.upgradeChoiceTitle = undefined;
-    this.upgradeChoiceButtons.forEach((button) => {
-      button.panel.destroy();
-      button.label.destroy();
-      button.description.destroy();
-    });
-    this.upgradeChoiceButtons = [];
-  }
-
-  showTerminal(outcome: 'won' | 'game_over', records: string): void {
-    const messages = getMessages();
-    this.clearTerminal();
-    const buttons: Array<{ action: PotassiumTerminalAction; label: string }> =
-      outcome === 'won'
-        ? [
-            { action: 'endless', label: messages.potassiumSlip.terminal.endlessMode },
-            { action: 'return', label: messages.potassiumSlip.terminal.returnToCity }
-          ]
-        : [
-            { action: 'retry', label: messages.potassiumSlip.terminal.retry },
-            { action: 'return', label: messages.potassiumSlip.terminal.returnToCity }
-          ];
-    const startX = GAME_DESIGN_WIDTH / 2 - 88;
-    this.terminalButtons = buttons.map((button, index) => {
-      const x = startX + index * 176;
-      const panel = this.scene.add
-        .rectangle(x, 360, 156, 36, 0xffffff, 0.96)
-        .setStrokeStyle(3, 0x1a1a1a, 0.88)
-        .setDepth(1210);
-      const label = createUiText(this.scene, x, 360, button.label, {
-        fontSize: '10px',
-        color: '#1a1a1a',
-        fontStyle: 'bold',
-        align: 'center'
-      })
-        .setOrigin(0.5)
-        .setDepth(1211);
-      return { action: button.action, panel, label };
-    });
-
-    this.recordsText = createUiText(this.scene, GAME_DESIGN_WIDTH / 2, 424, records, {
-      fontSize: '9px',
-      color: '#1a1a1a',
-      fontStyle: 'bold',
-      align: 'center',
-      wordWrap: { width: this.layout.arena.width - 72, useAdvancedWrap: true }
-    })
-      .setOrigin(0.5, 0)
-      .setDepth(1210);
-  }
-
-  getTerminalActionAt(x: number, y: number): PotassiumTerminalAction | undefined {
-    return this.terminalButtons.find((candidate) => candidate.panel.getBounds().contains(x, y))?.action;
-  }
-
-  clearTerminal(): void {
-    this.terminalButtons.forEach((button) => {
-      button.panel.destroy();
-      button.label.destroy();
-    });
-    this.terminalButtons = [];
-    this.recordsText?.destroy();
-    this.recordsText = undefined;
   }
 
   createEnemyAttachments(

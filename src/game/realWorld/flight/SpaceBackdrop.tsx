@@ -6,7 +6,7 @@ import { makeToon } from '../toon';
 import { mountWebGLCanvas } from '../webglCanvas';
 import { FLIGHT_INK } from './flightLook';
 import { createFlightEarth } from './flightEarth';
-import { danilosShip, disposeAll, starField } from './flightMeshes';
+import { danilosShip, disposeAll, flightStarField } from './flightMeshes';
 import { createFlightSpace } from './flightSpace';
 import { aimFlightCamera, flightScene } from './flightView';
 
@@ -59,7 +59,7 @@ export function SpaceBackdrop({ stage, seconds, reducedMotion = false, end = fal
     ship.position.set(start.x, 0.3, -start.y);
     const space = createFlightSpace(FLIGHT_HOME, toon, reducedMotion);
     const earth = createFlightEarth(FLIGHT_HOME, toon, reducedMotion);
-    scene.add(earth.root, space.backdrop, space.field, starField(), ship);
+    scene.add(earth.root, space.backdrop, space.field, flightStarField(), ship);
     const during = flightIn(stage, seconds);
     const flight = end ? atTheEnd(during) : during;
     space.show(flight);

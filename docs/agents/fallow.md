@@ -49,17 +49,15 @@ pnpm fallow:baseline
 git add fallow-baselines/
 ```
 
-Commit the updated JSON when issue counts drop on purpose.
+Commit the updated JSON when issue counts drop on purpose. The script is a node runner (`scripts/fallow-baseline.mjs`) so it works under cmd.exe too.
 
 ## Known warn-tier debt (actionable, not suppressed)
 
-Fallow currently warns on:
+Dead code and duplication are at zero; keep them there. A new unused export or same-named export in two modules is a finding your change introduced: remove it, unexport it, or give one side its domain name.
 
-- **Scene `index.ts` barrels** that nothing imports yet. Either route cross-folder imports through those barrels (preferred by folder-ownership rules) or delete the dead barrels.
-- **Public tuning/constants exports** used mainly in tests or reserved for future gameplay tuning.
-- **Test duplication** in large integration tests such as `InteractiveApp.test.tsx`.
+What remains is complexity: moderate-tier functions, mostly scene `update` loops, dispatchers, and type guards. Many are flagged on CRAP alone, which Fallow estimates statically (no coverage data), so a test for the function lowers it as well as a split does. Split a function when a named step reads better, not just to pass the threshold.
 
-Do not add blanket ignores for these unless the finding is a proven false positive. Prefer `// fallow-ignore-next-line <issue-type>` on stable, intentional exceptions.
+Do not add blanket ignores unless the finding is a proven false positive. Prefer `// fallow-ignore-next-line <issue-type>` on stable, intentional exceptions.
 
 ## Agent usage
 

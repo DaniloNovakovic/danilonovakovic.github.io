@@ -53,7 +53,12 @@ async function cameUp(origin) {
 export async function ensureDevServer() {
   if (devOrigin && (await reachable(devOrigin))) return { origin: devOrigin, stop() {} };
   devOrigin ??= `http://localhost:${await freePort()}`;
-  const port = new URL(devOrigin).port || '5173';
+  return startDevServer(devOrigin);
+}
+
+/** Vite on `origin`'s port, once it answers; `stop()` ends it. */
+async function startDevServer(origin) {
+  const port = new URL(origin).port || '5173';
   const vite = spawn(
     process.execPath,
     [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--strictPort', '--port', port],
@@ -62,9 +67,9 @@ export async function ensureDevServer() {
       stdio: 'ignore'
     }
   );
-  if (await cameUp(devOrigin)) return { origin: devOrigin, stop: () => vite.kill() };
+  if (await cameUp(origin)) return { origin, stop: () => vite.kill() };
   vite.kill();
-  throw new Error(`dev server didn't come up at ${devOrigin}`);
+  throw new Error(`dev server didn't come up at ${origin}`);
 }
 
 /** Headless, never fullscreen: Playwright's own Chromium if installed, else Edge, else Chrome. */

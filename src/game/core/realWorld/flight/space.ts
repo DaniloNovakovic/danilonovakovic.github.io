@@ -78,14 +78,14 @@ export function chunksSeen(plan: FlightPlan, { wave, stageT }: StageClock): Chun
  * How far Danilo sees in a nebula (#275): clearly up to `clear` metres up
  * the field, then dimming to `dim` at the far end. Null outside one: he sees it all.
  */
-export function sightOf(plan: FlightPlan, wave: number): { clear: number; dim: number } | null {
+export function nebulaSightOf(plan: FlightPlan, wave: number): { clear: number; dim: number } | null {
   const hazard = hazardOf(plan, wave);
   return hazard?.kind === 'nebula' ? { clear: hazard.clear, dim: hazard.dim } : null;
 }
 
 /** How dimmed `y` up the field is in a nebula: 0 where he sees clearly, up to its `dim` at the far end. */
 export function dimAt(plan: FlightPlan, wave: number, y: number): number {
-  const sight = sightOf(plan, wave);
+  const sight = nebulaSightOf(plan, wave);
   if (!sight) return 0;
   const past = (y - sight.clear) / (plan.field.depth - sight.clear);
   return sight.dim * Math.min(1, Math.max(0, past));

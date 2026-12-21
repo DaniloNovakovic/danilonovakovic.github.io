@@ -29,10 +29,6 @@ export class SceneLifecycleController {
     this.sceneManager.dispose();
   }
 
-  getEvents(): SceneLifecycleEventBus {
-    return this.eventBus;
-  }
-
   sync(state: BridgeState): void {
     const previousState = this.previousState;
     const isInitialSync = !previousState;

@@ -1,49 +1,20 @@
 import { SceneUiHost } from '@/game/sceneUi/SceneUiHost';
-import type { OpenOverlayOptions } from '@/game/bridge/store';
-import type { OverlayId } from '@/game/overlays/overlayIds';
-import type { PhaserScenePresentationMode } from '@/game/sharedSceneRuntime/phaserScenePresentation';
-import type { SceneId } from '@/game/scenes/sceneIds';
 import { STAMPEDE_ARENA } from '@/game/scenes/stampedeSketch/runtime/movement';
 import { useMessages } from '@/shared/i18n';
-import type { NotebookRuntimeShellProfile } from './notebookShellProfile';
-import { NotebookRuntimeShell } from './NotebookRuntimeShell';
+import { NotebookRuntimeShell, type NotebookSceneShellProps } from './NotebookRuntimeShell';
 import { NOTEBOOK_CONTROL_MAT_TOP_OFFSET_PX, useNotebookFocusPageFrameLayout } from './notebookFocusLayout';
 
 const STAMPEDE_ARENA_WIDTH = STAMPEDE_ARENA.right - STAMPEDE_ARENA.left;
 const STAMPEDE_ARENA_HEIGHT = STAMPEDE_ARENA.bottom - STAMPEDE_ARENA.top;
 const STAMPEDE_ARENA_ASPECT = STAMPEDE_ARENA_WIDTH / STAMPEDE_ARENA_HEIGHT;
 
-interface StampedeNotebookShellProps {
-  activeSceneId: SceneId;
-  isGameInputBlocked: boolean;
-  isScenePanelOpen: boolean;
-  loadingSceneId: SceneId | null;
-  onEnterScene: (sceneId: SceneId) => void;
-  onOpenOverlay: (overlayId: OverlayId, options?: OpenOverlayOptions) => void;
-  onReturnToOverworld: () => void;
-  onSwitchToStatic: () => void;
-  presentationMode: PhaserScenePresentationMode;
-  profile: NotebookRuntimeShellProfile;
-}
-
-export function StampedeNotebookShell({
-  activeSceneId,
-  isGameInputBlocked,
-  isScenePanelOpen,
-  loadingSceneId,
-  onEnterScene,
-  onOpenOverlay,
-  onReturnToOverworld,
-  onSwitchToStatic,
-  presentationMode,
-  profile
-}: StampedeNotebookShellProps) {
+export function StampedeNotebookShell(shell: NotebookSceneShellProps) {
   const messages = useMessages();
   const frameLayout = useNotebookFocusPageFrameLayout(STAMPEDE_ARENA_ASPECT);
 
   return (
     <NotebookRuntimeShell
-      activeSceneId={activeSceneId}
+      {...shell}
       backAriaLabel={messages.gameShell.backToStreet}
       controlMat={{
         ariaLabel: 'Stampede input mat',
@@ -53,14 +24,7 @@ export function StampedeNotebookShell({
         testId: 'stampede-control-mat'
       }}
       footer={<SceneUiHost placement="status" />}
-      isGameInputBlocked={isGameInputBlocked}
-      isScenePanelOpen={isScenePanelOpen}
-      loadingSceneId={loadingSceneId}
-      onBack={onReturnToOverworld}
-      onEnterScene={onEnterScene}
-      onOpenOverlay={onOpenOverlay}
-      onReturnToOverworld={onReturnToOverworld}
-      onSwitchToStatic={onSwitchToStatic}
+      onBack={shell.onReturnToOverworld}
       pageFrame={{
         attributes: {
           'data-arena-aspect': STAMPEDE_ARENA_ASPECT,
@@ -75,8 +39,6 @@ export function StampedeNotebookShell({
         style: frameLayout.style,
         testId: 'stampede-notebook-page-frame'
       }}
-      presentationMode={presentationMode}
-      profile={profile}
       shortHeaderCenter={<SceneUiHost placement="status" />}
     />
   );

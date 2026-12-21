@@ -18,7 +18,7 @@ import {
   startExplorer,
   startSearch,
   taskProgress,
-  volley,
+  shotsFired,
   type AlertLevel,
   type AlertSource,
   type Camera,
@@ -365,7 +365,7 @@ function guardBusy(plan: EscapePlan, guard: Guard): Pick<RealWorldDebugGuard, 'f
   return {
     fight:
       guard.state === 'drawing' || guard.state === 'firing'
-        ? { phase: guard.state, seconds: guard.fight, shots: volley(guard.fight) }
+        ? { phase: guard.state, seconds: guard.fight, shots: shotsFired(guard.fight) }
         : null,
     raising: task?.kind === 'raise' ? { panel: plan.alarm.panels[task.panel].id, progress: taskProgress(guard) } : null,
     reviving: task?.kind === 'revive' ? { body: task.body, progress: taskProgress(guard) } : null

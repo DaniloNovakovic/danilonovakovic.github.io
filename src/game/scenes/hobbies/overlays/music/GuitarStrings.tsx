@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { OverlayDialogFrame } from '@/game/overlays/OverlayDialogFrame';
 import type { OverlayControllerProps } from '@/game/overlays/types';
-import { useMessages } from '@/shared/i18n';
+import { useMessages, type Messages } from '@/shared/i18n';
 import { useOverlayKeys } from '@/shared/hooks/useOverlayKeys';
 import { Panel } from '@/shared/ui';
 import { SparePartSticker } from '../shared/SparePartSticker';
@@ -21,22 +21,16 @@ import {
   stepHomeKey,
   type ChordColor,
   type GripId,
-  type HomeKeyId,
   type Voicing
 } from './grips';
-import { fretsForPosition, nextVoicing, cagedVoicings, positionForm } from './caged';
-import { chordLabel, playedFrets, type Extension } from './extensions';
+import { fretsForPosition, positionForm } from './caged';
+import { chordLabel, playedFrets } from './extensions';
 import { GripBar, inkKeyClass } from './GripBar';
 import { GuitarSettings } from './GuitarSettings';
-import { advanceProgression } from './progression';
-import { sketchById, stepSketch, type SketchId } from './sketches';
 import { RiffNote } from './RiffNote';
 import { StringBoard } from './StringBoard';
 import { GUITAR_STRINGS, useGuitarSynth, type GuitarStringSpec, type StrumDirection } from './useGuitarSynth';
-
-const NO_PLUCKS: readonly number[] = GUITAR_STRINGS.map(() => 0);
-const NO_CHOPS: readonly boolean[] = GUITAR_STRINGS.map(() => false);
-const START_GRIP: GripId = 'g';
+import { useChordHand, useSketchProgress, useStringMotion, useStrumModes } from './useGuitarHands';
 
 function chordQuality(id: GripId, shown: ChordColor) {
   if (id === 'open') return 'major' as const;
@@ -55,97 +49,112 @@ function freshKey(handler: (event: KeyboardEvent) => void) {
   };
 }
 
+type GuitarCopy = Messages['miniGames']['guitar'];
+type KeyHandler = (event: KeyboardEvent) => void;
+
+/** The same handler on a key and its capital (Shift held). */
+const bothCases = (key: string, handler: KeyHandler): [string, KeyHandler][] => [
+  [key, handler],
+  [key.toUpperCase(), handler]
+];
+
+const specForString = (number: number) => GUITAR_STRINGS.find((string) => string.number === number);
+
+/** Each pick key plays its string. */
+function pickKeys(playString: (spec: GuitarStringSpec, velocity?: number) => void) {
+  return Object.fromEntries(
+    STRING_PICKS.flatMap((pick) => {
+      const spec = specForString(pick.string);
+      return spec
+        ? bothCases(
+            pick.key,
+            freshKey(() => playString(spec, 0.9))
+          )
+        : [];
+    })
+  );
+}
+
+/** Each chord key picks its grip in the home key: Shift for the high voicing, Alt for the other colour. */
+function gripKeys(keyCapo: number, selectGrip: (id: GripId, voicing: Voicing, color: ChordColor) => void) {
+  return Object.fromEntries(
+    CHORD_GRIPS.flatMap((shape) =>
+      bothCases(
+        shape.key,
+        freshKey((event) => {
+          const id = shape.id === 'open' ? 'open' : gripForLetter(shape.key, keyCapo);
+          if (id) selectGrip(id, event.shiftKey ? 'high' : 'low', event.altKey ? 'alt' : 'scale');
+        })
+      )
+    )
+  );
+}
+
+const inkToggleClass = (on: boolean) => (on ? 'bg-[#1a1a1a] text-[#fbfbf9]' : 'bg-[#fbfbf9] text-[#1a1a1a]');
+
+/** One string's key under the board: its letter and the note it sounds (× when muted). */
+function PickKey({
+  pickKey,
+  frets,
+  copy,
+  onPick
+}: {
+  pickKey: string;
+  frets: readonly (number | null)[];
+  copy: GuitarCopy;
+  onPick: (spec: GuitarStringSpec) => void;
+}) {
+  const pick = pickForKey(pickKey);
+  const spec = pick ? specForString(pick.string) : undefined;
+  if (!spec) return null;
+  const fret = frets[spec.number - 1] ?? null;
+  const note = fret === null ? '×' : noteLabel(spec.frequency, fret);
+  const keyLabel = pickKey.toUpperCase();
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(spec)}
+      aria-label={fret === null ? copy.mutedStringLabel(keyLabel) : copy.stringLabel(note, keyLabel)}
+      className={`${inkKeyClass} w-10 bg-[#fbfbf9] text-[#1a1a1a]`}
+    >
+      <span className="font-mono text-sm font-black">{keyLabel}</span>
+      <span className="text-[9px] font-bold opacity-60">{note}</span>
+    </button>
+  );
+}
+
+/** A key's face: its name over the keyboard key that does it (a touch darker while pressed). */
+function KeyFace({ label, hotkey, pressed = false }: { label: string; hotkey: string; pressed?: boolean }) {
+  return (
+    <>
+      <span className="font-black">{label}</span>
+      <span className={`font-mono text-[9px] ${pressed ? 'opacity-70' : 'opacity-60'}`}>{hotkey}</span>
+    </>
+  );
+}
+
 export default function GuitarStrings({ close, titleId, descriptionId }: OverlayControllerProps) {
   const messages = useMessages();
   const copy = messages.miniGames.guitar;
-  const { pluck, strumShape, holdChord, pluckLowest } = useGuitarSynth();
+  const synth = useGuitarSynth();
+  const { pluck, strumShape } = synth;
   const reward = useSparePartReward('copper-string');
-  const claimReward = reward.claim;
-
-  const [gripId, setGripId] = useState<GripId>(START_GRIP);
-  const [voicing, setVoicing] = useState<Voicing>('low');
-  const [color, setColor] = useState<ChordColor>('scale');
-  const [homeKey, setHomeKey] = useState<HomeKeyId>('G');
-  const [extensions, setExtensions] = useState<readonly Extension[]>([]);
-  const [sketchId, setSketchId] = useState<SketchId>('campfire');
-  const [bassOnChord, setBassOnChord] = useState(true);
-  const [palm, setPalm] = useState(false);
-  const [shortStrum, setShortStrum] = useState(false);
-  const [plucks, setPlucks] = useState(NO_PLUCKS);
-  const [chops, setChops] = useState(NO_CHOPS);
-  /** Neck region shared by the scale. Null keeps the open fingering. */
-  const [anchor, setAnchor] = useState<number | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [songDone, setSongDone] = useState(false);
+  const { plucks, chops, vibrate } = useStringMotion();
+  const { palm, shortStrum, togglePalm, toggleShort } = useStrumModes();
+  const { sketch, progress, songDone, advance, cycleSketch } = useSketchProgress(reward.claim);
+  const hand = useChordHand({ palm, synth, vibrate });
+  const { gripId, voicing, color, homeKey, extensions, anchor, selectGrip, chooseKey, movePosition, toggleExtension } =
+    hand;
 
   const keyCapo = homeCapo(homeKey);
-  const sketch = sketchById(sketchId);
   const plain = fretsForPosition(gripId, voicing, color, keyCapo, 0, anchor);
   const frets = playedFrets(gripId, voicing, color, keyCapo, anchor, extensions);
   const quality = chordQuality(gripId, color);
   const sounding = chordLabel(chordName(gripId, color, keyCapo), quality, extensions);
   const form = positionForm(gripId, color, keyCapo, 0, plain);
 
-  const vibrate = useCallback((number: number | 'all', chop: boolean) => {
-    const touched = (index: number) => number === 'all' || GUITAR_STRINGS[index]?.number === number;
-    setPlucks((current) => current.map((count, index) => (touched(index) ? count + 1 : count)));
-    setChops((current) => current.map((value, index) => (touched(index) ? chop : value)));
-  }, []);
-
-  const voiceChord = useCallback(
-    (shapeFrets: readonly (number | null)[]) => {
-      if (bassOnChord) {
-        const number = pluckLowest(shapeFrets, palm);
-        if (number !== null) vibrate(number, false);
-        return;
-      }
-      holdChord(shapeFrets);
-    },
-    [bassOnChord, holdChord, palm, pluckLowest, vibrate]
-  );
-
-  const selectGrip = useCallback(
-    (id: GripId, requestedVoicing: Voicing, requestedColor: ChordColor) => {
-      const shape = id === 'open' ? 'low' : requestedVoicing;
-      const nextColor = id === 'open' ? 'scale' : requestedColor;
-      const nextAnchor = shape === 'high' ? null : anchor;
-      setAnchor(nextAnchor);
-      setGripId(id);
-      setVoicing(shape);
-      setColor(nextColor);
-      voiceChord(playedFrets(id, shape, nextColor, homeCapo(homeKey), nextAnchor, extensions));
-    },
-    [anchor, extensions, homeKey, voiceChord]
-  );
-
-  const chooseKey = useCallback(
-    (id: HomeKeyId) => {
-      setHomeKey(id);
-      setAnchor(null);
-      voiceChord(playedFrets(gripId, voicing, color, homeCapo(id), null, extensions));
-    },
-    [color, extensions, gripId, voiceChord, voicing]
-  );
-
-  const movePosition = useCallback(() => {
-    const transposed = homeCapo(homeKey);
-    const current = fretsForPosition(gripId, voicing, color, transposed, 0, anchor);
-    const following = nextVoicing(cagedVoicings(gripId, color, transposed), current);
-    if (!following) return;
-    setAnchor(following.center);
-    voiceChord(playedFrets(gripId, voicing, color, transposed, following.center, extensions));
-  }, [anchor, color, extensions, gripId, homeKey, voiceChord, voicing]);
-
-  const commitStrum = useCallback(
-    (id: GripId) => {
-      const next = advanceProgression(progress, color === 'scale' ? id : 'open', sketch.steps);
-      const completed = next === sketch.steps.length;
-      setProgress(completed ? 0 : next);
-      setSongDone(completed);
-      if (completed && sketch.reward) claimReward();
-    },
-    [claimReward, color, progress, sketch]
-  );
+  /** A strum counts toward the sketch as its grip; one in the other colour only as the open strings. */
+  const commitStrum = useCallback((id: GripId) => advance(color === 'scale' ? id : 'open'), [advance, color]);
 
   const playString = useCallback(
     (spec: GuitarStringSpec, velocity = 1, short = false) => {
@@ -167,51 +176,14 @@ export default function GuitarStrings({ close, titleId, descriptionId }: Overlay
     [anchor, color, commitStrum, extensions, gripId, homeKey, palm, shortStrum, strumShape, vibrate, voicing]
   );
 
-  const togglePalm = useCallback(() => setPalm((muted) => !muted), []);
-  const toggleShort = useCallback(() => setShortStrum((short) => !short), []);
-  const toggleExtension = useCallback(
-    (tone: Extension) => {
-      const next = extensions.includes(tone) ? extensions.filter((item) => item !== tone) : [...extensions, tone];
-      setExtensions(next);
-      voiceChord(playedFrets(gripId, voicing, color, homeCapo(homeKey), anchor, next));
-    },
-    [anchor, color, extensions, gripId, homeKey, voiceChord, voicing]
-  );
-  const cycleSketch = useCallback((delta: number) => {
-    setSketchId((current) => stepSketch(current, delta).id);
-    setProgress(0);
-    setSongDone(false);
-  }, []);
   const nameGrip = (id: GripId) => {
     const shown = id === gripId ? color : 'scale';
     return chordLabel(chordName(id, shown, keyCapo), chordQuality(id, shown), extensions);
   };
 
   useOverlayKeys({
-    ...Object.fromEntries(
-      STRING_PICKS.flatMap((pick) => {
-        const spec = GUITAR_STRINGS.find((string) => string.number === pick.string);
-        if (!spec) return [];
-        const handler = freshKey(() => playString(spec, 0.9));
-        return [
-          [pick.key, handler],
-          [pick.key.toUpperCase(), handler]
-        ];
-      })
-    ),
-    ...Object.fromEntries(
-      CHORD_GRIPS.flatMap((shape) => {
-        const handler = freshKey((event) => {
-          const id = shape.id === 'open' ? 'open' : gripForLetter(shape.key, keyCapo);
-          if (!id) return;
-          selectGrip(id, event.shiftKey ? 'high' : 'low', event.altKey ? 'alt' : 'scale');
-        });
-        return [
-          [shape.key, handler],
-          [shape.key.toUpperCase(), handler]
-        ];
-      })
-    ),
+    ...pickKeys(playString),
+    ...gripKeys(keyCapo, selectGrip),
     ' ': freshKey(() => strum('down')),
     v: freshKey(() => strum('up')),
     V: freshKey(() => strum('up')),
@@ -271,18 +243,11 @@ export default function GuitarStrings({ close, titleId, descriptionId }: Overlay
             />
           </div>
           <GuitarSettings
-            openLabel={copy.settingsLabel}
-            bassLabel={copy.bassNote}
-            bassHint={copy.bassNoteHint}
-            keyGroupLabel={copy.homeKey}
-            keyLabel={copy.homeKeyLabel}
-            bass={bassOnChord}
-            onBass={setBassOnChord}
+            copy={copy}
+            bass={hand.bassOnChord}
+            onBass={hand.setBassOnChord}
             homeKey={homeKey}
             onHomeKey={chooseKey}
-            extensionGroupLabel={copy.extensionGroup}
-            extensionHint={copy.extensionHint}
-            extensionLabel={copy.extensionLabel}
             extensions={extensions}
             onExtension={toggleExtension}
           />
@@ -313,26 +278,9 @@ export default function GuitarStrings({ close, titleId, descriptionId }: Overlay
         <div className="flex flex-col items-center gap-1.5">
           {PICK_ROWS.map((row) => (
             <div key={row[0]} className="flex justify-center gap-1.5">
-              {row.map((key) => {
-                const pick = pickForKey(key);
-                const spec = pick ? GUITAR_STRINGS.find((string) => string.number === pick.string) : undefined;
-                if (!spec) return null;
-                const fret = frets[spec.number - 1] ?? null;
-                const note = fret === null ? '×' : noteLabel(spec.frequency, fret);
-                const keyLabel = key.toUpperCase();
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => playString(spec, 0.9)}
-                    aria-label={fret === null ? copy.mutedStringLabel(keyLabel) : copy.stringLabel(note, keyLabel)}
-                    className={`${inkKeyClass} w-10 bg-[#fbfbf9] text-[#1a1a1a]`}
-                  >
-                    <span className="font-mono text-sm font-black">{keyLabel}</span>
-                    <span className="text-[9px] font-bold opacity-60">{note}</span>
-                  </button>
-                );
-              })}
+              {row.map((key) => (
+                <PickKey key={key} pickKey={key} frets={frets} copy={copy} onPick={(spec) => playString(spec, 0.9)} />
+              ))}
             </div>
           ))}
         </div>
@@ -344,8 +292,7 @@ export default function GuitarStrings({ close, titleId, descriptionId }: Overlay
             aria-label={copy.strumDownLabel}
             className={`${inkKeyClass} bg-[#fbfbf9] px-3 text-[#1a1a1a]`}
           >
-            <span className="font-black">{copy.strumDown}</span>
-            <span className="font-mono text-[9px] opacity-60">space</span>
+            <KeyFace label={copy.strumDown} hotkey="space" />
           </button>
           <button
             type="button"
@@ -353,28 +300,25 @@ export default function GuitarStrings({ close, titleId, descriptionId }: Overlay
             aria-label={copy.strumUpLabel}
             className={`${inkKeyClass} bg-[#fbfbf9] px-3 text-[#1a1a1a]`}
           >
-            <span className="font-black">{copy.strumUp}</span>
-            <span className="font-mono text-[9px] opacity-60">V</span>
+            <KeyFace label={copy.strumUp} hotkey="V" />
           </button>
           <button
             type="button"
             onClick={togglePalm}
             aria-pressed={palm}
             aria-label={copy.palmLabel(palm)}
-            className={`${inkKeyClass} px-3 ${palm ? 'bg-[#1a1a1a] text-[#fbfbf9]' : 'bg-[#fbfbf9] text-[#1a1a1a]'}`}
+            className={`${inkKeyClass} px-3 ${inkToggleClass(palm)}`}
           >
-            <span className="font-black">{copy.palm}</span>
-            <span className={`font-mono text-[9px] ${palm ? 'opacity-70' : 'opacity-60'}`}>X</span>
+            <KeyFace label={copy.palm} hotkey="X" pressed={palm} />
           </button>
           <button
             type="button"
             onClick={toggleShort}
             aria-pressed={shortStrum}
             aria-label={copy.shortLabel(shortStrum)}
-            className={`${inkKeyClass} px-3 ${shortStrum ? 'bg-[#1a1a1a] text-[#fbfbf9]' : 'bg-[#fbfbf9] text-[#1a1a1a]'}`}
+            className={`${inkKeyClass} px-3 ${inkToggleClass(shortStrum)}`}
           >
-            <span className="font-black">{copy.shortStrum}</span>
-            <span className={`font-mono text-[9px] ${shortStrum ? 'opacity-70' : 'opacity-60'}`}>S</span>
+            <KeyFace label={copy.shortStrum} hotkey="S" pressed={shortStrum} />
           </button>
           <button
             type="button"
@@ -382,8 +326,7 @@ export default function GuitarStrings({ close, titleId, descriptionId }: Overlay
             aria-label={copy.positionLabel(form ?? '')}
             className={`${inkKeyClass} bg-[#fbfbf9] px-3 text-[#1a1a1a]`}
           >
-            <span className="font-black">{form ?? copy.position}</span>
-            <span className="font-mono text-[9px] opacity-60">P</span>
+            <KeyFace label={form ?? copy.position} hotkey="P" />
           </button>
         </div>
 

@@ -28,7 +28,7 @@ const DANILO_HITS = { downAt: 3, refillDelay: 3, refillRate: 1 } as const;
 const EPSILON = 1e-9;
 
 /** How many shots an alien has fired `fight` seconds after it drew. */
-export const volley = (fight: number) =>
+export const shotsFired = (fight: number) =>
   fight < SHOOT_BACK.tell - EPSILON ? 0 : 1 + Math.floor((fight - SHOOT_BACK.tell) / SHOOT_BACK.gap + EPSILON);
 
 /**
@@ -81,7 +81,7 @@ export function stepFight(
       lookAt,
       fight
     },
-    fired: volley(fight) > volley(guard.fight)
+    fired: shotsFired(fight) > shotsFired(guard.fight)
   };
 }
 

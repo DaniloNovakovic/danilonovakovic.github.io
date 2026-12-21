@@ -659,31 +659,34 @@ export class RidgeScene extends Phaser.Scene {
 
   /** One docked panel at a time: the conversation box or a mini-game's chrome. */
   private syncSceneUiPanel(observation: RidgeObservation): void {
+    if (this.syncMiniGamePanel(observation)) return;
+    if (observation.mode === 'conversation' && observation.conversation) {
+      this.syncConversationPanel(observation.conversation, observation);
+      return;
+    }
+    if (this.lastPanelKey !== null) {
+      bridgeActions.clearSceneUiPanel(RIDGE_SCENE_ID);
+      this.lastPanelKey = null;
+    }
+  }
+
+  /** The running mini-game's chrome, if one is running; false when none is. */
+  private syncMiniGamePanel(observation: RidgeObservation): boolean {
     if (observation.mode === 'bridgeBuild' && observation.bridgeBuild) {
       this.syncBridgeBuilderPanel(observation.bridgeBuild);
-      return;
-    }
-    if (observation.mode === 'cickaDuel' && observation.cickaDuel) {
+    } else if (observation.mode === 'cickaDuel' && observation.cickaDuel) {
       this.syncCickaDuelPanel(observation.cickaDuel);
-      return;
-    }
-    if (observation.mode === 'concertGig' && observation.concertGig) {
+    } else if (observation.mode === 'concertGig' && observation.concertGig) {
       this.syncConcertGigPanel(observation.concertGig);
-      return;
-    }
-    if (observation.mode === 'bachataLesson' && observation.bachataLesson) {
+    } else if (observation.mode === 'bachataLesson' && observation.bachataLesson) {
       this.syncBachataPanel(observation.bachataLesson);
-      return;
+    } else {
+      return false;
     }
-    if (observation.mode !== 'conversation' || !observation.conversation) {
-      if (this.lastPanelKey !== null) {
-        bridgeActions.clearSceneUiPanel(RIDGE_SCENE_ID);
-        this.lastPanelKey = null;
-      }
-      return;
-    }
+    return true;
+  }
 
-    const c = observation.conversation;
+  private syncConversationPanel(c: NonNullable<RidgeObservation['conversation']>, observation: RidgeObservation): void {
     const key = `talk:${c.id}:${c.lineIndex}:${c.awaitingChoice}:${c.choices?.map((choice) => choice.id).join(',') ?? ''}`;
     if (key === this.lastPanelKey) return;
     this.lastPanelKey = key;

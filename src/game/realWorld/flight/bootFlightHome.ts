@@ -48,7 +48,7 @@ import {
   lostTo,
   saucerLightOn,
   saucerLightOut,
-  starField,
+  flightStarField,
   STARS,
   sweepDrone
 } from './flightMeshes';
@@ -190,7 +190,7 @@ export function bootFlightHome(
   const pods = Array.from({ length: FLIGHT_HOME.pods.count }, () => flyingPod(kit));
   const projectiles = createFlightProjectiles(FLIGHT_HOME, toon, TILT, reducedMotion);
   const telegraphs = createFlightTelegraphs(FLIGHT_HOME, SHOOTER_HEIGHT, TILT, reducedMotion);
-  const stars = starField();
+  const stars = flightStarField();
   const playfield = new Group();
   playfield.add(ship, stars, projectiles.root, telegraphs.root, ...pods);
   for (const drone of drones) playfield.add(drone.root);

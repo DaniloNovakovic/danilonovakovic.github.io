@@ -72,6 +72,13 @@ export function useSceneControlMatPointerBridge({
     [flushPendingMove]
   );
 
+  const forgetActivePointer = useCallback(() => {
+    activePointerIdRef.current = null;
+    activePointerTargetRef.current = null;
+    lastPointerEventRef.current = null;
+    dispatchPointerVisual({ type: 'clear' });
+  }, []);
+
   const dispatchActivePointerCancel = useCallback(() => {
     const pointerId = activePointerIdRef.current;
     if (pointerId === null) return;
@@ -81,11 +88,8 @@ export function useSceneControlMatPointerBridge({
       dispatchPointer('cancel', event);
     }
     releasePointerCapture(activePointerTargetRef.current, pointerId);
-    activePointerIdRef.current = null;
-    activePointerTargetRef.current = null;
-    lastPointerEventRef.current = null;
-    dispatchPointerVisual({ type: 'clear' });
-  }, [cancelPendingMove, dispatchPointer]);
+    forgetActivePointer();
+  }, [cancelPendingMove, dispatchPointer, forgetActivePointer]);
 
   useEffect(() => {
     if (disabled) {
@@ -150,39 +154,22 @@ export function useSceneControlMatPointerBridge({
     [disabled, readControlMatPoint, scheduleMove, showPointerVisual]
   );
 
-  const onPointerUp = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
+  const endPointer = useCallback(
+    (kind: 'up' | 'cancel', event: PointerEvent<HTMLElement>) => {
       if (activePointerIdRef.current !== event.pointerId) return;
       const eventSnapshot = readPointerEventSnapshot(event);
       cancelPendingMove();
       if (!disabled) {
-        dispatchPointer('up', eventSnapshot);
+        dispatchPointer(kind, eventSnapshot);
       }
-      activePointerIdRef.current = null;
-      activePointerTargetRef.current = null;
-      lastPointerEventRef.current = null;
-      dispatchPointerVisual({ type: 'clear' });
+      forgetActivePointer();
       releasePointerCapture(event.currentTarget, event.pointerId);
     },
-    [cancelPendingMove, disabled, dispatchPointer]
+    [cancelPendingMove, disabled, dispatchPointer, forgetActivePointer]
   );
 
-  const onPointerCancel = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      if (activePointerIdRef.current !== event.pointerId) return;
-      const eventSnapshot = readPointerEventSnapshot(event);
-      cancelPendingMove();
-      if (!disabled) {
-        dispatchPointer('cancel', eventSnapshot);
-      }
-      activePointerIdRef.current = null;
-      activePointerTargetRef.current = null;
-      lastPointerEventRef.current = null;
-      dispatchPointerVisual({ type: 'clear' });
-      releasePointerCapture(event.currentTarget, event.pointerId);
-    },
-    [cancelPendingMove, disabled, dispatchPointer]
-  );
+  const onPointerUp = useCallback((event: PointerEvent<HTMLElement>) => endPointer('up', event), [endPointer]);
+  const onPointerCancel = useCallback((event: PointerEvent<HTMLElement>) => endPointer('cancel', event), [endPointer]);
 
   return {
     onPointerCancel,

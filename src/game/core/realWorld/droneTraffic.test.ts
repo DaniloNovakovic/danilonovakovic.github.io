@@ -184,37 +184,54 @@ function simulate(firstDock: number, delays: readonly number[], seconds: number,
   let sleepingFor = 0;
   let sent = 0;
   let still = 0;
-  const doors = autoDoorsOf(SHIP_DECK.walls);
   for (let t = 0; t < seconds; t += dt) {
     const before = escape;
     escape = stepEscape(QUIET, escape, null, dt);
-    if (before.errand && !escape.errand) run.errands++;
-    if (before.drone?.givingWay === null && escape.drone?.givingWay === 0) run.gaveWay.first++;
-    if (escape.errand && before.errand?.givingWay === null && escape.errand.givingWay === 0) run.gaveWay.second++;
+    countHandOffs(run, before, escape);
     // Home and asleep (or not yet sent): woken again after the next delay.
     sleepingFor = escape.errand || !escape.doorOpen ? 0 : sleepingFor + dt;
     if (!escape.errand && escape.doorOpen && sleepingFor >= delays[sent % delays.length]) {
       escape = wakeDrone(QUIET, escape, 1 - firstDock);
       sent++;
     }
-    const [a, b] = bodiesOnDeck(escape);
-    // The second upstairs, the first has the deck to itself.
-    if (b) run.closest = Math.min(run.closest, Math.hypot(a.x - b.x, a.z - b.z));
-    const place = placeOf(escape);
-    if (place && run.places[run.places.length - 1] !== place) run.places.push(place);
-    still = place === 'breakRoom' && !escape.drone!.patrol.moving ? still + dt : 0;
-    run.restInBreakRoom = Math.max(run.restInBreakRoom, still);
-    const openers = doorOpenersOn('deck', escape, UPSTAIRS);
-    for (const body of [escape.drone!.patrol, ...(escape.errand?.floor === 'deck' ? [escape.errand.patrol] : [])]) {
-      const shut = doors.find(
-        (door) => Math.hypot(body.x - door.x, body.z - door.z) < 1.5 + DRONE_RADIUS && !autoDoorOpen(door, openers)
-      );
-      if (shut) run.doorShutOn ??= `sliding door at ${shut.x}, ${shut.z}`;
-      if (!escape.doorOpen && cellAt(SHIP_DECK.walls, body.x - DRONE_RADIUS, body.z) === 'S')
-        run.doorShutOn ??= 'the service door';
-    }
+    still = notePlaces(run, escape, still, dt);
+    noteShutDoors(run, escape);
   }
   return run;
+}
+
+/** An errand finished, and either drone starting to give way. */
+function countHandOffs(run: Run, before: Escape, escape: Escape) {
+  if (before.errand && !escape.errand) run.errands++;
+  if (before.drone?.givingWay === null && escape.drone?.givingWay === 0) run.gaveWay.first++;
+  if (escape.errand && before.errand?.givingWay === null && escape.errand.givingWay === 0) run.gaveWay.second++;
+}
+
+/** How close the two came, where the first went, and how long it has sat still in the break room (returned). */
+function notePlaces(run: Run, escape: Escape, still: number, dt: number): number {
+  const [a, b] = bodiesOnDeck(escape);
+  // The second upstairs, the first has the deck to itself.
+  if (b) run.closest = Math.min(run.closest, Math.hypot(a.x - b.x, a.z - b.z));
+  const place = placeOf(escape);
+  if (place && run.places[run.places.length - 1] !== place) run.places.push(place);
+  const stillFor = place === 'breakRoom' && !escape.drone!.patrol.moving ? still + dt : 0;
+  run.restInBreakRoom = Math.max(run.restInBreakRoom, stillFor);
+  return stillFor;
+}
+
+const DECK_DOORS = autoDoorsOf(SHIP_DECK.walls);
+
+/** The first door (sliding, then the service door) found shut on a drone on the deck. */
+function noteShutDoors(run: Run, escape: Escape) {
+  const openers = doorOpenersOn('deck', escape, UPSTAIRS);
+  for (const body of [escape.drone!.patrol, ...(escape.errand?.floor === 'deck' ? [escape.errand.patrol] : [])]) {
+    const shut = DECK_DOORS.find(
+      (door) => Math.hypot(body.x - door.x, body.z - door.z) < 1.5 + DRONE_RADIUS && !autoDoorOpen(door, openers)
+    );
+    if (shut) run.doorShutOn ??= `sliding door at ${shut.x}, ${shut.z}`;
+    if (!escape.doorOpen && cellAt(SHIP_DECK.walls, body.x - DRONE_RADIUS, body.z) === 'S')
+      run.doorShutOn ??= 'the service door';
+  }
 }
 
 describe('the two drones over a long run (#255)', () => {

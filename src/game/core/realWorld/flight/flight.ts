@@ -105,7 +105,7 @@ export interface Bubble {
 export type FlightPhase = 'flying' | 'downed' | 'results' | 'cleared';
 
 /** Where Try again starts (#280): the wave (a stage's first), with the score and weapons he had then. */
-export interface Checkpoint {
+export interface FlightCheckpoint {
   wave: number;
   score: number;
   arsenal: Arsenal;
@@ -134,7 +134,7 @@ export interface Flight {
   /** His weapons (#278): which he has, at what level, which is in his hands, and any drifting down. */
   arsenal: Arsenal;
   /** Where Try again goes back to (#280). */
-  checkpoint: Checkpoint;
+  checkpoint: FlightCheckpoint;
   /** The stage so far, for its results card (#280). */
   stats: StageStats;
   /** The blaster's heat, 0..1 (#276): fired from the fire button, it heats; full, it locks out. */
@@ -532,7 +532,7 @@ export function stepFlight(base: FlightPlan, flight: Flight, input: FlightInput,
 function flyOn(base: FlightPlan, flight: Flight, input: FlightInput, dt: number): FlightStep {
   // The wave's enemies as its tuning has them (#280).
   const plan = waveIn(base, flight.wave);
-  const { field, sweep, formation, most } = plan;
+  const { sweep, formation } = plan;
   const events: FlightEvent[] = [];
   const t = flight.t + dt;
   const ship = steer(plan, flight.ship, input, dt);
@@ -646,22 +646,15 @@ function flyOn(base: FlightPlan, flight: Flight, input: FlightInput, dt: number)
   const trigger = pullTrigger(plan, flight, { input, dt, ship, arsenal: held, shots, effects, events });
   const { reload, heat, locked } = trigger;
 
-  // Bubbles drift off the field and are gone; never more than the view draws (the oldest goes first).
-  const drifting = bubbles.filter((bubble) => {
-    const at = bubbleSeenAt(plan, later, bubble);
-    return Math.abs(at.x) < field.width / 2 + plan.bubble.gone && at.y < field.depth + plan.bubble.gone;
+  const drifting = driftBubbles(plan, later, bubbles);
+  const { missed, hits } = landHits(plan, {
+    graced,
+    ship,
+    incoming: effects.incoming,
+    touched: hazard.touched,
+    struck: swept.beamed + big.rams + mother.hits,
+    events
   });
-  while (drifting.length > most.bubbles) drifting.shift();
-
-  // Enemy shots that reach the ship hurt, and are gone: one hit a frame at most, and none in a hit's grace (they fly on through).
-  const reaches = (p: Projectile) => near(p, ship, plan.ship.radius + plan.projectiles[p.kind].radius);
-  const missed = graced ? effects.incoming : effects.incoming.filter((p) => !reaches(p));
-  const bumped = hazard.touched ? 1 : 0;
-  if (hazard.touched && !graced) events.push({ type: 'bumped', at: hazard.touched });
-  const hits = graced
-    ? 0
-    : Math.min(1, effects.incoming.length - missed.length + swept.beamed + big.rams + mother.hits + bumped);
-  if (hits) events.push({ type: 'hit' });
   const hurt = stepHurt(flight.hurt, hits, dt, effects.healing);
   const arsenal = stepArsenal(plan, trigger.arsenal, {
     offer: stagePlanOf(plan, flight.wave).weapon,
@@ -703,6 +696,42 @@ function flyOn(base: FlightPlan, flight: Flight, input: FlightInput, dt: number)
     return { flight: { ...next, phase: 'downed' }, events };
   }
   return { flight: afterTheWave(base, next, events), events };
+}
+
+/** Bubbles drift off the field and are gone; never more than the view draws (the oldest goes first). */
+function driftBubbles(plan: FlightPlan, flight: Flight, bubbles: readonly Bubble[]): Bubble[] {
+  const { field, bubble: drift, most } = plan;
+  const drifting = bubbles.filter((bubble) => {
+    const at = bubbleSeenAt(plan, flight, bubble);
+    return Math.abs(at.x) < field.width / 2 + drift.gone && at.y < field.depth + drift.gone;
+  });
+  while (drifting.length > most.bubbles) drifting.shift();
+  return drifting;
+}
+
+/**
+ * Enemy shots that reach the ship hurt, and are gone; so do a wreck it touched and whatever else
+ * `struck` it (beams, rams, the mothership). One hit a frame at most, and none in a hit's grace
+ * (shots fly on through). `missed`: the enemy shots still flying.
+ */
+function landHits(
+  plan: FlightPlan,
+  frame: {
+    graced: boolean;
+    ship: Vec;
+    incoming: Projectile[];
+    touched: Vec | null;
+    struck: number;
+    events: FlightEvent[];
+  }
+): { missed: Projectile[]; hits: number } {
+  const { graced, ship, incoming, touched, events } = frame;
+  if (touched && !graced) events.push({ type: 'bumped', at: touched });
+  if (graced) return { missed: incoming, hits: 0 };
+  const missed = incoming.filter((p) => !near(p, ship, plan.ship.radius + plan.projectiles[p.kind].radius));
+  const hits = Math.min(1, incoming.length - missed.length + frame.struck + (touched ? 1 : 0));
+  if (hits) events.push({ type: 'hit' });
+  return { missed, hits };
 }
 
 /** Whether everything of `flight`'s wave is gone: knocked out, popped, or out; the mothership turned away. */
