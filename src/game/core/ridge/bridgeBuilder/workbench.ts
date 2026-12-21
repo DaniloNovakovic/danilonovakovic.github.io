@@ -125,6 +125,7 @@ export class BridgeWorkbench {
   }
 
   /** Rotates which phrasing of a remark is shown, so retries don't repeat verbatim. */
+  // fallow-ignore-next-line unused-class-member -- read by observe.ts through BridgeWorkbench | null
   get tipVariant(): number {
     return Math.max(0, this.attempts - 1);
   }

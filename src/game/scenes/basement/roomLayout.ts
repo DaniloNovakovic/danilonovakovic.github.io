@@ -56,9 +56,9 @@ function spotToInteractable(
   };
 }
 
-export const BASEMENT_EXIT = spotToInteractable('exit', 'exit');
-export const BASEMENT_COMPUTER = spotToInteractable('computer', 'computer');
-export const GLASSES_PICKUP = spotToInteractable('glasses', 'pickup');
+const BASEMENT_EXIT = spotToInteractable('exit', 'exit');
+const BASEMENT_COMPUTER = spotToInteractable('computer', 'computer');
+const GLASSES_PICKUP = spotToInteractable('glasses', 'pickup');
 
 export const BASEMENT_ROOM_INTERACTABLES = [
   BASEMENT_COMPUTER,

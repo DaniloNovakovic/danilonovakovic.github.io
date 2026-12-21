@@ -37,10 +37,6 @@ export class SceneLifecycleEventQueue {
     }
   }
 
-  clear(): void {
-    this.pending.length = 0;
-  }
-
   get size(): number {
     return this.pending.length;
   }

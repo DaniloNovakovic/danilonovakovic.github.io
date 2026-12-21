@@ -9,17 +9,9 @@ export {
   ControlMat,
   ControlMatDragIndicator,
   reduceControlMatDragIndicator,
-  NotebookMenuSheet,
-  NotebookHeaderChrome,
   NotebookPageFrame,
-  NotebookScrapNote,
   NotebookShellStage,
-  NotebookSpread,
-  SceneChoiceCard,
-  SceneChoiceGrid,
-  SceneHintSlip,
-  ScenePanelSheet,
-  SceneStatusSlip
+  SceneHintSlip
 } from './NotebookShell';
 export type {
   ControlMatDragIndicatorAction,

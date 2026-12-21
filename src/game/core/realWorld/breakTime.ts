@@ -20,7 +20,7 @@ export interface BreakTimePlan {
 }
 
 /** One alien's break: the way there (`going`) or back, as a round of its own, and where it left its round. */
-export interface Errand {
+export interface BreakErrand {
   phase: 'going' | 'back';
   plan: GuardPlan;
   resume: Patrol;
@@ -30,7 +30,7 @@ export interface BreakTime {
   /** Seconds to the chime; at or under 0, they're on their way back. */
   left: number;
   /** Each alien's errand, in `guards` order; null once it's back on its round. */
-  errands: readonly (Errand | null)[];
+  errands: readonly (BreakErrand | null)[];
 }
 
 /** Called to the break room (and back), they hurry a little. */
@@ -70,7 +70,7 @@ export function callBreak(
   breakTime: BreakTimePlan,
   doorsOpen: boolean
 ): { guards: Guard[]; breakTime: BreakTime } {
-  const errands: (Errand | null)[] = [];
+  const errands: (BreakErrand | null)[] = [];
   const called = guards.map((guard, i) => {
     const spot = breakTime.spots[i];
     if (!spot || isOutOfIt(guard)) {

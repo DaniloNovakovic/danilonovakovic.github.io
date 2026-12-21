@@ -1,7 +1,7 @@
 import { Group, type Object3D } from 'three';
 import {
   chunksSeen,
-  sightOf,
+  nebulaSightOf,
   spaceOf,
   type Flight,
   type FlightPlan,
@@ -181,7 +181,7 @@ export function createFlightSpace(plan: FlightPlan, toon: Toon, reducedMotion: b
         if (on) place[name](t);
       }
       // The nebula clears for the end: nothing between Danilo and home.
-      const inNebula = sightOf(plan, flight.wave) !== null && !cleared;
+      const inNebula = nebulaSightOf(plan, flight.wave) !== null && !cleared;
       wispLayer.visible = inNebula;
       if (veil) veil.visible = inNebula;
       if (inNebula)

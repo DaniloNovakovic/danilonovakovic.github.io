@@ -105,7 +105,7 @@ export interface Bubble {
 export type FlightPhase = 'flying' | 'downed' | 'results' | 'cleared';
 
 /** Where Try again starts (#280): the wave (a stage's first), with the score and weapons he had then. */
-export interface Checkpoint {
+export interface FlightCheckpoint {
   wave: number;
   score: number;
   arsenal: Arsenal;
@@ -134,7 +134,7 @@ export interface Flight {
   /** His weapons (#278): which he has, at what level, which is in his hands, and any drifting down. */
   arsenal: Arsenal;
   /** Where Try again goes back to (#280). */
-  checkpoint: Checkpoint;
+  checkpoint: FlightCheckpoint;
   /** The stage so far, for its results card (#280). */
   stats: StageStats;
   /** The blaster's heat, 0..1 (#276): fired from the fire button, it heats; full, it locks out. */

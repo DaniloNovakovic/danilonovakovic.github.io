@@ -11,7 +11,7 @@ export {
   stepFlight,
   tryAgain,
   type Bubble,
-  type Checkpoint,
+  type FlightCheckpoint,
   type Flight,
   type FlightEvent,
   type FlightInput,
@@ -85,6 +85,6 @@ export {
   type StageStats
 } from './stages';
 export { beamSeenAt, coneSeenAt, searchlightSeenAt, type Searchlight } from './searchlight';
-export { chunksSeen, sightOf, spaceOf, type ChunkSeen, type HazardEvent } from './space';
+export { chunksSeen, nebulaSightOf, spaceOf, type ChunkSeen, type HazardEvent } from './space';
 // Getting hit is OB4's meter.
 export { hurtLevel, type Hurt } from '../shootBack';

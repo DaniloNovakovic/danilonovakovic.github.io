@@ -487,16 +487,9 @@ export class PotassiumSlipScene extends Phaser.Scene {
 
   private registerInput(): void {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.session.gameState === 'UPGRADE') {
-        this.handleUpgradeChoicePointer(pointer);
-        return;
-      }
+      // Upgrade and terminal choices are React scene-UI panels; they arrive via consumeSceneUiAction.
       if (this.session.gameState === 'START') {
         this.startGame();
-        return;
-      }
-      if (this.session.gameState === 'WON' || this.session.gameState === 'GAME_OVER') {
-        this.handleTerminalPointer(pointer);
         return;
       }
       if (this.session.gameState !== 'PLAYING') return;
@@ -1216,14 +1209,7 @@ export class PotassiumSlipScene extends Phaser.Scene {
     });
   }
 
-  private handleUpgradeChoicePointer(pointer: Phaser.Input.Pointer): void {
-    const choice = this.potassiumRenderer.getUpgradeChoiceAt(pointer.x, pointer.y);
-    if (!choice) return;
-    this.applySessionResult(resolvePotassiumDraftChoice(this.session, choice));
-  }
-
   private clearUpgradeChoiceOverlay(): void {
-    this.potassiumRenderer.clearUpgradeChoices();
     bridgeActions.clearSceneUiPanel(POTASSIUM_SCENE_ID);
   }
 
@@ -1279,14 +1265,7 @@ export class PotassiumSlipScene extends Phaser.Scene {
     });
   }
 
-  private handleTerminalPointer(pointer: Phaser.Input.Pointer): void {
-    const action = this.potassiumRenderer.getTerminalActionAt(pointer.x, pointer.y);
-    if (!action) return;
-    this.applySessionResult(resolvePotassiumTerminalAction(this.session, action));
-  }
-
   private clearTerminalOverlay(): void {
-    this.potassiumRenderer.clearTerminal();
     this.pendingTerminalView = undefined;
     bridgeActions.clearSceneUiPanel(POTASSIUM_SCENE_ID);
   }

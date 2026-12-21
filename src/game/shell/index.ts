@@ -1,1 +1,1 @@
-export { default, default as InteractiveApp } from './InteractiveApp';
+export { default } from './InteractiveApp';

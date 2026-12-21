@@ -367,13 +367,3 @@ export function drawSunOrMoon(
     );
   }
 }
-
-export function drawPaperBacking(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
-  g.fillStyle(PAPER_WARM, 0.9);
-  g.fillRect(x - w * 0.5, y - h, w, h);
-  g.lineStyle(2, INK, 0.55);
-  g.strokeRect(x - w * 0.5, y - h, w, h);
-  g.lineStyle(2, INK, 0.25);
-  g.lineBetween(x - w * 0.5 + 4, y, x + w * 0.5 + 4, y);
-  g.lineBetween(x + w * 0.5, y - h + 4, x + w * 0.5 + 4, y);
-}

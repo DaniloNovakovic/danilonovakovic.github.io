@@ -16,7 +16,7 @@ export const CICKA_DODGE_HOP = 16;
  * that evades a real paw recovers the moment it lands, so quick chains stay
  * fair while feints and mashing leave you exposed.
  */
-export const CICKA_DODGE_LOCKOUT = 40;
+const CICKA_DODGE_LOCKOUT = 40;
 /** Dodges this close to the strike count as perfect. */
 const CICKA_PERFECT_FRAMES = 4;
 export const CICKA_DUEL_HEARTS = 3;

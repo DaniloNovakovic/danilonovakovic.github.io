@@ -3,7 +3,7 @@ import { nextStage, SHIP_SKIPPED, startFlight, stepFlight, tryAgain, type Flight
 import { FLIGHT_HOME, type ChunksPlan, type FlightPlan, type Vec } from './flightPlan';
 import { holdFire } from './patterns';
 import { launch } from './projectiles';
-import { chunkAt, chunksOf, chunksSeen, dimAt, hazardOf, sightOf, spaceOf, stepHazard } from './space';
+import { chunkAt, chunksOf, chunksSeen, dimAt, hazardOf, nebulaSightOf, spaceOf, stepHazard } from './space';
 import { firstWave, runOf, stageStart, waveIn } from './stages';
 import { DT, STILL } from './testPilot';
 
@@ -211,13 +211,13 @@ describe('the light nebula (#275)', () => {
   });
 
   it('dims Danilo’s view past where he sees clearly, never hides it, and never his band', () => {
-    const sight = sightOf(FLIGHT_HOME, ESCORTS)!;
+    const sight = nebulaSightOf(FLIGHT_HOME, ESCORTS)!;
     expect(sight.dim).toBeLessThanOrEqual(0.5);
     expect(sight.clear).toBeGreaterThan(FLIGHT_HOME.ship.band.y1 + 4);
     expect(dimAt(FLIGHT_HOME, ESCORTS, FLIGHT_HOME.ship.band.y1)).toBe(0);
     expect(dimAt(FLIGHT_HOME, ESCORTS, FLIGHT_HOME.field.depth)).toBeCloseTo(sight.dim);
     expect(dimAt(FLIGHT_HOME, ESCORTS, 100)).toBeCloseTo(sight.dim);
-    expect(sightOf(FLIGHT_HOME, WRECKS)).toBeNull();
+    expect(nebulaSightOf(FLIGHT_HOME, WRECKS)).toBeNull();
     expect(dimAt(FLIGHT_HOME, WRECKS, FLIGHT_HOME.field.depth)).toBe(0);
   });
 });

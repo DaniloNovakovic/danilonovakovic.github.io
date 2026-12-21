@@ -23,7 +23,7 @@ export const BASEMENT_BREACH_X = 975;
 /** Where the player lands through the breach: the right end of the den, facing left. */
 export const BASEMENT_BREACH_ENTRY = { x: BASEMENT_WALK_BOUNDS.maxX, y: BASEMENT_FLOOR_Y - 50 } as const;
 /** Starting this close to the breach means the page just broke in (the scene plays the arrival). */
-export const BASEMENT_BREACH_ARRIVAL_RADIUS = 12;
+const BASEMENT_BREACH_ARRIVAL_RADIUS = 12;
 
 export function isBasementBreachArrival(x: number): boolean {
   return Math.abs(x - BASEMENT_BREACH_ENTRY.x) <= BASEMENT_BREACH_ARRIVAL_RADIUS;

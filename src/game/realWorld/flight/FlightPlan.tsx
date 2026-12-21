@@ -4,7 +4,7 @@ import {
   isDark,
   chunksSeen,
   runOf,
-  sightOf,
+  nebulaSightOf,
   waveOf,
   beamSeenAt,
   bubbleSeenAt,
@@ -94,7 +94,7 @@ function waveAt(plan: Plan, kind: WaveName, stage: number) {
  * or the nebula's line, past which Danilo sees less well.
  */
 function Hazard({ plan, flight, sx, sy }: LayerProps) {
-  const sight = sightOf(plan, flight.wave);
+  const sight = nebulaSightOf(plan, flight.wave);
   return (
     <>
       {sight && (

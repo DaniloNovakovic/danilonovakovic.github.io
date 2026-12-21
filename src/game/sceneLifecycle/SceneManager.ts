@@ -68,12 +68,6 @@ export class SceneManager {
     }
   }
 
-  captureResume(contextId: ContextId): ResumeSnapshot | null {
-    const context = this.contexts.get(contextId);
-    if (!context) return null;
-    return this.captureResumeBySceneKey(context.sceneKey);
-  }
-
   applyPause(scope: 'engine' | 'ui' | 'all', paused: boolean): void {
     if (scope === 'ui') return;
     this.adapter.setPauseOnActiveScenes(paused);

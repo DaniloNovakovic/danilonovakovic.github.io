@@ -624,7 +624,7 @@ function asterisk() {
 }
 
 /** The star field: the specks, with the asterisks as their child (scroll both). */
-export function starField() {
+export function flightStarField() {
   const points = (geometry: BufferGeometry, size: number, map?: CanvasTexture) =>
     noInk(
       new Points(
