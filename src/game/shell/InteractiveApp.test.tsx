@@ -874,6 +874,21 @@ describe('InteractiveApp', () => {
       expect(bridgeStore.getState().screenDamage).toEqual({ smashes: 0, cardCracks: [], cracks: [] });
     });
 
+    it('keeps the touch fight buttons outside the game frame, and they still swing and parry', () => {
+      render(<InteractiveApp onSwitchToStatic={vi.fn()} />);
+      expect(screen.queryByTestId('scene-ui-touch-controls')).toBeNull();
+      act(() => bridgeActions.setSceneUiPanel(OVERWORLD_SCENE_ID, 'streetFight', { phase: 'chick' }));
+
+      const controls = screen.getByTestId('scene-ui-touch-controls');
+      expect(screen.getByTestId('interactive-game-shell').contains(controls)).toBe(false);
+      fireEvent.pointerDown(within(controls).getByRole('button', { name: /swing the hammer/i }));
+      fireEvent.pointerDown(within(controls).getByRole('button', { name: /parry/i }));
+      expect(bridgeStore.getState().sceneUi.actions.map((a) => a.action)).toEqual([
+        'streetFightSwing',
+        'streetFightParry'
+      ]);
+    });
+
     it('turns a click anywhere on the page into a smash once the hammer is on the screen, never on a control', () => {
       const destroyer = {
         hits: 9,
@@ -900,7 +915,8 @@ describe('InteractiveApp', () => {
 
       const before = bridgeStore.getState().sceneUi.actions.length;
       fireEvent.pointerDown(screen.getByRole('button', { name: /open dev scene switcher/i }));
-      fireEvent.pointerDown(screen.getByRole('button', { name: /swing the hammer/i }));
+      const touchControls = within(screen.getByTestId('scene-ui-touch-controls'));
+      fireEvent.pointerDown(touchControls.getByRole('button', { name: /swing the hammer/i }));
       expect(
         bridgeStore
           .getState()
