@@ -18,7 +18,7 @@ const DESTROYER_CURSOR_CLASS = 'screen-destroyer-active';
 
 /**
  * Out of Bounds street fight (#163): what's going on, and big Swing and Parry
- * buttons for touch. `F` swings and `R` parries on a keyboard (the scene reads
+ * buttons (off the frame on touch screens: {@link StreetFightTouchControls}). `F` swings and `R` parries on a keyboard (the scene reads
  * them). Nothing here moves or flashes; the fight lives in the scene. It never
  * gives away that the street can be hit: that is for the player to find.
  *
@@ -31,8 +31,6 @@ export function StreetFightPanel({ params, dispatchAction }: SceneUiSurfaceProps
   const smashing = Boolean(view?.onTheScreen && view.destroyer && !view.destroyer.blackout);
   usePageSmash(smashing, dispatchAction);
   if (!view) return null;
-  const swing = () => dispatchAction('streetFightSwing');
-  const parry = () => dispatchAction('streetFightParry');
 
   return (
     <div className="absolute inset-0 flex flex-col justify-between p-2 sm:p-3 short:p-1.5">
@@ -53,11 +51,41 @@ export function StreetFightPanel({ params, dispatchAction }: SceneUiSurfaceProps
         )}
       </div>
 
-      <div className="flex items-end justify-end gap-2 sm:gap-3">
-        <FightButton label="Parry" hint="R" aria="Parry: bat eggs back, block swipes" tone="paper" onPress={parry} />
-        <FightButton label="Swing" hint="F" aria="Swing the hammer" tone="ink" onPress={swing} />
+      <div className="hidden items-end justify-end gap-3 md:pointer-fine:flex">
+        <FightButtons dispatchAction={dispatchAction} />
       </div>
     </div>
+  );
+}
+
+/** The same two buttons for touch, which the shell keeps clear of the fight: side by side, or stacked in a sideways phone's margin. */
+export function StreetFightTouchControls({ params, dispatchAction }: SceneUiSurfaceProps) {
+  if (!readParams(params)) return null;
+  return (
+    <div className="flex justify-center gap-4 pb-1 short:flex-col short:gap-3">
+      <FightButtons dispatchAction={dispatchAction} />
+    </div>
+  );
+}
+
+function FightButtons({ dispatchAction }: Pick<SceneUiSurfaceProps, 'dispatchAction'>) {
+  return (
+    <>
+      <FightButton
+        label="Parry"
+        hint="R"
+        aria="Parry: bat eggs back, block swipes"
+        tone="paper"
+        onPress={() => dispatchAction('streetFightParry')}
+      />
+      <FightButton
+        label="Swing"
+        hint="F"
+        aria="Swing the hammer"
+        tone="ink"
+        onPress={() => dispatchAction('streetFightSwing')}
+      />
+    </>
   );
 }
 

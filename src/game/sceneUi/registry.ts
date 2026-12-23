@@ -35,6 +35,12 @@ export interface SceneUiSurfaceDefinition {
    * screen while this surface is up (e.g. a drawing table that needs room).
    */
   expandsGameFrame?: boolean;
+  /**
+   * Buttons a touch player presses during play. On touch screens the shell puts
+   * them outside the game frame, where they can't cover the action; the surface
+   * itself may still draw its own for a mouse (`md:pointer-fine`).
+   */
+  touchControls?: SceneUiSurfaceComponent;
 }
 
 const SCENE_UI_DEFINITIONS: readonly SceneUiSurfaceDefinition[] = [

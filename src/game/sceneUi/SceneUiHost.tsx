@@ -7,6 +7,30 @@ interface SceneUiHostProps {
   placement: 'status' | 'panel';
 }
 
+/**
+ * The panel's touch buttons, off the game frame: a row of the shell's grid under
+ * it, or the right-hand margin on a short (sideways) phone, which has no height
+ * to spare. With no such buttons, or a mouse on a wide screen, the row isn't there.
+ */
+export function SceneUiTouchControls() {
+  const { panel } = useBridgeState().sceneUi;
+  const Controls = panel && getSceneUiSurfaceDefinition(panel.id).touchControls;
+  if (!Controls) return null;
+
+  return (
+    <div
+      data-testid="scene-ui-touch-controls"
+      className="pointer-events-none relative z-30 col-start-2 row-start-3 min-w-0 short:fixed short:bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] short:right-[max(0.75rem,env(safe-area-inset-right,0px))] md:pointer-fine:hidden"
+    >
+      <Controls
+        ownerSceneId={panel.ownerSceneId}
+        params={panel.params}
+        dispatchAction={(action, params) => bridgeActions.dispatchSceneUiAction(panel.ownerSceneId, action, params)}
+      />
+    </div>
+  );
+}
+
 export function SceneUiHost({ placement }: SceneUiHostProps) {
   const { sceneUi } = useBridgeState();
   const request = placement === 'status' ? sceneUi.status : sceneUi.panel;

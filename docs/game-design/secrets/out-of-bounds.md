@@ -198,8 +198,10 @@ As built (#163, steps 2–3):
   now keeps the last facing when idle, in every scene); **Parry** (`R`) raises
   a ~0.28 s guard (an ink arc in front of him, hammer held across), ~0.65 s
   apart. A swing flattens **everything** in reach at once, so a pack can go
-  down in one hit. Docked **Swing** and **Parry** touch buttons (`streetFight` scene
-  panel, which also says what's going on). Whiffs
+  down in one hit. **Swing** and **Parry** buttons come with the `streetFight` scene
+  panel, which also says what's going on. On touch screens they sit off the frame so
+  thumbs never cover the fight: in a row under it, or stacked in the right margin on
+  a sideways phone. With a mouse on a wide screen they stay docked in the corner. Whiffs
   are free. Stepped swing, no easing.
 - **The horde is endless** (reworked 2026-11-28, Danilo's direction: the
   screen cracking on every enemy hit got annoying on replays). After the

@@ -9,7 +9,7 @@ import { bridgeActions, type ScreenCrack } from '@/game/bridge/store';
 import { isSimulationBroken } from '@/game/core/console';
 import { DEV_SWITCHER_OVERLAY_ID } from '@/game/overlays/overlayIds';
 import { OverlayHost } from '@/game/overlays/OverlayHost';
-import { SceneUiHost } from '@/game/sceneUi/SceneUiHost';
+import { SceneUiHost, SceneUiTouchControls } from '@/game/sceneUi/SceneUiHost';
 import { Button, Card, Panel } from '@/shared/ui';
 import type { InteractiveAppShellState } from './useInteractiveAppShell';
 import { shellDamage } from './screenDestroyerShell';
@@ -142,6 +142,8 @@ export function InteractiveAppDefaultShell({ shell, onSwitchToStatic }: Interact
       </main>
 
       {showFooter && <ShellFooter showSceneUiStatus={shouldShowSceneUiStatus} hint={sceneHintText} />}
+
+      <SceneUiTouchControls />
 
       <OverlayHost />
 
