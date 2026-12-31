@@ -90,6 +90,9 @@ prefer GitHub Issues.
   Reference Trail Card, Manual Page, mobile readability, and reward-state spec.
 - **[Sketchbook Ridge M3 Audio Pack](./ridge/reference/m3-audio-pack.md)**:
   Reference Ridge, Cicka, optional mini-game, and timing-cue audio direction.
+- **[Danilo's Game Taste](../research/summaries/game-inspirations/danilo-game-taste.md)**:
+  Background on the games Danilo loves and dislikes, for pitching ideas. It does
+  not override active design docs.
 
 ## Document Status
 
