@@ -6,7 +6,7 @@ Committed snapshots for incremental adoption. CI compares PR changes against the
 | --- | --- |
 | `dead-code.json` | `fallow dead-code --save-baseline` |
 | `health.json` | `fallow health --save-baseline` |
-| `dupes.json` | `fallow dupes --save-baseline` |
+| `dupes.json` | `fallow duplication --save-baseline` |
 
 Paths are referenced from [`.fallowrc.jsonc`](../.fallowrc.jsonc) under the top-level `baselines` key.
 

@@ -1,53 +1,208 @@
 {
-  "kind": "health",
-  "runtime_coverage_findings": [],
-  "target_keys": [
-    "src/game/core/realWorld/flight/testPilot.ts:high impact",
-    "src/game/core/console/observe.ts:complexity",
-    "src/game/core/realWorld/escape.ts:hidden coupling",
-    "src/game/shell/realWorldBrowser.ts:high impact",
-    "src/game/realWorld/buildRoom.ts:hidden coupling",
-    "src/game/realWorld/bootRealWorld.ts:hidden coupling",
-    "src/game/core/console/commands.ts:high impact",
-    "src/game/core/realWorld/flight/flight.ts:hidden coupling",
-    "src/game/shell/useBackpack.ts:high impact",
-    "src/game/sceneLifecycle/SceneManager.ts:high impact",
-    "src/game/scenes/ridge/art/conversationStaging.ts:high impact",
-    "src/game/core/console/nearby.ts:high impact",
-    "src/game/core/ridge/commands.ts:high impact",
-    "src/game/scenes/hobbies/overlays/dancing/danceRound.ts:high impact",
-    "src/game/core/ridge/observe.ts:complexity",
-    "src/game/core/realWorld/alarm.test.ts:hidden coupling",
-    "src/game/core/realWorld/alarm.ts:hidden coupling",
-    "src/game/core/console/hobbiesLogic.ts:hidden coupling",
-    "src/game/core/realWorld/loudMachines.ts:high impact",
-    "src/game/core/realWorld/flight/flight.test.ts:hidden coupling",
-    "scripts/real-world-check.mjs:high impact",
-    "src/game/realWorld/debugHook.ts:hidden coupling",
-    "src/game/realWorld/deckProps.ts:hidden coupling",
-    "src/game/realWorld/flight/flightMeshes.ts:hidden coupling",
-    "src/game/scenes/hobbies/overlays/music/caged.ts:high impact",
-    "src/game/core/ridge/bridgeBuilder/design.ts:high impact",
-    "src/game/shell/RealWorldTakeover.test.tsx:hidden coupling",
-    "src/game/realWorld/flight/flightSounds.ts:hidden coupling",
-    "src/game/realWorld/flight/bootFlightHome.ts:hidden coupling",
-    "src/game/core/realWorld/escape.test.ts:hidden coupling",
-    "src/game/realWorld/deckActors.ts:hidden coupling",
-    "src/game/realWorld/fakeAudio.ts:high impact",
-    "src/game/scenes/hobbies/overlays/shared/useHobbyAudio.ts:high impact",
-    "scripts/flight-check.mjs:hidden coupling",
-    "src/game/realWorld/fixtures.ts:hidden coupling",
-    "src/game/core/realWorld/shipDeck.test.ts:hidden coupling",
-    "src/game/scenes/hobbies/runtime/HobbiesScene.ts:hidden coupling",
-    "src/game/core/console/session.test.ts:hidden coupling",
-    "src/game/realWorld/armoury.ts:hidden coupling",
-    "src/game/realWorld/flight/flightDebugHook.ts:hidden coupling",
-    "src/game/core/ridge/content/danceStage.ts:complexity",
-    "src/game/core/realWorld/flight/flightPlan.ts:hidden coupling",
-    "src/game/core/ridge/content/concertStage.ts:complexity",
-    "src/game/realWorld/flight/flightDebugHook.test.ts:hidden coupling",
-    "src/game/realWorld/flight/FlightPlan.tsx:hidden coupling",
-    "src/game/realWorld/debugHook.test.ts:hidden coupling",
-    "src/shared/i18n/messages/en/gameShell.ts:hidden coupling"
-  ]
+  "version": 4,
+  "health": {
+    "settings": {
+      "mode": "identity",
+      "production": false,
+      "type_aware": false,
+      "thresholds": {
+        "max_cyclomatic": 20,
+        "max_cognitive": 15,
+        "max_crap": 30.0,
+        "max_file_lines": 0,
+        "max_unit_size": 60,
+        "cyclomatic_policy": "standard",
+        "threshold_overrides": [],
+        "ignore": [],
+        "crap_coverage": "estimate",
+        "inline_threshold_overrides": true
+      }
+    },
+    "identity_finding_counts": {
+      "src/game/core/console/session.test.ts\u0000it(\"drives the headless console to the end:...\")": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/core/console/session.test.ts\u0000it(\"stays blank like a bug, shows a few mark...\")": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/sceneLifecycle/SceneManager.ts\u0000exitTo": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/hobbies/runtime/HobbiesScene.ts\u0000update": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/ridge/runtime/RidgeScene.ts\u0000create": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/ridge/runtime/RidgeScene.ts\u0000syncPresentation": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000applySwarmEvents": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000openGift": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000restartRun": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000showUpgradeDraft": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000startMapEvent": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/input.ts\u0000constructor": {
+        "crap_moderate": {
+          "count": 1
+        }
+      },
+      "src/game/scenes/stampedeSketch/runtime/swarmPresentation.ts\u0000birdPose": {
+        "crap_moderate": {
+          "count": 1
+        }
+      }
+    },
+    "anchors": {
+      "src/game/core/console/session.test.ts\u0000it(\"drives the headless console to the end:...\")": {
+        "cyclomatic": 12,
+        "cognitive": 12,
+        "lines": 33
+      },
+      "src/game/core/console/session.test.ts\u0000it(\"stays blank like a bug, shows a few mark...\")": {
+        "cyclomatic": 10,
+        "cognitive": 4,
+        "lines": 20
+      },
+      "src/game/sceneLifecycle/SceneManager.ts\u0000exitTo": {
+        "cyclomatic": 10,
+        "cognitive": 9,
+        "lines": 18
+      },
+      "src/game/scenes/hobbies/runtime/HobbiesScene.ts\u0000update": {
+        "cyclomatic": 10,
+        "cognitive": 5,
+        "lines": 21
+      },
+      "src/game/scenes/ridge/runtime/RidgeScene.ts\u0000create": {
+        "cyclomatic": 10,
+        "cognitive": 8,
+        "lines": 55
+      },
+      "src/game/scenes/ridge/runtime/RidgeScene.ts\u0000syncPresentation": {
+        "cyclomatic": 10,
+        "cognitive": 7,
+        "lines": 32
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000applySwarmEvents": {
+        "cyclomatic": 10,
+        "cognitive": 9,
+        "lines": 40
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000openGift": {
+        "cyclomatic": 10,
+        "cognitive": 1,
+        "lines": 19
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000restartRun": {
+        "cyclomatic": 13,
+        "cognitive": 0,
+        "lines": 23
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000showUpgradeDraft": {
+        "cyclomatic": 12,
+        "cognitive": 7,
+        "lines": 43
+      },
+      "src/game/scenes/stampedeSketch/runtime/StampedeSketchScene.ts\u0000startMapEvent": {
+        "cyclomatic": 13,
+        "cognitive": 9,
+        "lines": 23
+      },
+      "src/game/scenes/stampedeSketch/runtime/input.ts\u0000constructor": {
+        "cyclomatic": 11,
+        "cognitive": 0,
+        "lines": 31
+      },
+      "src/game/scenes/stampedeSketch/runtime/swarmPresentation.ts\u0000birdPose": {
+        "cyclomatic": 10,
+        "cognitive": 6,
+        "lines": 23
+      }
+    },
+    "runtime_coverage_findings": [],
+    "target_keys": [
+      "src/game/core/realWorld/flight/testPilot.ts:high impact",
+      "src/game/core/console/observe.ts:complexity",
+      "src/game/shell/realWorldBrowser.ts:high impact",
+      "src/game/core/realWorld/escape.ts:hidden coupling",
+      "src/game/realWorld/buildRoom.ts:hidden coupling",
+      "src/game/core/console/commands.ts:high impact",
+      "src/game/sceneLifecycle/SceneManager.ts:high impact",
+      "src/game/realWorld/bootRealWorld.ts:hidden coupling",
+      "src/game/core/realWorld/flight/flight.ts:hidden coupling",
+      "src/game/shell/RealWorldTakeover.tsx:hidden coupling",
+      "src/game/shell/useBackpack.ts:high impact",
+      "src/game/scenes/ridge/art/conversationStaging.ts:high impact",
+      "src/game/core/console/nearby.ts:high impact",
+      "src/game/scenes/hobbies/overlays/dancing/danceRound.ts:high impact",
+      "src/game/core/ridge/commands.ts:high impact",
+      "src/game/core/ridge/observe.ts:complexity",
+      "src/game/scenes/ridge/runtime/RidgeScene.ts:untested risk",
+      "src/game/core/realWorld/loudMachines.ts:high impact",
+      "src/game/core/realWorld/alarm.test.ts:hidden coupling",
+      "src/game/core/realWorld/alarm.ts:hidden coupling",
+      "src/game/core/console/hobbiesLogic.ts:hidden coupling",
+      "src/game/core/realWorld/flight/flight.test.ts:hidden coupling",
+      "scripts/real-world-check.mjs:high impact",
+      "src/game/scenes/hobbies/overlays/music/caged.ts:high impact",
+      "src/game/realWorld/deckProps.ts:hidden coupling",
+      "src/game/realWorld/flight/flightMeshes.ts:hidden coupling",
+      "src/game/realWorld/realWorldAudio.ts:high impact",
+      "src/game/core/ridge/bridgeBuilder/design.ts:high impact",
+      "src/game/shell/RealWorldTakeover.test.tsx:hidden coupling",
+      "src/game/realWorld/flight/flightSounds.ts:hidden coupling",
+      "src/game/realWorld/flight/bootFlightHome.ts:hidden coupling",
+      "src/game/core/realWorld/escape.test.ts:hidden coupling",
+      "src/game/realWorld/deckActors.ts:hidden coupling",
+      "src/game/realWorld/fakeAudio.ts:high impact",
+      "src/game/scenes/hobbies/runtime/HobbiesScene.ts:hidden coupling",
+      "src/game/scenes/hobbies/overlays/shared/useHobbyAudio.ts:high impact",
+      "scripts/flight-check.mjs:hidden coupling",
+      "src/game/realWorld/fixtures.ts:hidden coupling",
+      "src/game/core/realWorld/shipDeck.test.ts:hidden coupling",
+      "src/game/core/console/session.test.ts:hidden coupling",
+      "src/game/realWorld/armoury.ts:hidden coupling",
+      "src/game/realWorld/flight/flightDebugHook.ts:hidden coupling",
+      "src/game/realWorld/debugHook.ts:hidden coupling",
+      "src/game/core/ridge/content/danceStage.ts:complexity",
+      "src/game/core/realWorld/flight/flightPlan.ts:hidden coupling",
+      "src/game/core/ridge/content/concertStage.ts:complexity",
+      "src/game/realWorld/flight/flightDebugHook.test.ts:hidden coupling",
+      "src/game/realWorld/flight/FlightPlan.tsx:hidden coupling",
+      "src/game/realWorld/debugHook.test.ts:hidden coupling"
+    ]
+  }
 }

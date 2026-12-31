@@ -3,10 +3,10 @@
 // dead-code and health passes exit 1 whenever debt remains, which stops `&&`.
 import { spawnSync } from 'node:child_process';
 
-const passes = ['dead-code', 'health', 'dupes'];
+const passes = { 'dead-code': 'dead-code.json', health: 'health.json', duplication: 'dupes.json' };
 
-for (const pass of passes) {
-  const result = spawnSync('fallow', [pass, '--save-baseline', `fallow-baselines/${pass}.json`, '--quiet'], {
+for (const [pass, file] of Object.entries(passes)) {
+  const result = spawnSync('fallow', [pass, '--save-baseline', `fallow-baselines/${file}`, '--quiet'], {
     stdio: ['ignore', 'ignore', 'pipe'],
     encoding: 'utf8',
     shell: process.platform === 'win32'
@@ -17,5 +17,5 @@ for (const pass of passes) {
     console.error(`fallow ${pass} failed to save its baseline (exit ${result.status ?? result.error})`);
     process.exit(1);
   }
-  console.log(`saved fallow-baselines/${pass}.json`);
+  console.log(`saved fallow-baselines/${file}`);
 }
