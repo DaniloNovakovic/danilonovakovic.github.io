@@ -36,10 +36,11 @@
       "sourceType": "github"
     },
     "fallow": {
-      "source": "fallow-rs/fallow-skills",
-      "sourceType": "github",
+      "commit": "61b64bb351c36ac86d63319de78507e6aef6d601",
+      "computedHash": "09dfc753b648b0a9e0bccce8ebe4c2bc477a99564555b720776dec89269cd7a6",
       "skillPath": "fallow/skills/fallow/SKILL.md",
-      "computedHash": "5a4d009e0e64808045bdd1bc8dceaeac62fc4fa7714029a780ea67ebc352174b"
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github"
     },
     "git-guardrails-claude-code": {
       "commit": "558baad362af1352fb24c7998d758ba15ed8d581",

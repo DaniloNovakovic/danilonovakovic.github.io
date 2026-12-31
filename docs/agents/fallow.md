@@ -13,7 +13,7 @@ Fallow is the repo's codebase-intelligence gate: dead code, duplication, complex
 
 CI runs `pnpm fallow:ci`, the same audit gate without the fetch. Both diff against `origin/main`, never the local `main`: a worktree's local `main` lags behind merges and flags code that is already on main.
 
-Both end on a verdict line (on stderr): `✓ No issues in N changed files`, or `⚠ dead code: 1 issue · complexity: 1 finding (warn)`. A warn verdict exits 0 but is still a finding your change introduced: fix it or say why in the PR. Read it with `pnpm fallow:ci 2>&1 | tail -3`.
+Both end on a verdict line (on stderr): `✓ No findings in N changed files`, or `⚠ dead code: 1 issue · complexity: 1 finding (warn)`. A warn verdict exits 0 but is still a finding your change introduced: fix it or say why in the PR. Read it with `pnpm fallow:ci 2>&1 | tail -3`.
 
 ## What CI enforces
 
@@ -27,6 +27,8 @@ Fallow enforces the hardest rules from [`.agents/rules/10-architecture.md`](../.
 
 - `src/game/core/**` may import only from `core` and `shared`
 - `src/shared/**` may import only from `shared`
+
+`fallow architecture` and `fallow audit` check these; `fallow dead-code` no longer does. The baselines deliberately leave them out.
 
 Add more zones/rules one at a time after fixing any violations they surface.
 
@@ -55,9 +57,11 @@ Commit the updated JSON when issue counts drop on purpose. The script is a node 
 
 Dead code and duplication are at zero; keep them there. A new unused export or same-named export in two modules is a finding your change introduced: remove it, unexport it, or give one side its domain name.
 
+Fallow 4 counts each `?.` as a branch, so the upgrade (2026-12-31) put 13 unchanged functions over the limits. They are in the health baseline as existing debt.
+
 What remains is complexity: moderate-tier functions, mostly scene `update` loops, dispatchers, and type guards. Many are flagged on CRAP alone, which Fallow estimates statically (no coverage data), so a test for the function lowers it as well as a split does. Split a function when a named step reads better, not just to pass the threshold.
 
-Do not add blanket ignores unless the finding is a proven false positive. Prefer `// fallow-ignore-next-line <issue-type>` on stable, intentional exceptions.
+Do not add blanket ignores unless the finding is a proven false positive. Prefer `// fallow-ignore-next-line <rule-name>` on stable, intentional exceptions.
 
 ## Agent usage
 
